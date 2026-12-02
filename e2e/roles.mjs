@@ -15,13 +15,13 @@ const screens = [
   ['/requirement', 'Requirement', ALL], ['/comparison', 'Comparison', ALL], ['/stress', 'Stress test', ALL],
   ['/decision', 'Decision & pack', ['u-analyst-a', 'u-manager', 'u-steward', 'u-admin', 'u-demo']],
   ['/data', 'Data & quotes', TEAM], ['/review', 'Data review', TEAM], ['/master', 'Supplier master', TEAM], ['/configuration', 'Configuration', TEAM],
-  // screens kept from the first build
-  ['/actions', 'Action register', ALL], ['/sources', 'Source and pipeline health', ['u-analyst-a', 'u-steward', 'u-admin', 'u-demo']],
-  ['/rules', 'Rules and reference data', ['u-analyst-a', 'u-steward', 'u-admin']], ['/simulator', 'Simulator control', ['u-admin', 'u-demo']],
+  // kept from the first build
+  ['/sources', 'Source and pipeline health', ['u-analyst-a', 'u-steward', 'u-admin', 'u-demo']],
 ]
-const denied = { '/decision': ['u-viewer'], '/data': NOT_TEAM, '/review': NOT_TEAM, '/master': NOT_TEAM, '/configuration': NOT_TEAM, '/sources': ['u-viewer', 'u-manager'], '/rules': ['u-viewer', 'u-manager', 'u-demo'], '/simulator': ['u-viewer', 'u-manager', 'u-analyst-a', 'u-steward'] }
+const denied = { '/decision': ['u-viewer'], '/data': NOT_TEAM, '/review': NOT_TEAM, '/master': NOT_TEAM, '/configuration': NOT_TEAM, '/sources': ['u-viewer', 'u-manager'] }
 // screens moved to Phase 2: the address still works, but lands on the market overview
-const hidden = ['/risk', '/network', '/impact', '/response', '/overview', '/reports/risk-exposure', '/reports/supplier-concentration', '/reports/actions', '/reports/data-lifecycle']
+// screens in frontend/archive: the address still works but lands on the market overview
+const hidden = ['/actions', '/rules', '/simulator', '/risk', '/network', '/impact', '/response', '/overview', '/reports/risk-exposure', '/reports/supplier-concentration', '/reports/actions', '/reports/data-lifecycle']
 
 async function open(as, path, heading) {
   const page = await (await browser.newContext({ viewport: { width: 1300, height: 800 } })).newPage()

@@ -89,8 +89,6 @@ ok('a deep link survives the login', new URL(page.url()).pathname === '/configur
 ok('an admin can change the comparison limit', await page.locator('#cfg-limit').isEnabled())
 await page.goto(APP + '/sources'); await page.getByRole('heading', { name: /Source and pipeline health/ }).waitFor(); await page.waitForSelector('text=Pause')
 ok('an admin can pause sources', (await page.getByRole('button', { name: 'Pause' }).count()) > 0)
-await page.goto(APP + '/simulator'); await page.getByRole('heading', { name: 'Simulator control' }).waitFor()
-ok('and reaches the simulator', true)
 await ctx.close()
 
 await finish(browser)
