@@ -9,7 +9,7 @@ import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { useSettings } from '../prototype/settings'
 import {
-  L1_DIMENSION, LEVEL1, OWNERS, discardTaxDraft, nextCode, publishTaxonomy, saveTaxDraft, startTaxDraft, taxProblems, useTaxonomy,
+  L1_DIMENSION, LEVEL1, METRIC_CHOICES, OWNERS, discardTaxDraft, nextCode, publishTaxonomy, saveTaxDraft, startTaxDraft, taxProblems, useTaxonomy,
   type TaxRow,
 } from '../prototype/taxonomy'
 
@@ -74,7 +74,7 @@ export function Taxonomy() {
             <h2>Level 1, Level 2 and commodity indicators</h2>
             <span>{tax.draft ? <span className="badge b-warn">Draft, {tax.draftBy}</span> : <span className="badge b-ok">Published v{current.v}</span>}</span>
           </header>
-          <p className="muted small" style={{ marginTop: 0 }}>Level 1 is common to every commodity. Level 2 risks sit beneath it. The indicators are specific to tungsten and feed the Level 2 risks; each is owned by a specialist.</p>
+          <p className="muted small" style={{ marginTop: 0 }}>The published version scores suppliers: a metric counts under the Level 1 and Level 2 risk it is placed in here. Level 1 is common to every commodity. Level 2 risks sit beneath it. The indicators are specific to tungsten and feed the Level 2 risks; each is owned by a specialist.</p>
           {editor && !tax.draft && (
             <div className="row" style={{ marginBottom: 10 }}>
               <button className="btn primary" onClick={() => startTaxDraft(user.name)}>Start a draft from v{current.v}</button>
@@ -89,6 +89,7 @@ export function Taxonomy() {
                 { key: 'level1', label: 'Level 1', type: 'select', options: LEVEL1 },
                 { key: 'level2', label: 'Level 2 risk', width: 190 },
                 { key: 'indicator', label: 'Commodity indicator', width: 260 },
+                { key: 'metric', label: 'Scored metric', type: 'select', options: METRIC_CHOICES },
                 { key: 'source', label: 'Source', width: 120 },
                 { key: 'owner', label: 'Owner', type: 'select', options: OWNERS },
               ]}
@@ -96,8 +97,8 @@ export function Taxonomy() {
           ) : (
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>Code</th><th>Level 1</th><th>Level 2 risk</th><th>Commodity indicator</th><th>Source</th><th>Owner</th></tr></thead>
-                <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small">{r.source}</td><td className="small">{r.owner}</td></tr>)}</tbody>
+                <thead><tr><th>Code</th><th>Level 1</th><th>Level 2 risk</th><th>Commodity indicator</th><th>Scored metric</th><th>Source</th><th>Owner</th></tr></thead>
+                <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small mono">{r.metric || 'not scored'}</td><td className="small">{r.source}</td><td className="small">{r.owner}</td></tr>)}</tbody>
               </DataTable>
             </div>
           )}

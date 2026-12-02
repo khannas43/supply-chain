@@ -9,6 +9,7 @@ import { CommodityMenu } from './CommodityMenu'
 import { NavLink as Link } from 'react-router-dom'
 import { useWatch } from '../prototype/watch'
 import { FEEDS, useFeedLoss } from '../prototype/feedloss'
+import { HAS_DATA, useActiveCommodity } from '../prototype/commodity'
 
 export function Shell() {
   const { user, canView } = useAuth()
@@ -61,6 +62,7 @@ export function Shell() {
           <UserMenu />
         </header>
         <FeedBanner />
+        <CommodityBanner path={pathname} />
         <Outlet />
       </div>
       <EvidenceDrawer />
@@ -90,4 +92,12 @@ function FeedBanner() {
       Values from {codes.length === 1 ? 'it' : 'them'} are last-known and marked stale. Everything else keeps working.
     </div>
   )
+}
+
+// the product screens work on tungsten data; if another commodity is chosen, say so rather than show tungsten under its name
+const TUNGSTEN_SCREENS = ['/suppliers', '/requirement', '/data', '/comparison', '/stress', '/decision', '/saved', '/watchlist']
+function CommodityBanner({ path }: { path: string }) {
+  const c = useActiveCommodity()
+  if (HAS_DATA.includes(c) || !TUNGSTEN_SCREENS.some((p) => path === p || path.startsWith(p + '/'))) return null
+  return <div className="notice info feed-banner" role="status"><strong>{c[0].toUpperCase() + c.slice(1)} has no supplier data yet.</strong> This screen still shows tungsten. Choose Tungsten in the Commodity menu to work on it.</div>
 }

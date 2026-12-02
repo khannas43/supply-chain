@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { auditRecord } from './audit'
 import {
-  DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, DIMS, compare, confidenceOf, quoteOf, type Dim, type Requirement,
+  DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, DIMS, compare, confidenceOf, quoteOf, taxonomyVersionInForce, type Dim, type Requirement,
 } from './data'
 import { getSettingsSnapshot } from './settings'
 import { useDecision } from './pack'
@@ -16,7 +16,8 @@ export interface Saved {
   id: string; name: string; savedAt: string; savedBy: string
   requirement: Requirement; weights: Record<Dim, number>; selected: string[]
   ranked: SavedRow[]; notRanked: SavedOut[]
-  rules: ReturnType<typeof getSettingsSnapshot>
+  rules: ReturnType<typeof getSettingsSnapshot> & { taxonomyVersion?: number | null }
+  commodity?: string // the commodity it was about; older saves are tungsten
   pack: SavedPack | null // the latest issued pack when this was saved
 }
 
@@ -66,7 +67,7 @@ export function saveComparison(name: string, ids: string[], weights: Record<Dim,
   const { ranked, notRanked } = snapshot(ids, weights, requirement)
   if (!ranked.length) return 'No supplier is ranked, so there is no result to save.'
   const at = new Date().toISOString()
-  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, rules: getSettingsSnapshot(), pack }, ...state])
+  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten' }, ...state])
   auditRecord('Saved comparisons', `Comparison saved: ${n}`, `${ranked.length} ranked, leader ${ranked[0].name}`, by)
   return null
 }

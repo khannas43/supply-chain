@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricScore, quoteOf, ratingOf, usd,
+  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricScore, quoteOf, ratingOf, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { useSelection } from './selection'
@@ -52,7 +52,7 @@ export const OriginBadge = ({ o }: { o: Origin }) => <span className={`badge ${O
 
 export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
   useFeedLoss() // redraw when a feed is lost or restored
-  const rows = METRICS.filter((m) => !dim || m.dim === dim)
+  const rows = METRICS.filter((m) => !dim || metricDim(m) === dim)
   return (
     <div className="table-wrap">
       <DataTable>

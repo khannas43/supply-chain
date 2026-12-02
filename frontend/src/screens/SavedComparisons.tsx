@@ -7,9 +7,13 @@ import { useQuotes } from '../prototype/quotes'
 import { snapshot, useSaved } from '../prototype/saved'
 import { useSettings } from '../prototype/settings'
 import { Link } from 'react-router-dom'
+import { useEntitled } from './Portfolio'
 
 export function SavedComparisons() {
-  const saved = useSaved()
+  const everything = useSaved()
+  const entitled = useEntitled()
+  // a saved comparison is only listed to someone entitled to the commodity it was about (SC-10, AC1)
+  const saved = everything.filter((x) => entitled.includes(x.commodity ?? 'tungsten'))
   useQuotes(); useSettings() // today's result moves when quotes or rules change
   const [openId, setOpenId] = useState(saved[0]?.id)
   const cur = saved.find((s) => s.id === openId) ?? saved[0]
@@ -32,17 +36,18 @@ export function SavedComparisons() {
         <header><h2>Saved</h2><span className="muted small">{saved.length} {saved.length === 1 ? 'comparison' : 'comparisons'}</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Name</th><th>Saved</th><th>By</th><th>Requirement</th><th>Suppliers</th><th>Leader then</th><th>Decision pack</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th>Name</th><th>Commodity</th><th>Saved</th><th>By</th><th>Requirement</th><th>Suppliers</th><th>Leader then</th><th>Decision pack</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {saved.map((s) => (
                 <tr key={s.id} className={s.id === cur?.id ? 'sel' : ''}>
-                  <td><strong>{s.name}</strong></td><td className="small">{formatTime(s.savedAt)}</td><td>{s.savedBy}</td>
+                  <td><strong>{s.name}</strong></td><td>{(s.commodity ?? 'tungsten')[0].toUpperCase() + (s.commodity ?? 'tungsten').slice(1)}</td><td className="small">{formatTime(s.savedAt)}</td><td>{s.savedBy}</td>
                   <td className="small">{s.requirement.volumeT} t {s.requirement.form}, {s.requirement.timeframe}</td>
                   <td>{s.selected.length}</td><td>{s.ranked[0]?.name ?? '–'}</td>
                   <td className="small">{s.pack ? `v${s.pack.version}, ${s.pack.recommended}` : <span className="muted">None issued</span>}</td>
                   <td><button className="btn" onClick={() => setOpenId(s.id)} aria-label={`Open ${s.name}`}>Open</button></td>
                 </tr>
               ))}
+              {!saved.length && <tr><td colSpan={9} className="empty">No saved comparisons for the commodities you are entitled to.</td></tr>}
             </tbody>
           </DataTable>
         </div>
@@ -57,7 +62,7 @@ export function SavedComparisons() {
               <dt>Requirement</dt><dd>{cur.requirement.volumeT} t of {cur.requirement.form}, grade {cur.requirement.grade}, {cur.requirement.timeframe}, delivered to {cur.requirement.delivery} <span className="badge b-neutral">{DECISION_LABEL[cur.requirement.decision]}</span></dd>
               <dt>Suppliers</dt><dd>{cur.selected.map((id) => SUPPLIER_BY_ID[id]?.name ?? id).join(', ')}</dd>
               <dt>Weightings</dt><dd>{DIMS.map((d) => `${d.short} ${cur.weights[d.id]}%`).join(' · ')}</dd>
-              <dt>Rules in force</dt><dd>Green below {cur.rules.greenBelow}, red above {cur.rules.redAbove}; minimum data {cur.rules.minCoveragePct}%; price scale {cur.rules.priceGoodPct}% to {cur.rules.priceBadPct}% of the reference price</dd>
+              <dt>Rules in force</dt><dd>Taxonomy {cur.rules.taxonomyVersion != null ? `version ${cur.rules.taxonomyVersion}` : 'version not recorded'}; green below {cur.rules.greenBelow}, red above {cur.rules.redAbove}; minimum data {cur.rules.minCoveragePct}%; price scale {cur.rules.priceGoodPct}% to {cur.rules.priceBadPct}% of the reference price</dd>
               <dt>Decision</dt><dd>{cur.pack ? `Pack v${cur.pack.version} issued ${formatTime(cur.pack.issuedAt)}, recommending ${cur.pack.recommended}, reviewed by ${cur.pack.reviewedBy}` : <span className="muted">No decision pack had been issued when this was saved.</span>}</dd>
             </dl>
             <h3>Results as saved</h3>

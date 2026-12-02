@@ -9,6 +9,9 @@ import {
 } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
+import { useActiveCommodity } from '../prototype/commodity'
+import { usePacks } from '../prototype/packs'
+import { CommodityBasic } from './CommodityBasic'
 
 function SourceNote({ s, feeds }: { s: Src; feeds: string }) {
   useFeedLoss()
@@ -26,6 +29,14 @@ const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 
 export function Market() {
+  const active = useActiveCommodity()
+  const packs = usePacks()
+  const pack = active !== 'tungsten' ? packs.find((p) => p.id === active && p.versions.length > 0) : undefined
+  if (pack) return <CommodityBasic pack={pack} />
+  return <TungstenMarket />
+}
+
+function TungstenMarket() {
   const { worldMonitorTier } = useSettings()
   const showScores = worldMonitorTier === 'business'
   const last = PRICES[PRICES.length - 1].usdPerT

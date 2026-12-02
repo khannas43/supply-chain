@@ -56,7 +56,7 @@ function csvOf(p: PackData, version?: number) {
   L.push(row('Evidence', p.confidence))
   p.assumptions.forEach((a) => L.push(row('Assumption', a)))
   p.gaps.forEach((g) => L.push(row('Known gap', g)))
-  L.push(row('Rules in force', `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
+  L.push(row('Rules in force', `Taxonomy ${p.rules.taxonomyVersion != null ? 'version ' + p.rules.taxonomyVersion : 'version not recorded'}`, `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
   return L.join('\n')
 }
 
@@ -153,7 +153,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         <strong className="small">Rules in force when this pack was built</strong>
         <p className="small" style={{ margin: '2px 0 0' }}>
           Green below {p.rules.greenBelow}, red above {p.rules.redAbove}; minimum data {p.rules.minCoveragePct}%; price score 1 at {p.rules.priceGoodPct}% of the reference price or less, 5 at {p.rules.priceBadPct}% or more;
-          default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison limit {p.rules.limit}.
+          taxonomy {p.rules.taxonomyVersion != null ? `version ${p.rules.taxonomyVersion}` : 'version not recorded'}; default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison limit {p.rules.limit}.
           Last configuration change: {p.rules.lastChange.includes('T') ? formatTime(p.rules.lastChange) : p.rules.lastChange}.
         </p>
       </Section>

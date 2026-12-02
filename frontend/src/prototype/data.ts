@@ -263,9 +263,25 @@ export function metricScore(s: Supplier, id: MetricId, sc?: Scenario): number | 
   return v
 }
 
+// The published taxonomy (Taxonomy and scoring rules) decides which dimension and which Level 2 risk each metric belongs to, so a
+// published change to it changes the scores (PF-03). Set by the taxonomy store; without it the metrics keep their built-in dimension.
+let taxMap: Record<string, { dim: Dim; l2: string }> | null = null
+let taxVersion: number | null = null
+export const setTaxonomyMap = (m: Record<string, { dim: Dim; l2: string }> | null, version: number | null) => { taxMap = m; taxVersion = version }
+export const taxonomyVersionInForce = () => taxVersion
+export const metricDim = (m: MetricDef): Dim => taxMap?.[m.id]?.dim ?? m.dim
+
 export function dimensionScore(s: Supplier, dim: Dim, volumeT: number, sc?: Scenario): number | null {
   if (dim === 'price') return priceScore(landedCost(s, volumeT, sc), volumeT)
-  return mean(METRICS.filter((m) => m.dim === dim).map((m) => metricScore(s, m.id, sc)).filter((x): x is number => x != null))
+  const metrics = METRICS.filter((m) => metricDim(m) === dim)
+  if (!taxMap) return mean(metrics.map((m) => metricScore(s, m.id, sc)).filter((x): x is number => x != null))
+  // indicator, then Level 2 risk, then Level 1: each level is the average of the one beneath it
+  const byL2 = new Map<string, number[]>()
+  for (const m of metrics) {
+    const v = metricScore(s, m.id, sc)
+    if (v != null) { const k = taxMap[m.id]?.l2 ?? m.id; byL2.set(k, [...(byL2.get(k) ?? []), v]) }
+  }
+  return mean([...byL2.values()].map((xs) => mean(xs) as number))
 }
 
 export function dashboardRatings(s: Supplier): Record<Exclude<Dim, 'price'>, Rating> {

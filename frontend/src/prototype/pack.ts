@@ -3,7 +3,7 @@ import { ruleFor } from './licence'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
-  CONFIG, DEFAULT_WEIGHTS, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, quoteOf, ratingOf, robustness, tradeoffSummary,
+  CONFIG, DEFAULT_WEIGHTS, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
   type Dim, type Requirement, type Scenario,
 } from './data'
 
@@ -27,7 +27,7 @@ export interface PackData {
   assumptions: string[]
   confidence: string
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
-  rules: { greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
+  rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
 }
 
 const priceBasisOf = (indicative: boolean, quotedOn: string | undefined) =>
@@ -109,7 +109,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       'Scores support the decision; they do not predict supply loss. The pack supports, and does not replace, the client’s own procurement and due-diligence processes.',
     ],
     confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
-    rules: getSettingsSnapshot(),
+    rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
   }
 }
 

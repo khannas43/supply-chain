@@ -36,7 +36,7 @@ ok('the tungsten row shows 14 suppliers and a data completeness', /14/.test(row)
 // grant a second commodity: publish its pack, then entitle the customer
 await go('/commodities'); await p.getByRole('button', { name: 'Open Wheat (proposed)' }).click()
 await p.locator('#pk-note').fill('Basic wheat pack'); await p.getByRole('button', { name: /^Publish as v1/ }).click(); await p.waitForTimeout(200)
-await go('/access'); await p.getByRole('checkbox', { name: 'Wheat' }).check(); await p.getByRole('button', { name: 'Save entitlement' }).click()
+await go('/access'); await p.getByRole('checkbox', { name: 'Wheat for Pilot client' }).check(); await p.getByRole('button', { name: 'Save entitlement' }).click()
 await p.goto(`${APP}/?as=${ADMIN}`); await p.waitForSelector('.page-head h1')
 ok('with two entitled commodities the app lands on the portfolio', path() === '/portfolio')
 const rows = await p.locator('tbody tr').allInnerTexts()

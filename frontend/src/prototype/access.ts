@@ -71,3 +71,28 @@ export function setPerson(username: string, role: Role, scope: string[] | null, 
   return null
 }
 export const scopeLabel = scopeText
+
+export function addCustomer(name: string, commodities: string[], by: string): string | null {
+  const n = name.trim()
+  if (!n) return 'Give the customer a name.'
+  if (state.customers.some((c) => c.name.toLowerCase() === n.toLowerCase())) return `A customer called “${n}” already exists.`
+  if (!commodities.length) return 'A customer needs at least one commodity.'
+  const id = n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `customer-${state.customers.length + 1}`
+  emit({ ...state, customers: [...state.customers, { id, name: n, commodities }] })
+  auditRecord('Access', `${n}: customer added`, `Entitled to ${commodities.join(', ')}`, by)
+  return null
+}
+
+/** Move a user to another customer. Their scope must fit that customer's entitlement, so one customer's users never reach another's commodities. */
+export function moveUser(username: string, customerId: string, by: string): string | null {
+  const p = state.people.find((x) => x.username === username)
+  const to = state.customers.find((c) => c.id === customerId)
+  if (!p || !to) return 'Unknown user or customer.'
+  const problem = scopeProblem(customerId, p.scope)
+  if (problem) return `${problem} Change ${username}'s scope first.`
+  if (p.customerId === customerId) return null
+  const from = state.customers.find((c) => c.id === p.customerId)
+  emit({ ...state, people: state.people.map((x) => (x.username === username ? { ...x, customerId, changed: new Date().toISOString() } : x)) })
+  auditRecord('Access', `${username}: moved to another customer`, `${from?.name ?? p.customerId} → ${to.name}`, by)
+  return null
+}

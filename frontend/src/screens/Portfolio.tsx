@@ -7,6 +7,7 @@ import { SUPPLIERS, completeness, headline, type Rating } from '../prototype/dat
 import { RepresentativeBadge } from '../prototype/parts'
 import { latest, usePacks } from '../prototype/packs'
 import { useReview } from '../prototype/review'
+import { setActiveCommodity } from '../prototype/commodity'
 import { useWatch } from '../prototype/watch'
 
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
@@ -14,9 +15,14 @@ const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 // The commodities this user may see: the customer's entitlement, narrowed by the user's own scope.
 export function useEntitled(): string[] {
   const { user } = useAuth()
-  const { customers } = useAccess()
-  const all = customers[0]?.commodities ?? ['tungsten']
-  return user.scope ? all.filter((c) => user.scope!.includes(c as never)) : all
+  const { customers, people } = useAccess()
+  // the person's own record, matched by sign-in name, gives their customer and scope; a user not listed there gets the first customer
+  const person = people.find((p) => p.username === user.username)
+  const customer = customers.find((c) => c.id === person?.customerId) ?? customers[0]
+  let list = customer?.commodities ?? ['tungsten']
+  if (user.scope) list = list.filter((c) => user.scope!.includes(c as never))
+  if (person?.scope) list = list.filter((c) => person.scope!.includes(c))
+  return list
 }
 
 export function Portfolio() {
@@ -69,7 +75,7 @@ export function Portfolio() {
                   <td>{r.suppliers ? <span className="badge b-ok">{r.green}</span> : '–'}</td><td>{r.suppliers ? <span className="badge b-warn">{r.amber}</span> : '–'}</td>
                   <td>{r.suppliers ? <span className="badge b-bad">{r.red}</span> : '–'}</td><td>{r.suppliers ? r.unknown : '–'}</td>
                   <td>{r.data == null ? '–' : `${r.data}%`}</td><td>{r.watched}{r.unseen > 0 && <span className="badge b-warn" style={{ marginLeft: 6 }}>{r.unseen} unseen</span>}</td>
-                  <td>{r.commodity === 'tungsten' ? <Link className="btn" to="/market">Open overview</Link> : <span className="muted small">No overview yet</span>}</td>
+                  <td>{r.commodity === 'tungsten' || packs.some((p) => p.id === r.commodity && p.versions.length > 0) ? <Link className="btn" to="/market" onClick={() => setActiveCommodity(r.commodity)}>Open overview</Link> : <span className="muted small">Pack not published</span>}</td>
                 </tr>
               ))}
             </tbody>
