@@ -30,3 +30,9 @@ export async function devPage(browser) {
 }
 
 export const as = (path, id) => `${APP}${path}${path.includes('?') ? '&' : '?'}as=${id}`
+
+// The suites share one database once the API is in the loop. This puts the six stores back to empty.
+export async function resetStores() {
+  const res = await fetch(`${APP}/api/test/reset`, { method: 'POST' })
+  if (!res.ok) throw new Error(`test reset failed: ${res.status}`)
+}

@@ -197,3 +197,38 @@ def require_role(*roles: str):
         return actor
 
     return dependency
+
+
+# Same map as frontend/src/auth/roles.ts CAPABILITY. Do not invent roles.
+CAPABILITY: dict[str, tuple[str, ...]] = {
+    "alert.disposition": ("analyst",),
+    "assumption.propose": ("analyst",),
+    "assumption.approve": ("analyst",),
+    "option.shortlist": ("analyst", "manager"),
+    "decision.create": ("manager",),
+    "action.manage": ("manager",),
+    "action.update": ("manager", "admin"),
+    "data.import": ("steward", "admin"),
+    "quarantine.resolve": ("steward", "admin"),
+    "source.toggle": ("admin",),
+    "rule.draft": ("analyst", "admin"),
+    "rule.publish": ("analyst", "admin"),
+    "reference.edit": ("steward", "admin"),
+    "simulator.run": ("admin",),
+    "evidence.raw": ("analyst", "manager", "steward", "admin"),
+    "config.edit": ("analyst", "steward", "admin"),
+    "master.edit": ("analyst", "steward", "admin"),
+    "review.resolve": ("analyst", "steward", "admin"),
+    "pack.edit": ("admin",),
+    "taxonomy.edit": ("analyst", "admin"),
+    "access.manage": ("admin",),
+    "comparison.save": ("analyst", "manager", "steward", "admin"),
+    "watch.edit": ("analyst", "manager", "steward", "admin"),
+    "feed.simulate": ("admin",),
+}
+
+
+def require_capability(*names: str):
+    """Allow the call when the actor holds any role granted by one of these capabilities."""
+    allowed = tuple(dict.fromkeys(role for name in names for role in CAPABILITY[name]))
+    return require_role(*allowed)

@@ -1,0 +1,265 @@
+import { useSyncExternalStore } from 'react'
+import { ApiError, api } from '../api/client'
+
+// localStorage is the store only for the offline prototype build. Otherwise the server is the source of truth.
+export const OFFLINE_PROTOTYPE = import.meta.env.VITE_OFFLINE_PROTOTYPE === '1'
+export const DISCONNECT = 'Not connected: changes are not being saved'
+
+type Conn = 'unknown' | 'up' | 'down'
+let conn: Conn = 'unknown'
+let writeError: string | null = null
+let snap = { down: false, writeError: null as string | null }
+const listeners = new Set<() => void>()
+
+function publish() {
+  snap = { down: conn === 'down', writeError }
+  listeners.forEach((l) => l())
+}
+
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+export const useConnection = () => useSyncExternalStore(subscribe, () => snap)
+export const clearWriteError = () => { if (writeError) { writeError = null; publish() } }
+
+export function prepareWrite(): string | null {
+  if (OFFLINE_PROTOTYPE) return null
+  if (conn === 'down') return DISCONNECT
+  return null
+}
+
+export function markUp() {
+  const changed = conn !== 'up' || writeError === DISCONNECT
+  conn = 'up'
+  if (writeError === DISCONNECT) writeError = null
+  if (changed) publish()
+}
+
+export function noteFailure(error: unknown) {
+  if (error instanceof ApiError && (error.status === 0 || error.status === 401)) {
+    if (conn !== 'down') { conn = 'down'; publish() }
+  }
+}
+
+function setWriteError(message: string) {
+  writeError = message
+  publish()
+}
+
+// ---- same-tab cache and the unacked write queue (not localStorage) ----
+
+export interface OutboxItem { id: number; method: 'POST' | 'PUT'; path: string; body: unknown }
+
+const liveKey = (store: string) => `proto.live.v1.${store}`
+const outKey = (store: string) => `proto.outbox.v1.${store}`
+const epochKey = (store: string) => `proto.epoch.v1.${store}`
+const floorKey = (store: string) => `proto.floor.v1.${store}`
+
+function sessionGet(key: string): string | null {
+  try { return sessionStorage.getItem(key) } catch { return null }
+}
+function sessionSet(key: string, value: string) {
+  try { sessionStorage.setItem(key, value) } catch { /* quota or private mode */ }
+}
+
+export function loadLive<T>(store: string): T | null {
+  if (OFFLINE_PROTOTYPE) return null
+  try {
+    const raw = sessionGet(liveKey(store))
+    return raw ? JSON.parse(raw) as T : null
+  } catch { return null }
+}
+
+export function saveLive(store: string, value: unknown) {
+  if (OFFLINE_PROTOTYPE) return
+  sessionSet(liveKey(store), JSON.stringify(value))
+}
+
+function readOutbox(store: string): OutboxItem[] {
+  try {
+    const v = JSON.parse(sessionGet(outKey(store)) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch { return [] }
+}
+
+function writeOutbox(store: string, items: OutboxItem[]) {
+  sessionSet(outKey(store), JSON.stringify(items))
+}
+
+function pushOutbox(store: string, item: OutboxItem) {
+  const items = readOutbox(store).filter((x) => x.id !== item.id)
+  items.push(item)
+  writeOutbox(store, items)
+}
+
+function dropOutbox(store: string, id: number) {
+  writeOutbox(store, readOutbox(store).filter((x) => x.id !== id))
+}
+
+function clearOutbox(store: string) {
+  writeOutbox(store, [])
+}
+
+export function nextId(store: string): number {
+  const n = Number(sessionGet(epochKey(store)) ?? 0) + 1
+  sessionSet(epochKey(store), String(n))
+  return n
+}
+
+export function latest(store: string, id: number) {
+  return alive(store, id) && Number(sessionGet(epochKey(store)) ?? 0) === id
+}
+
+function alive(store: string, id: number) {
+  return id > Number(sessionGet(floorKey(store)) ?? 0)
+}
+
+function abandon(store: string) {
+  sessionSet(floorKey(store), sessionGet(epochKey(store)) ?? '0')
+  clearOutbox(store)
+}
+
+const tails = new Map<string, Promise<void>>()
+const inflight = new Set<string>()
+const flightKey = (store: string, id: number) => `${store}:${id}`
+
+// Attach handlers immediately. A refusal can arrive before the queue reaches this write, and an unhandled rejection would never reach the screen.
+function capture<T>(promise: Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+  return promise.then((value) => ({ ok: true as const, value }), (error) => ({ ok: false as const, error }))
+}
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+type Method = 'POST' | 'PUT'
+
+interface Policy<T> {
+  getPath: string
+  reflects: (remote: T) => boolean
+  resend: (item: OutboxItem, remote: T) => boolean
+}
+const policies = new Map<string, Policy<unknown>>()
+
+// Registered at module load so a write can replay earlier queued writes before itself, even before the first refresh.
+export function registerStore<T>(store: string, policy: Policy<T>) {
+  policies.set(store, policy as Policy<unknown>)
+}
+
+function chain(store: string, run: () => Promise<void>): Promise<void> {
+  const prev = tails.get(store) ?? Promise.resolve()
+  const job = prev.then(run, run)
+  tails.set(store, job.then(() => undefined, () => undefined))
+  return job
+}
+
+async function send<T>(method: Method, path: string, body: unknown): Promise<T> {
+  return method === 'POST' ? api.post<T>(path, body, true) : api.put<T>(path, body, true)
+}
+
+// A new write waits for the unacked writes ahead of it. A matching server copy is not sent again.
+async function drainOlder(store: string, id: number) {
+  const older = readOutbox(store).filter((item) => item.id < id)
+  const policy = policies.get(store)
+  if (!older.length || !policy) return
+  let remote = await api.get<unknown>(policy.getPath)
+  if (policy.reflects(remote)) {
+    for (const item of older) dropOutbox(store, item.id)
+    return
+  }
+  for (const item of older) {
+    if (!alive(store, item.id)) return
+    if (inflight.has(flightKey(store, item.id))) continue
+    if (policy.resend(item, remote)) remote = await send(item.method, item.path, item.body)
+    dropOutbox(store, item.id)
+  }
+}
+
+export function enqueue<T>(
+  store: string,
+  id: number,
+  request: { method: Method; path: string; body?: unknown | (() => Promise<unknown>) },
+  getPath: string,
+  hooks: { adopt: (saved: T) => void; restore: (remote: T | null) => void },
+) {
+  if (OFFLINE_PROTOTYPE) return
+  let started: Promise<{ ok: true; value: T } | { ok: false; error: unknown }> | null = null
+  const key = flightKey(store, id)
+  if (typeof request.body !== 'function') {
+    if (!alive(store, id)) return
+    pushOutbox(store, { id, method: request.method, path: request.path, body: request.body })
+    // Start in this turn. A click that then navigates must not leave the request queued behind a refresh.
+    inflight.add(key)
+    started = capture(send<T>(request.method, request.path, request.body))
+  }
+  chain(store, async () => {
+    if (!alive(store, id)) return
+    let body = request.body
+    if (typeof body === 'function') {
+      body = await body()
+      if (!alive(store, id)) return
+      pushOutbox(store, { id, method: request.method, path: request.path, body })
+      inflight.add(key)
+      started = capture(send<T>(request.method, request.path, body))
+    }
+    let attempt = 0
+    for (;;) {
+      try {
+        await drainOlder(store, id)
+        if (!alive(store, id) || !readOutbox(store).some((item) => item.id === id)) return
+        const flight = started
+        started = null
+        const result = await (flight ?? capture(send<T>(request.method, request.path, body)))
+        if (!result.ok) throw result.error
+        const saved = result.value
+        if (!alive(store, id)) return
+        dropOutbox(store, id)
+        markUp()
+        if (writeError) { writeError = null; publish() }
+        hooks.adopt(saved)
+        return
+      } catch (error) {
+        if (!alive(store, id)) return
+        const status = error instanceof ApiError ? error.status : 0
+        if (status === 0 && attempt < 3) { attempt += 1; await delay(200 * attempt); continue }
+        abandon(store)
+        const network = status === 0 || status === 401
+        if (network) { conn = 'down'; setWriteError(DISCONNECT) }
+        else setWriteError(error instanceof ApiError ? error.message : 'The change was not saved.')
+        let remote: T | null = null
+        try { remote = await api.get<T>(getPath); if (!network) markUp() } catch (getError) { noteFailure(getError) }
+        hooks.restore(remote)
+        return
+      } finally {
+        if (started === null) inflight.delete(key)
+      }
+    }
+  })
+}
+
+// On the next page, keep the unacked queue in order. Replay a write only when the server does not already have it.
+export function syncStore<T>(
+  store: string,
+  getPath: string,
+  reflects: (remote: T) => boolean,
+  adopt: (remote: T) => void,
+  resend: (item: OutboxItem, remote: T) => boolean = () => true,
+): Promise<void> {
+  if (OFFLINE_PROTOTYPE) return Promise.resolve()
+  registerStore(store, { getPath, reflects, resend })
+  return chain(store, async () => {
+  try {
+    let remote = await api.get<T>(getPath)
+    markUp()
+    const box = readOutbox(store)
+    // A save is already on its way. Adopting this response would wipe what the user just changed.
+    if (box.some((item) => inflight.has(flightKey(store, item.id)))) return
+    if (box.length && !reflects(remote)) {
+      for (const item of box) {
+        if (inflight.has(flightKey(store, item.id))) continue
+        if (!resend(item, remote)) continue
+        remote = await send<T>(item.method, item.path, item.body)
+      }
+    }
+    for (const item of box) if (!inflight.has(flightKey(store, item.id))) dropOutbox(store, item.id)
+    adopt(remote)
+  } catch (error) {
+    noteFailure(error)
+  }
+  })
+}

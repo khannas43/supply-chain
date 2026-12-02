@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { CONFIG, DEFAULT_WEIGHTS, DIMS, PROFILES, type Dim } from './data'
+import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 
 // Settings the delivery team maintains without a code change, with every change logged.
 // The scoring engine reads CONFIG, DEFAULT_WEIGHTS and PROFILES, so saving here applies them in place.
@@ -45,12 +46,22 @@ const DEFAULTS: Tunables = {
 export const proposedDefaults = (): Tunables => clone(DEFAULTS)
 
 const KEY = 'proto.settings.v2'
+const STORE = 'settings'
+const fresh = (): Settings => ({ ...clone(DEFAULTS), log: [] })
 const load = (): Settings => {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v && typeof v.comparisonLimit === 'number' && Array.isArray(v.log) && v.weights && Array.isArray(v.profiles)) return { ...clone(DEFAULTS), ...v }
-  } catch { /* storage unavailable: defaults */ }
-  return { ...clone(DEFAULTS), log: [] }
+  if (OFFLINE_PROTOTYPE) {
+    try {
+      const raw = localStorage.getItem(KEY)
+      if (raw) {
+        const v = JSON.parse(raw)
+        if (v && typeof v.comparisonLimit === 'number' && Array.isArray(v.log) && v.weights && Array.isArray(v.profiles)) return { ...clone(DEFAULTS), ...v }
+      }
+    } catch { /* storage unavailable: defaults */ }
+    return fresh()
+  }
+  const live = loadLive<Settings>(STORE)
+  if (live && typeof live.comparisonLimit === 'number' && Array.isArray(live.log) && live.weights && Array.isArray(live.profiles)) return { ...clone(DEFAULTS), ...live }
+  return fresh()
 }
 
 function applyToEngine(s: Tunables) {
@@ -63,13 +74,33 @@ function applyToEngine(s: Tunables) {
 }
 
 let state = load()
+let baseline = clone(state)
 applyToEngine(state)
 const listeners = new Set<() => void>()
-const emit = () => {
-  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
-  listeners.forEach((l) => l())
-}
+const publish = () => listeners.forEach((l) => l())
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+
+type SavedSettings = Settings & { version: number }
+const tunablesOf = (s: Settings): Tunables => { const { log: _log, ...rest } = s; return rest }
+const fromSaved = (saved: SavedSettings): Settings => { const { version: _version, ...rest } = saved; return rest }
+function show(next: Settings) {
+  state = next
+  applyToEngine(state)
+  if (OFFLINE_PROTOTYPE) { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }
+  else saveLive(STORE, state)
+  publish()
+}
+const sameTunables = (remote: SavedSettings) => (Object.keys(tunablesOf(state)) as (keyof Tunables)[]).every((k) => JSON.stringify(remote[k]) === JSON.stringify(state[k]))
+registerStore<SavedSettings>(STORE, { getPath: '/settings', reflects: sameTunables, resend: () => true })
+
+export async function refreshSettings() {
+  await syncStore<SavedSettings>(STORE, '/settings', sameTunables, (remote) => {
+    if (remote.version === 0) return
+    const next = fromSaved(remote)
+    baseline = clone(next)
+    show(next)
+  })
+}
 
 export const getLimit = () => state.comparisonLimit
 
@@ -128,20 +159,35 @@ export function validateProfiles(ps: Profile[], lo = state.weightMin, hi = state
   return null
 }
 
-function commit(next: Tunables, entries: Omit<ChangeLogEntry, 'at' | 'by'>[], by: string) {
-  if (!entries.length) return
+function commit(next: Tunables, entries: Omit<ChangeLogEntry, 'at' | 'by'>[], by: string): string | null {
+  if (!entries.length) return null
+  const refused = prepareWrite()
+  if (refused) return refused
   const at = new Date().toISOString()
-  state = { ...next, log: [...entries.map((e) => ({ at, by, ...e })), ...state.log].slice(0, 200) }
-  applyToEngine(state)
-  emit()
+  const optimistic: Settings = { ...next, log: [...entries.map((e) => ({ at, by, ...e })), ...state.log].slice(0, 200) }
+  if (OFFLINE_PROTOTYPE) { show(optimistic); baseline = clone(state); return null }
+  const id = nextId(STORE)
+  show(optimistic)
+  enqueue<SavedSettings>(STORE, id, { method: 'PUT', path: '/settings', body: { ...next, clientSeq: id } }, '/settings', {
+    adopt: (saved) => {
+      const got = fromSaved(saved)
+      baseline = clone(got)
+      if (latest(STORE, id)) show(got)
+    },
+    restore: (remote) => {
+      const got = remote && remote.version > 0 ? fromSaved(remote) : clone(baseline)
+      baseline = clone(got)
+      show(got)
+    },
+  })
+  return null
 }
 
 export function setComparisonLimit(n: number, by: string): string | null {
   const err = validateLimit(n)
   if (err) return err
   if (n === state.comparisonLimit) return null
-  commit({ ...state, comparisonLimit: n }, [{ setting: 'Comparison limit', from: String(state.comparisonLimit), to: String(n) }], by)
-  return null
+  return commit({ ...state, comparisonLimit: n }, [{ setting: 'Comparison limit', from: String(state.comparisonLimit), to: String(n) }], by)
 }
 
 export function setBands(green: number, red: number, by: string): string | null {
@@ -150,8 +196,7 @@ export function setBands(green: number, red: number, by: string): string | null 
   const entries = []
   if (green !== state.greenBelow) entries.push({ setting: 'Green below', from: String(state.greenBelow), to: String(green) })
   if (red !== state.redAbove) entries.push({ setting: 'Red above', from: String(state.redAbove), to: String(red) })
-  commit({ ...state, greenBelow: green, redAbove: red }, entries, by)
-  return null
+  return commit({ ...state, greenBelow: green, redAbove: red }, entries, by)
 }
 
 export function setMinCoverage(pct: number, by: string): string | null {
@@ -159,8 +204,7 @@ export function setMinCoverage(pct: number, by: string): string | null {
   if (err) return err
   const to = pct / 100
   if (to === state.minCoverage) return null
-  commit({ ...state, minCoverage: to }, [{ setting: 'Minimum data to rank', from: `${Math.round(state.minCoverage * 100)}%`, to: `${pct}%` }], by)
-  return null
+  return commit({ ...state, minCoverage: to }, [{ setting: 'Minimum data to rank', from: `${Math.round(state.minCoverage * 100)}%`, to: `${pct}%` }], by)
 }
 
 export function setPriceScale(goodPct: number, badPct: number, by: string): string | null {
@@ -169,31 +213,27 @@ export function setPriceScale(goodPct: number, badPct: number, by: string): stri
   const entries = []
   if (goodPct / 100 !== state.priceGoodPct) entries.push({ setting: 'Price score 1 at or below', from: `${Math.round(state.priceGoodPct * 100)}% of reference`, to: `${goodPct}% of reference` })
   if (badPct / 100 !== state.priceBadPct) entries.push({ setting: 'Price score 5 at or above', from: `${Math.round(state.priceBadPct * 100)}% of reference`, to: `${badPct}% of reference` })
-  commit({ ...state, priceGoodPct: goodPct / 100, priceBadPct: badPct / 100 }, entries, by)
-  return null
+  return commit({ ...state, priceGoodPct: goodPct / 100, priceBadPct: badPct / 100 }, entries, by)
 }
 
 export function setWeightRange(lo: number, hi: number, by: string): string | null {
   const err = validateWeightRange(lo, hi, state.weights, state.profiles)
   if (err) return err
   if (lo === state.weightMin && hi === state.weightMax) return null
-  commit({ ...state, weightMin: lo, weightMax: hi }, [{ setting: 'Buyer weight range', from: `${state.weightMin}% to ${state.weightMax}%`, to: `${lo}% to ${hi}%` }], by)
-  return null
+  return commit({ ...state, weightMin: lo, weightMax: hi }, [{ setting: 'Buyer weight range', from: `${state.weightMin}% to ${state.weightMax}%`, to: `${lo}% to ${hi}%` }], by)
 }
 
 export function setWorldMonitorTier(tier: WorldMonitorTier, by: string): string | null {
   if (!(tier in TIER_OPTIONS)) return 'Choose a licence tier.'
   if (tier === state.worldMonitorTier) return null
-  commit({ ...state, worldMonitorTier: tier }, [{ setting: 'World Monitor display tier', from: TIER_OPTIONS[state.worldMonitorTier], to: TIER_OPTIONS[tier] }], by)
-  return null
+  return commit({ ...state, worldMonitorTier: tier }, [{ setting: 'World Monitor display tier', from: TIER_OPTIONS[state.worldMonitorTier], to: TIER_OPTIONS[tier] }], by)
 }
 
 export function setDefaultWeights(w: Weights, by: string): string | null {
   const err = validateWeights(w)
   if (err) return err
   if (DIMS.every((d) => w[d.id] === state.weights[d.id])) return null
-  commit({ ...state, weights: { ...w } }, [{ setting: 'Default weightings', from: wText(state.weights), to: wText(w) }], by)
-  return null
+  return commit({ ...state, weights: { ...w } }, [{ setting: 'Default weightings', from: wText(state.weights), to: wText(w) }], by)
 }
 
 export function setProfiles(ps: Profile[], by: string): string | null {
@@ -211,8 +251,7 @@ export function setProfiles(ps: Profile[], by: string): string | null {
     before.delete(p.id)
   }
   before.forEach((old) => entries.push({ setting: `Weighting profile “${old.label}”`, from: wText(old.weights), to: 'removed' }))
-  commit({ ...state, profiles: clone(clean) }, entries, by)
-  return null
+  return commit({ ...state, profiles: clone(clean) }, entries, by)
 }
 
 export const useSettings = () => useSyncExternalStore(subscribe, () => state)

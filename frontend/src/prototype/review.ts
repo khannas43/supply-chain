@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 import { SUPPLIER_BY_ID } from './data'
 import { addAlias, linkRegistry } from './master'
-import { MAPPING_VERSION, commitQuotes, validateRow, type RowResult } from './quotes'
+import { FIELDS, MAPPING_VERSION, commitQuotes, validateRow, type RowResult } from './quotes'
 
 // Data review queue: rows and matches that cannot enter the scores until an analyst corrects or confirms them.
 // Corrections create attributable events and replay through the same validation; they never rewrite an issued pack.
@@ -52,19 +53,53 @@ const seed = (): ReviewItem[] => [
     severity: 'low', owner: 'Delivery-team analyst', state: 'open', createdAt: at0, events: [{ at: at0, by: 'Credibl stand-in', action: 'Raised', detail: 'One candidate; confidence 0.55' }] },
 ]
 
+const STORE = 'review'
 function load(): State {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v && Array.isArray(v.items)) return v
-  } catch { /* defaults */ }
-  return { items: seed(), seeded: true }
+  const take = (v: State | null): State | null => (v && Array.isArray(v.items) ? { items: v.items, seeded: true } : null)
+  if (OFFLINE_PROTOTYPE) {
+    try { return take(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? { items: seed(), seeded: true } } catch { return { items: seed(), seeded: true } }
+  }
+  return take(loadLive<State>(STORE)) ?? { items: seed(), seeded: true }
 }
 let state = load()
+let baseline: ReviewItem[] = state.items.map((i) => ({ ...i }))
 const listeners = new Set<() => void>()
-const emit = (items: ReviewItem[]) => {
+type RemoteReview = { items: ReviewItem[]; version: number }
+function show(items: ReviewItem[]) {
   state = { items, seeded: true }
-  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
+  if (OFFLINE_PROTOTYPE) { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }
+  else saveLive(STORE, state)
   listeners.forEach((l) => l())
+}
+const reflects = (remote: RemoteReview) => JSON.stringify(remote.items) === JSON.stringify(state.items)
+registerStore<RemoteReview>(STORE, { getPath: '/review', reflects, resend: () => true })
+
+export async function refreshReview() {
+  await syncStore<RemoteReview>(STORE, '/review', reflects, (remote) => {
+    if (remote.version === 0) return
+    baseline = remote.items
+    show(remote.items)
+  })
+}
+
+function emit(items: ReviewItem[]): string | null {
+  const refused = prepareWrite()
+  if (refused) return refused
+  if (OFFLINE_PROTOTYPE) { show(items); baseline = items.map((i) => ({ ...i })); return null }
+  const id = nextId(STORE)
+  show(items)
+  enqueue<RemoteReview>(STORE, id, { method: 'PUT', path: '/review', body: { items } }, '/review', {
+    adopt: (saved) => {
+      baseline = saved.items
+      if (latest(STORE, id)) show(saved.items)
+    },
+    restore: (remote) => {
+      const itemsBack = remote && remote.version > 0 ? remote.items : baseline.map((i) => ({ ...i }))
+      baseline = itemsBack
+      show(itemsBack)
+    },
+  })
+  return null
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useReview = () => useSyncExternalStore(subscribe, () => state)
@@ -73,6 +108,8 @@ const ev = (by: string, action: string, detail: string): ReviewEvent => ({ at: n
 
 // Rejected quote rows go to the queue once: the same file, line and supplier is never queued twice.
 export function queueRejections(rows: RowResult[], file: string, by: string): number {
+  const refused = prepareWrite()
+  if (refused) return 0
   const fresh = rows.filter((r) => r.status === 'rejected').filter((r) => !state.items.some((i) => i.key === `${file}#${r.line}#${r.raw.supplier}`))
   if (!fresh.length) return 0
   const items: ReviewItem[] = fresh.map((r) => {
@@ -100,6 +137,8 @@ function replay(item: ReviewItem, raw: Record<string, string>, by: string, how: 
 
 // Confirm which supplier a name in a file belongs to: the alias is kept in the Supplier Master, then the row is replayed.
 export function resolveWithLink(itemId: string, supplierId: string, by: string) {
+  const refused = prepareWrite()
+  if (refused) return { ok: false, messages: [refused] }
   const item = state.items.find((i) => i.id === itemId)
   if (!item || item.kind !== 'quote_row') return { ok: false, messages: ['Not a quote row.'] }
   addAlias(supplierId, item.raw.supplier, by, `confirmed from ${item.source}`)
@@ -107,13 +146,17 @@ export function resolveWithLink(itemId: string, supplierId: string, by: string) 
 }
 
 export function correctAndReplay(itemId: string, corrected: Record<string, string>, by: string) {
+  const refused = prepareWrite()
+  if (refused) return { ok: false, messages: [refused] }
   const item = state.items.find((i) => i.id === itemId)
   if (!item) return { ok: false, messages: ['Item not found.'] }
-  const diffs = Object.keys(corrected).filter((k) => corrected[k] !== item.raw[k]).map((k) => `${k}: “${item.raw[k]}” → “${corrected[k]}”`)
+  const fieldOrder = (key: string) => { const i = FIELDS.findIndex((f) => f.column === key); return i === -1 ? FIELDS.length : i }
+  const diffs = Object.keys(corrected).filter((k) => corrected[k] !== item.raw[k]).sort((a, b) => fieldOrder(a) - fieldOrder(b)).map((k) => `${k}: “${item.raw[k]}” → “${corrected[k]}”`)
   return replay(item, corrected, by, diffs.length ? `Corrected ${diffs.join(', ')}` : 'Replayed without changes')
 }
 
 export function confirmMatch(itemId: string, index: number, by: string) {
+  if (prepareWrite()) return
   const item = state.items.find((i) => i.id === itemId)
   const c = item?.candidates[index]
   if (!item || !c || !item.subject) return

@@ -33,7 +33,7 @@ export function DataQuotes() {
   const { items: reviewItems } = useReview()
   const openReview = reviewItems.filter((i) => i.state === 'open' && i.kind === 'quote_row').length
   const fileRef = useRef<HTMLInputElement>(null)
-  const [file, setFile] = useState<{ name: string; text: string; note?: string } | null>(null)
+  const [file, setFile] = useState<{ name: string; text: string; note?: string; source?: File } | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const lostNow = useFeedLoss()
   const [done, setDone] = useState<string | null>(null)
@@ -56,7 +56,7 @@ export function DataQuotes() {
     if (/\.xlsx$/i.test(f.name)) {
       try {
         const { csv, sheet } = await xlsxToCsv(await f.arrayBuffer())
-        setFile({ name: f.name, text: csv, note: `Read from the first sheet, “${sheet}”.` })
+        setFile({ name: f.name, text: csv, note: `Read from the first sheet, “${sheet}”.`, source: f })
       } catch (e) {
         setFile(null)
         setFileError(`${f.name}: ${(e as Error).message}`)
@@ -64,12 +64,12 @@ export function DataQuotes() {
       return
     }
     if (/\.xls$/i.test(f.name)) { setFile(null); setFileError('Old .xls files are not supported. Save the workbook as .xlsx or .csv and load that.'); return }
-    setFile({ name: f.name, text: await f.text() })
+    setFile({ name: f.name, text: await f.text(), source: f })
   }
   const counts = parsed && { ok: parsed.rows.filter((r) => r.status !== 'rejected').length, bad: parsed.rows.filter((r) => r.status === 'rejected').length }
   const approve = () => {
     if (!parsed || !file) return
-    const n = commitQuotes(parsed.rows, file.name, user.name)
+    const n = commitQuotes(parsed.rows, file.name, user.name, file.source)
     const q = queueRejections(parsed.rows, file.name, user.name)
     setDone(`${n} quote${n === 1 ? '' : 's'} loaded from ${file.name}. Landed cost and the comparison use them now.${q ? ` ${q} rejected row${q === 1 ? '' : 's'} sent to Data review.` : ''}`)
     setFile(null)

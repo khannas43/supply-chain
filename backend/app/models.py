@@ -12,7 +12,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index,
+    BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, LargeBinary,
     Integer, Numeric, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -569,3 +569,66 @@ class Person(Base):
     roles: Mapped[list] = mapped_column(JSONB)
     source: Mapped[str] = mapped_column(String(10))
     last_seen: Mapped[datetime | None] = mapped_column(TS)
+
+
+# ---- Sprint 1: what the prototype kept in the browser now lives here ----
+
+
+class AppDoc(Base):
+    """A shared settings document (scoring settings, quotes, readiness). One row per key; ``version`` guards against overwriting."""
+
+    __tablename__ = "app_doc"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB)
+    version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    updated_at: Mapped[datetime] = mapped_column(TS)
+    updated_by: Mapped[str] = mapped_column(String(200))
+
+
+class UserDoc(Base):
+    """A document that belongs to one user: their requirement, selected suppliers, weightings and scenario."""
+
+    __tablename__ = "user_doc"
+    user_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(TS)
+
+
+class QuoteFile(Base):
+    """The original quote file exactly as uploaded, with its checksum. Append-only: a trigger rejects UPDATE and DELETE."""
+
+    __tablename__ = "quote_file"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    file_name: Mapped[str] = mapped_column(String(300))
+    sha256: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    mapping_version: Mapped[str] = mapped_column(String(60))
+    accepted: Mapped[int] = mapped_column(Integer)
+    rejected: Mapped[int] = mapped_column(Integer)
+    uploaded_by: Mapped[str] = mapped_column(String(200))
+    uploaded_at: Mapped[datetime] = mapped_column(TS)
+    media_type: Mapped[str] = mapped_column(String(120), default="text/csv", server_default=text("'text/csv'"))
+    rows: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+
+
+class DecisionState(Base):
+    """The one decision in progress: recommendation, rationale and second-person review. Shared, so a different user can review it."""
+
+    __tablename__ = "decision_state"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_decision_state_single"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    draft: Mapped[dict] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(TS)
+
+
+class IssuedPack(Base):
+    """An issued decision pack. Append-only: a trigger rejects UPDATE and DELETE, so an issued version never changes."""
+
+    __tablename__ = "issued_pack"
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    issued_at: Mapped[datetime] = mapped_column(TS)
+    issued_by: Mapped[str] = mapped_column(String(200))
+    reviewed_by: Mapped[str] = mapped_column(String(200))
+    data: Mapped[dict] = mapped_column(JSONB)

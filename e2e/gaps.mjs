@@ -1,7 +1,9 @@
 // Checks for the Requirement and Comparison changes: incomplete requirement is blocked, the ranked table
 // sorts and stays readable at the limit, and the comparison loads inside 3 seconds (IIP-11, NFR-07).
 // Usage:  APP_URL=http://127.0.0.1:4173 node gaps.mjs     (APP_URL defaults to the Docker web app on 8095)
-import { APP, as, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -27,10 +29,14 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   ok('Requirement: completing it re-enables "Continue"', await p.getByRole('link', { name: /Continue to data/ }).isVisible())
 
   // ---- Comparison at the limit: all 14 suppliers, timing, sorting, sticky header ----
+  await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-limit')
+  await p.fill('#cfg-limit', '25')
+  await Promise.all([
+    p.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT' && r.ok()),
+    p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click(),
+  ])
   await p.evaluate((ids) => {
     sessionStorage.setItem('proto.selection.v4', JSON.stringify({ selected: ids, requirement: { commodity: 'Tungsten', form: 'APT', grade: 'Standard', volumeT: 50, timeframe: '12 months', delivery: 'Rotterdam', decision: 'renewal' }, weights: { price: 30, security: 30, logistics: 15, geo: 25 }, scenario: { severity: 50, durationMonths: 6, destination: 'Netherlands' } }))
-    const base = JSON.parse(localStorage.getItem('proto.settings.v2') ?? 'null') ?? { log: [], weights: { price: 30, security: 30, logistics: 15, geo: 25 }, profiles: [] }
-    localStorage.setItem('proto.settings.v2', JSON.stringify({ ...base, comparisonLimit: 25 }))
   }, ALL)
   const t0 = Date.now()
   await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')

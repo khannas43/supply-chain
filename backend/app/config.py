@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     credibl_timeout_seconds: float = 30.0
 
     database_url: str = "postgresql+psycopg://supplychain:change-me@db:5432/supplychain"
+    # POST /api/test/reset exists only when this is on. It is for the browser suites, never a deployment.
+    test_endpoints: bool = False
 
     # Keycloak runs outside this stack (existing `citizen` instance, reached through a port-forward).
     # The API fetches keys from the internal URL; the issuer is the URL browsers use, so they can differ.

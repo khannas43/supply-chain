@@ -1,6 +1,8 @@
 // Prototype phase P2: Portfolio overview (MS16), Saved comparisons (MS17), Watchlist and notifications (MS19).
 // Usage:  APP_URL=http://127.0.0.1:5180 node p2.mjs
-import { APP, as, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()

@@ -45,23 +45,24 @@ function describe(detail: unknown, fallback: string): string {
   return fallback
 }
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT'
+
+async function request<T>(method: Method, path: string, body?: unknown, keepalive = false): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders() }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const payload = body === undefined ? undefined : JSON.stringify(body)
+  if (payload !== undefined) headers['Content-Type'] = 'application/json'
+  // keepalive lets a save finish after navigation. Browsers cap those bodies at 64KB, so a quote file goes as a normal fetch.
+  const keep = keepalive && (payload?.length ?? 0) < 60_000
   let res: Response
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    res = await fetch(`/api${path}`, { method, headers, body: payload, keepalive: keep })
   } catch {
     throw new ApiError('The API is not reachable. Is the stack running (docker compose up -d)?', 0)
   }
   if (!res.ok) {
     if (res.status === 401 && tokenSource) onUnauthorized?.()
     let detail: unknown
-    try {
-      detail = (await res.json()).detail
-    } catch {
-      /* not JSON */
-    }
+    try { detail = (await res.json()).detail } catch { /* not JSON */ }
     throw new ApiError(describe(detail, `Request failed (${res.status})`), res.status)
   }
   return res.json() as Promise<T>
@@ -92,5 +93,6 @@ async function raw(path: string): Promise<{ body: string; sha256: string | null 
 export const api = {
   raw,
   get: <T,>(path: string) => request<T>('GET', path),
-  post: <T,>(path: string, body: unknown) => request<T>('POST', path, body),
+  post: <T,>(path: string, body?: unknown, keepalive = false) => request<T>('POST', path, body, keepalive),
+  put: <T,>(path: string, body?: unknown, keepalive = false) => request<T>('PUT', path, body, keepalive),
 }

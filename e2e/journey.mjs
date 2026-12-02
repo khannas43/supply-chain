@@ -1,7 +1,9 @@
 // Browser journey through the tungsten prototype screens. It checks the worked example from the
 // Scope of Work, the rules that gate a recommendation, and the screens that maintain the data.
 // Usage:  node journey.mjs            (APP_URL defaults to the Docker web app on 8095)
-import { APP, OUT, as, devPage, launch, reporter } from './lib.mjs'
+import { APP, OUT, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()

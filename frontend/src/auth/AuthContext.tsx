@@ -7,6 +7,7 @@ import type { Commodity } from '../data/types'
 import { CAPABILITY, ROLE_LABEL, SCREEN_VIEW, type Capability, type Role, type ScreenId } from './roles'
 import { IDENTITIES } from './users'
 import { applyAssignment, useAccess } from '../prototype/access'
+import { hydratePrototypeStores } from '../prototype/hydrate'
 import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
 
 export interface SessionUser {
@@ -57,6 +58,10 @@ function DevAuth({ children }: { children: ReactNode }) {
     return IDENTITIES.some((i) => i.id === asked) ? asked! : 'u-analyst-a'
   })
   const access = useAccess()
+  useEffect(() => {
+    const identity = IDENTITIES.find((i) => i.id === userId)
+    void hydratePrototypeStores(identity ? [identity.role] : [])
+  }, [userId])
   const value = useMemo<Auth>(() => {
     const identity = IDENTITIES.find((i) => i.id === userId)!
     setApiToken(null)
@@ -159,6 +164,8 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
       manager.events.removeSilentRenewError(onGone)
     }
   }, [manager, navigate])
+
+  useEffect(() => { if (oidcUser) void hydratePrototypeStores(sessionFrom(oidcUser).roles) }, [oidcUser])
 
   const session = useMemo(() => (oidcUser ? sessionFrom(oidcUser) : null), [oidcUser])
 

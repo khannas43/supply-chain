@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { SUPPLIERS, setQuoteOverrides, type CostInput, type Quote, type Supplier } from './data'
 import { aliasIndex } from './master'
+import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 
 // Client quotes loaded from CSV. Original rows are validated and mapped (version below); accepted rows replace the
 // supplier's quote, rejected rows stay out of the scores and landed cost until corrected and re-loaded.
@@ -156,7 +157,11 @@ export function validateRow(raw: Record<string, string>, line: number): RowResul
     return res
 }
 
+let stagedText = ''
+let stagedRows: RowResult[] | null = null
+
 export function parseQuotes(text: string): ParseResult {
+  stagedText = text
   const table = splitCsv(text)
   if (table.length < 2) return { columns: [], rows: [], fatal: 'The file has no data rows.' }
   const header = table[0].map((h) => h.trim().toLowerCase())
@@ -165,6 +170,7 @@ export function parseQuotes(text: string): ParseResult {
   if (missing.length) return { columns, rows: [], fatal: `Required column${missing.length > 1 ? 's' : ''} missing: ${missing.map((m) => m.column).join(', ')}. Use the template.` }
 
   const rows: RowResult[] = table.slice(1).map((cells, i) => validateRow(Object.fromEntries(header.map((h, k) => [h, (cells[k] ?? '').trim()])), i + 2))
+  stagedRows = rows
   return { columns, rows }
 }
 
@@ -174,40 +180,100 @@ export interface QuoteMeta { file: string; loadedAt: string; by: string }
 interface State { quotes: Record<string, Quote | null>; meta: Record<string, QuoteMeta>; log: LoadLogEntry[]; version: number }
 
 const KEY = 'proto.quotes.v2' // v2: split cost inputs, payment terms and exchange rate
+const STORE = 'quotes'
+const empty = (): State => ({ quotes: {}, meta: {}, log: [], version: 0 })
 function load(): State {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v && v.quotes && v.meta && Array.isArray(v.log)) return { ...v, version: 0 }
-  } catch { /* defaults */ }
-  return { quotes: {}, meta: {}, log: [], version: 0 }
+  const take = (v: Partial<State> | null): State | null => (v && v.quotes && v.meta && Array.isArray(v.log) ? { quotes: v.quotes, meta: v.meta, log: v.log, version: 0 } : null)
+  if (OFFLINE_PROTOTYPE) {
+    try { return take(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? empty() } catch { return empty() }
+  }
+  return take(loadLive<State>(STORE)) ?? empty()
 }
 let state = load()
+let baseline = JSON.parse(JSON.stringify(state)) as State
 setQuoteOverrides(state.quotes)
 const listeners = new Set<() => void>()
-const emit = (next: State) => {
+type RemoteQuotes = Omit<State, 'version'> & { version: number }
+function show(next: Omit<State, 'version'>) {
   state = { ...next, version: state.version + 1 }
   setQuoteOverrides(state.quotes)
-  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
+  if (OFFLINE_PROTOTYPE) { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }
+  else saveLive(STORE, state)
   listeners.forEach((l) => l())
 }
+const reflects = (remote: RemoteQuotes) => JSON.stringify(remote.quotes) === JSON.stringify(state.quotes)
+registerStore<RemoteQuotes>(STORE, { getPath: '/quotes', reflects, resend: () => true })
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useQuotes = () => useSyncExternalStore(subscribe, () => state)
 
+export async function refreshQuotes() {
+  await syncStore<RemoteQuotes>(STORE, '/quotes', reflects, (remote) => {
+    if (remote.version === 0) return
+    baseline = { quotes: remote.quotes, meta: remote.meta, log: remote.log, version: remote.version }
+    show(baseline)
+  })
+}
+
+function persist(next: Omit<State, 'version'>, request: { method: 'POST' | 'PUT'; path: string; body?: unknown | (() => Promise<unknown>) }): boolean {
+  const refused = prepareWrite()
+  if (refused) return false
+  if (OFFLINE_PROTOTYPE) { show(next); baseline = JSON.parse(JSON.stringify(state)) as State; return true }
+  const id = nextId(STORE)
+  show(next)
+  enqueue<RemoteQuotes>(STORE, id, request, '/quotes', {
+    adopt: (saved) => {
+      baseline = { quotes: saved.quotes, meta: saved.meta, log: saved.log, version: saved.version }
+      if (latest(STORE, id)) show(baseline)
+    },
+    restore: (remote) => {
+      const got = remote && remote.version > 0 ? { quotes: remote.quotes, meta: remote.meta, log: remote.log, version: remote.version } : JSON.parse(JSON.stringify(baseline)) as State
+      baseline = got
+      show(got)
+    },
+  })
+  return true
+}
+
+const slim = (r: RowResult) => ({
+  line: r.line, raw: r.raw, status: r.status, messages: r.messages, supplierId: r.supplier?.id, quote: r.quote,
+  candidates: (r.candidates ?? []).map((s) => ({ id: s.id, name: s.name })),
+})
+function fileText(rows: RowResult[]): string {
+  if (stagedRows && rows === stagedRows && stagedText) return stagedText
+  const keys = [...new Set(rows.flatMap((r) => Object.keys(r.raw)))]
+  const esc = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  return [keys.join(','), ...rows.map((r) => keys.map((k) => esc(r.raw[k] ?? '')).join(','))].join('\n')
+}
+function bytesToBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
 // Re-loading a file replaces the supplier's quote rather than adding a second one, so a replay creates no duplicates.
-export function commitQuotes(rows: RowResult[], file: string, by: string) {
+// `source` is the original uploaded file. The rows are the parsed sheet; the bytes stored are the file itself.
+export function commitQuotes(rows: RowResult[], file: string, by: string, source?: File) {
   const ok = rows.filter((r) => r.supplier && r.quote && r.status !== 'rejected')
   const at = new Date().toISOString()
   const quotes = { ...state.quotes }
   const meta = { ...state.meta }
   for (const r of ok) { quotes[r.supplier!.id] = r.quote!; meta[r.supplier!.id] = { file, loadedAt: at, by } }
-  emit({ ...state, quotes, meta, log: [{ at, by, file, accepted: ok.length, rejected: rows.length - ok.length }, ...state.log].slice(0, 100) })
+  const next = { quotes, meta, log: [{ at, by, file, accepted: ok.length, rejected: rows.length - ok.length }, ...state.log].slice(0, 100) }
+  const rowsOut = rows.map(slim)
+  const body = source
+    ? async () => ({ fileName: file, contentBase64: bytesToBase64(await source.arrayBuffer()), rows: rowsOut, mappingVersion: MAPPING_VERSION })
+    : { fileName: file, text: fileText(rows), rows: rowsOut, mappingVersion: MAPPING_VERSION }
+  if (!persist(next, { method: 'POST', path: '/quotes/commit', body })) return 0
   return ok.length
 }
 export function removeQuote(id: string, by: string) {
   const at = new Date().toISOString()
   const meta = { ...state.meta }; delete meta[id]
-  emit({ ...state, quotes: { ...state.quotes, [id]: null }, meta, log: [{ at, by, file: '–', accepted: 0, rejected: 0, note: `Removed the quote for ${id}; price falls back to the indicative reference` }, ...state.log].slice(0, 100) })
+  const next = { quotes: { ...state.quotes, [id]: null }, meta, log: [{ at, by, file: '–', accepted: 0, rejected: 0, note: `Removed the quote for ${id}; price falls back to the indicative reference` }, ...state.log].slice(0, 100) }
+  persist(next, { method: 'POST', path: '/quotes/remove', body: { id } })
 }
 export function resetQuotes(by: string) {
-  emit({ quotes: {}, meta: {}, log: [{ at: new Date().toISOString(), by, file: '–', accepted: 0, rejected: 0, note: 'Reset to the preloaded representative sample' }, ...state.log].slice(0, 100), version: state.version })
+  const next = { quotes: {}, meta: {}, log: [{ at: new Date().toISOString(), by, file: '–', accepted: 0, rejected: 0, note: 'Reset to the preloaded representative sample' }, ...state.log].slice(0, 100) }
+  persist(next, { method: 'POST', path: '/quotes/reset' })
 }

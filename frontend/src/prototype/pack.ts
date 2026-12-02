@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
@@ -130,36 +131,99 @@ interface State { draft: DecisionDraft; packs: IssuedPack[] }
 
 const EMPTY: DecisionDraft = { recommendId: null, rationale: '', recordedBy: null, recordedAt: null, submitted: false, review: null }
 const KEY = 'proto.decision.v2' // v2: packs carry evidence columns and the rules in force; v1 packs are not carried over
+const STORE = 'decision'
 function load(): State {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v && v.draft && Array.isArray(v.packs)) return v
-  } catch { /* defaults */ }
-  return { draft: EMPTY, packs: [] }
+  const take = (v: State | null): State | null => (v && v.draft && Array.isArray(v.packs) ? v : null)
+  if (OFFLINE_PROTOTYPE) {
+    try { return take(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? { draft: EMPTY, packs: [] } } catch { return { draft: EMPTY, packs: [] } }
+  }
+  return take(loadLive<State>(STORE)) ?? { draft: EMPTY, packs: [] }
 }
 let state = load()
+let baseline: State = { draft: { ...state.draft }, packs: [...state.packs] }
 const listeners = new Set<() => void>()
-const emit = (next: State) => {
+type DecisionRemote = { draft: DecisionDraft; packs: IssuedPack[] }
+function show(next: State) {
   state = next
-  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
+  if (OFFLINE_PROTOTYPE) { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }
+  else saveLive(STORE, state)
   listeners.forEach((l) => l())
 }
+const fromRemote = (out: DecisionRemote): State => ({ draft: { ...EMPTY, ...out.draft }, packs: out.packs ?? [] })
+const reflects = (remote: DecisionRemote) => {
+  const d = remote.draft ?? EMPTY
+  return d.recommendId === state.draft.recommendId && d.rationale === state.draft.rationale && !!d.submitted === !!state.draft.submitted
+    && (d.review?.outcome ?? null) === (state.draft.review?.outcome ?? null) && (remote.packs?.length ?? 0) === state.packs.length
+}
+const resend = (item: OutboxItem, remote: DecisionRemote) => {
+  const d = remote.draft ?? EMPTY
+  if (item.path === '/decision/draft') {
+    const body = item.body as { recommendId?: string | null; rationale?: string }
+    return d.recommendId !== (body.recommendId ?? null) || d.rationale !== (body.rationale ?? '')
+  }
+  if (item.path === '/decision/submit') return !d.submitted
+  if (item.path === '/decision/review') return !d.review
+  if (item.path === '/decision/issue') return (remote.packs?.length ?? 0) < state.packs.length
+  if (item.path === '/decision/reset') return !!(d.recommendId || d.rationale || d.submitted || d.review)
+  return true
+}
+registerStore<DecisionRemote>(STORE, { getPath: '/decision', reflects, resend })
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useDecision = () => useSyncExternalStore(subscribe, () => state)
+
+export async function refreshDecision() {
+  await syncStore<DecisionRemote>(STORE, '/decision', reflects, (remote) => {
+    baseline = fromRemote(remote)
+    show(baseline)
+  }, resend)
+}
+
+function send(next: State, request: { method: 'POST' | 'PUT'; path: string; body?: unknown }) {
+  const refused = prepareWrite()
+  if (refused) return false
+  if (OFFLINE_PROTOTYPE) { show(next); baseline = { draft: { ...next.draft }, packs: [...next.packs] }; return true }
+  const id = nextId(STORE)
+  show(next)
+  const queued = request.path === '/decision/draft' && request.body && typeof request.body === 'object'
+    ? { ...request, body: { ...request.body, clientSeq: id } }
+    : request
+  enqueue<DecisionRemote>(STORE, id, queued, '/decision', {
+    adopt: (saved) => {
+      baseline = fromRemote(saved)
+      if (latest(STORE, id)) show(baseline)
+    },
+    restore: (remote) => {
+      const got = remote ? fromRemote(remote) : { draft: { ...baseline.draft }, packs: [...baseline.packs] }
+      baseline = got
+      show(got)
+    },
+  })
+  return true
+}
 
 export const editDraft = (patch: Partial<DecisionDraft>) => {
   // any change to the recommendation or rationale after submission reopens the review
   const reopen = ('recommendId' in patch || 'rationale' in patch) && (state.draft.submitted || state.draft.review)
-  emit({ ...state, draft: { ...state.draft, ...patch, ...(reopen ? { submitted: false, review: null } : {}) } })
+  const draft = { ...state.draft, ...patch, ...(reopen ? { submitted: false, review: null } : {}) }
+  send({ ...state, draft }, { method: 'PUT', path: '/decision/draft', body: { recommendId: draft.recommendId, rationale: draft.rationale } })
 }
-export const submitForReview = (by: string) => emit({ ...state, draft: { ...state.draft, recordedBy: by, recordedAt: new Date().toISOString(), submitted: true, review: null } })
-export const recordReview = (by: string, outcome: ReviewOutcome, comment: string) =>
-  emit({ ...state, draft: { ...state.draft, submitted: outcome === 'confirmed', review: { by, at: new Date().toISOString(), outcome, comment } } })
+export const submitForReview = (by: string) => {
+  const draft = { ...state.draft, recordedBy: by, recordedAt: new Date().toISOString(), submitted: true, review: null }
+  if (!send({ ...state, draft }, { method: 'PUT', path: '/decision/draft', body: { recommendId: draft.recommendId, rationale: draft.rationale } })) return
+  send({ ...state, draft }, { method: 'POST', path: '/decision/submit' })
+}
+export const recordReview = (by: string, outcome: ReviewOutcome, comment: string) => {
+  const draft = { ...state.draft, submitted: outcome === 'confirmed', review: { by, at: new Date().toISOString(), outcome, comment } }
+  send({ ...state, draft }, { method: 'POST', path: '/decision/review', body: { outcome, comment } })
+}
 // Issuing creates a new frozen version; earlier versions are never changed.
 export function issuePack(by: string, data: PackData) {
   const reviewedBy = state.draft.review?.by ?? ''
   const version = state.packs.length + 1
-  emit({ ...state, packs: [...state.packs, { version, issuedAt: new Date().toISOString(), issuedBy: by, reviewedBy, data: structuredClone(data) }] })
-  return version
+  const next = { ...state, packs: [...state.packs, { version, issuedAt: new Date().toISOString(), issuedBy: by, reviewedBy, data: structuredClone(data) }] }
+  send(next, { method: 'POST', path: '/decision/issue', body: { data } })
+  return state.packs.length
 }
-export const resetDecision = () => emit({ ...state, draft: EMPTY })
+export const resetDecision = () => {
+  send({ ...state, draft: EMPTY }, { method: 'POST', path: '/decision/reset' })
+}

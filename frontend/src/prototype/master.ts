@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 import {
   SUPPLIERS, SUPPLIER_BY_ID, setQualOverrides, setSiteOverrides,
   type AssetType, type Qualification, type SiteProfile, type Stage, type Supplier,
@@ -34,16 +35,26 @@ export function defaultRecord(s: Supplier): MasterRecord {
 
 interface State { records: Record<string, MasterRecord>; version: number }
 const KEY = 'proto.master.v1'
+const STORE = 'master'
 function load(): State {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v && v.records) return { records: v.records, version: 0 }
-  } catch { /* defaults */ }
-  return { records: {}, version: 0 }
+  const take = (v: { records?: Record<string, MasterRecord> } | null): State | null => (v && v.records ? { records: v.records, version: 0 } : null)
+  if (OFFLINE_PROTOTYPE) {
+    try { return take(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? { records: {}, version: 0 } } catch { return { records: {}, version: 0 } }
+  }
+  return take(loadLive<State>(STORE)) ?? { records: {}, version: 0 }
 }
 let state = load()
+let baseline: State = { records: JSON.parse(JSON.stringify(state.records)), version: 0 }
 
 function apply() {
+  const createdIds = new Set(Object.values(state.records).filter((r) => r.created).map((r) => r.id))
+  for (let i = SUPPLIERS.length - 1; i >= 0; i -= 1) {
+    const s = SUPPLIERS[i]
+    if (s.note === 'Added in the Supplier Master; no Credibl data yet and sanctions screening pending.' && !createdIds.has(s.id)) {
+      SUPPLIERS.splice(i, 1)
+      delete SUPPLIER_BY_ID[s.id]
+    }
+  }
   const qual: Record<string, Record<string, Qualification>> = {}
   const sites: Record<string, Partial<SiteProfile>> = {}
   for (const r of Object.values(state.records)) {
@@ -60,11 +71,42 @@ function apply() {
 apply()
 
 const listeners = new Set<() => void>()
-function emit(records: Record<string, MasterRecord>) {
+type RemoteMaster = { records: Record<string, MasterRecord>; version: number }
+function show(records: Record<string, MasterRecord>) {
   state = { records, version: state.version + 1 }
   apply()
-  try { localStorage.setItem(KEY, JSON.stringify({ records })) } catch { /* ignore */ }
+  if (OFFLINE_PROTOTYPE) { try { localStorage.setItem(KEY, JSON.stringify({ records: state.records })) } catch { /* ignore */ } }
+  else saveLive(STORE, state)
   listeners.forEach((l) => l())
+}
+const reflects = (remote: RemoteMaster) => JSON.stringify(remote.records) === JSON.stringify(state.records)
+registerStore<RemoteMaster>(STORE, { getPath: '/master', reflects, resend: () => true })
+
+export async function refreshMaster() {
+  await syncStore<RemoteMaster>(STORE, '/master', reflects, (remote) => {
+    if (remote.version === 0) return
+    baseline = { records: remote.records, version: remote.version }
+    show(remote.records)
+  })
+}
+
+function emit(records: Record<string, MasterRecord>) {
+  const refused = prepareWrite()
+  if (refused) return
+  if (OFFLINE_PROTOTYPE) { show(records); baseline = { records: JSON.parse(JSON.stringify(records)), version: state.version }; return }
+  const id = nextId(STORE)
+  show(records)
+  enqueue<RemoteMaster>(STORE, id, { method: 'PUT', path: '/master', body: { records } }, '/master', {
+    adopt: (saved) => {
+      baseline = { records: saved.records, version: saved.version }
+      if (latest(STORE, id)) show(saved.records)
+    },
+    restore: (remote) => {
+      const recordsBack = remote && remote.version > 0 ? remote.records : JSON.parse(JSON.stringify(baseline.records)) as Record<string, MasterRecord>
+      baseline = { records: recordsBack, version: remote?.version ?? 0 }
+      show(recordsBack)
+    },
+  })
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useMaster = () => useSyncExternalStore(subscribe, () => state)

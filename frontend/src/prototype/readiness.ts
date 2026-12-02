@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 
 // Delivery readiness for the Credibl integration and the other inputs the MVP depends on.
 // These are dependencies, not end-user features (workbook, Enhancement Review). Status is set by the delivery team.
@@ -25,22 +26,60 @@ export const READINESS: ReadyItem[] = [
 ]
 
 const KEY = 'proto.readiness.v1'
+const STORE = 'readiness'
 interface State { items: ReadyItem[]; log: ReadyLog[] }
-const load = (): State => {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (v && Array.isArray(v.items) && Array.isArray(v.log)) {
-      // keep newly added checklist items, keep saved status for those already known
-      const saved = new Map<string, ReadyItem>(v.items.map((i: ReadyItem) => [i.id, i]))
-      return { items: READINESS.map((i) => ({ ...i, ...(saved.get(i.id) ? { status: saved.get(i.id)!.status, note: saved.get(i.id)!.note, by: saved.get(i.id)!.by, at: saved.get(i.id)!.at } : {}) })), log: v.log }
-    }
-  } catch { /* storage unavailable: defaults */ }
-  return { items: READINESS.map((i) => ({ ...i })), log: [] }
+const catalogue = (): ReadyItem[] => READINESS.map((i) => ({ ...i }))
+const mergeItems = (saved: ReadyItem[]): ReadyItem[] => {
+  const known = new Map(saved.map((i) => [i.id, i]))
+  return READINESS.map((i) => ({ ...i, ...(known.get(i.id) ? { status: known.get(i.id)!.status, note: known.get(i.id)!.note, by: known.get(i.id)!.by, at: known.get(i.id)!.at } : {}) }))
+}
+function load(): State {
+  const take = (v: Partial<State> | null): State | null => (v && Array.isArray(v.items) && Array.isArray(v.log) ? { items: mergeItems(v.items), log: v.log } : null)
+  if (OFFLINE_PROTOTYPE) {
+    try { return take(JSON.parse(localStorage.getItem(KEY) ?? 'null')) ?? { items: catalogue(), log: [] } } catch { return { items: catalogue(), log: [] } }
+  }
+  return take(loadLive<State>(STORE)) ?? { items: catalogue(), log: [] }
 }
 let state = load()
+let baseline: State = { items: state.items.map((i) => ({ ...i })), log: [...state.log] }
 const listeners = new Set<() => void>()
-const emit = () => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } listeners.forEach((l) => l()) }
+type Remote = State & { version: number }
+function show(next: State) {
+  state = next
+  if (OFFLINE_PROTOTYPE) { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ } }
+  else saveLive(STORE, state)
+  listeners.forEach((l) => l())
+}
+const reflects = (remote: Remote) => JSON.stringify(mergeItems(remote.items)) === JSON.stringify(state.items) && JSON.stringify(remote.log) === JSON.stringify(state.log)
+registerStore<Remote>(STORE, { getPath: '/readiness', reflects, resend: () => true })
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+
+export async function refreshReadiness() {
+  await syncStore<Remote>(STORE, '/readiness', reflects, (remote) => {
+    if (remote.version === 0) return
+    baseline = { items: mergeItems(remote.items), log: remote.log }
+    show(baseline)
+  })
+}
+
+function emit(next: State) {
+  const refused = prepareWrite()
+  if (refused) return
+  if (OFFLINE_PROTOTYPE) { show(next); baseline = { items: next.items.map((i) => ({ ...i })), log: [...next.log] }; return }
+  const id = nextId(STORE)
+  show(next)
+  enqueue<Remote>(STORE, id, { method: 'PUT', path: '/readiness', body: { items: next.items, log: next.log } }, '/readiness', {
+    adopt: (saved) => {
+      baseline = { items: mergeItems(saved.items), log: saved.log }
+      if (latest(STORE, id)) show(baseline)
+    },
+    restore: (remote) => {
+      const got = remote && remote.version > 0 ? { items: mergeItems(remote.items), log: remote.log } : { items: baseline.items.map((i) => ({ ...i })), log: [...baseline.log] }
+      baseline = got
+      show(got)
+    },
+  })
+}
 
 export function updateReadiness(id: string, patch: { status?: ReadyStatus; note?: string }, by: string) {
   const old = state.items.find((i) => i.id === id)
@@ -48,8 +87,7 @@ export function updateReadiness(id: string, patch: { status?: ReadyStatus; note?
   const at = new Date().toISOString()
   const next = { ...old, ...patch, by, at }
   const log = patch.status && patch.status !== old.status ? [{ at, by, item: old.item, from: STATUS_LABEL[old.status], to: STATUS_LABEL[patch.status] }, ...state.log].slice(0, 200) : state.log
-  state = { items: state.items.map((i) => (i.id === id ? next : i)), log }
-  emit()
+  emit({ items: state.items.map((i) => (i.id === id ? next : i)), log })
 }
 
 export const useReadiness = () => useSyncExternalStore(subscribe, () => state)

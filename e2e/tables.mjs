@@ -1,6 +1,8 @@
 // Every table pages (10, 20, 50 or 100 rows) and sorts from any header. Checked on each screen that has tables.
 // Usage:  APP_URL=http://127.0.0.1:5180 node tables.mjs
-import { APP, as, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()
