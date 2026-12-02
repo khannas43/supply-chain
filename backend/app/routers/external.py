@@ -15,7 +15,7 @@ def external_data(
     commodity: str | None = Query(None, pattern="^tungsten$"),
     limit: int = Query(100, ge=1, le=500),
     session: Session = Depends(get_session),
-    _actor: Actor | None = Depends(read_role("analyst", "manager", "steward", "admin", "demo_operator")),
+    _actor: Actor | None = Depends(read_role("analyst", "manager", "steward", "admin")),
 ) -> list[ExternalValueOut]:
     """Values from external providers (Credibl), newest as-of first, each with its provenance."""
     query = (

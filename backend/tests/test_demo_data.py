@@ -213,7 +213,7 @@ def test_the_legacy_quarantine_row_explains_why_it_cannot_replay(demo_client, de
 
 
 def test_a_new_simulator_run_adds_to_this_world(demo_client, demo):
-    DEMO_OP = {"X-Actor-Id": "u-demo", "X-Actor-Name": "Demo Operator", "X-Actor-Role": "demo_operator"}
+    DEMO_OP = {"X-Actor-Id": "u-admin", "X-Actor-Name": "Platform Admin", "X-Actor-Role": "admin"}
     from app import simulator
 
     simulator.SCENARIOS = simulator.load_scenarios()  # the real scenarios, written for this network

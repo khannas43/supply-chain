@@ -98,6 +98,14 @@ def main():
             current["loginTheme"] = realm_def["loginTheme"]
             status, _ = call("PUT", f"{base}/admin/realms/{realm}", token, current)
             print(f"  login theme set to '{realm_def['loginTheme']}'" if status in (200, 204) else f"  ! could not set the login theme ({status})")
+        # the web client's direct-access-grant flag is kept in step too, so the in-page sign-in box works on an older realm
+        want = next((c for c in realm_def["clients"] if c["clientId"] == "supplychain-web"), {}).get("directAccessGrantsEnabled")
+        status, found = call("GET", f"{base}/admin/realms/{realm}/clients?clientId=supplychain-web", token)
+        if status == 200 and found and want is not None and found[0].get("directAccessGrantsEnabled") != want:
+            client = found[0]
+            client["directAccessGrantsEnabled"] = want
+            status, _ = call("PUT", f"{base}/admin/realms/{realm}/clients/{client['id']}", token, client)
+            print(f"  direct access grants on supplychain-web set to {want}" if status in (200, 204) else f"  ! could not set direct access grants ({status})")
     else:
         sys.exit(f"Could not check the realm ({status})")
 

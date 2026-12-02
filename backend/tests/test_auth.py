@@ -218,7 +218,7 @@ def test_scope_also_limits_what_can_be_changed(client, realm, seeded):
 
 def test_dev_mode_lists_the_demo_identities(client):
     people = client.get("/api/people").json()
-    assert len(people) == 8 and {"id": "u-analyst-a", "name": "Risk Analyst A", "roles": ["analyst"]} in people
+    assert len(people) == 7 and {"id": "u-analyst-a", "name": "Risk Analyst A", "roles": ["analyst"]} in people
 
 
 def test_people_appear_after_they_sign_in(client, realm, seeded):
@@ -266,7 +266,6 @@ def reads(client, role):
     ("analyst", True, True, False),
     ("steward", True, True, False),
     ("admin", True, True, True),
-    ("demo_operator", True, False, True),
 ])
 def test_reads_follow_the_role_matrix(client, role, source_health, rules_data, simulator):
     got = reads(client, role)
@@ -279,7 +278,7 @@ def test_anonymous_dev_reads_stay_open_but_keycloak_mode_needs_the_role(client, 
     assert client.get("/api/quarantine", headers=bearer(roles=("viewer",))).status_code == 403
     assert client.get("/api/quarantine", headers=bearer(roles=("steward",))).status_code == 200
     assert client.get("/api/simulator/run", headers=bearer(roles=("analyst",))).status_code == 403
-    assert client.get("/api/simulator/run", headers=bearer(roles=("demo_operator",))).status_code == 200
+    assert client.get("/api/simulator/run", headers=bearer(roles=("admin",))).status_code == 200
 
 
 def test_anonymous_dev_reads_are_open(client):

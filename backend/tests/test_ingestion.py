@@ -379,7 +379,7 @@ def test_a_malformed_payload_is_replayed_from_a_corrected_record(client, seeded)
 
 # ---- the simulator end to end ----
 
-DEMO = {"X-Actor-Id": "u-demo", "X-Actor-Name": "Demo Operator", "X-Actor-Role": "demo_operator"}
+DEMO = {"X-Actor-Id": "u-admin", "X-Actor-Name": "Platform Admin", "X-Actor-Role": "admin"}
 
 
 def sim(client, path, body=None):

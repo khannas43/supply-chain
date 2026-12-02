@@ -54,7 +54,6 @@ IDENTITIES = [  # mirrors frontend/src/auth/users.ts and keycloak/supplychain-re
     ("u-manager", "Procurement Manager", "manager"),
     ("u-steward", "Data Steward", "steward"),
     ("u-admin", "Platform Admin", "admin"),
-    ("u-demo", "Demo Operator", "demo_operator"),
     ("u-analyst-tungsten", "Tungsten Analyst", "analyst"),
 ]
 NAME = {i: n for i, n, _ in IDENTITIES}

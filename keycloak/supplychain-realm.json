@@ -32,10 +32,6 @@
       {
         "name": "admin",
         "description": "Platform Admin: sources, rules and simulator; reads everything"
-      },
-      {
-        "name": "demo_operator",
-        "description": "Demo Operator: controls the simulator"
       }
     ]
   },
@@ -47,7 +43,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
+      "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": false,
       "redirectUris": [
         "http://127.0.0.1:8095/*",
@@ -171,18 +167,6 @@
         "admin"
       ],
       "id": "u-admin"
-    },
-    {
-      "username": "demo.operator",
-      "enabled": true,
-      "emailVerified": true,
-      "email": "demo.operator@example.invalid",
-      "firstName": "Demo",
-      "lastName": "Operator",
-      "realmRoles": [
-        "demo_operator"
-      ],
-      "id": "u-demo"
     },
     {
       "username": "tungsten.analyst",

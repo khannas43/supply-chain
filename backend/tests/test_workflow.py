@@ -56,7 +56,7 @@ def test_propose_validation_and_permissions(client):
     url = "/api/alerts/AL-T-003/assumptions"
     ok = {"affectedSharePct": 10, "basis": "x"}
     assert client.post(url, json=ok).status_code == 401
-    for role in ("viewer", "manager", "steward", "admin", "demo_operator"):
+    for role in ("viewer", "manager", "steward", "admin"):
         assert client.post(url, json=ok, headers=who(role)).status_code == 403, role
     for bad in ({"affectedSharePct": 101, "basis": "x"}, {"affectedSharePct": -1, "basis": "x"}, {"affectedSharePct": 10, "basis": "  "}, {"basis": "x"}):
         assert client.post(url, json=bad, headers=A).status_code == 422, bad
@@ -192,7 +192,7 @@ def test_ineligible_options_cannot_be_chosen(client):
 def test_decision_validation_and_permissions(client):
     url = "/api/options/O-T-5/decision"
     assert client.post(url, json=decision()).status_code == 401
-    for role in ("viewer", "analyst", "steward", "admin", "demo_operator"):
+    for role in ("viewer", "analyst", "steward", "admin"):
         assert client.post(url, json=decision(), headers=who(role)).status_code == 403, role
     assert client.post(url, json=decision(targetDate="2026-11-08"), headers=MANAGER).status_code == 422
     assert client.post(url, json=decision(rationale=" "), headers=MANAGER).status_code == 422
@@ -257,7 +257,6 @@ def test_others_cannot_update_someone_elses_action(client):
     assert client.post(url, json=body).status_code == 401
     assert client.post(url, json=body, headers=A).status_code == 403
     assert client.post(url, json=body, headers=who("viewer")).status_code == 403
-    assert client.post(url, json=body, headers=who("demo_operator")).status_code == 403
     assert client.post(url, json=body, headers=ADMIN).status_code == 200
     assert client.post(url, json={"status": "done"}, headers=ADMIN).status_code == 403  # close is the manager's
 

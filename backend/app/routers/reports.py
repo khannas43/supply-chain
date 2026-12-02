@@ -200,7 +200,7 @@ def _evidence_unreadable(session: Session) -> int:
 
 @router.get(
     "/data-lifecycle",
-    dependencies=[Depends(read_role("analyst", "steward", "admin", "demo_operator"))],
+    dependencies=[Depends(read_role("analyst", "steward", "admin"))],
 )
 def data_lifecycle(
     session: Session = Depends(get_session),

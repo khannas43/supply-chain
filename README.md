@@ -54,7 +54,7 @@ npm install
 npm run dev        # http://127.0.0.1:5180
 ```
 
-The top bar has a development identity switch (replaced by Keycloak). `?as=u-demo` in the URL opens the app as that identity, for example `/simulator?as=u-demo`; ids are in `frontend/src/auth/users.ts`.
+The top bar has a development identity switch (replaced by Keycloak). `?as=u-admin` in the URL opens the app as that identity, for example `/market?as=u-admin`; ids are in `frontend/src/auth/users.ts`.
 
 ## Database
 
@@ -93,7 +93,7 @@ Interactive docs at http://127.0.0.1:8100/api/docs. Field names are camelCase, m
 | `GET /api/assumptions` | The assumptions library |
 | `GET /api/reference`, `POST /api/reference/conversions` | Countries, aliases, forms and dated conversions; add a conversion (Steward, Admin) |
 | `GET /api/imports/datasets`, `GET /api/imports`, `POST /api/imports/validate`, `POST /api/imports` | CSV imports: dry run (Analyst, Steward, Admin) and commit (Steward, Admin). Supplier network rows are applied to the network; the other datasets are validated and recorded. Rejected rows go to quarantine; the same file cannot be imported twice |
-| `GET /api/simulator/scenarios`, `GET /api/simulator/run`, `POST /api/simulator/runs`, `POST /api/simulator/run/{pause,resume,advance,inject,reset}` | Simulator (Admin, Demo Operator): one run at a time, virtual clock, failure injection that shows up in source health |
+| `GET /api/simulator/scenarios`, `GET /api/simulator/run`, `POST /api/simulator/runs`, `POST /api/simulator/run/{pause,resume,advance,inject,reset}` | Simulator (Admin): one run at a time, virtual clock, failure injection that shows up in source health |
 | `GET /api/overview?commodity=` | Counts, action totals, last assessment, 7-day trend and source freshness for the overview screen |
 | `GET /api/sources` | Sources with freshness state (fresh, stale, failing, paused) |
 | `GET /api/network/nodes` | Network nodes; filter `commodity` |
@@ -178,10 +178,10 @@ docker compose run --rm --no-deps -u root -v "$PWD/backend:/srv" -w /srv api \
 
 Two modes, set by `AUTH_MODE` in `.env`:
 
-- **`dev`** (default): the top bar has an identity switch (`/simulator?as=u-demo` opens the app as that identity). The API trusts identity headers in this mode, so it is for local development only and must never face a network.
+- **`dev`** (default): the top bar has an identity switch (`/market?as=u-admin` opens the app as that identity). The API trusts identity headers in this mode, so it is for local development only and must never face a network.
 - **`keycloak`**: the browser signs in with Authorization Code and PKCE. The API accepts only a valid access token on every request except health checks and the login settings: RS256 signature checked against the realm's keys, issuer and audience matched, not expired. Identity headers are ignored. A user with no role in the application gets "No access yet".
 
-**Roles and scope.** The six roles are realm roles in Keycloak (`viewer`, `analyst`, `manager`, `steward`, `admin`, `demo_operator`); a user may hold several. An optional `commodity_scope` user attribute (`tungsten`; a scope naming anything else sees nothing) limits what that user sees; out-of-scope items answer 404. Roles are enforced on every write endpoint and on the reads behind the source health, rules and data, and simulator screens.
+**Roles and scope.** The five roles are realm roles in Keycloak (`viewer`, `analyst`, `manager`, `steward`, `admin`); a user may hold several. An optional `commodity_scope` user attribute (`tungsten`; a scope naming anything else sees nothing) limits what that user sees; out-of-scope items answer 404. Roles are enforced on every write endpoint and on the reads behind the source health, rules and data, and simulator screens.
 
 **Keycloak is part of the stack.** The seed users below get `DEMO_USER_PASSWORD` the first time; after that, change passwords in the Keycloak console and they are never overwritten (`docker compose run --rm keycloak-setup` is safe to repeat). To use the identity switch instead of signing in (local development only):
 
@@ -196,7 +196,6 @@ AUTH_MODE=dev docker compose up -d api        # back to normal: docker compose u
 | `procurement.manager` | manager | both |
 | `data.steward` | steward | both |
 | `platform.admin` | admin | both |
-| `demo.operator` | demo_operator | both |
 | `tungsten.analyst` | analyst | tungsten only |
 
 **Using another Keycloak instead** is possible: run `keycloak/setup.py` against it with its admin login (it creates the `supplychain` realm if missing and sets seed passwords), then set `KEYCLOAK_INTERNAL_URL` (how the API reaches it) and `KEYCLOAK_ISSUER` (the address browsers use) in `.env`. Realm settings live in `keycloak/supplychain-realm.json`; no passwords are stored in the repository.

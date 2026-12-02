@@ -10,7 +10,7 @@ from ..models import SimLog, SimRun
 from ..schemas import AdvanceIn, InjectIn, ScenarioOut, SimEventOut, SimLogOut, SimStateOut, StartIn
 
 router = APIRouter(prefix="/api/simulator", tags=["simulator"])
-operator = require_role("admin", "demo_operator")
+operator = require_role("admin")
 
 
 def _state(session: Session) -> SimStateOut:
@@ -35,7 +35,7 @@ def _running(session: Session) -> SimRun:
 
 
 @router.get("/scenarios", response_model=list[ScenarioOut])
-def scenarios(_actor: Actor | None = Depends(read_role("admin", "demo_operator"))) -> list[ScenarioOut]:
+def scenarios(_actor: Actor | None = Depends(read_role("admin"))) -> list[ScenarioOut]:
     return [
         ScenarioOut(id=s.id, name=s.name, commodity=s.commodity, seed=s.seed, events=[SimEventOut(at=e.at, text=e.text) for e in s.events])
         for s in simulator.SCENARIOS.values()
@@ -43,7 +43,7 @@ def scenarios(_actor: Actor | None = Depends(read_role("admin", "demo_operator")
 
 
 @router.get("/run", response_model=SimStateOut)
-def current_run(session: Session = Depends(get_session), _actor: Actor | None = Depends(read_role("admin", "demo_operator"))) -> SimStateOut:
+def current_run(session: Session = Depends(get_session), _actor: Actor | None = Depends(read_role("admin"))) -> SimStateOut:
     return _state(session)
 
 

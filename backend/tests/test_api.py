@@ -93,7 +93,7 @@ def test_disposition_is_recorded_and_audited(client, seeded):
 def test_disposition_needs_a_signed_in_analyst(client):
     body = {"disposition": "monitor", "rationale": "watch"}
     assert client.post("/api/alerts/AL-T-003/disposition", json=body).status_code == 401
-    for role in ("viewer", "manager", "steward", "admin", "demo_operator"):
+    for role in ("viewer", "manager", "steward", "admin"):
         assert client.post("/api/alerts/AL-T-003/disposition", json=body, headers=actor(role)).status_code == 403, role
     assert client.get("/api/alerts/AL-T-003").json()["disposition"] == "new"
 

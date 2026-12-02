@@ -15,7 +15,8 @@ def who(role, id_=None, name=None):
     return {"X-Actor-Id": id_ or f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
 
 
-ADMIN, STEWARD, ANALYST, MANAGER, VIEWER, DEMO = (who(r) for r in ("admin", "steward", "analyst", "manager", "viewer", "demo_operator"))
+ADMIN, STEWARD, ANALYST, MANAGER, VIEWER = (who(r) for r in ("admin", "steward", "analyst", "manager", "viewer"))
+DEMO = ADMIN  # the simulator is driven by an admin
 ASOF = "asOf=2026-11-09T09:00:00Z"
 
 
@@ -45,7 +46,7 @@ def test_admin_can_pause_and_enable_a_source(client, seeded):
 def test_only_admin_changes_source_state(client):
     body = {"enabled": False}
     assert client.post("/api/sources/src-policy/enabled", json=body).status_code == 401
-    for h in (STEWARD, ANALYST, MANAGER, VIEWER, DEMO):
+    for h in (STEWARD, ANALYST, MANAGER, VIEWER):
         assert client.post("/api/sources/src-policy/enabled", json=body, headers=h).status_code == 403
     assert client.post("/api/sources/nope/enabled", json=body, headers=ADMIN).status_code == 404
 
@@ -79,7 +80,7 @@ def test_replay_of_a_seeded_item_fails_clearly_because_its_record_was_not_kept(c
 def test_quarantine_replay_permissions_and_validation(client):
     url = "/api/quarantine/Q-0032/replay"
     assert client.post(url, json={"correction": "USD"}).status_code == 401
-    for h in (ANALYST, MANAGER, VIEWER, DEMO):
+    for h in (ANALYST, MANAGER, VIEWER):
         assert client.post(url, json={"correction": "USD"}, headers=h).status_code == 403
     assert client.post(url, json={"correction": "  "}, headers=STEWARD).status_code == 422
     assert client.post("/api/quarantine/none/replay", json={"correction": "x"}, headers=STEWARD).status_code == 404
@@ -126,7 +127,7 @@ def test_draft_validation_and_permissions(client):
     url = "/api/rules/R-T-EXP/draft"
     ok = {"thresholds": [{"key": "conf", "value": 55}]}
     assert client.post(url, json=ok).status_code == 401
-    for h in (STEWARD, MANAGER, VIEWER, DEMO):
+    for h in (STEWARD, MANAGER, VIEWER):
         assert client.post(url, json=ok, headers=h).status_code == 403
     for bad in ({"key": "nope", "value": 1}, {"key": "conf", "value": 150}, {"key": "conf", "value": -1},
                 {"key": "sev", "value": 2.5}, {"key": "sev", "value": 5}, {"key": "stale", "value": 0}):
@@ -180,7 +181,7 @@ def test_reference_data_and_adding_a_conversion(client, seeded):
 def test_conversion_validation_and_permissions(client):
     body = {"from": "USD", "to": "GBP", "factor": 0.8, "effectiveFrom": "2026-12-01", "source": "x"}
     assert client.post("/api/reference/conversions", json=body).status_code == 401
-    for h in (ANALYST, MANAGER, VIEWER, DEMO):
+    for h in (ANALYST, MANAGER, VIEWER):
         assert client.post("/api/reference/conversions", json=body, headers=h).status_code == 403
     for bad in ({"factor": 0}, {"factor": -1}, {"effectiveFrom": "not-a-date"}, {"from": " "}, {"source": ""}):
         assert client.post("/api/reference/conversions", json={**body, **bad}, headers=STEWARD).status_code == 422, bad
@@ -268,7 +269,7 @@ def test_commit_permissions_and_refusals(client):
     sample = SAMPLES["supplier_network"]
     body = csv_body("supplier_network", sample)
     assert client.post("/api/imports", json=body).status_code == 401
-    for h in (ANALYST, MANAGER, VIEWER, DEMO):
+    for h in (ANALYST, MANAGER, VIEWER):
         assert client.post("/api/imports", json=body, headers=h).status_code == 403
     assert client.post("/api/imports/validate", json=body, headers=VIEWER).status_code == 403
     assert client.post("/api/imports", json=csv_body("supplier_network", "a,b\n1,2\n"), headers=STEWARD).status_code == 422

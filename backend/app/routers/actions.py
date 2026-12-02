@@ -107,7 +107,7 @@ def set_status(action_id: str, body: StatusIn, actor: Actor = Depends(current_ac
         raise HTTPException(404, f"Action {action_id} not found")
     scope.require(actor, action.commodity, f"Action {action_id} not found")
     manager = actor.has("manager")
-    if actor.has("demo_operator") and len(actor.roles) == 1 or not (manager or actor.has("admin") or actor.id == action.owner_id):
+    if not (manager or actor.has("admin") or actor.id == action.owner_id):
         raise HTTPException(403, "Only the owner, a Procurement Manager or an Admin can update this action")
     if not manager and body.status not in ("in_progress", "review"):
         raise HTTPException(403, "Only a Procurement Manager can set an action to open or done")
