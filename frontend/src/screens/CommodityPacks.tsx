@@ -48,7 +48,7 @@ export function CommodityPacks() {
       <PageHead title="Commodity packs">
         What a commodity needs to be served, held as configuration, versioned and published without a code change.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: tungsten is set up in full and the proposed second commodity at a basic level. Packs are kept in this browser.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="badge b-neutral" title="PRD v4: in the MVP tungsten is set up directly; configuration packs arrive in Phase 2 (open query CQ-34)">Phase 2 candidate</span><span className="muted small">Prototype for buyer review: tungsten is set up in full and the proposed second commodity at a basic level. PRD v4 puts configuration packs in Phase 2. Packs are kept in this browser.</span></div>
 
       <section className="card">
         <header><h2>Packs</h2><span className="muted small">{packs.length} {packs.length === 1 ? 'pack' : 'packs'}</span></header>

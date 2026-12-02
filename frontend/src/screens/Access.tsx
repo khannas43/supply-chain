@@ -39,7 +39,7 @@ export function Access() {
       <PageHead title="Users and entitlements">
         Which commodities each customer may see, and each user's role and commodity scope within it.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype: assignments are recorded and checked here so they can be reviewed. Real sign-in roles still come from Keycloak.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="badge b-neutral" title="PRD v4: customer and commodity entitlements arrive in Phase 2; in the MVP access is limited to the named team (open query CQ-34)">Phase 2 candidate</span><span className="muted small">Prototype: assignments are recorded and checked here so they can be reviewed. PRD v4 puts entitlements in Phase 2. Real sign-in roles still come from Keycloak.</span></div>
 
       <section className="card">
         <header><h2>Customer entitlement</h2><span className="muted small">{customer.name}</span></header>

@@ -24,6 +24,7 @@ ok('An analyst opening Users and entitlements by address is refused', (await p.g
 // ---- Commodity packs ----
 await go('/commodities')
 ok('the page title is Commodity packs', (await heading()) === 'Commodity packs')
+ok('Commodity packs carries the Phase 2 candidate label', (await p.getByText('Phase 2 candidate', { exact: true }).count()) === 1)
 const packRows = await p.locator('table').first().locator('tbody tr').allInnerTexts()
 ok('Tungsten is published and the proposed second commodity is a draft', packRows.some((r) => /Tungsten.*v1.*Available/s.test(r)) && packRows.some((r) => /Wheat.*Not published/s.test(r)), packRows.map((r) => r.replace(/\s+/g, ' ').slice(0, 60)).join(' || '))
 await p.getByRole('button', { name: 'Start a draft from v1' }).click()
@@ -76,6 +77,7 @@ ok('the scoring rules in force are listed', (await p.locator('body').innerText()
 // ---- Users and entitlements ----
 await go('/access')
 ok('the page title is Users and entitlements', (await heading()) === 'Users and entitlements')
+ok('Users and entitlements carries the Phase 2 candidate label', (await p.getByText('Phase 2 candidate', { exact: true }).count()) === 1)
 ok('Wheat can be granted now that its pack is published', await p.getByRole('checkbox', { name: 'Wheat' }).isEnabled())
 await p.getByLabel('Role of data.steward').selectOption('manager')
 await p.waitForTimeout(150)
