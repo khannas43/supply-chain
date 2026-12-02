@@ -1,22 +1,28 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
+import { PREFILL_KEY, SignIn } from '../components/SignIn'
 import { setApiActor, setApiToken, setUnauthorizedHandler } from '../api/client'
 import type { Commodity } from '../data/types'
 import { CAPABILITY, ROLE_LABEL, SCREEN_VIEW, type Capability, type Role, type ScreenId } from './roles'
 import { IDENTITIES } from './users'
+import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
 
 export interface SessionUser {
   id: string
+  username?: string // the sign-in name, used to mark the current user in the switch menu
   name: string
   roles: Role[]
   scope: Commodity[] | null // commodities this user may see; null means all
 }
 
+export interface SwitchOption { key: string; name: string; role: Role; scope?: string }
+
 interface Auth {
   mode: 'dev' | 'keycloak'
   user: SessionUser
-  setUserId: (id: string) => void // dev mode only
+  switchOptions: SwitchOption[] // the accounts offered in the user menu
+  switchUser: (key: string) => Promise<string | null> // null when it worked, otherwise what went wrong
   signOut: () => void
   canView: (s: ScreenId) => boolean
   can: (c: Capability) => boolean
@@ -43,7 +49,7 @@ function Centered({ children }: { children: ReactNode }) {
 // ---- dev mode: identity switch ----
 
 function DevAuth({ children }: { children: ReactNode }) {
-  // Dev only: ?as=u-demo opens the app as that identity, which makes role-specific screens easy to check.
+  // Dev only: ?as=u-admin opens the app as that identity, which makes role-specific screens easy to check.
   const [userId, setUserId] = useState(() => {
     const asked = new URLSearchParams(window.location.search).get('as')
     return IDENTITIES.some((i) => i.id === asked) ? asked! : 'u-analyst-a'
@@ -52,8 +58,9 @@ function DevAuth({ children }: { children: ReactNode }) {
     const identity = IDENTITIES.find((i) => i.id === userId)!
     setApiToken(null)
     setApiActor(identity) // set during render so requests made by child effects already carry the identity
-    const user: SessionUser = { id: identity.id, name: identity.name, roles: [identity.role], scope: identity.scope ?? null }
-    return { mode: 'dev', user, setUserId, signOut: () => undefined, ...authority(user) }
+    const user: SessionUser = { id: identity.id, username: identity.id, name: identity.name, roles: [identity.role], scope: identity.scope ?? null }
+    const switchOptions = IDENTITIES.map((i) => ({ key: i.id, name: i.name, role: i.role, scope: i.scope ? `${i.scope.join(', ')} only` : undefined }))
+    return { mode: 'dev', user, switchOptions, switchUser: async (key: string) => { setUserId(key); return null }, signOut: () => undefined, ...authority(user) }
   }, [userId])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
@@ -74,6 +81,7 @@ function sessionFrom(user: User): SessionUser {
   const scopeClaim = claims.commodity_scope
   return {
     id: claims.sub,
+    username: claims.preferred_username,
     name: claims.name ?? claims.preferred_username ?? claims.sub,
     roles: (claims.realm_access?.roles ?? []).filter((r): r is Role => (ALL_ROLES as string[]).includes(r)),
     scope: scopeClaim === undefined ? null : ((Array.isArray(scopeClaim) ? scopeClaim : [scopeClaim]).filter((c): c is Commodity => (COMMODITIES as string[]).includes(c))),
@@ -141,35 +149,57 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
   }, [manager, navigate])
 
   const session = useMemo(() => (oidcUser ? sessionFrom(oidcUser) : null), [oidcUser])
+
+  // The password grant against Keycloak's token endpoint, stored as the same session the redirect flow makes. Returns what went wrong, or null.
+  const requestSession = async (username: string, password: string): Promise<string | null> => {
+    try {
+      const res = await fetch(`${config.authority}/protocol/openid-connect/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'password', client_id: config.clientId, scope: 'openid profile', username, password }),
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return body.error === 'unauthorized_client'
+          ? 'Signing in on this page is not switched on in Keycloak. Ask an administrator to enable it.'
+          : body.error === 'invalid_grant' ? 'Invalid user name or password.' : (body.error_description ?? `Sign-in failed (${res.status}).`)
+      }
+      const claims = decodeClaims(body.id_token ?? body.access_token) as User['profile']
+      const u = new User({
+        id_token: body.id_token, session_state: body.session_state ?? null, access_token: body.access_token, refresh_token: body.refresh_token,
+        token_type: body.token_type, scope: body.scope, profile: claims, expires_at: Math.floor(Date.now() / 1000) + Number(body.expires_in ?? 300),
+      })
+      await manager.storeUser(u)
+      setOidcUser(u)
+      return null
+    } catch {
+      return 'Keycloak is not reachable. Is the stack running?'
+    }
+  }
+  const passwordSignIn = async (username: string, password: string) => { setError(null); setError(await requestSession(username, password)) }
+
+  // Switch to another demo account. With the demo password to hand (the local file) it signs straight in as that user; without it,
+  // the session ends and the sign-in page opens with the user name filled in.
+  const switchUser = async (username: string): Promise<string | null> => {
+    if (SEEDED_PASSWORD) {
+      const problem = await requestSession(username, SEEDED_PASSWORD)
+      if (!problem) return null
+      setError(`Could not switch to ${username}: ${problem}`)
+    }
+    try { sessionStorage.setItem(PREFILL_KEY, username) } catch { /* the user can type it */ }
+    await manager.removeUser()
+    setOidcUser(null)
+    return null
+  }
+  const switchOptions: SwitchOption[] = DEMO_USERS.map((u) => ({ key: u.username, name: u.name, role: u.role, scope: u.scope }))
   const value = useMemo<Auth | null>(
-    () => session && { mode: 'keycloak', user: session, setUserId: () => undefined, signOut: () => void manager.signoutRedirect(), ...authority(session) },
-    [session, manager],
+    () => session && { mode: 'keycloak', user: session, switchOptions, switchUser, signOut: () => void manager.signoutRedirect(), ...authority(session) },
+    [session, manager], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   if (oidcUser === undefined) return <Centered><div role="status">Signing in…</div></Centered>
   if (!session || !value) {
-    return (
-      <div className="signin">
-        <div className="signin-hero">
-          <div className="signin-mark" aria-hidden="true" />
-          <h1>Supply Chain Risk</h1>
-          <p>Know where tungsten supply is exposed, and decide what to do about it.</p>
-          <ol className="signin-steps">
-            <li><strong>Map</strong><span>Suppliers, routes and stock across tiers</span></li>
-            <li><strong>Detect</strong><span>Policy, logistics and price signals as they arrive</span></li>
-            <li><strong>Assess</strong><span>Supported impact, with the assumptions shown</span></li>
-            <li><strong>Act</strong><span>Compare responses and track decisions</span></li>
-          </ol>
-        </div>
-        <div className="signin-panel">
-          <h2>Welcome back</h2>
-          <p className="muted">Sign in with your work account to continue.</p>
-          {error && <div className="notice" role="alert">Sign-in did not complete: {error}</div>}
-          <button className="btn primary signin-btn" onClick={() => void manager.signinRedirect({ state: { returnTo: window.location.pathname + window.location.search } })}>Sign in</button>
-          <p className="muted small">Access depends on your role. Sample data in this environment is simulated or replayed and labelled as such.</p>
-        </div>
-      </div>
-    )
+    return <SignIn onSubmit={passwordSignIn} error={error} />
   }
   if (session.roles.length === 0) {
     return (

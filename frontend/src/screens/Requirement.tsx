@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import { DECISION_LABEL, FORMS, GRADES, qualFor, requirementIssues, SUPPLIERS, SUPPLIER_BY_ID, TIMEFRAMES, isEmerging, type Requirement as Req } from '../prototype/data'
 import { QualBadge, RepresentativeBadge } from '../prototype/parts'
@@ -68,7 +69,7 @@ export function Requirement() {
           <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div>
         ) : (
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Supplier</th><th>Country</th><th>Qualification</th><th>{requirement.form} offered</th><th>Capacity vs {volumeOk ? requirement.volumeT : '–'} t</th><th /></tr></thead>
               <tbody>
                 {selected.map((id) => {
@@ -89,7 +90,7 @@ export function Requirement() {
                   )
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         <div className="row" style={{ marginTop: 12 }}>

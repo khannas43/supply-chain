@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { ROLE_LABEL } from '../auth/roles'
-import { IDENTITIES } from '../auth/users'
 import { useAuth } from '../auth/AuthContext'
 import { SCREENS } from '../screens/registry'
 import { useApp } from './AppContext'
 import { EvidenceDrawer } from './EvidenceDrawer'
+import { UserMenu } from './UserMenu'
 
 export function Shell() {
-  const { mode, user, setUserId, signOut, canView } = useAuth()
+  const { user, canView } = useAuth()
   const { commodity, setCommodity } = useApp()
   const visible = SCREENS.filter((s) => !s.hidden && !s.noMenu && canView(s.id))
   const [reportsOpen, setReportsOpen] = useState(true)
@@ -53,21 +52,7 @@ export function Shell() {
             ))}
           </div>
           <span className="spacer" />
-          {mode === 'dev' ? (
-            <label className="devrole">
-              Signed in as (dev switch)
-              <select value={user.id} onChange={(e) => setUserId(e.target.value)}>
-                {IDENTITIES.map((i) => (
-                  <option key={i.id} value={i.id}>{i.name} ({ROLE_LABEL[i.role]}{i.scope ? `, ${i.scope.join(', ')} only` : ''})</option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <div className="devrole">
-              <span><strong>{user.name}</strong> · {user.roles.map((r) => ROLE_LABEL[r]).join(', ')}{user.scope ? ` · ${user.scope.join(', ')} only` : ''}</span>
-              <button className="btn" onClick={signOut}>Sign out</button>
-            </div>
-          )}
+          <UserMenu />
         </header>
         <Outlet />
       </div>

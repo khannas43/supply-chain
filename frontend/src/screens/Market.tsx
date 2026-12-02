@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { DataTable } from '../components/DataTable'
 import { useSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
@@ -80,7 +81,7 @@ export function Market() {
         <section className="card">
           <header><h2>Main trade flows</h2><span className="muted small">kt tungsten content, exporter to importer</span></header>
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Exporter</th><th>Importer</th><th>Volume (kt)</th></tr></thead>
               <tbody>
                 {FLOWS.map((f) => (
@@ -88,7 +89,7 @@ export function Market() {
                     <td><span className="bar"><i style={{ width: `${f.kt * 18}px` }} />{f.kt.toFixed(1)}</span></td></tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
           <SourceNote s={SRC.trade} />
         </section>
@@ -97,7 +98,7 @@ export function Market() {
           <header><h2>Current risk by country</h2><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
           {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld and only the ratings show. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
-            <table className="rank">
+            <DataTable className="rank">
               <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}{c === 'Conflict' && <div><span className="badge b-warn" title="Annual baseline: not current between releases">Stale baseline</span></div>}</th>)}<th>Overall</th></tr></thead>
               <tbody>
                 {COUNTRY_RISK.map((c) => {
@@ -114,7 +115,7 @@ export function Market() {
                   )
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </div>
           <p className="muted small">Conflict uses an annual baseline and is stale between releases. Ownership exposure is not screened. A missing score would show as unknown, never as a good one.</p>
           <SourceNote s={SRC.risk} />

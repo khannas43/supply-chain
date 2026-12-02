@@ -46,7 +46,7 @@ export function PageHead({ title, children }: { title: string; children?: React.
   return (
     <div className="page-head">
       <h1>{title}</h1>
-      {children && <p>{children}</p>}
+      {children && <p title={typeof children === 'string' ? children : undefined}>{children}</p>}
     </div>
   )
 }

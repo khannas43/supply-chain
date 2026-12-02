@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ModeBadge, PageHead, formatTime } from '../components/ui'
@@ -60,14 +61,14 @@ export function DataQuotes() {
   return (
     <div className="page">
       <PageHead title="Data & quotes">
-        Confirm the market data is current, then load the client’s quotes, freight, terms and lead times. Rows that fail validation never enter the scores or landed cost.
+        Confirm the market data is current, then load client quotes, freight, terms and lead times. Failed rows never enter the scores.
       </PageHead>
       <div className="row"><RepresentativeBadge /><ModeBadge mode="simulated" /><span className="muted small">Credibl data comes from an API-shaped stand-in until its test environment is available. This prototype reads CSV; Excel is read in the build.</span></div>
 
       <section className="card">
         <header><h2>Credibl data products</h2><span className="muted small">Status and freshness</span></header>
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead><tr><th>Product</th><th>Content</th><th>Source</th><th>As of</th><th>Refreshed</th><th>Status</th></tr></thead>
             <tbody>
               {fresh.map((f, i) => (
@@ -78,7 +79,7 @@ export function DataQuotes() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       </section>
 
@@ -98,19 +99,19 @@ export function DataQuotes() {
           <>
             <h3 style={{ marginBottom: 6 }}>Mapping preview</h3>
             <div className="table-wrap">
-              <table>
+              <DataTable>
                 <thead><tr><th>Source column</th><th>Business field</th><th>Found</th></tr></thead>
                 <tbody>
                   {parsed.columns.map((c) => (
                     <tr key={c.column}><td className="mono">{c.column}</td><td>{c.field}{c.required ? '' : ' (optional)'}</td><td>{c.found ? <span className="badge b-ok">Yes</span> : <span className="badge b-neutral">Not in file</span>}</td></tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
 
             <h3 style={{ margin: '16px 0 6px' }}>Row check: {file.name}</h3>
             <div className="table-wrap">
-              <table>
+              <DataTable>
                 <thead><tr><th>Line</th><th>Supplier in file</th><th>Matched to</th><th>Unit price (USD/t)</th><th>Freight</th><th>Insurance</th><th>Handling</th><th>Tariff</th><th>Terms</th><th>Lead</th><th>Result</th></tr></thead>
                 <tbody>
                   {parsed.rows.map((r) => (
@@ -131,7 +132,7 @@ export function DataQuotes() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
             <div className="row" style={{ marginTop: 12 }}>
               <button className="btn primary" onClick={approve} disabled={!editable || !counts || counts.ok === 0}>Approve and load {counts?.ok ?? 0} quote{counts?.ok === 1 ? '' : 's'}</button>
@@ -146,7 +147,7 @@ export function DataQuotes() {
         <header><h2>Quotes for the selected suppliers</h2><span className="muted small">{selected.length} selected · {requirement.volumeT} t {requirement.form}</span></header>
         {selected.length === 0 ? <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div> : (
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Supplier</th><th>Quote</th><th>Unit price</th><th>Freight</th><th>Insurance</th><th>Handling</th><th>Tariff</th><th>Terms</th><th>Lead</th><th>Quote date</th><th>Source</th><th>Landed cost</th><th /></tr></thead>
               <tbody>
                 {selected.map((id) => {
@@ -174,7 +175,7 @@ export function DataQuotes() {
                   )
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>A missing freight or tariff value is treated as unknown, not zero: the landed cost is marked incomplete and excludes it, confidence is lower, and the price score cannot be better than neutral until the quote is completed. Costs that are not supplied, such as financing or storage, are not estimated.</p>
@@ -186,10 +187,10 @@ export function DataQuotes() {
         <header><h2>Load history</h2><button className="btn" onClick={() => resetQuotes(user.name)} disabled={!editable || log.length === 0}>Reset to the sample</button></header>
         {log.length === 0 ? <div className="empty">No file loaded yet. The preloaded representative quotes are in use.</div> : (
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>When</th><th>Who</th><th>File</th><th>Accepted</th><th>Rejected</th><th>Note</th></tr></thead>
               <tbody>{log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.file}</td><td>{e.accepted}</td><td>{e.rejected}</td><td className="small">{e.note ?? ''}</td></tr>)}</tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>Expected columns: {FIELDS.map((f) => f.column).join(', ')}.</p>

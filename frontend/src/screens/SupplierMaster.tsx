@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
@@ -115,7 +116,7 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
       <section className="card">
         <header><h2>Qualification by product form</h2><span className="muted small">Confirmed by the client’s Engineering/Quality Lead; entered by the delivery team</span></header>
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead><tr><th>Form</th><th>Status</th><th>Evidence</th><th>Confirmed by</th><th>Valid from</th><th>Entered by</th></tr></thead>
             <tbody>
               {(rec.forms ?? s.forms).map((f) => {
@@ -132,7 +133,7 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
                 )
               })}
             </tbody>
-          </table>
+          </DataTable>
         </div>
         {!dis && (
           <>
@@ -156,10 +157,10 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
         <header><h2>Version history</h2><span className="muted small">{rec.versions.length} version{rec.versions.length === 1 ? '' : 's'}</span></header>
         {rec.versions.length === 0 ? <div className="empty">No changes recorded yet. The preloaded representative record is unchanged.</div> : (
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Version</th><th>When</th><th>Who</th><th>Changes</th></tr></thead>
               <tbody>{rec.versions.map((v) => <tr key={v.version}><td>v{v.version}</td><td>{formatTime(v.at)}</td><td>{v.by}</td><td className="small">{v.changes.map((c) => <div key={c}>{c}</div>)}</td></tr>)}</tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>
@@ -222,7 +223,7 @@ export function SupplierMaster() {
   return (
     <div className="page">
       <PageHead title="Supplier master">
-        Maintain supplier identities, aliases, identifiers, registry links and qualification by product form. Every change is versioned with who made it.
+        Maintain supplier identities, aliases, registry links and qualification by product form. Every change is versioned.
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. This is the maintained record the comparison and quote matching use; it is not full master data management (no merging or hierarchies).</span></div>
 
@@ -235,7 +236,7 @@ export function SupplierMaster() {
           {editable && <button className="btn primary" onClick={() => setParams({ new: '1' })}>Add supplier</button>}
         </div>
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead><tr><th>Supplier</th><th>Country</th><th>Identifiers</th><th>Aliases</th><th>Registry link</th><th>Forms</th><th>Qualification ({requirement.form})</th><th>Version</th></tr></thead>
             <tbody>
               {rows.map((s) => {
@@ -255,7 +256,7 @@ export function SupplierMaster() {
               })}
               {!rows.length && <tr><td colSpan={8} className="empty">No supplier matches.</td></tr>}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       </section>
 

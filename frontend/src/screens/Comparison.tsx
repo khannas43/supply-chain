@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
@@ -27,8 +28,6 @@ export function Comparison() {
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
   const [open, setOpen] = useState<{ s: Supplier; dim?: Dim } | null>(null)
-  type SortKey = 'rank' | 'cost' | 'overall' | Dim
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'rank', dir: 1 })
 
   const total = weightsTotal(draft)
   const valid = total === 100
@@ -49,17 +48,8 @@ export function Comparison() {
   const result = useMemo(() => compare(paused ? [] : selected, applied, requirement), [selected, applied, requirement, paused, qv])
   const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv])
   const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario)), [selected, requirement, applied, scenario, overLimit, qv])
-  // rank stays the position in the default order; sorting only changes how the table is laid out
-  const rows = useMemo(() => {
-    const base = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
-    const val = (x: (typeof base)[number]) => (sort.key === 'rank' ? x.rank : sort.key === 'cost' ? x.a.landed.total : sort.key === 'overall' ? x.a.overall! : x.a.dims[sort.key] ?? 99)
-    return [...base].sort((x, y) => (val(x) - val(y)) * sort.dir)
-  }, [result, sort])
-  const th = (key: SortKey, label: React.ReactNode) => (
-    <th aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button className="thbtn" onClick={() => setSort((p) => ({ key, dir: p.key === key ? (p.dir === 1 ? -1 : 1) : 1 }))}>{label}{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</button>
-    </th>
-  )
+  // rank is the position in the default order; the table sorts any column and the rank numbers stay as they are
+  const rows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
   const summary = useMemo(() => tradeoffSummary(result, requirement), [result, requirement])
   const applyProfile = (w: Record<Dim, number>) => { setDraft({ ...w }); setApplied({ ...w }) }
   const notSelected = SUPPLIERS.filter((s) => !selected.includes(s.id))
@@ -68,7 +58,7 @@ export function Comparison() {
   return (
     <div className="page">
       <PageHead title="Comparison">
-        Ranked comparison of the selected suppliers on total landed cost and three risk dimensions. Click any score for its source, date and calculation.
+        Ranked comparison on total landed cost and three risk dimensions. Click any score for its source, date and calculation.
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: scoring follows the proposed rules, but the numbers are invented. The stress test, robustness check and decision pack come later.</span></div>
 
@@ -133,11 +123,11 @@ export function Comparison() {
           <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>
         ) : (
           <div className="table-wrap table-scroll">
-            <table className="rank">
+            <DataTable className="rank">
               <thead>
                 <tr>
-                  {th('rank', '#')}<th>Supplier</th>{th('cost', 'Total landed cost')}{th('overall', 'Overall')}
-                  {DIMS.map((d) => <Fragment key={d.id}>{th(d.id, <>{d.short}<span className="muted small"> {applied[d.id]}%</span></>)}</Fragment>)}
+                  <th>#</th><th>Supplier</th><th>Total landed cost</th><th>Overall</th>
+                  {DIMS.map((d) => <th key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
                 </tr>
               </thead>
               <tbody>
@@ -162,7 +152,7 @@ export function Comparison() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>
@@ -185,7 +175,7 @@ export function Comparison() {
             <span className="muted small">Does the leader change?</span>
           </header>
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Case</th><th>Leading supplier</th><th>Result</th></tr></thead>
               <tbody>
                 {robust.rows.map((r) => (
@@ -193,7 +183,7 @@ export function Comparison() {
                     <td>{r.same ? <span className="badge b-ok">Same leader</span> : <span className="badge b-warn">Leader changes</span>}</td></tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>
             Current leader: {robust.currentLeader}. {robust.rows.every((r) => r.same) ? 'It leads in every case tested, so the recommendation does not depend on the weightings or on the export-licence scenario.' : `It does not lead in every case: ${robust.rows.filter((r) => !r.same).length} of ${robust.rows.length} cases change the leader. Review before recommending.`} Set the scenario on the <Link to="/stress">Stress test</Link> screen.
@@ -205,7 +195,7 @@ export function Comparison() {
         <section className="card">
           <header><h2>Not ranked</h2><span className="muted small">{result.excluded.length + result.insufficient.length + result.review.length} of {selected.length} selected</span></header>
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Supplier</th><th>Status</th><th>Reason</th><th>Missing items</th></tr></thead>
               <tbody>
                 {[...result.excluded, ...result.review, ...result.insufficient].map((a) => (
@@ -221,7 +211,7 @@ export function Comparison() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         </section>
       )}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { api } from '../api/client'
 import { useApi } from '../api/hooks'
 import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, SourceHealth } from '../api/types'
@@ -26,7 +27,7 @@ function Readiness() {
           Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
         </p>
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead><tr><th>Area</th><th>Item</th><th>Why it matters</th><th>Ref</th><th>Owner</th><th>Status</th><th>Note</th></tr></thead>
             <tbody>
               {items.map((i) => (
@@ -51,17 +52,17 @@ function Readiness() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
         {!editable && <p className="muted small" style={{ marginBottom: 0 }}>Your role can view but not change readiness.</p>}
       </section>
       <section className="card">
         <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
         {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
-          <div className="table-wrap"><table>
+          <div className="table-wrap"><DataTable>
             <thead><tr><th>When</th><th>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
             <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
-          </table></div>
+          </DataTable></div>
         )}
       </section>
     </>
@@ -78,7 +79,7 @@ function Licences() {
         What each source allows on screen and in an export. The display and export rules are proposed; Credibl must confirm data rights before client-facing exports are accepted. An item whose licence is not confirmed is shown with a flag and withheld from exports.
       </p>
       <div className="table-wrap">
-        <table>
+        <DataTable>
           <thead><tr><th>Source</th><th>Used for</th><th>Licence as recorded</th><th>Tier</th><th>On screen</th><th>In exports</th><th>As of</th></tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -93,7 +94,7 @@ function Licences() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
     </section>
   )
@@ -131,7 +132,7 @@ export function Sources() {
   return (
     <div className="page">
       <PageHead title="Source and pipeline health">
-        Whether data is flowing and what is stuck. A failed or stale source shows when it last delivered usable data; it never shows as healthy, and it is not a risk disposition.
+        Whether data is flowing and what is stuck. A failed or stale source shows when it last delivered usable data.
       </PageHead>
       {(failure || error) && (
         <div className="notice" role="alert">{error ?? failure} <button className="btn" onClick={() => { sources.reload(); runs.reload(); quarantine.reload(); dead.reload() }}>Retry</button></div>
@@ -150,7 +151,7 @@ export function Sources() {
       {tab === 'sources' && (
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Source</th><th>Mode</th><th>Last attempt</th><th>Last usable data</th><th>Policy</th><th>State</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
@@ -163,7 +164,7 @@ export function Sources() {
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
         </section>
       )}
@@ -176,7 +177,7 @@ export function Sources() {
           {external.data === null ? <div className="empty" role="status">Loading…</div> : external.data.length === 0 ? (
             <div className="empty">No external data yet. Set CREDIBL_MODE=mock in .env to load sample Credibl data, or http once Credibl gives access.</div>
           ) : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Indicator</th><th>Value</th><th>As of</th><th>Freshness</th><th>Completeness</th><th>Upstream source</th><th>Evidence</th></tr></thead>
               <tbody>{external.data.map((v) => (
                 <tr key={v.id}>
@@ -189,7 +190,7 @@ export function Sources() {
                   <td><button className="btn" onClick={() => openEvidence({ title: `${v.indicator.replace(/_/g, ' ')}, ${v.country}: ${v.headline}`, mode: v.mode, evidence: v.evidence, provenance: v })}>View</button></td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
           <p className="muted small" style={{ padding: '0 16px' }}>Every value shows where it came from, what date it describes, when the provider last refreshed it, and the terms it was licensed under. Values collected from the sample data are labelled Simulated.</p>
         </section>
@@ -198,7 +199,7 @@ export function Sources() {
       {tab === 'runs' && (
         <section className="card" style={{ padding: 0 }}>
           {runs.data === null ? <div className="empty" role="status">Loading…</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Run</th><th>Source</th><th>Started</th><th>Status</th><th>Accepted</th><th>Duplicate</th><th>Quarantined</th><th>Note</th></tr></thead>
               <tbody>{runs.data.map((r) => (
                 <tr key={r.id}>
@@ -207,7 +208,7 @@ export function Sources() {
                   <td>{r.accepted}</td><td>{r.duplicate}</td><td>{r.quarantined}</td><td>{r.note}</td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
         </section>
       )}
@@ -215,7 +216,7 @@ export function Sources() {
       {tab === 'quarantine' && (
         <section className="card" style={{ padding: 0 }}>
           {quarantine.data === null ? <div className="empty" role="status">Loading…</div> : quarantine.data.length === 0 ? <div className="empty">Nothing in quarantine.</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Record</th><th>Reason</th><th>Bad value</th><th>Evidence</th><th>Correction and replay</th></tr></thead>
               <tbody>{quarantine.data.map((q) => (
                 <tr key={q.id}>
@@ -237,7 +238,7 @@ export function Sources() {
                   </td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
           <p className="muted small" style={{ padding: '0 16px' }}>A replay applies your corrected value to the original record and runs it through the same pipeline. If it passes, the item is resolved; if not, it returns here with the new reason. Nothing repairs business meaning automatically.</p>
         </section>
@@ -246,12 +247,12 @@ export function Sources() {
       {tab === 'dead' && (
         <section className="card" style={{ padding: 0 }}>
           {dead.data === null ? <div className="empty" role="status">Loading…</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Record</th><th>Source</th><th>Received</th><th>Reason</th><th>Attempts</th></tr></thead>
               <tbody>{dead.data.map((d) => (
                 <tr key={d.id}><td className="mono">{d.id}</td><td>{d.sourceName}</td><td>{formatTime(d.receivedAt)}</td><td>{d.reason}<div className="muted small mono">{d.objectKey}</div></td><td>{d.attempts}</td></tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
         </section>
       )}

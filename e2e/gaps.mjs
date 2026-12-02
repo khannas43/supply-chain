@@ -5,7 +5,7 @@ import { APP, as, devPage, launch, reporter } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
-const A = 'u-demo'
+const A = 'u-admin'
 const ALL = 'ABCDEFGHIJKLMN'.split('')
 
 {
@@ -99,7 +99,16 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   await p.goto(as('/suppliers/A', A)); await p.waitForSelector('table')
   ok('A value entered in the Supplier Master is marked as collected by the delivery team', /Collected by the delivery team/.test(await rowOf('Ownership').innerText()))
   ok('An unedited registry field stays Credibl', /Credibl/.test(await rowOf('Product forms').innerText()))
-  ok('No page errors', errors.length === 0, errors.join(' | '))
+  // ---- the line under each page title stays on one line, and is not cut off, at a laptop width ----
+  await p.setViewportSize({ width: 1280, height: 800 })
+  for (const path of ['/market', '/suppliers', '/requirement', '/data', '/comparison', '/stress', '/decision', '/sources', '/configuration', '/master', '/review']) {
+    await p.goto(as(path, A)); await p.waitForSelector('.page-head p')
+    const m = await p.locator('.page-head p').first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 20, cut: el.scrollWidth > el.clientWidth + 1, len: el.textContent.length }))
+    ok(`${path}: the description is one line and fully shown at 1280 px`, m.h < m.lh * 1.6 && !m.cut, `${m.len} characters, ${Math.round(m.h)} px high${m.cut ? ', CUT OFF' : ''}`)
+  }
+
+  const real = errors.filter((e) => !/401/.test(e)) // the stubbed sign-in has no token, so the Source health API calls answer 401
+  ok('No page errors', real.length === 0, real.join(' | '))
   await ctx.close()
 }
 await finish(browser)

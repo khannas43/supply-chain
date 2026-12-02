@@ -5,7 +5,7 @@ import { APP, OUT, as, devPage, launch, reporter } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
-const A = 'u-demo'
+const A = 'u-admin'
 
 // ---- 1. dashboard, map, profile, requirement and the comparison limit ----
 {
@@ -130,7 +130,7 @@ const A = 'u-demo'
   const item = (heading) => p.locator('section[aria-label^="Review item"]', { hasText: heading })
 
   const amb = item('Ambiguous supplier: Jackson Ridge')
-  await amb.locator('select').selectOption('J'); await amb.getByRole('button', { name: 'Link and replay' }).click(); await p.waitForTimeout(300)
+  await amb.locator('select:not([aria-label="Rows per page"])').selectOption('J'); await amb.getByRole('button', { name: 'Link and replay' }).click(); await p.waitForTimeout(300)
   await p.getByRole('tab', { name: 'Closed' }).click()
   ok('an ambiguous name is resolved by linking it to a master record', await item('Jackson Ridge').getByText('Resolved').first().isVisible())
   await p.getByRole('tab', { name: 'Open' }).click()
@@ -152,7 +152,7 @@ const A = 'u-demo'
   await p.fill('#n-country', 'Chile'); await p.getByRole('button', { name: 'Create supplier' }).click()
   await p.waitForSelector('h2:has-text("Unknown Metals Ltd")')
   await p.goto(as('/review', A))
-  ok('the new supplier can be linked from the review item', (await item('Unknown supplier: Unknown Metals').locator('select option').allInnerTexts()).some((o) => o.includes('Unknown Metals Ltd')))
+  ok('the new supplier can be linked from the review item', (await item('Unknown supplier: Unknown Metals').locator('select:not([aria-label="Rows per page"]) option').allInnerTexts()).some((o) => o.includes('Unknown Metals Ltd')))
 
   await p.goto(as('/master?s=A', A)); await p.waitForSelector('#m-lei')
   await p.fill('#m-lei', 'SHORT'); await p.getByRole('button', { name: 'Save changes' }).click()

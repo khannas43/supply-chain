@@ -6,17 +6,17 @@ import { APP, launch, reporter } from './lib.mjs'
 const { ok, finish } = reporter()
 const browser = await launch()
 
-const ALL = ['u-viewer', 'u-analyst-a', 'u-manager', 'u-steward', 'u-admin', 'u-demo']
-const TEAM = ['u-analyst-a', 'u-steward', 'u-admin', 'u-demo']
+const ALL = ['u-viewer', 'u-analyst-a', 'u-manager', 'u-steward', 'u-admin']
+const TEAM = ['u-analyst-a', 'u-steward', 'u-admin']
 const NOT_TEAM = ['u-viewer', 'u-manager']
 const screens = [
   // the tungsten purchasing screens
   ['/market', 'Market overview', ALL], ['/suppliers', 'Supplier dashboard', ALL], ['/suppliers/A', 'Ardenne Tungsten Refining', ALL],
   ['/requirement', 'Requirement', ALL], ['/comparison', 'Comparison', ALL], ['/stress', 'Stress test', ALL],
-  ['/decision', 'Decision & pack', ['u-analyst-a', 'u-manager', 'u-steward', 'u-admin', 'u-demo']],
+  ['/decision', 'Decision & pack', ['u-analyst-a', 'u-manager', 'u-steward', 'u-admin']],
   ['/data', 'Data & quotes', TEAM], ['/review', 'Data review', TEAM], ['/master', 'Supplier master', TEAM], ['/configuration', 'Configuration', TEAM],
   // kept from the first build
-  ['/sources', 'Source and pipeline health', ['u-analyst-a', 'u-steward', 'u-admin', 'u-demo']],
+  ['/sources', 'Source and pipeline health', ['u-analyst-a', 'u-steward', 'u-admin']],
 ]
 const denied = { '/decision': ['u-viewer'], '/data': NOT_TEAM, '/review': NOT_TEAM, '/master': NOT_TEAM, '/configuration': NOT_TEAM, '/sources': ['u-viewer', 'u-manager'] }
 // screens moved to Phase 2: the address still works, but lands on the market overview

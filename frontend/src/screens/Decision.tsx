@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
@@ -82,7 +83,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       </Section>
 
       <Section n={2} title="Suppliers considered">
-        <div className="table-wrap"><table>
+        <div className="table-wrap"><DataTable>
           <thead><tr><th>Supplier</th><th>Status</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
@@ -90,17 +91,17 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
               <td className="small">{c.reasons.length ? c.reasons.join('. ') : '–'}{c.missing.length > 0 && <div className="muted">Missing: {c.missing.join('; ')}</div>}</td>
               <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td>
               <td className="small">{c.priceBasis}</td><td className="small">{c.coveragePct}%</td><td className="small">{c.confidence}</td></tr>
-          ))}</tbody></table></div>
+          ))}</tbody></DataTable></div>
       </Section>
 
       <Section n={3} title="Scores and ratings">
-        <div className="table-wrap"><table>
+        <div className="table-wrap"><DataTable>
           <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /></td>
               {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}
               <td className="small">{r.coveragePct}%{r.staleMetrics > 0 && <div className="muted">{r.staleMetrics} stale</div>}</td><td className="small">{r.confidence}</td></tr>
-          ))}</tbody></table></div>
+          ))}</tbody></DataTable></div>
       </Section>
 
       <Section n={4} title="Weightings used">
@@ -111,25 +112,25 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       </Section>
 
       <Section n={5} title="Robustness">
-        <div className="table-wrap"><table>
+        <div className="table-wrap"><DataTable>
           <thead><tr><th>Case</th><th>Leading supplier</th><th>Result</th></tr></thead>
-          <tbody>{p.robustness.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? 'none ranked'}</td><td>{r.same ? 'Same leader' : 'Leader changes'}</td></tr>)}</tbody></table></div>
+          <tbody>{p.robustness.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? 'none ranked'}</td><td>{r.same ? 'Same leader' : 'Leader changes'}</td></tr>)}</tbody></DataTable></div>
       </Section>
 
       <Section n={6} title="Landed-cost build-up">
-        <div className="table-wrap"><table>
+        <div className="table-wrap"><DataTable>
           <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>Basis</th><th>Source and date</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{usd(r.perTonneWo3)}</td>
               <td className="small">{r.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>} {r.costNote}</td><td className="small">{r.priceBasis}</td></tr>
-          ))}</tbody></table></div>
+          ))}</tbody></DataTable></div>
       </Section>
 
       <Section n={7} title="Detailed assessment of the three highest-ranked suppliers">
         {p.detail.map((d) => (
           <div key={d.name} style={{ marginBottom: 12 }}>
             <strong>{d.name}</strong> <span className="muted small">{d.country}</span>
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Metric</th><th>Score</th><th>Source</th><th>As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
@@ -138,7 +139,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
               ) : (
                 <tr key={m.label}><td>{m.label}</td><td colSpan={3} className="small"><span className="badge b-bad">Withheld</span> Licence to be confirmed; the value is not included in the issued pack or its exports.</td></tr>
               )
-              ))}</tbody></table></div>
+              ))}</tbody></DataTable></div>
           </div>
         ))}
       </Section>
@@ -185,7 +186,7 @@ export function Decision() {
   return (
     <div className="page">
       <PageHead title="Decision & pack">
-        Record the recommendation and rationale, have a second team member review it, then issue a versioned decision pack. An issued pack is never changed; re-running makes a new version.
+        Record the recommendation, have a second team member review it, then issue a versioned pack. An issued pack is never changed.
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. Pack format (PDF, Excel or both) is still to be confirmed; this version prints to PDF and downloads a CSV summary. Formal client approval and saved comparisons are Phase 2.</span></div>
 
@@ -255,7 +256,7 @@ export function Decision() {
         </div>
         {packs.length > 0 && (
           <div className="table-wrap" style={{ marginTop: 12 }}>
-            <table>
+            <DataTable>
               <thead><tr><th>Version</th><th>Issued</th><th>By</th><th>Reviewed by</th><th>Recommended</th><th /></tr></thead>
               <tbody>
                 {[...packs].reverse().map((k) => (
@@ -266,7 +267,7 @@ export function Decision() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>

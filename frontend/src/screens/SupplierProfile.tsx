@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import {
   CONFIG, DIMS, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, dashboardRatings, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
@@ -70,7 +71,7 @@ export function SupplierProfile() {
       <section className="card">
         <header><h2>Status, origin and ownership</h2><span className="muted small">Unknown fields stay unknown</span></header>
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead><tr><th>Item</th><th>Value</th><th>Supplied by</th><th>Source</th><th>As of</th></tr></thead>
             <tbody>
               {rows.map((x) => (
@@ -80,7 +81,7 @@ export function SupplierProfile() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
         <p className="muted small">Supplied by: Credibl (its data products), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
         <p className="muted small" style={{ marginBottom: 0 }}>Capacity and mine life come from filings and are refreshed annually; most Chinese producers do not disclose them. Supplier-specific commercial fields come from the client or labelled representative data.</p>

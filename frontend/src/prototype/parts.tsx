@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import {
   CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricScore, quoteOf, ratingOf, usd,
@@ -52,7 +53,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
   const rows = METRICS.filter((m) => !dim || m.dim === dim)
   return (
     <div className="table-wrap">
-      <table>
+      <DataTable>
         <thead><tr><th>Metric</th><th>Score</th><th>Supplied by</th><th>Source and date</th></tr></thead>
         <tbody>
           {rows.map((m) => {
@@ -76,7 +77,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
             )
           })}
         </tbody>
-      </table>
+      </DataTable>
     </div>
   )
 }

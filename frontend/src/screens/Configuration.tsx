@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
@@ -82,7 +83,7 @@ export function Configuration() {
   return (
     <div className="page">
       <PageHead title="Configuration">
-        Settings the delivery team maintains without a code change. Every change is logged with who made it. A full administration console, with server-side audit, follows in Phase 2.
+        Settings the delivery team maintains without a code change. Every change is logged with who made it.
       </PageHead>
       <div className="notice info" role="note">Values here are proposals. They stay changeable until the specialists and the client confirm them (see the open queries log).</div>
 
@@ -182,13 +183,13 @@ export function Configuration() {
       <section className="card">
         <header><h2>Other settings</h2><span className="muted small">Read-only: fixed by data, not by buyers</span></header>
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead><tr><th>Setting</th><th>Value</th></tr></thead>
             <tbody>
               <tr><td>Reference price for indicative cost</td><td>USD {CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne APT (as of {CONFIG.referencePriceAsOf})</td></tr>
               <tr><td>Indicative freight, insurance and handling</td><td>{Math.round(CONFIG.indicativeFreightPct * 1000) / 10}% of goods value</td></tr>
             </tbody>
-          </table>
+          </DataTable>
         </div>
       </section>
 
@@ -196,10 +197,10 @@ export function Configuration() {
         <header><h2>Change log</h2><span className="muted small">{s.log.length} {s.log.length === 1 ? 'change' : 'changes'}</span></header>
         {s.log.length === 0 ? <div className="empty">No changes yet. Every setting is at its proposed value.</div> : (
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>When</th><th>Who</th><th>Setting</th><th>From</th><th>To</th></tr></thead>
               <tbody>{s.log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.setting}</td><td>{e.from}</td><td>{e.to}</td></tr>)}</tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>This prototype keeps the log in the browser. The build stores it server-side as an immutable audit record (NFR-06).</p>

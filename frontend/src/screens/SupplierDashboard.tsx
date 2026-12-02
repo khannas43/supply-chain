@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHead, Tabs } from '../components/ui'
 import {
   CONFIG, SUPPLIERS, qualFor, completeness, hasCoords, dashboardRatings, headline, isEmerging,
-  type Rating, type Supplier,
 } from '../prototype/data'
 import { QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 
-type SortKey = 'name' | 'country' | 'capacity' | 'completeness' | 'rating'
-const RATING_ORDER: Record<Rating, number> = { red: 0, amber: 1, green: 2, unknown: 3 }
 
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
 const ANY = 'any'
@@ -32,7 +30,6 @@ export function SupplierDashboard() {
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
   const [f, setF] = useState({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY })
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 })
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
 
   const rows = useMemo(() => {
@@ -53,29 +50,16 @@ export function SupplierDashboard() {
       if (f.capacity === 'undisclosed' && s.capacityT != null) return false
       return true
     })
-    const val = (s: Supplier): number | string =>
-      sort.key === 'name' ? s.name : sort.key === 'country' ? s.country : sort.key === 'capacity' ? (s.capacityT ?? -1)
-        : sort.key === 'completeness' ? completeness(s) : RATING_ORDER[headline(s)]
-    return [...list].sort((a, b) => {
-      const x = val(a), y = val(b)
-      return (x < y ? -1 : x > y ? 1 : 0) * sort.dir
-    })
-  }, [f, sort, requirement.volumeT, requirement.form])
+    return [...list].sort((a, b) => a.name.localeCompare(b.name)) // the table sorts any column from here
+  }, [f, requirement.volumeT, requirement.form])
 
   const flagged = SUPPLIERS.filter((s) => s.sanctions !== 'clear' || s.rmi === 'not_conformant').length
   const emerging = SUPPLIERS.filter(isEmerging)
-  const th = (key: SortKey, label: string) => (
-    <th aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button className="thbtn" onClick={() => setSort((p) => ({ key, dir: p.key === key ? (p.dir === 1 ? -1 : 1) : 1 }))}>
-        {label}{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
-      </button>
-    </th>
-  )
 
   return (
     <div className="page">
       <PageHead title="Supplier dashboard">
-        Every tungsten producer, refiner and project in the registry, with indicative ratings. Select suppliers to compare; the selection carries over to the comparison.
+        Every tungsten producer, refiner and project in the registry, with indicative ratings. Select suppliers to compare.
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review. Logistics rating, qualification and the sanctions filter arrive in Sprint 2 and are shown so the layout can be judged; ratings are indicative until quotes are loaded. Switch between the list and the map below.</span></div>
 
@@ -127,16 +111,16 @@ export function SupplierDashboard() {
 
       {view === 'list' && <section className="card">
         <div className="table-wrap">
-          <table>
+          <DataTable>
             <thead>
               <tr>
                 <th><span className="sr-only">Select</span></th>
-                {th('name', 'Supplier')}{th('country', 'Country')}
+                <th>Supplier</th><th>Country</th>
                 <th>Asset and stage</th>
-                {th('capacity', 'Capacity (t/yr)')}
+                <th>Capacity (t/yr)</th>
                 <th>Qualification ({requirement.form})</th><th>Sanctions</th>
                 <th>Supply security</th><th>Logistics</th><th>Geo & regulatory</th>
-                {th('rating', 'Headline')}{th('completeness', 'Data')}
+                <th>Headline</th><th>Data</th>
               </tr>
             </thead>
             <tbody>
@@ -171,7 +155,7 @@ export function SupplierDashboard() {
               })}
               {!rows.length && <tr><td colSpan={12} className="empty">No supplier matches these filters.</td></tr>}
             </tbody>
-          </table>
+          </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
           Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a 1 to 5 scale where 1 is most favourable. Headline is the worst of the three. “Unknown” means no data, never a good score.

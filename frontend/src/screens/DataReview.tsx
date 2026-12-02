@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, Tabs, formatTime } from '../components/ui'
@@ -33,7 +34,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
         <>
           <h3 style={{ margin: '12px 0 6px' }}>Original and corrected values</h3>
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Field</th><th>Original</th><th>{open ? 'Corrected' : 'Final'}</th></tr></thead>
               <tbody>
                 {FIELDS.map((f) => (
@@ -45,7 +46,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         </>
       )}
@@ -54,7 +55,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
         <>
           <h3 style={{ margin: '12px 0 6px' }}>{item.kind === 'supplier_match' ? 'Registry candidates' : 'Possible suppliers'}</h3>
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Candidate</th>{item.kind === 'supplier_match' && <><th>Confidence</th><th>Registry record</th></>}<th /></tr></thead>
               <tbody>
                 {item.candidates.map((c, i) => (
@@ -65,7 +66,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         </>
       )}
@@ -119,7 +120,7 @@ export function DataReview() {
   return (
     <div className="page">
       <PageHead title="Data review">
-        Rows and supplier matches that cannot yet enter the scores or landed cost. Correct or confirm each one; the row is replayed through the same validation. A published comparison or issued pack is never rewritten by a correction.
+        Rows and supplier matches that cannot yet enter the scores. Correct or confirm each one; it is replayed through the same validation.
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Quote rows rejected on <Link to="/data">Data & quotes</Link> arrive here. Registry matches come from the Credibl stand-in.</span></div>
 

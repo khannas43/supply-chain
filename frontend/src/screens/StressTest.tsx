@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { ModeBadge, PageHead } from '../components/ui'
 import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, requirementIssues, scenarioEffects, usd } from '../prototype/data'
@@ -73,7 +74,7 @@ export function StressTest() {
         <header><h2>Baseline and scenario ranking</h2><span className="muted small">Weightings as set on the comparison</span></header>
         {stress.ranked.length === 0 ? <div className="empty">No supplier can be ranked. Select suppliers and check the <Link to="/comparison">comparison</Link>.</div> : (
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Scenario rank</th><th>Supplier</th><th>Dependence on China</th><th>Baseline rank</th><th>Overall: baseline → scenario</th><th>Supply security</th><th>Geo & regulatory</th><th>Landed cost: baseline → scenario</th></tr></thead>
               <tbody>
                 {stress.ranked.map((a) => {
@@ -94,7 +95,7 @@ export function StressTest() {
                   )
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
         {[...stress.excluded, ...stress.insufficient, ...stress.review].length > 0 && (
@@ -106,10 +107,10 @@ export function StressTest() {
         <section className="card">
           <header><h2>Alternative origins with spare capacity</h2><span className="muted small">kt tungsten content, representative</span></header>
           <div className="table-wrap">
-            <table>
+            <DataTable>
               <thead><tr><th>Origin</th><th>Spare (kt)</th><th>Note</th></tr></thead>
               <tbody>{SPARE.map((s) => <tr key={s.country}><td>{s.country}</td><td>{s.kt}</td><td className="small">{s.note}</td></tr>)}</tbody>
-            </table>
+            </DataTable>
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>Together this covers {SPARE.reduce((a, s) => a + s.kt, 0).toFixed(2)} kt against {(china * fx.sev * 83).toFixed(1)} kt of world supply affected.</p>
         </section>
