@@ -42,15 +42,15 @@ const A = 'u-demo'
 
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-limit')
   await p.fill('#cfg-limit', '1')
-  ok('a limit of 1 is rejected', await p.getByRole('button', { name: 'Save', exact: true }).isDisabled())
-  await p.fill('#cfg-limit', '4'); await p.getByRole('button', { name: 'Save', exact: true }).click()
+  ok('a limit of 1 is rejected', await p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).isDisabled())
+  await p.fill('#cfg-limit', '4'); await p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click()
   ok('the limit is saved and logged', (await p.locator('section:has(h2:text("Change log")) tbody tr').count()) === 1)
   await p.goto(as('/comparison', A))
   ok('over the limit, the comparison pauses', (await p.getByText('configured limit is 4').isVisible()) && (await p.locator('table.rank').count()) === 0)
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   ok('selection stops at the limit', await p.locator('tbody input[type=checkbox]:not(:checked)').first().isDisabled())
 
-  await p.goto(as('/configuration', A)); await p.fill('#cfg-limit', '10'); await p.getByRole('button', { name: 'Save', exact: true }).click()
+  await p.goto(as('/configuration', A)); await p.fill('#cfg-limit', '10'); await p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click()
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   for (const id of ['E', 'G', 'H', 'I', 'J']) {
     const cb = p.locator('tbody tr', { has: p.locator(`a[href="/suppliers/${id}"]`) }).locator('input')

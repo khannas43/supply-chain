@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
-import { DIMS, compare, fmtDate, usd } from '../prototype/data'
+import { DECISION_LABEL, DIMS, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -13,19 +13,50 @@ const rating = (r: string) => r as Rating
 
 function csvOf(p: PackData, version?: number) {
   const q = (x: string | number) => `"${String(x).replace(/"/g, '""')}"`
-  const lines: string[] = []
-  lines.push(['Decision pack', version ? `version ${version}` : 'preview', p.generatedAt].map(q).join(','))
-  lines.push(['Requirement', `${p.requirement.volumeT} t ${p.requirement.form} ${p.requirement.grade}`, p.requirement.timeframe, p.requirement.delivery].map(q).join(','))
-  lines.push(['Recommended', p.recommendation.name, p.recommendation.rationale].map(q).join(','))
-  lines.push('')
-  lines.push(['Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Total landed cost (USD)', 'Price basis'].map(q).join(','))
-  p.ranked.forEach((r) => lines.push([r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), Math.round(r.total), r.indicative ? 'Indicative' : 'Quoted'].map(q).join(',')))
-  lines.push('')
-  lines.push(['Supplier considered', 'Status', 'Reason'].map(q).join(','))
-  p.considered.forEach((c) => lines.push([c.name, c.status, c.reasons.join('; ')].map(q).join(',')))
-  lines.push('')
-  lines.push(['Weightings', ...DIMS.map((d) => `${d.short} ${p.weights[d.id]}%`)].map(q).join(','))
-  return lines.join('\n')
+  const row = (...c: (string | number)[]) => c.map(q).join(',')
+  const L: string[] = []
+  L.push(row('Decision pack', version ? `version ${version}` : 'preview', p.generatedAt))
+  L.push('')
+  L.push(row('1. Summary and recommendation'))
+  L.push(row('Decision type', p.requirement.decision ? DECISION_LABEL[p.requirement.decision] : 'not recorded'))
+  L.push(row('Requirement', `${p.requirement.volumeT} t ${p.requirement.form} ${p.requirement.grade}`, p.requirement.timeframe, p.requirement.delivery))
+  L.push(row('Recommended', p.recommendation.name))
+  p.recommendation.reasons.forEach((r) => L.push(row('Reason', r)))
+  L.push(row('Rationale', p.recommendation.rationale))
+  L.push('')
+  L.push(row('2. Suppliers considered'))
+  L.push(row('Supplier', 'Country', 'Status', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
+  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
+  L.push('')
+  L.push(row('3. Scores and ratings'))
+  L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
+  p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
+  L.push('')
+  L.push(row('4. Weightings used'))
+  L.push(row(...DIMS.map((d) => `${d.short} ${p.weights[d.id]}%`)))
+  if (p.differsFromDefault) L.push(row('Ranking under default weightings', p.defaultRanking.join(' > ') || 'none'))
+  L.push('')
+  L.push(row('5. Robustness'))
+  L.push(row('Case', 'Leading supplier', 'Result'))
+  p.robustness.forEach((r) => L.push(row(r.label, r.leader ?? 'none ranked', r.same ? 'Same leader' : 'Leader changes')))
+  L.push('')
+  L.push(row('6. Landed-cost build-up'))
+  L.push(row('Supplier', 'Goods (USD)', 'Freight, insurance, handling (USD)', 'Duties and tariffs (USD)', 'Total (USD)', 'Per t WO3 (USD)', 'Price basis', 'Note'))
+  p.ranked.forEach((r) => L.push(row(r.name, Math.round(r.goods), r.unknownCosts?.some((k) => k !== 'tariff') ? `Partly unknown (${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}): ${Math.round(r.freight)} known` : Math.round(r.freight), r.unknownCosts?.includes('tariff') ? 'Unknown' : Math.round(r.tariff), Math.round(r.total), Math.round(r.perTonneWo3), r.priceBasis, r.costNote)))
+  L.push('')
+  L.push(row('7. Detailed assessment of the three highest-ranked suppliers'))
+  L.push(row('Supplier', 'Metric', 'Score', 'Source', 'As of', 'Stale', 'Licence'))
+  p.detail.forEach((d) => d.metrics.forEach((m) => {
+    if (!m.exportable) L.push(row(d.name, m.label, 'Withheld', 'Withheld: licence to be confirmed', '', '', m.licence))
+    else L.push(row(d.name, m.label, m.score == null ? 'Unknown' : m.score.toFixed(2), m.score == null ? '' : m.source, m.score == null ? '' : m.asOf, m.stale ? 'Yes' : 'No', m.licence))
+  }))
+  L.push('')
+  L.push(row('8. Evidence, assumptions and known gaps'))
+  L.push(row('Evidence', p.confidence))
+  p.assumptions.forEach((a) => L.push(row('Assumption', a)))
+  p.gaps.forEach((g) => L.push(row('Known gap', g)))
+  L.push(row('Rules in force', `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
+  return L.join('\n')
 }
 
 function download(name: string, text: string) {
@@ -39,11 +70,12 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   return <div style={{ marginTop: 16 }}><h3 style={{ margin: '0 0 6px' }}>{n}. {title}</h3>{children}</div>
 }
 
-export function PackView({ p }: { p: PackData }) {
+// withhold: an issued pack is an export, so items whose licence is not confirmed are withheld. A preview shows them with a flag.
+export function PackView({ p, withhold = false }: { p: PackData; withhold?: boolean }) {
   return (
     <div className="pack">
       <Section n={1} title="Summary and recommendation">
-        <p style={{ margin: '0 0 6px' }}>Requirement: <strong>{p.requirement.volumeT} t of {p.requirement.form}</strong> ({p.requirement.grade}) over {p.requirement.timeframe}, delivered to {p.requirement.delivery}.</p>
+        <p style={{ margin: '0 0 6px' }}>{p.requirement.decision && <><strong>{DECISION_LABEL[p.requirement.decision]}.</strong> </>}Requirement: <strong>{p.requirement.volumeT} t of {p.requirement.form}</strong> ({p.requirement.grade}) over {p.requirement.timeframe}, delivered to {p.requirement.delivery}.</p>
         <p style={{ margin: '0 0 6px' }}>Recommended supplier: <strong>{p.recommendation.name}</strong>.</p>
         <ul style={{ margin: '0 0 6px', paddingLeft: 18 }}>{p.recommendation.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         <p style={{ margin: 0 }}><em>Rationale recorded: </em>{p.recommendation.rationale}</p>
@@ -51,21 +83,23 @@ export function PackView({ p }: { p: PackData }) {
 
       <Section n={2} title="Suppliers considered">
         <div className="table-wrap"><table>
-          <thead><tr><th>Supplier</th><th>Status</th><th>Reason</th><th>Total landed cost</th></tr></thead>
+          <thead><tr><th>Supplier</th><th>Status</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
               <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
               <td className="small">{c.reasons.length ? c.reasons.join('. ') : '–'}{c.missing.length > 0 && <div className="muted">Missing: {c.missing.join('; ')}</div>}</td>
-              <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td></tr>
+              <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td>
+              <td className="small">{c.priceBasis}</td><td className="small">{c.coveragePct}%</td><td className="small">{c.confidence}</td></tr>
           ))}</tbody></table></div>
       </Section>
 
       <Section n={3} title="Scores and ratings">
         <div className="table-wrap"><table>
-          <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}</tr></thead>
+          <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
-            <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={rating(r.overall < 2.5 ? 'green' : r.overall > 3.5 ? 'red' : 'amber')} score={r.overall} /></td>
-              {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}</tr>
+            <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /></td>
+              {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}
+              <td className="small">{r.coveragePct}%{r.staleMetrics > 0 && <div className="muted">{r.staleMetrics} stale</div>}</td><td className="small">{r.confidence}</td></tr>
           ))}</tbody></table></div>
       </Section>
 
@@ -84,10 +118,10 @@ export function PackView({ p }: { p: PackData }) {
 
       <Section n={6} title="Landed-cost build-up">
         <div className="table-wrap"><table>
-          <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>Basis</th></tr></thead>
+          <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>Basis</th><th>Source and date</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
-            <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{usd(r.freight)}</td><td>{usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{usd(r.perTonneWo3)}</td>
-              <td className="small">{r.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>} {r.costNote}</td></tr>
+            <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{usd(r.perTonneWo3)}</td>
+              <td className="small">{r.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>} {r.costNote}</td><td className="small">{r.priceBasis}</td></tr>
           ))}</tbody></table></div>
       </Section>
 
@@ -98,8 +132,12 @@ export function PackView({ p }: { p: PackData }) {
             <div className="table-wrap"><table>
               <thead><tr><th>Metric</th><th>Score</th><th>Source</th><th>As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
+                m.exportable || !withhold ? (
                 <tr key={m.label}><td>{m.label}</td><td>{m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.score} />}</td>
-                  <td className="small">{m.score == null ? '–' : m.source}{m.stale && ' (stale)'}<div className="muted">{m.score == null ? '' : m.licence}</div></td><td className="small">{m.score == null ? '–' : fmtDate(m.asOf)}</td></tr>
+                  <td className="small">{m.score == null ? '–' : m.source}{m.stale && ' (stale)'}<div className="muted">{m.score == null ? '' : m.licence}</div>{!m.exportable && <div><span className="badge b-warn">Rights to be confirmed: would be withheld from the issued pack</span></div>}</td><td className="small">{m.score == null ? '–' : fmtDate(m.asOf)}</td></tr>
+              ) : (
+                <tr key={m.label}><td>{m.label}</td><td colSpan={3} className="small"><span className="badge b-bad">Withheld</span> Licence to be confirmed; the value is not included in the issued pack or its exports.</td></tr>
+              )
               ))}</tbody></table></div>
           </div>
         ))}
@@ -110,7 +148,13 @@ export function PackView({ p }: { p: PackData }) {
         <strong className="small">Assumptions</strong>
         <ul className="small" style={{ margin: '2px 0 8px', paddingLeft: 18 }}>{p.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
         <strong className="small">Known data gaps</strong>
-        <ul className="small" style={{ margin: '2px 0 0', paddingLeft: 18 }}>{p.gaps.map((a) => <li key={a}>{a}</li>)}</ul>
+        <ul className="small" style={{ margin: '2px 0 8px', paddingLeft: 18 }}>{p.gaps.map((a) => <li key={a}>{a}</li>)}</ul>
+        <strong className="small">Rules in force when this pack was built</strong>
+        <p className="small" style={{ margin: '2px 0 0' }}>
+          Green below {p.rules.greenBelow}, red above {p.rules.redAbove}; minimum data {p.rules.minCoveragePct}%; price score 1 at {p.rules.priceGoodPct}% of the reference price or less, 5 at {p.rules.priceBadPct}% or more;
+          default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison limit {p.rules.limit}.
+          Last configuration change: {p.rules.lastChange.includes('T') ? formatTime(p.rules.lastChange) : p.rules.lastChange}.
+        </p>
       </Section>
     </div>
   )
@@ -123,7 +167,8 @@ export function Decision() {
   const { draft, packs } = useDecision()
   const [viewing, setViewing] = useState<IssuedPack | null>(null)
   const [comment, setComment] = useState('')
-  const overLimit = selected.length > limit
+  const reqIssues = requirementIssues(requirement)
+  const overLimit = selected.length > limit || reqIssues.length > 0 // an incomplete requirement pauses the comparison, so nothing can be recommended
 
   const res = useMemo(() => compare(overLimit ? [] : selected, weights, requirement), [selected, weights, requirement, overLimit, qv])
   const rankedIds = res.ranked.map((a) => a.supplier.id)
@@ -146,7 +191,8 @@ export function Decision() {
 
       <section className="card">
         <header><h2>Recommendation</h2><span className={`badge ${status[0]}`}>{status[1]}</span></header>
-        {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the limit is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
+        {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete: {reqIssues.join(' ')} <Link to="/requirement">Complete it</Link>.</div>}
+        {selected.length > limit && <div className="notice" role="alert">{selected.length} suppliers are selected but the limit is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
         {rankedIds.length === 0 ? <div className="empty">No supplier is ranked yet. Check the <Link to="/comparison">comparison</Link>.</div> : (
           <>
             <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -232,7 +278,7 @@ export function Decision() {
             <span className="row no-print"><button className="btn" onClick={() => window.print()}>Print or save as PDF</button><button className="btn" onClick={() => setViewing(null)}>Close</button></span>
           </header>
           <p className="muted small" style={{ marginTop: 0 }}>Issued {formatTime(viewing.issuedAt)} by {viewing.issuedBy}; reviewed by {viewing.reviewedBy}. This snapshot does not change when quotes or weightings change.</p>
-          <PackView p={viewing.data} />
+          <PackView p={viewing.data} withhold />
         </section>
       )}
 

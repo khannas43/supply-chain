@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from 'react'
+import { ruleFor } from './licence'
+import { getSettingsSnapshot } from './settings'
 import {
-  CONFIG, DEFAULT_WEIGHTS, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, quoteOf, ratingOf, robustness, tradeoffSummary,
+  CONFIG, DEFAULT_WEIGHTS, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, quoteOf, ratingOf, robustness, tradeoffSummary,
   type Dim, type Requirement, type Scenario,
 } from './data'
 
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
-export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; reasons: string[]; missing: string[]; total: number; indicative: boolean }
-export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number; indicative: boolean; goods: number; freight: number; tariff: number; costNote: string }
-export interface PackDetail { name: string; country: string; metrics: { label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; stale: boolean }[] }
+export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
+export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number; indicative: boolean; goods: number; freight: number; tariff: number; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[]; staleMetrics: number; costNote: string }
+export interface PackDetail { name: string; country: string; metrics: { label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean }[] }
 export interface PackData {
   generatedAt: string
   requirement: Requirement
@@ -23,7 +25,12 @@ export interface PackData {
   gaps: string[]
   assumptions: string[]
   confidence: string
+  // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
+  rules: { greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
 }
+
+const priceBasisOf = (indicative: boolean, quotedOn: string | undefined) =>
+  indicative ? `Reference price, ${CONFIG.referencePriceAsOf}` : `Client quote, ${quotedOn ?? 'date not supplied'}`
 
 export function buildPack(args: { ids: string[]; req: Requirement; weights: Record<Dim, number>; scenario: Scenario; recommendId: string; rationale: string }): PackData {
   const { ids, req, weights, scenario, recommendId, rationale } = args
@@ -36,7 +43,9 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     rank: i + 1, id: a.supplier.id, name: a.supplier.name, overall: a.overall!,
     dims: a.dims as Record<Dim, number>,
     ratings: Object.fromEntries(DIMS.map((d) => [d.id, ratingOf(a.dims[d.id])])) as Record<Dim, string>,
-    total: a.landed.total, perTonneWo3: a.landed.perTonneWo3, indicative: a.landed.indicative, goods: a.landed.goods, freight: a.landed.freight, tariff: a.landed.tariff, costNote: a.landed.note,
+    total: a.landed.total, perTonneWo3: a.landed.perTonneWo3, indicative: a.landed.indicative, goods: a.landed.goods, freight: a.landed.freight, tariff: a.landed.tariff,
+    coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn),
+    staleMetrics: METRICS.filter((m) => m.stale && metricScore(a.supplier, m.id) != null).length, costNote: a.landed.note,
   }))
   const top = ranked.find((r) => r.id === recommendId)
   const reasons: string[] = []
@@ -54,7 +63,8 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       name: s.name, country: s.country,
       metrics: METRICS.map((m) => {
         const v = metricScore(s, m.id)
-        return { label: m.label, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, stale: !!m.stale }
+        const rule = ruleFor(m.licence)
+        return { label: m.label, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, tier: rule.tier, exportable: rule.exportable, stale: !!m.stale }
       }),
     }
   })
@@ -64,7 +74,9 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     if (a.status === 'insufficient') gaps.push(`${a.supplier.name}: not ranked; ${a.missing.length} metrics lack data.`)
     const q = quoteOf(a.supplier)
     if (a.landed.indicative) gaps.push(`${a.supplier.name}: no quote; price is indicative.`)
-    if (q?.missing?.length) gaps.push(`${a.supplier.name}: ${q.missing.join(' and ')} not supplied in the quote.`)
+    if (q?.missing?.length) gaps.push(`${a.supplier.name}: ${q.missing.join(' and ')} not supplied in the quote; treated as unknown, not zero, so the total is incomplete and confidence is lower.`)
+    if (q?.fx) gaps.push(`${a.supplier.name}: priced in ${q.fx.currency} and converted at a client-supplied rate of ${q.fx.rate} USD (${q.fx.date}); no approved exchange-rate source is in place.`)
+    if (q && !q.paymentTerms) gaps.push(`${a.supplier.name}: payment terms not supplied in the quote.`)
     if (qualFor(a.supplier, req.form) !== 'qualified') gaps.push(`${a.supplier.name}: qualification for ${req.form} is ${qualFor(a.supplier, req.form).replace('_', ' ')}.`)
   }
   gaps.push('Ownership exposure is not screened (named-entity sanctions screening only).')
@@ -78,6 +90,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, emerging: ['Exploration', 'Development', 'Ramp-up'].includes(a.supplier.stage),
       status: a.status === 'ranked' ? 'Ranked' : a.status === 'excluded' ? 'Excluded' : a.status === 'review' ? 'Review required' : 'Insufficient data',
       reasons: a.reasons, missing: a.status === 'insufficient' ? a.missing : [], total: a.landed.total, indicative: a.landed.indicative,
+      coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn),
     })),
     ranked, weights: { ...weights }, differsFromDefault: differs,
     defaultRanking: differs ? compare(ids, DEFAULT_WEIGHTS, req).ranked.map((a) => a.supplier.name) : [],
@@ -85,13 +98,16 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     detail, gaps,
     assumptions: [
       `Scores run from 1 (most favourable) to 5; green below ${CONFIG.greenBelow}, red above ${CONFIG.redAbove}.`,
-      `A supplier is ranked only if at least ${CONFIG.minCoverage * 100}% of applicable metrics have data and every dimension has at least one.`,
+      `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.`,
+      `A freight or tariff value missing from a quote is treated as unknown, not zero: it is excluded from the total and the price score cannot be better than ${CONFIG.unknownCostFloor}.`,
       'Landed cost covers only costs documented in quotes and terms; financing and storage are not estimated.',
       `Indicative prices use the APT reference price of USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne (${CONFIG.referencePriceAsOf}).`,
+      'Items whose licence is not confirmed are withheld from the issued pack and its exports (proposed rule, pending Credibl confirmation).',
       'All data in this prototype is representative; Credibl values come from an API-shaped stand-in.',
       'Scores support the decision; they do not predict supply loss. The pack supports, and does not replace, the client’s own procurement and due-diligence processes.',
     ],
-    confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date.',
+    confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
+    rules: getSettingsSnapshot(),
   }
 }
 
@@ -111,7 +127,7 @@ export interface IssuedPack { version: number; issuedAt: string; issuedBy: strin
 interface State { draft: DecisionDraft; packs: IssuedPack[] }
 
 const EMPTY: DecisionDraft = { recommendId: null, rationale: '', recordedBy: null, recordedAt: null, submitted: false, review: null }
-const KEY = 'proto.decision.v1'
+const KEY = 'proto.decision.v2' // v2: packs carry evidence columns and the rules in force; v1 packs are not carried over
 function load(): State {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')

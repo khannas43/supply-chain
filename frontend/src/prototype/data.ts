@@ -26,6 +26,11 @@ export const CONFIG = {
   referencePriceAsOf: '2026-11-15',
   contentWo3: 0.88, // WO3 content of APT, used for the per-tonne WO3 view
   indicativeFreightPct: 0.03,
+  priceGoodPct: 0.95, // landed cost per tonne at or below this share of the reference price scores 1
+  priceBadPct: 1.15, // at or above this share scores 5
+  unknownCostFloor: 3, // price score never better than this while freight or tariff is unknown (neutral midpoint of 1 to 5)
+  weightMin: 0, // least a buyer may give one dimension (percent)
+  weightMax: 100, // most a buyer may give one dimension (percent)
 }
 
 export interface Requirement {
@@ -35,6 +40,19 @@ export interface Requirement {
   volumeT: number
   timeframe: string
   delivery: string
+  decision: 'new' | 'renewal' // a new sourcing decision, or a like-for-like contract renewal
+}
+export const DECISION_LABEL = { new: 'New sourcing decision', renewal: 'Like-for-like contract renewal' } as const
+
+// What stops a comparison from running: an incomplete requirement is never shown as a complete comparison (SC-01).
+export function requirementIssues(r: Requirement): string[] {
+  const out: string[] = []
+  if (!r.form?.trim()) out.push('Product form is missing.')
+  if (!r.grade?.trim()) out.push('Grade is missing.')
+  if (!Number.isFinite(r.volumeT) || r.volumeT <= 0) out.push('Volume must be above zero.')
+  if (!r.timeframe?.trim()) out.push('Timeframe is missing.')
+  if (!r.delivery?.trim()) out.push('Delivery point is missing.')
+  return out
 }
 
 export const DEFAULT_REQUIREMENT: Requirement = {
@@ -44,6 +62,7 @@ export const DEFAULT_REQUIREMENT: Requirement = {
   volumeT: 50,
   timeframe: '12 months',
   delivery: 'Rotterdam (representative)',
+  decision: 'new',
 }
 export const FORMS = ['APT', 'WO3', 'FeW']
 export const GRADES = ['Standard', 'High purity']
@@ -84,7 +103,16 @@ export type Qualification = 'qualified' | 'pending' | 'not_qualified' | 'unknown
 export type Sanctions = 'clear' | 'review' | 'match'
 export type Rmi = 'conformant' | 'not_conformant' | 'unknown' | 'na'
 
-export interface Quote { priceUsdPerT: number; freightUsd: number; tariffPct: number; leadWeeks: number; quotedOn: string; missing?: ('freight' | 'tariff')[] }
+export type CostInput = 'freight' | 'insurance' | 'handling' | 'tariff'
+// freightUsd is the total of freight, insurance and handling that the quote supplied. The split fields are present when the
+// quote gave them separately; a combined (older template) quote has only freightUsd and 'freight' then stands for all three.
+export interface Quote {
+  priceUsdPerT: number; freightUsd: number; tariffPct: number; leadWeeks: number; quotedOn: string
+  insuranceUsd?: number; handlingUsd?: number; split?: { freightUsd: number; insuranceUsd: number; handlingUsd: number }
+  paymentTerms?: string
+  fx?: { currency: string; rate: number; date: string } // price converted at a client-supplied rate
+  missing?: CostInput[]
+}
 
 // Quotes loaded through Data & Quotes override the preloaded sample; null means the quote was removed.
 let quoteOverrides: Record<string, Quote | null> = {}
@@ -116,6 +144,9 @@ let siteOverrides: Record<string, Partial<SiteProfile>> = {}
 export const setSiteOverrides = (o: Record<string, Partial<SiteProfile>>) => { siteOverrides = o }
 const NO_SITE: SiteProfile = { site: 'Not recorded', lat: NaN, lon: NaN, owner: 'Not recorded', timeline: 'Not recorded' }
 export const siteOf = (s: Supplier): SiteProfile => Object.assign({}, NO_SITE, SITE[s.id], siteOverrides[s.id])
+// which site fields the delivery team has entered by hand in the Supplier Master (they override the registry)
+export const siteEditedFields = (s: Supplier): string[] => Object.keys(siteOverrides[s.id] ?? {})
+export const qualEdited = (s: Supplier, form: string) => qualOverrides[s.id]?.[form] != null
 export const hasCoords = (s: Supplier) => Number.isFinite(siteOf(s).lat) && Number.isFinite(siteOf(s).lon)
 
 export const quoteOf = (s: Supplier): Quote | null => (s.id in quoteOverrides ? quoteOverrides[s.id] : s.quote)
@@ -167,6 +198,7 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
 
 export interface LandedCost {
   indicative: boolean
+  unknown: CostInput[] // cost inputs the quote did not supply: excluded from the total, never counted as zero
   goods: number
   freight: number
   tariff: number
@@ -195,21 +227,25 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario): LandedC
   const uplift = sc ? 1 + (CHINA_DEP[s.id] ?? 0) * scenarioEffects(sc).priceMid : 1
   if (quote) {
     const goods = volumeT * quote.priceUsdPerT * uplift
-    const tariff = Math.round((goods * quote.tariffPct) / 100)
-    const total = goods + quote.freightUsd + tariff
-    const gaps = quote.missing?.length ? ` Not supplied in the quote: ${quote.missing.join(' and ')} (counted as zero and flagged).` : ''
-    return { indicative: false, goods, freight: quote.freightUsd, tariff, total, perTonneWo3: total / wo3, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
+    const unknown = quote.missing ?? []
+    const tariff = unknown.includes('tariff') ? 0 : Math.round((goods * quote.tariffPct) / 100)
+    const freight = quote.freightUsd // sum of the freight, insurance and handling values the quote supplied; unknown items are not included
+    const total = goods + freight + tariff
+    const gaps = unknown.length ? ` Not supplied in the quote: ${unknown.join(' and ')}. Treated as unknown, not zero: the total excludes it, confidence is lower and the price score cannot be better than ${CONFIG.unknownCostFloor}.` : ''
+    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: total / wo3, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
   }
   const goods = volumeT * CONFIG.referencePriceUsdPerT * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: `No quote. APT reference price ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD/t (${CONFIG.referencePriceAsOf}); freight, insurance and handling assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value; duties not estimated.` }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: `No quote. APT reference price ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD/t (${CONFIG.referencePriceAsOf}); freight, insurance and handling assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value; duties not estimated.` }
 }
 
 // Prototype price score: landed cost per tonne against the reference price, 1 at 95% or less, 5 at 115% or more.
 export function priceScore(lc: LandedCost, volumeT: number): number {
   const r = lc.total / volumeT / CONFIG.referencePriceUsdPerT
-  return clamp(1 + (4 * (r - 0.95)) / 0.2, 1, 5)
+  const score = clamp(1 + (4 * (r - CONFIG.priceGoodPct)) / (CONFIG.priceBadPct - CONFIG.priceGoodPct), 1, 5)
+  // a total that leaves out an unknown cost looks cheaper than it is, so it must not score as favourable
+  return lc.unknown.length ? Math.max(score, CONFIG.unknownCostFloor) : score
 }
 
 export function metricScore(s: Supplier, id: MetricId, sc?: Scenario): number | null {
@@ -239,6 +275,12 @@ export const headline = (s: Supplier): Rating => worst(Object.values(dashboardRa
 
 // share of applicable metrics with data; price always has a cost, quoted or indicative (same basis as the 70% rule)
 export const completeness = (s: Supplier) => (APPLICABLE_METRICS - METRICS.filter((m) => metricScore(s, m.id) == null).length) / APPLICABLE_METRICS
+
+// Confidence in a supplier's result. Lower when the price is indicative, a cost input is unknown, the quote used a
+// client-supplied exchange rate, or under 85% of metrics have data (85% is a placeholder until the client sets it).
+export const CONFIDENCE_DATA_FLOOR = 0.85
+export const confidenceOf = (landed: { indicative: boolean; unknown: unknown[] }, coverage: number, fxRate: boolean): 'Higher' | 'Lower' =>
+  landed.indicative || landed.unknown.length > 0 || fxRate || coverage < CONFIDENCE_DATA_FLOOR ? 'Lower' : 'Higher'
 
 export type Status = 'ranked' | 'excluded' | 'insufficient' | 'review'
 
@@ -272,7 +314,7 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
     const dimMissing = DIMS.filter((d) => dims[d.id] == null).map((d) => d.short)
     if (coverage < CONFIG.minCoverage || dimMissing.length) {
       status = 'insufficient'
-      reasons.push(`${Math.round(coverage * 100)}% of applicable metrics have data; at least ${CONFIG.minCoverage * 100}% and one per dimension are needed`)
+      reasons.push(`${Math.round(coverage * 100)}% of applicable metrics have data; at least ${Math.round(CONFIG.minCoverage * 100)}% and one per dimension are needed`)
       if (dimMissing.length) reasons.push(`No data for: ${dimMissing.join(', ')}`)
     }
   }
@@ -353,6 +395,8 @@ export function tradeoffSummary(result: Comparison, req: Requirement): string[] 
   if (lowestUnit && lowestUnit.a.supplier.id !== cheapestLanded.supplier.id) {
     out.push(`${lowestUnit.a.supplier.name} quotes the lowest unit price (${usd(lowestUnit.unit)} per tonne) but is not the cheapest delivered: freight${lowestUnit.a.landed.tariff ? ', insurance, handling and a tariff' : ' and handling'} bring landed cost to ${usd(lowestUnit.a.landed.total)}, against ${usd(cheapestLanded.landed.total)} for ${cheapestLanded.supplier.name}.`)
   }
+  const incomplete = ranked.filter((a) => a.landed.unknown.length)
+  if (incomplete.length) out.push(`${incomplete.map((a) => `${a.supplier.name} (${a.landed.unknown.join(' and ')} unknown)`).join(', ')} ${incomplete.length > 1 ? 'have' : 'has'} an incomplete landed cost: the missing items are excluded from the total, not counted as zero, and the price score is held at ${CONFIG.unknownCostFloor} or worse. Confidence is lower until the quote is completed.`)
   const emerging = ranked.filter((a) => isEmerging(a.supplier))
   if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ' and priced from the reference price, so confidence is lower' : ''}.`)
   const out2 = result.excluded.length + result.insufficient.length + result.review.length

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DEFAULT_WEIGHTS, DIMS, PROFILES, SUPPLIERS, SUPPLIER_BY_ID, compare, isEmerging, ratingOf, robustness, tradeoffSummary, usd, weightsTotal,
+  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PROFILES, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
   type Assessment, type Dim, type Supplier,
 } from '../prototype/data'
 import { RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
@@ -27,12 +27,14 @@ export function Comparison() {
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
   const [open, setOpen] = useState<{ s: Supplier; dim?: Dim } | null>(null)
+  type SortKey = 'rank' | 'cost' | 'overall' | Dim
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'rank', dir: 1 })
 
   const total = weightsTotal(draft)
   const valid = total === 100
   // the ranking only recalculates for weightings that total 100%; otherwise the last valid result stays
   const setWeight = (d: Dim, raw: string) => {
-    const n = raw === '' ? 0 : Math.max(0, Math.min(100, Number(raw)))
+    const n = raw === '' ? CONFIG.weightMin : Math.max(CONFIG.weightMin, Math.min(CONFIG.weightMax, Math.round(Number(raw))))
     const next = { ...draft, [d]: n }
     setDraft(next)
     if (weightsTotal(next) === 100) setApplied(next)
@@ -41,9 +43,23 @@ export function Comparison() {
   const isDefault = DIMS.every((d) => applied[d.id] === DEFAULT_WEIGHTS[d.id])
 
   const overLimit = selected.length > limit
-  const result = useMemo(() => compare(overLimit ? [] : selected, applied, requirement), [selected, applied, requirement, overLimit, qv])
-  const defaultRank = useMemo(() => compare(overLimit ? [] : selected, DEFAULT_WEIGHTS, requirement).ranked.map((a) => a.supplier.id), [selected, requirement, overLimit, qv])
-  const robust = useMemo(() => (overLimit ? null : robustness(selected, requirement, applied, scenario)), [selected, requirement, applied, scenario, overLimit, qv])
+  const reqIssues = requirementIssues(requirement)
+  // an incomplete requirement or a selection over the limit never produces a result
+  const paused = overLimit || reqIssues.length > 0
+  const result = useMemo(() => compare(paused ? [] : selected, applied, requirement), [selected, applied, requirement, paused, qv])
+  const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv])
+  const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario)), [selected, requirement, applied, scenario, overLimit, qv])
+  // rank stays the position in the default order; sorting only changes how the table is laid out
+  const rows = useMemo(() => {
+    const base = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
+    const val = (x: (typeof base)[number]) => (sort.key === 'rank' ? x.rank : sort.key === 'cost' ? x.a.landed.total : sort.key === 'overall' ? x.a.overall! : x.a.dims[sort.key] ?? 99)
+    return [...base].sort((x, y) => (val(x) - val(y)) * sort.dir)
+  }, [result, sort])
+  const th = (key: SortKey, label: React.ReactNode) => (
+    <th aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <button className="thbtn" onClick={() => setSort((p) => ({ key, dir: p.key === key ? (p.dir === 1 ? -1 : 1) : 1 }))}>{label}{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</button>
+    </th>
+  )
   const summary = useMemo(() => tradeoffSummary(result, requirement), [result, requirement])
   const applyProfile = (w: Record<Dim, number>) => { setDraft({ ...w }); setApplied({ ...w }) }
   const notSelected = SUPPLIERS.filter((s) => !selected.includes(s.id))
@@ -64,7 +80,7 @@ export function Comparison() {
         <div className="row small" style={{ marginBottom: 10 }}>
           <span><strong>{requirement.commodity}</strong> · {requirement.form} · grade {requirement.grade}</span>
           <span>· {requirement.volumeT} t over {requirement.timeframe}</span>
-          <span>· Delivery: {requirement.delivery}</span> <Link to="/requirement" className="small">Edit requirement</Link>
+          <span>· Delivery: {requirement.delivery || '(missing)'}</span> <span className="badge b-neutral">{DECISION_LABEL[requirement.decision]}</span> <Link to="/requirement" className="small">Edit requirement</Link>
         </div>
         <div className="row">
           {selected.map((id) => (
@@ -84,20 +100,21 @@ export function Comparison() {
         </div>
       </section>
 
+      {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete, so no comparison is shown: {reqIssues.join(' ')} <Link to="/requirement">Complete the requirement</Link>.</div>}
       {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the configured limit is {limit}. Remove {selected.length - limit} to run the comparison.</div>}
 
       <section className="card">
         <header>
           <h2>Weightings</h2>
-          <span className={valid ? 'muted small' : 'bad-text small'} role="status">Total {total}% {valid ? '' : '— must equal 100% before the ranking updates'}</span>
+          <span className={valid ? 'muted small' : 'bad-text small'} role="status">Total {total}% {valid ? '' : '— must equal 100% before the ranking updates'} · each weighting {CONFIG.weightMin}% to {CONFIG.weightMax}%</span>
         </header>
         <div className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
           {DIMS.map((d) => (
             <div className="field" key={d.id}>
               <label htmlFor={`w-${d.id}`}>{d.label} (default {DEFAULT_WEIGHTS[d.id]}%)</label>
               <div className="row" style={{ gap: 6 }}>
-                <input id={`w-${d.id}`} type="range" min={0} max={100} value={draft[d.id]} onChange={(e) => setWeight(d.id, e.target.value)} />
-                <input type="number" min={0} max={100} value={draft[d.id]} onChange={(e) => setWeight(d.id, e.target.value)} style={{ width: 60 }} aria-label={`${d.short} weighting percent`} />
+                <input id={`w-${d.id}`} type="range" min={CONFIG.weightMin} max={CONFIG.weightMax} value={draft[d.id]} onChange={(e) => setWeight(d.id, e.target.value)} />
+                <input type="number" min={CONFIG.weightMin} max={CONFIG.weightMax} value={draft[d.id]} onChange={(e) => setWeight(d.id, e.target.value)} style={{ width: 60 }} aria-label={`${d.short} weighting percent`} />
               </div>
             </div>
           ))}
@@ -113,28 +130,31 @@ export function Comparison() {
       <section className="card">
         <header><h2>Ranking</h2><span className="muted small">1 = most favourable · green below {CONFIG.greenBelow} · red above {CONFIG.redAbove}</span></header>
         {!enough ? (
-          <div className="empty">{overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>
+          <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap table-scroll">
             <table className="rank">
               <thead>
                 <tr>
-                  <th>#</th><th>Supplier</th><th>Total landed cost</th><th>Overall</th>
-                  {DIMS.map((d) => <th key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
+                  {th('rank', '#')}<th>Supplier</th>{th('cost', 'Total landed cost')}{th('overall', 'Overall')}
+                  {DIMS.map((d) => <Fragment key={d.id}>{th(d.id, <>{d.short}<span className="muted small"> {applied[d.id]}%</span></>)}</Fragment>)}
                 </tr>
               </thead>
               <tbody>
-                {result.ranked.map((a, i) => (
+                {rows.map(({ a, rank }) => (
                   <tr key={a.supplier.id}>
-                    <td><strong>{i + 1}</strong></td>
+                    <td><strong>{rank}</strong></td>
                     <td>
                       <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
+                      <div className="muted small">Data {Math.round(a.coverage * 100)}% · Confidence {confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx)}</div>
                       {a.landed.indicative && <span className="muted small">Lower confidence: no quote, price is indicative</span>}
+                      {a.landed.unknown.length > 0 && <span className="muted small">Lower confidence: {a.landed.unknown.join(' and ')} unknown; price score held at {CONFIG.unknownCostFloor} or worse</span>}
                     </td>
                     <td>
                       <button className="linkbtn" onClick={() => setOpen({ s: a.supplier, dim: 'price' })}>{usd(a.landed.total)}</button>
                       {a.landed.indicative && <> <span className="badge b-warn">Indicative</span></>}
+                      {a.landed.unknown.length > 0 && <> <span className="badge b-warn" title={`Excludes ${a.landed.unknown.join(' and ')}, which the quote did not supply`}>Incomplete</span></>}
                       <div className="muted small">{usd(a.landed.perTonneWo3)} per t WO₃</div>
                     </td>
                     <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /></td>
@@ -146,8 +166,8 @@ export function Comparison() {
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Overall is the weighted average of the four dimension scores. Price score (prototype rule): landed cost per tonne against the {usd(CONFIG.referencePriceUsdPerT)}/t APT reference price, 1 at 95% or less and 5 at 115% or more.
-          A supplier is ranked only if at least {CONFIG.minCoverage * 100}% of applicable metrics have data and every dimension has at least one.
+          Overall is the weighted average of the four dimension scores. Price score (prototype rule): landed cost per tonne against the {usd(CONFIG.referencePriceUsdPerT)}/t APT reference price, 1 at {Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at {Math.round(CONFIG.priceBadPct * 100)}% or more.
+          A supplier is ranked only if at least {Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.
         </p>
       </section>
 

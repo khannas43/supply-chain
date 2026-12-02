@@ -16,6 +16,9 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
+// an empty cost cell is unknown, never zero
+const cell = (v: string | undefined) => (v === undefined || v === '' ? <span className="badge b-warn">Unknown</span> : Number(v).toLocaleString('en-GB'))
+
 const ROW_BADGE = { accepted: ['b-ok', 'Accepted'], warning: ['b-warn', 'Accepted with warning'], rejected: ['b-bad', 'Rejected'] } as const
 
 export function DataQuotes() {
@@ -108,15 +111,18 @@ export function DataQuotes() {
             <h3 style={{ margin: '16px 0 6px' }}>Row check: {file.name}</h3>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Line</th><th>Supplier in file</th><th>Matched to</th><th>Unit price (USD/t)</th><th>Freight</th><th>Tariff</th><th>Lead</th><th>Result</th></tr></thead>
+                <thead><tr><th>Line</th><th>Supplier in file</th><th>Matched to</th><th>Unit price (USD/t)</th><th>Freight</th><th>Insurance</th><th>Handling</th><th>Tariff</th><th>Terms</th><th>Lead</th><th>Result</th></tr></thead>
                 <tbody>
                   {parsed.rows.map((r) => (
                     <tr key={r.line}>
                       <td>{r.line}</td><td>{r.raw.supplier}</td>
                       <td>{r.supplier ? r.supplier.name : <span className="muted">No match</span>}</td>
                       <td>{r.quote ? r.quote.priceUsdPerT.toLocaleString('en-GB') : <span className="muted">{r.raw.price_usd_per_t} {r.raw.currency}/{r.raw.unit}</span>}</td>
-                      <td>{r.raw.freight_usd === '' ? <span className="badge b-warn">Missing</span> : Number(r.raw.freight_usd || 0).toLocaleString('en-GB')}</td>
-                      <td>{r.raw.tariff_pct === '' ? <span className="badge b-warn">Missing</span> : `${r.raw.tariff_pct}%`}</td>
+                      <td>{cell(r.raw.freight_usd)}{!('insurance_usd' in r.raw) && <div className="muted small">combined</div>}</td>
+                      <td>{'insurance_usd' in r.raw ? cell(r.raw.insurance_usd) : <span className="muted">in freight</span>}</td>
+                      <td>{'handling_usd' in r.raw ? cell(r.raw.handling_usd) : <span className="muted">in freight</span>}</td>
+                      <td>{r.raw.tariff_pct === undefined || r.raw.tariff_pct === '' ? <span className="badge b-warn">Unknown</span> : `${r.raw.tariff_pct}%`}</td>
+                      <td className="small">{r.raw.payment_terms || <span className="muted">not supplied</span>}</td>
                       <td>{r.raw.lead_weeks} wk</td>
                       <td>
                         <span className={`badge ${ROW_BADGE[r.status][0]}`}>{ROW_BADGE[r.status][1]}</span>
@@ -141,7 +147,7 @@ export function DataQuotes() {
         {selected.length === 0 ? <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div> : (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Supplier</th><th>Quote</th><th>Unit price</th><th>Freight</th><th>Tariff</th><th>Lead</th><th>Quote date</th><th>Source</th><th>Landed cost</th><th /></tr></thead>
+              <thead><tr><th>Supplier</th><th>Quote</th><th>Unit price</th><th>Freight</th><th>Insurance</th><th>Handling</th><th>Tariff</th><th>Terms</th><th>Lead</th><th>Quote date</th><th>Source</th><th>Landed cost</th><th /></tr></thead>
               <tbody>
                 {selected.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
@@ -152,13 +158,17 @@ export function DataQuotes() {
                     <tr key={id}>
                       <td><Link to={`/suppliers/${id}`}>{s.name}</Link></td>
                       <td>{q ? <span className="badge b-ok">Quoted</span> : <span className="badge b-warn" title="Reference price is used and marked indicative">No quote: indicative</span>}</td>
-                      <td>{q ? q.priceUsdPerT.toLocaleString('en-GB') : <span className="muted">reference</span>}</td>
-                      <td>{q ? (q.missing?.includes('freight') ? <span className="badge b-warn">Missing</span> : q.freightUsd.toLocaleString('en-GB')) : <span className="muted">assumed</span>}</td>
-                      <td>{q ? (q.missing?.includes('tariff') ? <span className="badge b-warn">Missing</span> : `${q.tariffPct}%`) : <span className="muted">–</span>}</td>
+                      <td>{q ? q.priceUsdPerT.toLocaleString('en-GB') : <span className="muted">reference</span>}{q?.fx && <div className="muted small" title={`Converted at ${q.fx.rate} USD per ${q.fx.currency}, ${q.fx.date}; client-supplied rate`}>from {q.fx.currency}</div>}</td>
+                      <td>{q ? (q.missing?.includes('freight') ? <span className="badge b-warn">Unknown</span> : (q.split ? q.split.freightUsd : q.freightUsd).toLocaleString('en-GB')) : <span className="muted">assumed</span>}
+                        {q && !q.split && <div className="muted small">combined</div>}</td>
+                      <td>{q ? (q.split ? (q.missing?.includes('insurance') ? <span className="badge b-warn">Unknown</span> : q.split.insuranceUsd.toLocaleString('en-GB')) : <span className="muted">in freight</span>) : <span className="muted">–</span>}</td>
+                      <td>{q ? (q.split ? (q.missing?.includes('handling') ? <span className="badge b-warn">Unknown</span> : q.split.handlingUsd.toLocaleString('en-GB')) : <span className="muted">in freight</span>) : <span className="muted">–</span>}</td>
+                      <td>{q ? (q.missing?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : `${q.tariffPct}%`) : <span className="muted">–</span>}</td>
+                      <td className="small">{q ? (q.paymentTerms ?? <span className="muted">not supplied</span>) : '–'}</td>
                       <td>{q ? `${q.leadWeeks} wk` : <span className="muted">unknown</span>}</td>
                       <td className="small">{q ? fmtDate(q.quotedOn) : '–'}</td>
                       <td className="small">{q ? (m ? `${m.file}, ${m.by}` : 'Preloaded representative sample') : '–'}</td>
-                      <td>{usd(lc.total)}{lc.indicative && <> <span className="badge b-warn">Indicative</span></>}</td>
+                      <td>{usd(lc.total)}{lc.indicative && <> <span className="badge b-warn">Indicative</span></>}{lc.unknown.length > 0 && <> <span className="badge b-warn" title="Excludes the missing cost; confidence is lower">Incomplete</span></>}</td>
                       <td>{q && editable && <button className="btn" onClick={() => removeQuote(id, user.name)} aria-label={`Remove the quote for ${s.name}`}>Remove</button>}</td>
                     </tr>
                   )
@@ -167,7 +177,7 @@ export function DataQuotes() {
             </table>
           </div>
         )}
-        <p className="muted small" style={{ marginBottom: 0 }}>A missing freight or tariff value is counted as zero and flagged; it is never treated as a good result. Costs that are not supplied, such as financing or storage, are not estimated.</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>A missing freight or tariff value is treated as unknown, not zero: the landed cost is marked incomplete and excludes it, confidence is lower, and the price score cannot be better than neutral until the quote is completed. Costs that are not supplied, such as financing or storage, are not estimated.</p>
       </section>
 
       <div className="row"><Link to="/comparison" className="btn primary">Continue to the comparison</Link><span className="muted small">Suppliers without a quote are priced from the reference and marked indicative.</span></div>

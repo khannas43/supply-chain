@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
+import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricScore, ratingOf, usd,
+  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricScore, quoteOf, ratingOf, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { useSelection } from './selection'
@@ -45,12 +46,14 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
   )
 }
 
+export const OriginBadge = ({ o }: { o: Origin }) => <span className={`badge ${ORIGIN_BADGE[o]}`}>{ORIGIN_LABEL[o]}</span>
+
 export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
   const rows = METRICS.filter((m) => !dim || m.dim === dim)
   return (
     <div className="table-wrap">
       <table>
-        <thead><tr><th>Metric</th><th>Score</th><th>Source and date</th></tr></thead>
+        <thead><tr><th>Metric</th><th>Score</th><th>Supplied by</th><th>Source and date</th></tr></thead>
         <tbody>
           {rows.map((m) => {
             const v = metricScore(s, m.id)
@@ -58,6 +61,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
               <tr key={m.id}>
                 <td>{m.label}<div className="muted small">{m.product}</div></td>
                 <td>{v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={v} />}</td>
+                <td>{v == null ? <span className="muted">–</span> : <OriginBadge o={originOfMetric(m)} />}</td>
                 <td className="small">
                   {v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : (
                     <>
@@ -80,16 +84,33 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
 export function CostBuildUp({ s }: { s: Supplier }) {
   const { requirement } = useSelection()
   const lc = landedCost(s, requirement.volumeT)
+  const qt = quoteOf(s)
+  const unk = (k: 'freight' | 'insurance' | 'handling') => lc.unknown.includes(k)
+  const Unknown = () => <span className="badge b-warn">Unknown: excluded from the total</span>
   return (
     <div className="card">
       <header><h2>Landed cost build-up</h2>{lc.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>}</header>
       <dl className="kv" style={{ gridTemplateColumns: '200px 1fr' }}>
         <dt>Goods</dt><dd>{usd(lc.goods)}</dd>
-        <dt>Freight, insurance, handling</dt><dd>{usd(lc.freight)}</dd>
-        <dt>Duties and tariffs</dt><dd>{usd(lc.tariff)}{lc.indicative && ' (not estimated)'}</dd>
-        <dt><strong>Total landed cost</strong></dt><dd><strong>{usd(lc.total)}</strong></dd>
+        {qt?.split ? (
+          <>
+            <dt>Freight</dt><dd>{unk('freight') ? <Unknown /> : usd(qt.split.freightUsd)}</dd>
+            <dt>Insurance</dt><dd>{unk('insurance') ? <Unknown /> : usd(qt.split.insuranceUsd)}</dd>
+            <dt>Handling</dt><dd>{unk('handling') ? <Unknown /> : usd(qt.split.handlingUsd)}</dd>
+          </>
+        ) : (
+          <><dt>Freight, insurance, handling</dt><dd>{unk('freight') ? <Unknown /> : usd(lc.freight)}{qt && <span className="muted small"> (one combined figure in this quote)</span>}</dd></>
+        )}
+        <dt>Duties and tariffs</dt><dd>{lc.unknown.includes('tariff') ? <span className="badge b-warn">Unknown: excluded from the total</span> : <>{usd(lc.tariff)}{lc.indicative && ' (not estimated)'}</>}</dd>
+        <dt><strong>Total landed cost</strong></dt><dd><strong>{usd(lc.total)}</strong>{lc.unknown.length > 0 && <> <span className="badge b-warn">Incomplete</span></>}</dd>
         <dt>Per tonne contained WO₃</dt><dd>{usd(lc.perTonneWo3)} <span className="muted small">at {CONFIG.contentWo3 * 100}% WO₃ in APT</span></dd>
       </dl>
+      {qt && (qt.paymentTerms || qt.fx) && (
+        <p className="small" style={{ marginBottom: 4 }}>
+          {qt.paymentTerms && <>Payment terms: {qt.paymentTerms}. </>}
+          {qt.fx && <>Converted from {qt.fx.currency} at {qt.fx.rate} USD per {qt.fx.currency} ({qt.fx.date}), a client-supplied rate.</>}
+        </p>
+      )}
       <p className="muted small" style={{ marginBottom: 0 }}>{lc.note} Costs not supplied, such as financing or storage, are not estimated.</p>
     </div>
   )

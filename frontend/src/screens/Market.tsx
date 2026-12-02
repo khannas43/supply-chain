@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
 import { CONFIG, fmtDate, ratingOf } from '../prototype/data'
@@ -20,6 +21,8 @@ const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 
 export function Market() {
+  const { worldMonitorTier } = useSettings()
+  const showScores = worldMonitorTier === 'business'
   const last = PRICES[PRICES.length - 1].usdPerT
   const yearAgo = PRICES[PRICES.length - 13].usdPerT
   const change = last / yearAgo - 1
@@ -91,10 +94,11 @@ export function Market() {
         </section>
 
         <section className="card">
-          <header><h2>Current risk by country</h2><span className="muted small">1 = most favourable</span></header>
+          <header><h2>Current risk by country</h2><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
+          {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld and only the ratings show. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
             <table className="rank">
-              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}</th>)}<th>Overall</th></tr></thead>
+              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}{c === 'Conflict' && <div><span className="badge b-warn" title="Annual baseline: not current between releases">Stale baseline</span></div>}</th>)}<th>Overall</th></tr></thead>
               <tbody>
                 {COUNTRY_RISK.map((c) => {
                   const o = countryOverall(c.scores)
@@ -103,9 +107,9 @@ export function Market() {
                       <td>{c.country}</td>
                       {c.scores.map((v, i) => {
                         const r = ratingOf(v)
-                        return <td key={i} className={`heat heat-${r}`} title={`${RISK_COLS[i]}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{v.toFixed(1)}</strong></div></td>
+                        return <td key={i} className={`heat heat-${r}`} title={`${RISK_COLS[i]}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? v.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>
                       })}
-                      <td><RagBadge rating={o.rating} score={o.score} /></td>
+                      <td><RagBadge rating={o.rating} score={showScores ? o.score : undefined} /></td>
                     </tr>
                   )
                 })}

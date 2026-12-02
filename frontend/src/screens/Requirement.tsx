@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
-import { FORMS, GRADES, qualFor, SUPPLIERS, SUPPLIER_BY_ID, TIMEFRAMES, isEmerging, type Requirement as Req } from '../prototype/data'
+import { DECISION_LABEL, FORMS, GRADES, qualFor, requirementIssues, SUPPLIERS, SUPPLIER_BY_ID, TIMEFRAMES, isEmerging, type Requirement as Req } from '../prototype/data'
 import { QualBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 
@@ -12,7 +12,8 @@ export function Requirement() {
   const deliveryOk = requirement.delivery.trim().length > 0
   const notSelected = SUPPLIERS.filter((s) => !selected.includes(s.id))
   const overLimit = selected.length > limit
-  const canCompare = volumeOk && deliveryOk && selected.length >= 2 && !overLimit
+  const issues = requirementIssues(requirement)
+  const canCompare = issues.length === 0 && selected.length >= 2 && !overLimit
 
   return (
     <div className="page">
@@ -24,6 +25,12 @@ export function Requirement() {
       <section className="card">
         <header><h2>Purchase requirement</h2></header>
         <div className="filters">
+          <div className="field">
+            <label htmlFor="r-decision">Decision type</label>
+            <select id="r-decision" value={requirement.decision} onChange={(e) => set('decision', e.target.value as Req['decision'])}>
+              {(Object.keys(DECISION_LABEL) as Req['decision'][]).map((k) => <option key={k} value={k}>{DECISION_LABEL[k]}</option>)}
+            </select>
+          </div>
           <div className="field"><label htmlFor="r-commodity">Commodity</label><input id="r-commodity" value="Tungsten" disabled /></div>
           <div className="field">
             <label htmlFor="r-form">Product form</label>
@@ -49,6 +56,7 @@ export function Requirement() {
             {!deliveryOk && <span className="bad-text small" role="alert">Enter a delivery point.</span>}
           </div>
         </div>
+        {issues.length > 0 && <div className="notice" role="alert" style={{ marginTop: 10 }}>The requirement is incomplete, so no comparison is shown: {issues.join(' ')}</div>}
       </section>
 
       <section className="card">
@@ -95,7 +103,9 @@ export function Requirement() {
           <span className="spacer" style={{ flex: 1 }} />
           {selected.length < 2 && <span className="muted small">Select at least two suppliers to compare.</span>}
           {overLimit && <span className="bad-text small" role="alert">{selected.length} selected; the limit is {limit}. Remove {selected.length - limit}.</span>}
-          <Link to="/data" className="btn primary" aria-disabled={!canCompare}>Continue to data & quotes</Link>
+          {canCompare
+            ? <Link to="/data" className="btn primary">Continue to data & quotes</Link>
+            : <button className="btn primary" disabled title={issues[0] ?? (selected.length < 2 ? 'Select at least two suppliers' : 'Remove suppliers above the limit')}>Continue to data & quotes</button>}
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
           Qualification is confirmed by the client’s Engineering/Quality Lead and recorded per product form in the Supplier Master; this prototype holds it for APT only. A supplier that does not offer the chosen form is excluded in the comparison.

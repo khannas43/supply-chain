@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ModeBadge, PageHead } from '../components/ui'
-import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, scenarioEffects, usd } from '../prototype/data'
+import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, requirementIssues, scenarioEffects, usd } from '../prototype/data'
 import { SHARES, SPARE } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -17,8 +17,8 @@ export function StressTest() {
   const overLimit = selected.length > limit
 
   const { base, stress } = useMemo(() => ({
-    base: compare(overLimit ? [] : selected, weights, requirement),
-    stress: compare(overLimit ? [] : selected, weights, requirement, scenario),
+    base: compare(overLimit || requirementIssues(requirement).length ? [] : selected, weights, requirement),
+    stress: compare(overLimit || requirementIssues(requirement).length ? [] : selected, weights, requirement, scenario),
   }), [selected, weights, requirement, scenario, overLimit, qv])
 
   const baseRank = new Map(base.ranked.map((a, i) => [a.supplier.id, i + 1]))

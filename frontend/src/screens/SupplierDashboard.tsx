@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHead, Tabs } from '../components/ui'
 import {
-  SUPPLIERS, qualFor, completeness, dashboardRatings, headline, isEmerging,
+  CONFIG, SUPPLIERS, qualFor, completeness, hasCoords, dashboardRatings, headline, isEmerging,
   type Rating, type Supplier,
 } from '../prototype/data'
 import { QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
@@ -31,7 +31,7 @@ export function SupplierDashboard() {
   const { selected, limit, toggle, clear, atLimit, requirement } = useSelection()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
-  const [f, setF] = useState({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY })
+  const [f, setF] = useState({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY })
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 })
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
 
@@ -45,6 +45,9 @@ export function SupplierDashboard() {
       if (f.asset !== ANY && s.assetType !== f.asset) return false
       if (f.rating !== ANY && headline(s) !== f.rating) return false
       if (f.sanctions !== ANY && s.sanctions !== f.sanctions) return false
+      if (f.qual !== ANY && qualFor(s, requirement.form) !== f.qual) return false
+      if (f.data === 'enough' && completeness(s) < CONFIG.minCoverage) return false
+      if (f.data === 'short' && completeness(s) >= CONFIG.minCoverage) return false
       if (f.capacity === 'covers' && !(s.capacityT != null && s.capacityT >= requirement.volumeT)) return false
       if (f.capacity === 'below' && !(s.capacityT != null && s.capacityT < requirement.volumeT)) return false
       if (f.capacity === 'undisclosed' && s.capacityT != null) return false
@@ -57,7 +60,7 @@ export function SupplierDashboard() {
       const x = val(a), y = val(b)
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir
     })
-  }, [f, sort, requirement.volumeT])
+  }, [f, sort, requirement.volumeT, requirement.form])
 
   const flagged = SUPPLIERS.filter((s) => s.sanctions !== 'clear' || s.rmi === 'not_conformant').length
   const emerging = SUPPLIERS.filter(isEmerging)
@@ -103,7 +106,9 @@ export function SupplierDashboard() {
           <Filter label="Headline rating" value={f.rating} onChange={set('rating')} options={[['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['unknown', 'Unknown']]} />
           <Filter label="Sanctions" value={f.sanctions} onChange={set('sanctions')} options={[['clear', 'Clear'], ['review', 'Review'], ['match', 'Match']]} />
           <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not disclosed']]} />
-          <div className="field"><label>&nbsp;</label><button className="btn" onClick={() => setF({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY })}>Reset filters</button></div>
+          <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
+          <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
+          <div className="field"><label>&nbsp;</label><button className="btn" onClick={() => setF({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY })}>Reset filters</button></div>
         </div>
       </section>
 
@@ -113,6 +118,10 @@ export function SupplierDashboard() {
         <section className="card">
           {rows.length ? <SupplierMap suppliers={rows} onOpen={(id) => navigate(`/suppliers/${id}`)} /> : <div className="empty">No supplier matches these filters.</div>}
           <MapLegend />
+          <p className="muted small" style={{ marginBottom: 0 }}>
+            {rows.filter((s) => !hasCoords(s)).length > 0 && <>{rows.filter((s) => !hasCoords(s)).length} of these suppliers have no recorded site coordinates and are not on the map; they are in the list. </>}
+            The map is an optional view. It is a candidate story, not yet approved for the MVP (open query CQ-18).
+          </p>
         </section>
       )}
 
@@ -165,7 +174,7 @@ export function SupplierDashboard() {
           </table>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Ratings: green below 2.5, red above 3.5 on a 1 to 5 scale where 1 is most favourable. Headline is the worst of the three. “Unknown” means no data, never a good score.
+          Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a 1 to 5 scale where 1 is most favourable. Headline is the worst of the three. “Unknown” means no data, never a good score.
           Open a supplier for the source and date behind each item.
         </p>
       </section>}

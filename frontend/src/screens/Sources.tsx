@@ -5,8 +5,99 @@ import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, Sourc
 import { useAuth } from '../auth/AuthContext'
 import { useApp } from '../components/AppContext'
 import { CompletenessBadge, ModeBadge, PageHead, STATE_BADGE, StalenessBadge, Tabs, formatTime } from '../components/ui'
+import { fmtDate } from '../prototype/data'
+import { TIER_LABEL, licenceRows } from '../prototype/licence'
+import { STATUS_LABEL, updateReadiness, useReadiness, type ReadyStatus } from '../prototype/readiness'
 
-type Tab = 'sources' | 'external' | 'runs' | 'quarantine' | 'dead' | 'queue'
+type Tab = 'sources' | 'readiness' | 'licences' | 'external' | 'runs' | 'quarantine' | 'dead' | 'queue'
+
+const STATUS_BADGE: Record<ReadyStatus, string> = { awaiting: 'b-warn', received: 'b-neutral', confirmed: 'b-ok', blocked: 'b-bad' }
+
+function Readiness() {
+  const { user, can } = useAuth()
+  const { items, log } = useReadiness()
+  const editable = can('config.edit')
+  const done = items.filter((i) => i.status === 'confirmed').length
+  return (
+    <>
+      <section className="card">
+        <header><h2>Credibl and input readiness</h2><span className="muted small">{done} of {items.length} confirmed</span></header>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
+        </p>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Item</th><th>Why it matters</th><th>Ref</th><th>Owner</th><th>Status</th><th>Note</th></tr></thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id}>
+                  <td className="small">{i.area}</td>
+                  <td><strong>{i.item}</strong></td>
+                  <td className="small">{i.needed}</td>
+                  <td className="small">{i.ref}</td>
+                  <td className="small">{i.owner}</td>
+                  <td>
+                    {editable ? (
+                      <select aria-label={`Status of ${i.item}`} value={i.status} onChange={(e) => updateReadiness(i.id, { status: e.target.value as ReadyStatus }, user.name)}>
+                        {(Object.keys(STATUS_LABEL) as ReadyStatus[]).map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}
+                      </select>
+                    ) : <span className={`badge ${STATUS_BADGE[i.status]}`}>{STATUS_LABEL[i.status]}</span>}
+                    {i.at && <div className="muted small">{i.by}, {formatTime(i.at)}</div>}
+                  </td>
+                  <td>
+                    <input aria-label={`Note for ${i.item}`} value={i.note} disabled={!editable} placeholder="Date, contact or blocker" style={{ width: 180 }}
+                      onChange={(e) => updateReadiness(i.id, { note: e.target.value }, user.name)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!editable && <p className="muted small" style={{ marginBottom: 0 }}>Your role can view but not change readiness.</p>}
+      </section>
+      <section className="card">
+        <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
+        {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
+          <div className="table-wrap"><table>
+            <thead><tr><th>When</th><th>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
+            <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
+          </table></div>
+        )}
+      </section>
+    </>
+  )
+}
+
+function Licences() {
+  const rows = licenceRows()
+  const unconfirmed = rows.filter((r) => r.rule.tier === 'unconfirmed').length
+  return (
+    <section className="card">
+      <header><h2>Source licences</h2><span className="muted small">{rows.length} sources · {unconfirmed} to be confirmed</span></header>
+      <p className="muted small" style={{ marginTop: 0 }}>
+        What each source allows on screen and in an export. The display and export rules are proposed; Credibl must confirm data rights before client-facing exports are accepted. An item whose licence is not confirmed is shown with a flag and withheld from exports.
+      </p>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Source</th><th>Used for</th><th>Licence as recorded</th><th>Tier</th><th>On screen</th><th>In exports</th><th>As of</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="small">{r.source}</td>
+                <td className="small">{r.usedFor}</td>
+                <td className="small">{r.licence}</td>
+                <td><span className={`badge ${r.rule.tier === 'unconfirmed' ? 'b-warn' : 'b-neutral'}`}>{TIER_LABEL[r.rule.tier]}</span></td>
+                <td className="small">{r.rule.display}</td>
+                <td className="small">{r.rule.exportable ? <span className="badge b-ok">Allowed</span> : <span className="badge b-bad">Withheld</span>}<div className="muted">{r.rule.exportNote}</div></td>
+                <td className="small">{r.asOf ? fmtDate(r.asOf) : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
 
 export function Sources() {
   const [tab, setTab] = useState<Tab>('sources')
@@ -47,6 +138,8 @@ export function Sources() {
       )}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'sources', label: 'Sources' },
+        { id: 'readiness', label: 'Credibl readiness' },
+        { id: 'licences', label: 'Licences' },
         { id: 'external', label: 'External data' },
         { id: 'runs', label: 'Runs' },
         { id: 'quarantine', label: `Quarantine (${open})` },
@@ -74,6 +167,9 @@ export function Sources() {
           )}
         </section>
       )}
+
+      {tab === 'readiness' && <Readiness />}
+      {tab === 'licences' && <Licences />}
 
       {tab === 'external' && (
         <section className="card" style={{ padding: 0 }}>

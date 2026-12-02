@@ -217,3 +217,7 @@ a[aria-disabled='true'] { opacity: .5; pointer-events: none; }
   .card { break-inside: avoid; border: 0; }
 }
 input.changed { border-color: var(--accent); background: var(--accent-soft); }
+
+/* wide tables stay readable at the comparison limit: scroll inside the card, header stays visible */
+.table-scroll { max-height: 70vh; overflow: auto; }
+.table-scroll table.rank thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--border); }
