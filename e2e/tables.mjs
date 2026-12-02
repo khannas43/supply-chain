@@ -8,7 +8,7 @@ const A = 'u-admin'
 const { ctx, page: p, errors } = await devPage(browser)
 
 // ---- every table has a pager and a sort button on each named header ----
-const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit']
+const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist']
 for (const path of SCREENS) {
   await p.goto(as(path, A)); await p.waitForTimeout(500)
   const r = await p.evaluate(() => {

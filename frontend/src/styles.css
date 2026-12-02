@@ -320,3 +320,8 @@ th[aria-sort="ascending"] .sortmark, th[aria-sort="descending"] .sortmark { colo
 .card .seg + h3, .card .seg + .table-wrap { margin-top: 14px; }
 .card h3 { margin: 16px 0 6px; }
 td.mono { white-space: nowrap; }
+
+.bell { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--muted); border: 1px solid var(--border); background: var(--surface); }
+.bell:hover { color: var(--text); background: var(--surface-2); }
+.bell-count { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+.topbar { gap: 10px; }

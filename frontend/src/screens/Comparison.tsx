@@ -9,6 +9,8 @@ import {
 import { RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
+import { saveComparison, usePackForSave } from '../prototype/saved'
+import { useAuth } from '../auth/AuthContext'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
   const v = a.dims[dim]
@@ -28,6 +30,10 @@ export function Comparison() {
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
   const [open, setOpen] = useState<{ s: Supplier; dim?: Dim } | null>(null)
+  const { user, can } = useAuth()
+  const pack = usePackForSave()
+  const [saveName, setSaveName] = useState('')
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const total = weightsTotal(draft)
   const valid = total === 100
@@ -88,6 +94,15 @@ export function Comparison() {
           )}
           <Link to="/suppliers" className="small">Back to dashboard</Link>
         </div>
+        {can('comparison.save') && (
+          <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
+            <div className="field"><label htmlFor="cmp-save">Save this comparison</label>
+              <input id="cmp-save" value={saveName} placeholder="A name to find it by" onChange={(e) => { setSaveName(e.target.value); setSaveMsg(null) }} style={{ minWidth: 260 }} /></div>
+            <button className="btn" disabled={paused || !enough}
+              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
+            {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
+          </div>
+        )}
       </section>
 
       {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete, so no comparison is shown: {reqIssues.join(' ')} <Link to="/requirement">Complete the requirement</Link>.</div>}

@@ -16,10 +16,11 @@ const screens = [
   ['/decision', 'Decision & pack', ['u-analyst-a', 'u-manager', 'u-steward', 'u-admin']],
   ['/data', 'Data & quotes', TEAM], ['/review', 'Data review', TEAM], ['/master', 'Supplier master', TEAM], ['/configuration', 'Configuration', TEAM],
   ['/commodities', 'Commodity packs', TEAM], ['/taxonomy', 'Taxonomy and scoring rules', TEAM], ['/access', 'Users and entitlements', ['u-admin']], ['/audit', 'Audit log', TEAM],
+  ['/portfolio', 'Portfolio overview', ALL], ['/saved', 'Saved comparisons', ['u-analyst-a', 'u-manager', 'u-steward', 'u-admin']], ['/watchlist', 'Watchlist and notifications', ['u-analyst-a', 'u-manager', 'u-steward', 'u-admin']],
   // kept from the first build
   ['/sources', 'Source and pipeline health', ['u-analyst-a', 'u-steward', 'u-admin']],
 ]
-const denied = { '/decision': ['u-viewer'], '/data': NOT_TEAM, '/review': NOT_TEAM, '/master': NOT_TEAM, '/configuration': NOT_TEAM, '/commodities': NOT_TEAM, '/taxonomy': NOT_TEAM, '/audit': NOT_TEAM, '/access': ['u-viewer', 'u-analyst-a', 'u-manager', 'u-steward'], '/sources': ['u-viewer', 'u-manager'] }
+const denied = { '/decision': ['u-viewer'], '/data': NOT_TEAM, '/review': NOT_TEAM, '/master': NOT_TEAM, '/configuration': NOT_TEAM, '/commodities': NOT_TEAM, '/taxonomy': NOT_TEAM, '/audit': NOT_TEAM, '/saved': ['u-viewer'], '/watchlist': ['u-viewer'], '/access': ['u-viewer', 'u-analyst-a', 'u-manager', 'u-steward'], '/sources': ['u-viewer', 'u-manager'] }
 // screens moved to Phase 2: the address still works, but lands on the market overview
 // screens in frontend/archive: the address still works but lands on the market overview
 const hidden = ['/actions', '/rules', '/simulator', '/risk', '/network', '/impact', '/response', '/overview', '/reports/risk-exposure', '/reports/supplier-concentration', '/reports/actions', '/reports/data-lifecycle']

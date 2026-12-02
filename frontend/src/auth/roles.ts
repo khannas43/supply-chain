@@ -11,7 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Platform Admin',
 }
 
-export type ScreenId = 'MS13' | 'MS14' | 'MS15' | 'MS18' | 'MS01' | 'MS02' | 'MS03' | 'MS04' | 'MS05' | 'MS06' | 'MS08' | 'MS09' | 'MS10' | 'MS11' | 'MS12' | 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08' | 'S09' | 'RP1' | 'RP2' | 'RP3' | 'RP4'
+export type ScreenId = 'MS16' | 'MS17' | 'MS19' | 'MS13' | 'MS14' | 'MS15' | 'MS18' | 'MS01' | 'MS02' | 'MS03' | 'MS04' | 'MS05' | 'MS06' | 'MS08' | 'MS09' | 'MS10' | 'MS11' | 'MS12' | 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08' | 'S09' | 'RP1' | 'RP2' | 'RP3' | 'RP4'
 
 const ALL: Role[] = ['viewer', 'analyst', 'manager', 'steward', 'admin']
 
@@ -28,6 +28,9 @@ export const SCREEN_VIEW: Record<ScreenId, Role[]> = {
   MS11: ALL,
   MS12: ALL,
   MS13: ['analyst', 'steward', 'admin'],
+  MS16: ALL,
+  MS17: ['analyst', 'manager', 'steward', 'admin'],
+  MS19: ['analyst', 'manager', 'steward', 'admin'],
   MS14: ['admin'],
   MS15: ['analyst', 'steward', 'admin'],
   MS18: ['analyst', 'steward', 'admin'],
@@ -68,6 +71,8 @@ export type Capability =
   | 'pack.edit'
   | 'taxonomy.edit'
   | 'access.manage'
+  | 'comparison.save'
+  | 'watch.edit'
 
 export const CAPABILITY: Record<Capability, Role[]> = {
   'alert.disposition': ['analyst'],
@@ -91,4 +96,6 @@ export const CAPABILITY: Record<Capability, Role[]> = {
   'pack.edit': ['admin'],
   'taxonomy.edit': ['analyst', 'admin'],
   'access.manage': ['admin'],
+  'comparison.save': ['analyst', 'manager', 'steward', 'admin'],
+  'watch.edit': ['analyst', 'manager', 'steward', 'admin'],
 }

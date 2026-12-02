@@ -1,0 +1,82 @@
+import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { DataTable } from '../components/DataTable'
+import { PageHead } from '../components/ui'
+import { useAccess } from '../prototype/access'
+import { SUPPLIERS, completeness, headline, type Rating } from '../prototype/data'
+import { RepresentativeBadge } from '../prototype/parts'
+import { latest, usePacks } from '../prototype/packs'
+import { useReview } from '../prototype/review'
+import { useWatch } from '../prototype/watch'
+
+const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
+
+// The commodities this user may see: the customer's entitlement, narrowed by the user's own scope.
+export function useEntitled(): string[] {
+  const { user } = useAuth()
+  const { customers } = useAccess()
+  const all = customers[0]?.commodities ?? ['tungsten']
+  return user.scope ? all.filter((c) => user.scope!.includes(c as never)) : all
+}
+
+export function Portfolio() {
+  const entitled = useEntitled()
+  const packs = usePacks()
+  const review = useReview()
+  const { watched, notices } = useWatch()
+  const open = review.items.filter((i) => i.state === 'open').length
+
+  const rows = entitled.map((c) => {
+    const pack = packs.find((p) => p.id === c)
+    const suppliers = c === 'tungsten' ? SUPPLIERS : []
+    const count = (r: Rating) => suppliers.filter((s) => headline(s) === r).length
+    return {
+      commodity: c, pack: pack && latest(pack) ? `v${latest(pack)!.v}` : 'Not published', level: pack?.level === 'basic' ? 'Basic pack' : 'Full pack',
+      suppliers: suppliers.length, green: count('green'), amber: count('amber'), red: count('red'), unknown: count('unknown'),
+      data: suppliers.length ? Math.round((suppliers.reduce((a, s) => a + completeness(s), 0) / suppliers.length) * 100) : null,
+      watched: c === 'tungsten' ? Object.keys(watched).length : 0, unseen: c === 'tungsten' ? notices.length : 0,
+    }
+  })
+
+  return (
+    <div className="page">
+      <PageHead title="Portfolio overview">
+        Your entitled commodities side by side: supplier ratings, data quality and what needs attention.
+      </PageHead>
+      <div className="row"><RepresentativeBadge /><span className="badge b-neutral">Phase 2 candidate</span><span className="muted small">Only tungsten has data in the prototype. A second commodity appears here once the customer is entitled to it on Users and entitlements.</span></div>
+
+      {entitled.length < 2 && (
+        <div className="notice info" role="note">You are entitled to one commodity, so you land on its overview. A portfolio is shown first when you are entitled to two or more. <Link to="/market">Open the {cap(entitled[0] ?? 'tungsten')} overview</Link>.</div>
+      )}
+
+      <div className="grid tiles">
+        <div className="tile"><h3>Commodities</h3><div className="big">{entitled.length}</div><div className="sub">in your entitlement</div></div>
+        <div className="tile"><h3>Suppliers rated</h3><div className="big">{rows.reduce((a, r) => a + r.suppliers, 0)}</div><div className="sub">across the portfolio</div></div>
+        <div className="tile"><h3>Need attention</h3><div className="big">{open + rows.reduce((a, r) => a + r.unseen, 0)}</div><div className="sub">{open} review items, {rows.reduce((a, r) => a + r.unseen, 0)} watchlist changes</div></div>
+      </div>
+
+      <section className="card">
+        <header><h2>By commodity</h2></header>
+        <div className="table-wrap">
+          <DataTable>
+            <thead><tr><th>Commodity</th><th>Pack</th><th>Suppliers</th><th>Green</th><th>Amber</th><th>Red</th><th>Unknown</th><th>Data completeness</th><th>Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.commodity}>
+                  <td><strong>{cap(r.commodity)}</strong></td>
+                  <td className="small">{r.level}, {r.pack}</td>
+                  <td>{r.suppliers || <span className="muted">No data yet</span>}</td>
+                  <td>{r.suppliers ? <span className="badge b-ok">{r.green}</span> : '–'}</td><td>{r.suppliers ? <span className="badge b-warn">{r.amber}</span> : '–'}</td>
+                  <td>{r.suppliers ? <span className="badge b-bad">{r.red}</span> : '–'}</td><td>{r.suppliers ? r.unknown : '–'}</td>
+                  <td>{r.data == null ? '–' : `${r.data}%`}</td><td>{r.watched}{r.unseen > 0 && <span className="badge b-warn" style={{ marginLeft: 6 }}>{r.unseen} unseen</span>}</td>
+                  <td>{r.commodity === 'tungsten' ? <Link className="btn" to="/market">Open overview</Link> : <span className="muted small">No overview yet</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>Ratings are each supplier's headline, the worst of its three risk dimensions. Only commodities you are entitled to are listed; others never appear here.</p>
+      </section>
+    </div>
+  )
+}

@@ -101,7 +101,7 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   ok('An unedited registry field stays Credibl', /Credibl/.test(await rowOf('Product forms').innerText()))
   // ---- the line under each page title stays on one line, and is not cut off, at a laptop width ----
   await p.setViewportSize({ width: 1280, height: 800 })
-  for (const path of ['/market', '/suppliers', '/requirement', '/data', '/comparison', '/stress', '/decision', '/sources', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit']) {
+  for (const path of ['/market', '/suppliers', '/requirement', '/data', '/comparison', '/stress', '/decision', '/sources', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist']) {
     await p.goto(as(path, A)); await p.waitForSelector('.page-head p')
     const m = await p.locator('.page-head p').first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 20, cut: el.scrollWidth > el.clientWidth + 1, len: el.textContent.length }))
     ok(`${path}: the description is one line and fully shown at 1280 px`, m.h < m.lh * 1.6 && !m.cut, `${m.len} characters, ${Math.round(m.h)} px high${m.cut ? ', CUT OFF' : ''}`)

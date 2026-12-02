@@ -18,12 +18,18 @@ import { CommodityPacks } from './screens/CommodityPacks'
 import { Taxonomy } from './screens/Taxonomy'
 import { Access } from './screens/Access'
 import { AuditLog } from './screens/AuditLog'
+import { Portfolio, useEntitled } from './screens/Portfolio'
+import { SavedComparisons } from './screens/SavedComparisons'
+import { Watchlist } from './screens/Watchlist'
 import { Comparison } from './screens/Comparison'
 
 const BUILT: Record<string, JSX.Element> = {
   MS11: <Market />,
   MS12: <SupplierDashboard />,
   MS13: <CommodityPacks />,
+  MS16: <Portfolio />,
+  MS17: <SavedComparisons />,
+  MS19: <Watchlist />,
   MS14: <Access />,
   MS15: <Taxonomy />,
   MS18: <AuditLog />,
@@ -39,11 +45,16 @@ const BUILT: Record<string, JSX.Element> = {
   S07: <Sources />,
 }
 
+// a user entitled to one commodity lands on its overview; one entitled to several lands on the portfolio (PF-05)
+function Landing() {
+  return <Navigate to={useEntitled().length > 1 ? '/portfolio' : '/market'} replace />
+}
+
 export default function App() {
   return (
     <Routes>
       <Route element={<Shell />}>
-        <Route index element={<Navigate to="/market" replace />} />
+        <Route index element={<Landing />} />
         {SCREENS.filter((s) => !s.hidden).map((s) => (
           <Route
             key={s.id}

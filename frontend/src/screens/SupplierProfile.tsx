@@ -7,12 +7,16 @@ import {
 import { type Origin } from '../prototype/provenance'
 import { CostBuildUp, MetricTable, OriginBadge, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge, rmiLabel } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
+import { useAuth } from '../auth/AuthContext'
+import { unwatch, useWatch, watch } from '../prototype/watch'
 
 const REGISTRY = { source: 'Credibl producer and asset registry (C-05)', asOf: '2026-07-28' }
 
 export function SupplierProfile() {
   const { id = '' } = useParams()
   const { selected, add, remove, limit, atLimit, requirement } = useSelection()
+  const { user, can } = useAuth()
+  const { watched } = useWatch()
   const s = SUPPLIER_BY_ID[id]
   if (!s) {
     return (
@@ -55,6 +59,9 @@ export function SupplierProfile() {
         <RagBadge rating={headline(s)} />
         <span className="muted small">headline rating</span>
         <span style={{ flex: 1 }} />
+        {can('watch.edit') && (s.id in watched
+          ? <button className="btn" onClick={() => unwatch(s.id, user.name)}>Stop watching</button>
+          : <button className="btn" onClick={() => watch(s.id, user.name)}>Watch this supplier</button>)}
         {on
           ? <button className="btn" onClick={() => remove(s.id)}>Remove from comparison</button>
           : <button className="btn primary" onClick={() => add(s.id)} disabled={atLimit} title={atLimit ? `Limit of ${limit} suppliers reached` : undefined}>Add to comparison</button>}
