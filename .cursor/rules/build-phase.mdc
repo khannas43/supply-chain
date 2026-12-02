@@ -1,0 +1,29 @@
+---
+description: Build-phase rules for the supply-chain platform (server-side work behind the approved prototype)
+alwaysApply: true
+---
+
+# Context
+- The React prototype in `frontend/` is the approved UI. Its behaviour is the specification: every screen keeps its data in browser
+  localStorage through the store modules in `frontend/src/prototype/*.ts`. Build phase = move that data and those rules to FastAPI
+  (`backend/`) and PostgreSQL (`db/`, Alembic in `backend/alembic`), without changing what a user sees.
+- Roles and screen access: `frontend/src/auth/roles.ts` is the source of truth (viewer, analyst, manager, steward, admin). Mirror it
+  in `backend/app/auth.py`; never invent roles. Sign-in is Keycloak (realm `supplychain`).
+- Read `docs/2dec26-screendevplan.md` (build order, Sprint 0 to 3) and `docs/User-Story-to-Screen-Map-02Dec26.md` before starting.
+
+# Rules
+1. **Do not change screen behaviour or copy.** If a screen needs a change, stop and say so. Keep every store's exported function and
+   hook signatures so screens need no edits; only swap the backing from localStorage to the API.
+2. **The e2e suites in `e2e/` are the acceptance tests** (`menu, p1, p2, p3, p4, gaps, gap-closers, tables, journey, signin, login`).
+   All must still pass against `npm run dev` with the API running. Add a suite for new behaviour; never weaken an existing check.
+3. **Server enforces; the UI only reflects.** Role, customer and commodity scope are checked in the API for every request
+   (screen data, export, alert, API). A refusal returns 403 and writes an audit event.
+4. **Audit is append-only.** No UPDATE or DELETE on the audit table (revoke privileges and add a trigger that raises). Each event stores
+   `prev_hash` and `hash` = SHA-256 over the previous hash and the event fields, in the same order the prototype uses
+   (`frontend/src/prototype/audit.ts`). Provide a verify endpoint.
+5. **Every score carries the rule version** (settings snapshot and taxonomy version) that produced it, as the decision pack does today.
+6. **No secrets in git.** Passwords come from `.env`; never print or commit them. Do not touch `frontend/src/auth/demo-passwords.local.ts`.
+7. **Credibl:** build against an interface and a recorded-fixture mock until the sandbox exists (queries CQ-21, CQ-22). Do not
+   invent field names beyond the illustrative ones in `frontend/src/prototype/sync.ts`; mark them `# ASSUMED` in code.
+8. Small commits per slice, tests first, `pytest` green, `npx tsc -b --noEmit` clean, `npm run build` clean. Do not push or open a PR.
+9. Leave `docs/` and `.codex-design-build/` untouched.
