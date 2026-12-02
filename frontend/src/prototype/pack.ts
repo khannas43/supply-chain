@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { ruleFor } from './licence'
+import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
   CONFIG, DEFAULT_WEIGHTS, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, quoteOf, ratingOf, robustness, tradeoffSummary,
@@ -45,7 +46,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     ratings: Object.fromEntries(DIMS.map((d) => [d.id, ratingOf(a.dims[d.id])])) as Record<Dim, string>,
     total: a.landed.total, perTonneWo3: a.landed.perTonneWo3, indicative: a.landed.indicative, goods: a.landed.goods, freight: a.landed.freight, tariff: a.landed.tariff,
     coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn),
-    staleMetrics: METRICS.filter((m) => m.stale && metricScore(a.supplier, m.id) != null).length, costNote: a.landed.note,
+    staleMetrics: METRICS.filter((m) => (m.stale || lossOf(m.product)) && metricScore(a.supplier, m.id) != null).length, costNote: a.landed.note,
   }))
   const top = ranked.find((r) => r.id === recommendId)
   const reasons: string[] = []
@@ -64,7 +65,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       metrics: METRICS.map((m) => {
         const v = metricScore(s, m.id)
         const rule = ruleFor(m.licence)
-        return { label: m.label, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, tier: rule.tier, exportable: rule.exportable, stale: !!m.stale }
+        return { label: m.label, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, tier: rule.tier, exportable: rule.exportable, stale: !!m.stale || !!lossOf(m.product) }
       }),
     }
   })
@@ -81,6 +82,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
   }
   gaps.push('Ownership exposure is not screened (named-entity sanctions screening only).')
   gaps.push('Conflict scores use an annual baseline and may be stale between releases.')
+  for (const code of lostCodes()) gaps.push(`Credibl feed ${code} was lost when this pack was built: the values from it are last-known and marked stale.`)
 
   return {
     generatedAt: new Date().toISOString(),

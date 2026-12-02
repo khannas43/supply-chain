@@ -8,12 +8,16 @@ import {
   COUNTRY_RISK, FLOWS, HHI, PRICES, RISK_COLS, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
 } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { lossOf, useFeedLoss } from '../prototype/feedloss'
 
-function SourceNote({ s }: { s: Src }) {
+function SourceNote({ s, feeds }: { s: Src; feeds: string }) {
+  useFeedLoss()
+  const lost = lossOf(feeds)
   return (
     <p className="muted small" style={{ marginBottom: 0 }}>
       Source: {s.source}. As of {fmtDate(s.asOf)}, refreshed {fmtDate(s.refreshed)}. {s.licence}.
       {s.stale && <> <span className="badge b-warn" title="Part of this data is an annual baseline">Part stale</span></>}
+      {lost && <> <span className="badge b-bad">Feed {lost.code} lost since {fmtDate(lost.since.slice(0, 10))}: last-known values as of {fmtDate(s.asOf)}</span></>}
     </p>
   )
 }
@@ -52,7 +56,7 @@ export function Market() {
             yAxis: { type: 'category', inverse: true, data: SUPPLY.map((s) => s.country), ...axisStyle(t) },
             series: [{ type: 'bar', data: SUPPLY.map((s) => s.productionKt), itemStyle: { color: t.series[0], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
           })} />
-          <SourceNote s={SRC.supply} />
+          <SourceNote s={SRC.supply} feeds="C-02" />
         </section>
         <section className="card">
           <header><h2>Reserves by country</h2><span className="muted small">kt tungsten content, {TOTAL_RESERVES.toLocaleString('en-GB')} kt in total</span></header>
@@ -62,7 +66,7 @@ export function Market() {
             yAxis: { type: 'category', inverse: true, data: SUPPLY.map((s) => s.country), ...axisStyle(t) },
             series: [{ type: 'bar', data: SUPPLY.map((s) => s.reservesKt), itemStyle: { color: t.series[2], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
           })} />
-          <SourceNote s={SRC.supply} />
+          <SourceNote s={SRC.supply} feeds="C-02" />
         </section>
       </div>
 
@@ -74,7 +78,7 @@ export function Market() {
           yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, formatter: (v: number) => `${v / 1000}k` }, splitLine: { lineStyle: { color: t.grid } } },
           series: [{ type: 'line', data: PRICES.map((p) => p.usdPerT), smooth: true, showSymbol: false, lineStyle: { width: 2.5, color: t.series[0] }, areaStyle: { color: t.series[0], opacity: 0.08 } }],
         })} />
-        <SourceNote s={SRC.price} />
+        <SourceNote s={SRC.price} feeds="C-04" />
       </section>
 
       <div className="grid two">
@@ -91,7 +95,7 @@ export function Market() {
               </tbody>
             </DataTable>
           </div>
-          <SourceNote s={SRC.trade} />
+          <SourceNote s={SRC.trade} feeds="C-03" />
         </section>
 
         <section className="card">
@@ -118,7 +122,7 @@ export function Market() {
             </DataTable>
           </div>
           <p className="muted small">Conflict uses an annual baseline and is stale between releases. Ownership exposure is not screened. A missing score would show as unknown, never as a good one.</p>
-          <SourceNote s={SRC.risk} />
+          <SourceNote s={SRC.risk} feeds="C-07 C-08 C-10 C-11" />
         </section>
       </div>
 

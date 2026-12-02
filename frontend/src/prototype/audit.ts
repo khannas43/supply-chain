@@ -35,7 +35,7 @@ export function auditRecord(area: string, action: string, detail: string, by: st
 
 const useEvents = () => useSyncExternalStore(subscribe, () => events)
 
-export const AREAS = ['Settings', 'Quotes', 'Credibl readiness', 'Decision', 'Supplier master', 'Data review', 'Commodity packs', 'Taxonomy', 'Access'] as const
+export const AREAS = ['Settings', 'Quotes', 'Credibl readiness', 'Decision', 'Supplier master', 'Data review', 'Commodity packs', 'Taxonomy', 'Access', 'Credibl feeds'] as const
 
 /** Every recorded change, newest first: the central events plus the history each older screen keeps. */
 export function useAuditRows(): AuditRow[] {

@@ -33,3 +33,25 @@ export const SCREENS: ScreenDef[] = [
   { id: 'MS18', path: '/audit', label: 'Audit log', group: 'Support', purpose: 'Who changed what and when.' },
   { id: 'MS09', path: '/review', label: 'Data review', group: 'Support', purpose: 'Rejected rows and unconfirmed matches.' },
 ]
+
+// ---- the left menu: groups with sub-items, shown in the order that suits the signed-in persona ----
+export type MenuGroupId = 'market' | 'sourcing' | 'data' | 'rules' | 'admin'
+export interface MenuGroup { id: MenuGroupId; label: string; screens: ScreenId[] }
+
+export const MENU: MenuGroup[] = [
+  { id: 'market', label: 'Market and suppliers', screens: ['MS11', 'MS16', 'MS12', 'MS19'] },
+  { id: 'sourcing', label: 'Sourcing decision', screens: ['MS01', 'MS02', 'MS03', 'MS05', 'MS06', 'MS17'] },
+  { id: 'data', label: 'Data and quality', screens: ['S07', 'MS09', 'MS10'] },
+  { id: 'rules', label: 'Rules and configuration', screens: ['MS08', 'MS15', 'MS13'] },
+  { id: 'admin', label: 'Administration', screens: ['MS14', 'MS18'] },
+]
+
+// A persona is the person's main role. Someone with several roles is shown the menu of the highest one here.
+export const PERSONA_PRIORITY = ['admin', 'steward', 'analyst', 'manager', 'viewer'] as const
+export const PERSONA: Record<(typeof PERSONA_PRIORITY)[number], { focus: string; order: MenuGroupId[] }> = {
+  admin: { focus: 'Platform administration', order: ['admin', 'rules', 'data', 'sourcing', 'market'] },
+  steward: { focus: 'Data stewardship', order: ['data', 'rules', 'sourcing', 'market', 'admin'] },
+  analyst: { focus: 'Sourcing and risk analysis', order: ['sourcing', 'market', 'data', 'rules', 'admin'] },
+  manager: { focus: 'Procurement oversight', order: ['sourcing', 'market'] },
+  viewer: { focus: 'Executive view', order: ['market', 'sourcing'] },
+}

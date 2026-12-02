@@ -7,6 +7,9 @@ import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, quoteOf, usd } from '../p
 import { SRC } from '../prototype/market'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
 import { RepresentativeBadge } from '../prototype/parts'
+import { xlsxToCsv } from '../prototype/xlsx'
+import { FEEDS, loseFeed, lossOf, restoreFeed, useFeedLoss } from '../prototype/feedloss'
+import { auditRecord } from '../prototype/audit'
 import { queueRejections, useReview } from '../prototype/review'
 import { useSelection } from '../prototype/selection'
 
@@ -29,7 +32,9 @@ export function DataQuotes() {
   const { items: reviewItems } = useReview()
   const openReview = reviewItems.filter((i) => i.state === 'open' && i.kind === 'quote_row').length
   const fileRef = useRef<HTMLInputElement>(null)
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null)
+  const [file, setFile] = useState<{ name: string; text: string; note?: string } | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const lostNow = useFeedLoss()
   const [done, setDone] = useState<string | null>(null)
   const parsed: ParseResult | null = useMemo(() => (file ? parseQuotes(file.text) : null), [file])
   const editable = can('data.import') || can('config.edit')
@@ -45,6 +50,19 @@ export function DataQuotes() {
   const onFile = async (f?: File) => {
     if (!f) return
     setDone(null)
+    setFileError(null)
+    if (f.size > 2_000_000) { setFileError('The file is larger than 2 MB. Split it or remove unused sheets.'); return }
+    if (/\.xlsx$/i.test(f.name)) {
+      try {
+        const { csv, sheet } = await xlsxToCsv(await f.arrayBuffer())
+        setFile({ name: f.name, text: csv, note: `Read from the first sheet, “${sheet}”.` })
+      } catch (e) {
+        setFile(null)
+        setFileError(`${f.name}: ${(e as Error).message}`)
+      }
+      return
+    }
+    if (/\.xls$/i.test(f.name)) { setFile(null); setFileError('Old .xls files are not supported. Save the workbook as .xlsx or .csv and load that.'); return }
     setFile({ name: f.name, text: await f.text() })
   }
   const counts = parsed && { ok: parsed.rows.filter((r) => r.status !== 'rejected').length, bad: parsed.rows.filter((r) => r.status === 'rejected').length }
@@ -63,7 +81,7 @@ export function DataQuotes() {
       <PageHead title="Data & quotes">
         Confirm the market data is current, then load client quotes, freight, terms and lead times. Failed rows never enter the scores.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><ModeBadge mode="simulated" /><span className="muted small">Credibl data comes from an API-shaped stand-in until its test environment is available. This prototype reads CSV; Excel is read in the build.</span></div>
+      <div className="row"><RepresentativeBadge /><ModeBadge mode="simulated" /><span className="muted small">Credibl data comes from an API-shaped stand-in until its test environment is available. Quotes load from CSV or an Excel .xlsx workbook (first sheet).</span></div>
 
       <section className="card">
         <header><h2>Credibl data products</h2><span className="muted small">Status and freshness</span></header>
@@ -75,7 +93,7 @@ export function DataQuotes() {
                 <tr key={i}>
                   <td>{f.product}</td><td className="small">{f.what}</td><td className="small">{f.source}</td>
                   <td className="small">{fmtDate(f.asOf)}</td><td className="small">{fmtDate(f.refreshed)}</td>
-                  <td>{f.stale ? <span className="badge b-warn" title="Annual baseline">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
+                  <td>{lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span></> : f.stale ? <span className="badge b-warn" title="Annual baseline">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
                 </tr>
               ))}
             </tbody>
@@ -83,20 +101,40 @@ export function DataQuotes() {
         </div>
       </section>
 
+      {can('feed.simulate') && (
+        <section className="card">
+          <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
+          <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards.</p>
+          <div className="row" role="group" aria-label="Credibl feeds">
+            {FEEDS.map((f) => {
+              const l = f.code in lostNow
+              return (
+                <button key={f.code} className={l ? 'btn primary' : 'btn'} aria-pressed={l} title={f.label}
+                  onClick={() => { if (l) { restoreFeed(f.code); auditRecord('Credibl feeds', `${f.code}: feed restored (simulated)`, f.label, user.name) } else { loseFeed(f.code, user.name); auditRecord('Credibl feeds', `${f.code}: feed lost (simulated)`, `${f.label}; last-known values shown as stale`, user.name) } }}>
+                  {f.code} {l ? 'lost, restore' : f.label}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <section className="card">
         <header><h2>Load client quotes</h2><span className="muted small">Mapping {MAPPING_VERSION}</span></header>
         <div className="row">
-          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Quote file" disabled={!editable} />
-          <button className="btn" onClick={() => { setDone(null); setFile({ name: 'sample-quotes.csv', text: SAMPLE_CSV }) }} disabled={!editable}>Use the sample file</button>
+          <input ref={fileRef} type="file" accept=".csv,text/csv,.xlsx" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Quote file" disabled={!editable} />
+          <button className="btn" onClick={() => { setDone(null); setFileError(null); setFile({ name: 'sample-quotes.csv', text: SAMPLE_CSV }) }} disabled={!editable}>Use the sample file</button>
           <button className="btn" onClick={() => download('quote-template.csv', TEMPLATE_CSV)}>Download template</button>
           <button className="btn" onClick={() => download('sample-quotes.csv', SAMPLE_CSV)}>Download sample</button>
         </div>
+        {fileError && <div className="notice" role="alert" style={{ marginTop: 10 }}>{fileError}</div>}
         {!editable && <p className="muted small">Your role can view but not load data.</p>}
         {done && <p className="ok-text small" role="status">{done} {openReview > 0 && <Link to="/review">Open Data review</Link>}</p>}
 
         {parsed?.fatal && <div className="notice" role="alert" style={{ marginTop: 10 }}>{parsed.fatal}</div>}
         {parsed && !parsed.fatal && file && (
           <>
+            {file.note && <p className="muted small" style={{ margin: '10px 0 0' }}>{file.note}</p>}
             <h3 style={{ marginBottom: 6 }}>Mapping preview</h3>
             <div className="table-wrap">
               <DataTable>

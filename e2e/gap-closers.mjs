@@ -1,0 +1,58 @@
+// Excel quote upload (SC-03) and the feed-loss demonstration (NFR-08).
+// Usage:  APP_URL=http://127.0.0.1:5180 node gap-closers.mjs
+import { fileURLToPath } from 'node:url'
+import { APP, as, devPage, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const browser = await launch()
+const { ctx, page: p, errors } = await devPage(browser)
+const go = async (path, id = 'u-admin') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1') }
+const FIXTURE = fileURLToPath(new URL('./fixtures/sample-quotes.xlsx', import.meta.url))
+
+// ---- Excel upload ----
+await go('/data')
+await p.setInputFiles('input[type=file]', FIXTURE)
+await p.waitForSelector('text=Mapping preview')
+ok('an Excel workbook is read, and says which sheet', /first sheet, “Quotes”/.test(await p.locator('body').innerText()))
+const rows = await p.locator('h3:has-text("Row check") + .table-wrap tbody tr').count() || await p.locator('table').nth(1).locator('tbody tr').count()
+ok('every row of the first sheet is checked (9 rows)', rows >= 9, `${rows} rows`)
+ok('Title_Case headers and the sheet order do not matter', (await p.locator('body').innerText()).includes('Approve and load 6 quotes'))
+ok('an Excel date is read as a date (the 2025 quote is flagged as old)', /Quote is 5\d\d days old/.test(await p.locator('body').innerText()))
+ok('the unknown supplier and the euro row without a rate are rejected, as for CSV', /not in the registry/.test(await p.locator('body').innerText()) && /needs fx_rate/.test(await p.locator('body').innerText()))
+await p.getByRole('button', { name: /^Approve and load/ }).click(); await p.waitForTimeout(250)
+ok('the quotes load from the workbook', /quotes? loaded from sample-quotes\.xlsx/.test(await p.locator('body').innerText()))
+await p.setInputFiles('input[type=file]', { name: 'broken.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('this is not a workbook') })
+await p.waitForTimeout(250)
+ok('a file that is not a workbook is refused with a reason', /not an Excel \(\.xlsx\) file/.test(await p.getByRole('alert').first().innerText()))
+await p.setInputFiles('input[type=file]', { name: 'old.xls', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') })
+await p.waitForTimeout(250)
+ok('an old .xls file is refused and the way out is explained', /\.xls files are not supported/.test(await p.getByRole('alert').first().innerText()))
+
+// ---- Feed loss ----
+await go('/data', 'u-analyst-a')
+ok('an analyst does not get the feed-loss controls', (await p.getByRole('heading', { name: 'Feed loss demonstration' }).count()) === 0)
+await go('/data')
+ok('an admin does', (await p.getByRole('heading', { name: 'Feed loss demonstration' }).count()) === 1)
+ok('with every feed working there is no banner', (await p.locator('.feed-banner').count()) === 0)
+await p.getByRole('button', { name: /^C-07 Country risk scores/ }).click(); await p.waitForTimeout(200)
+ok('losing a feed puts a banner on the screen', /A data feed is lost.*C-07/s.test(await p.locator('.feed-banner').innerText()))
+const c07 = await p.locator('table').first().locator('tbody tr', { hasText: 'C-07' }).first().innerText()
+ok('the Credibl products table marks the feed lost, with last-known values', /Feed lost/.test(c07) && /last-known/.test(c07), c07.replace(/\s+/g, ' ').slice(0, 80))
+await go('/market')
+ok('the banner is on every screen', (await p.locator('.feed-banner').count()) === 1)
+ok('Market overview says the country risk values are last-known, with their date', /Feed C-07 lost since .* last-known values as of/.test(await p.locator('body').innerText()))
+ok('a feed that is not lost is not marked', (await p.locator('section.card', { hasText: 'Main trade flows' }).innerText()).includes('Feed') === false)
+await go('/suppliers/A')
+ok('a supplier profile marks the metrics from that feed as last-known', (await p.getByText('Feed lost: last-known').count()) >= 1)
+await go('/comparison')
+ok('everything else keeps working: the comparison still ranks suppliers', (await p.locator('table.rank tbody tr').count()) >= 3)
+await go('/market', 'u-analyst-a')
+ok('every role sees the banner', (await p.locator('.feed-banner').count()) === 1)
+await go('/audit')
+ok('the loss is in the audit log', /C-07: feed lost \(simulated\)/.test(await p.locator('tbody').innerText()))
+await go('/data'); await p.getByRole('button', { name: /^C-07 lost, restore/ }).click(); await p.waitForTimeout(200)
+ok('restoring the feed clears the banner and the marks', (await p.locator('.feed-banner').count()) === 0 && !/Feed lost/.test(await p.locator('table').first().innerText()))
+const real = errors.filter((e) => !/401/.test(e))
+ok('no page errors', real.length === 0, real.join(' | '))
+await ctx.close()
+await finish(browser)

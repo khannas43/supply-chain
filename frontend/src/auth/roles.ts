@@ -73,6 +73,7 @@ export type Capability =
   | 'access.manage'
   | 'comparison.save'
   | 'watch.edit'
+  | 'feed.simulate'
 
 export const CAPABILITY: Record<Capability, Role[]> = {
   'alert.disposition': ['analyst'],
@@ -98,4 +99,5 @@ export const CAPABILITY: Record<Capability, Role[]> = {
   'access.manage': ['admin'],
   'comparison.save': ['analyst', 'manager', 'steward', 'admin'],
   'watch.edit': ['analyst', 'manager', 'steward', 'admin'],
+  'feed.simulate': ['admin'],
 }

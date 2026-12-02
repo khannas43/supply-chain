@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
+import { lossOf, useFeedLoss } from './feedloss'
 import {
   CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricScore, quoteOf, ratingOf, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
@@ -50,6 +51,7 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
 export const OriginBadge = ({ o }: { o: Origin }) => <span className={`badge ${ORIGIN_BADGE[o]}`}>{ORIGIN_LABEL[o]}</span>
 
 export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
+  useFeedLoss() // redraw when a feed is lost or restored
   const rows = METRICS.filter((m) => !dim || m.dim === dim)
   return (
     <div className="table-wrap">
@@ -69,6 +71,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
                       {m.source}<br />
                       <span className="muted">As of {fmtDate(m.asOf)}, refreshed {fmtDate(m.refreshed)}</span>
                       {m.stale && <> <span className="badge b-warn">Stale</span></>}
+                      {lossOf(m.product) && <> <span className="badge b-bad" title={`Feed ${lossOf(m.product)!.code} is lost since ${lossOf(m.product)!.since.slice(0, 10)}. This is the last-known value.`}>Feed lost: last-known</span></>}
                       <br /><span className="muted">{m.licence}</span>
                     </>
                   )}
