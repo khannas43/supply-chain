@@ -6,6 +6,7 @@ import { setApiActor, setApiToken, setUnauthorizedHandler } from '../api/client'
 import type { Commodity } from '../data/types'
 import { CAPABILITY, ROLE_LABEL, SCREEN_VIEW, type Capability, type Role, type ScreenId } from './roles'
 import { IDENTITIES } from './users'
+import { applyAssignment, useAccess } from '../prototype/access'
 import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
 
 export interface SessionUser {
@@ -14,6 +15,7 @@ export interface SessionUser {
   name: string
   roles: Role[]
   scope: Commodity[] | null // commodities this user may see; null means all
+  disabled?: boolean // an administrator disabled the account on Users and entitlements
 }
 
 export interface SwitchOption { key: string; name: string; role: Role; scope?: string }
@@ -54,14 +56,24 @@ function DevAuth({ children }: { children: ReactNode }) {
     const asked = new URLSearchParams(window.location.search).get('as')
     return IDENTITIES.some((i) => i.id === asked) ? asked! : 'u-analyst-a'
   })
+  const access = useAccess()
   const value = useMemo<Auth>(() => {
     const identity = IDENTITIES.find((i) => i.id === userId)!
     setApiToken(null)
     setApiActor(identity) // set during render so requests made by child effects already carry the identity
-    const user: SessionUser = { id: identity.id, username: identity.id, name: identity.name, roles: [identity.role], scope: identity.scope ?? null }
+    const user: SessionUser = applyAssignment({ id: identity.id, username: identity.id, name: identity.name, roles: [identity.role], scope: identity.scope ?? null } as SessionUser, access.people)
     const switchOptions = IDENTITIES.map((i) => ({ key: i.id, name: i.name, role: i.role, scope: i.scope ? `${i.scope.join(', ')} only` : undefined }))
     return { mode: 'dev', user, switchOptions, switchUser: async (key: string) => { setUserId(key); return null }, signOut: () => undefined, ...authority(user) }
-  }, [userId])
+  }, [userId, access])
+  if (value.user.disabled) {
+    return (
+      <Centered>
+        <h1>Account disabled</h1>
+        <p>You are signed in as <strong>{value.user.name}</strong>, but an administrator has disabled your account.</p>
+        <button className="btn" onClick={() => setUserId('u-admin')}>Continue as Platform Admin (dev only)</button>
+      </Centered>
+    )
+  }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
@@ -192,20 +204,22 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
     return null
   }
   const switchOptions: SwitchOption[] = DEMO_USERS.map((u) => ({ key: u.username, name: u.name, role: u.role, scope: u.scope }))
+  const access = useAccess()
+  const effective = useMemo(() => session && applyAssignment(session, access.people), [session, access])
   const value = useMemo<Auth | null>(
-    () => session && { mode: 'keycloak', user: session, switchOptions, switchUser, signOut: () => void manager.signoutRedirect(), ...authority(session) },
-    [session, manager], // eslint-disable-line react-hooks/exhaustive-deps
+    () => effective && { mode: 'keycloak', user: effective, switchOptions, switchUser, signOut: () => void manager.signoutRedirect(), ...authority(effective) },
+    [effective, manager], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   if (oidcUser === undefined) return <Centered><div role="status">Signing in…</div></Centered>
   if (!session || !value) {
     return <SignIn onSubmit={passwordSignIn} error={error} />
   }
-  if (session.roles.length === 0) {
+  if (value.user.roles.length === 0) {
     return (
       <Centered>
-        <h1>No access yet</h1>
-        <p>You are signed in as <strong>{session.name}</strong>, but your account has no role in this application. Ask an administrator to give you one.</p>
+        <h1>{value.user.disabled ? 'Account disabled' : 'No access yet'}</h1>
+        <p>You are signed in as <strong>{value.user.name}</strong>, but {value.user.disabled ? 'an administrator has disabled your account.' : 'your account has no role in this application. Ask an administrator to give you one.'}</p>
         <button className="btn" onClick={() => void manager.signoutRedirect()}>Sign out</button>
       </Centered>
     )

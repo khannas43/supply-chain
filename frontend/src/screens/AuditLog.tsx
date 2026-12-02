@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
-import { AREAS, useAuditRows } from '../prototype/audit'
+import { useAuth } from '../auth/AuthContext'
+import { AREAS, auditCsv, isTampered, simulateEdit, undoSimulatedEdit, useAuditRows, useIntegrity, verifyChain, type Integrity } from '../prototype/audit'
 import { RepresentativeBadge } from '../prototype/parts'
 
 export function AuditLog() {
   const all = useAuditRows()
+  const { can } = useAuth()
+  const chain = useIntegrity()
+  const [checked, setChecked] = useState<Integrity | null>(null)
   const [area, setArea] = useState('any')
   const [who, setWho] = useState('')
   const [text, setText] = useState('')
@@ -19,15 +23,33 @@ export function AuditLog() {
   return (
     <div className="page">
       <PageHead title="Audit log">
-        Who changed what and when, across settings, quotes, decisions, packs and access. Records cannot be edited here.
+        Who changed what and when. Nothing can be edited or deleted, and any other change is detected.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype: the records are kept in this browser. In the build they move to a table that rejects edits and deletes.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype: the records are kept in this browser. In the build they move to a table that rejects edits and deletes, sealed with SHA-256.</span></div>
 
       <div className="grid tiles">
         <div className="tile"><h3>Events recorded</h3><div className="big">{all.length}</div><div className="sub">across {new Set(all.map((r) => r.area)).size} {new Set(all.map((r) => r.area)).size === 1 ? 'area' : 'areas'}</div></div>
         <div className="tile"><h3>People</h3><div className="big">{people}</div><div className="sub">named on at least one event</div></div>
+        <div className="tile"><h3>Integrity</h3><div className="big">{(checked ?? chain).ok ? 'Intact' : 'Broken'}</div><div className="sub">{(checked ?? chain).ok ? `${(checked ?? chain).checked} events chained` : `breaks at one event`}</div></div>
         <div className="tile"><h3>Showing</h3><div className="big">{rows.length}</div><div className="sub">after the filters below</div></div>
       </div>
+
+      <section className="card">
+        <header><h2>Tamper evidence</h2><span className="muted small">Each event is sealed with the one before it</span></header>
+        <p className="muted small" style={{ marginTop: 0 }}>The app has no way to edit or delete an event, and every event carries a seal built from its own content and the event before it. If a record were changed or removed some other way, Verify shows the first event that no longer matches.</p>
+        <div className="row">
+          <button className="btn primary" onClick={() => setChecked(verifyChain())}>Verify the log</button>
+          <button className="btn" onClick={() => {
+            const blob = new Blob([auditCsv(rows)], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'audit-log.csv'; a.click()
+          }}>Export what is shown (CSV)</button>
+          {can('feed.simulate') && (isTampered()
+            ? <button className="btn" onClick={() => { undoSimulatedEdit(); setChecked(null) }}>Undo the simulated edit</button>
+            : <button className="btn" onClick={() => { simulateEdit(); setChecked(null) }}>Demonstrate: edit a record outside the app</button>)}
+        </div>
+        {checked && (checked.ok
+          ? <p className="ok-text small" role="status" style={{ margin: '8px 0 0' }}>Verified: all {checked.checked} events match their seals, in order. Nothing has been changed or removed.</p>
+          : <p className="bad-text small" role="alert" style={{ margin: '8px 0 0' }}>The chain is broken after {checked.checked} events: the event recorded {checked.brokenAt?.slice(0, 19).replace('T', ' ')} {checked.reason}.</p>)}
+      </section>
 
       <section className="card">
         <div className="filters">

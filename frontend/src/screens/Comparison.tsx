@@ -10,6 +10,7 @@ import { RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/part
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { saveComparison, usePackForSave } from '../prototype/saved'
+import { useMyCustomer } from './Portfolio'
 import { useAuth } from '../auth/AuthContext'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
@@ -31,6 +32,7 @@ export function Comparison() {
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
   const [open, setOpen] = useState<{ s: Supplier; dim?: Dim } | null>(null)
   const { user, can } = useAuth()
+  const customerId = useMyCustomer()
   const pack = usePackForSave()
   const [saveName, setSaveName] = useState('')
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -99,7 +101,7 @@ export function Comparison() {
             <div className="field"><label htmlFor="cmp-save">Save this comparison</label>
               <input id="cmp-save" value={saveName} placeholder="A name to find it by" onChange={(e) => { setSaveName(e.target.value); setSaveMsg(null) }} style={{ minWidth: 260 }} /></div>
             <button className="btn" disabled={paused || !enough}
-              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
+              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
             {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
           </div>
         )}

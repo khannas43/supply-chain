@@ -8,6 +8,8 @@ import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitFor
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
+import { enforce } from '../prototype/access'
+import { useActiveCommodity } from '../prototype/commodity'
 import type { Rating } from '../prototype/data'
 
 const rating = (r: string) => r as Rating
@@ -163,6 +165,8 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 
 export function Decision() {
   const { user } = useAuth()
+  const commodity = useActiveCommodity()
+  const [exportMsg, setExportMsg] = useState<string | null>(null)
   const { selected, requirement, weights, scenario, limit } = useSelection()
   const { version: qv } = useQuotes()
   const { draft, packs } = useDecision()
@@ -249,6 +253,7 @@ export function Decision() {
 
       <section className="card">
         <header><h2>Issue the pack</h2><span className="muted small">{packs.length} issued so far</span></header>
+        {exportMsg && <div className="notice" role="alert">{exportMsg}</div>}
         <div className="row">
           <button className="btn primary" disabled={!confirmed || !preview} onClick={() => preview && issuePack(user.name, preview)}>Issue pack version {packs.length + 1}</button>
           {!confirmed && <span className="muted small">A pack can be issued only after the review is confirmed.</span>}
@@ -263,7 +268,7 @@ export function Decision() {
                   <tr key={k.version}>
                     <td><strong>v{k.version}</strong></td><td>{formatTime(k.issuedAt)}</td><td>{k.issuedBy}</td><td>{k.reviewedBy}</td><td>{k.data.recommendation.name}</td>
                     <td className="row"><button className="btn" onClick={() => setViewing(k)}>Open</button>
-                      <button className="btn" onClick={() => download(`decision-pack-v${k.version}.csv`, csvOf(k.data, k.version))}>CSV</button></td>
+                      <button className="btn" onClick={() => { const r = enforce(user, commodity, 'export'); if (r.allowed) { setExportMsg(null); download(`decision-pack-v${k.version}.csv`, csvOf(k.data, k.version)) } else setExportMsg(`Export refused: ${r.reason}`) }}>CSV</button></td>
                   </tr>
                 ))}
               </tbody>

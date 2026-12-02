@@ -13,11 +13,18 @@ import { useWatch } from '../prototype/watch'
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 
 // The commodities this user may see: the customer's entitlement, narrowed by the user's own scope.
+export function useMyCustomer(): string {
+  const { user } = useAuth()
+  const { customers, people } = useAccess()
+  const person = people.find((p) => p.username === user.username) ?? people.find((p) => p.name === user.name)
+  return (customers.find((c) => c.id === person?.customerId) ?? customers[0])?.id ?? 'pilot'
+}
+
 export function useEntitled(): string[] {
   const { user } = useAuth()
   const { customers, people } = useAccess()
   // the person's own record, matched by sign-in name, gives their customer and scope; a user not listed there gets the first customer
-  const person = people.find((p) => p.username === user.username)
+  const person = people.find((p) => p.username === user.username) ?? people.find((p) => p.name === user.name)
   const customer = customers.find((c) => c.id === person?.customerId) ?? customers[0]
   let list = customer?.commodities ?? ['tungsten']
   if (user.scope) list = list.filter((c) => user.scope!.includes(c as never))

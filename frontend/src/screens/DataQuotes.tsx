@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { DataTable } from '../components/DataTable'
+import { CrediblConnection } from '../components/CrediblConnection'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ModeBadge, PageHead, formatTime } from '../components/ui'
@@ -100,6 +101,8 @@ export function DataQuotes() {
           </DataTable>
         </div>
       </section>
+
+      <CrediblConnection />
 
       {can('feed.simulate') && (
         <section className="card">

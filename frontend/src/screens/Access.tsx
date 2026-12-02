@@ -4,7 +4,7 @@ import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import { ROLE_LABEL, SCREEN_VIEW, type Role } from '../auth/roles'
 import { RepresentativeBadge } from '../prototype/parts'
-import { ALL_COMMODITIES, addCustomer, isLive, moveUser, setEntitlement, setPerson, useAccess } from '../prototype/access'
+import { ALL_COMMODITIES, CHANNELS, addCustomer, addUser, checkAccess, isLive, moveUser, setActive, setEntitlement, setPerson, useAccess, type Channel } from '../prototype/access'
 import { usePacks } from '../prototype/packs'
 import { SCREENS } from './registry'
 
@@ -21,6 +21,18 @@ export function Access() {
   const [saved, setSaved] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
   const [newCommodities, setNewCommodities] = useState<string[]>(['tungsten'])
+  const [nu, setNu] = useState({ username: '', name: '', role: 'analyst' as Role, customerId: 'pilot' })
+  const [chk, setChk] = useState<{ who: string; commodity: string; channel: Channel }>({ who: 'executive.viewer', commodity: 'tungsten', channel: 'export' })
+  const verdict = checkAccess(chk.who, chk.commodity, chk.channel)
+  const addPerson = () => {
+    const err = addUser(nu.username, nu.name, nu.role, nu.customerId, user.name)
+    setError(err ? { who: 'newuser', message: err } : null)
+    if (!err) setNu({ ...nu, username: '', name: '' })
+  }
+  const toggle = (username: string, active: boolean) => {
+    const err = setActive(username, active, user.name)
+    setError(err ? { who: username, message: err } : null)
+  }
 
   const menu = SCREENS.filter((s) => !s.hidden && !s.noMenu)
   const screensFor = (role: Role) => menu.filter((s) => SCREEN_VIEW[s.id].includes(role)).map((s) => s.label)
@@ -95,11 +107,11 @@ export function Access() {
         <header><h2>Users</h2><span className="muted small">{state.people.length} users</span></header>
         <div className="table-wrap">
           <table className="edit-grid" aria-label="Users">
-            <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th>Role</th><th>Commodity scope</th></tr></thead>
+            <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th>Role</th><th>Commodity scope</th><th>Account</th></tr></thead>
             <tbody>
               {state.people.map((p) => (
                 <tr key={p.username}>
-                  <td className="mono">{p.username}</td><td>{p.name}</td>
+                  <td className="mono">{p.username}{p.invited && <span className="badge b-warn" style={{ marginLeft: 6 }}>Invited</span>}</td><td>{p.name}</td>
                   <td>
                     <select aria-label={`Customer of ${p.username}`} value={p.customerId} disabled={!manage || state.customers.length < 2} onChange={(e) => move(p.username, e.target.value)}>
                       {state.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -117,11 +129,37 @@ export function Access() {
                     </select>
                     {error?.who === p.username && <div className="bad-text small" role="alert">{error.message}</div>}
                   </td>
+                  <td>
+                    <span className={`badge ${p.active === false ? 'b-bad' : 'b-ok'}`}>{p.active === false ? 'Disabled' : 'Active'}</span>{' '}
+                    <button className="btn" disabled={!manage} aria-label={`${p.active === false ? 'Enable' : 'Disable'} ${p.username}`} onClick={() => toggle(p.username, p.active === false)}>{p.active === false ? 'Enable' : 'Disable'}</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {manage && (
+          <div className="row" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}>
+            <div className="field"><label htmlFor="nu-id">New user id</label><input id="nu-id" value={nu.username} placeholder="first.last" onChange={(e) => { setNu({ ...nu, username: e.target.value }); setError(null) }} /></div>
+            <div className="field"><label htmlFor="nu-name">Name</label><input id="nu-name" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} /></div>
+            <div className="field"><label htmlFor="nu-role">Role</label><select id="nu-role" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></div>
+            <div className="field"><label htmlFor="nu-cust">Customer</label><select id="nu-cust" value={nu.customerId} onChange={(e) => setNu({ ...nu, customerId: e.target.value })}>{state.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <button className="btn" onClick={addPerson}>Add user</button>
+          </div>
+        )}
+        {error?.who === 'newuser' && <p className="bad-text small" role="alert">{error.message}</p>}
+        <p className="muted small" style={{ marginBottom: 0 }}>A role or scope change applies to that person the next time their screens load: their menu, the screens they can open and their commodities change. A disabled account is refused at sign-in. You cannot change your own role or disable your own account. A user added here is recorded as invited; in the build the account is created in Keycloak and an invitation is sent.</p>
+      </section>
+
+      <section className="card">
+        <header><h2>Check access</h2><span className="muted small">The same rule applies on screens, exports, alerts and the API</span></header>
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <div className="field"><label htmlFor="ck-who">User</label><select id="ck-who" value={chk.who} onChange={(e) => setChk({ ...chk, who: e.target.value })}>{state.people.map((p) => <option key={p.username} value={p.username}>{p.name}</option>)}</select></div>
+          <div className="field"><label htmlFor="ck-com">Commodity</label><select id="ck-com" value={chk.commodity} onChange={(e) => setChk({ ...chk, commodity: e.target.value })}>{ALL_COMMODITIES.map((c) => <option key={c} value={c}>{cap(c)}</option>)}</select></div>
+          <div className="field"><label htmlFor="ck-ch">Way in</label><select id="ck-ch" value={chk.channel} onChange={(e) => setChk({ ...chk, channel: e.target.value as Channel })}>{CHANNELS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></div>
+        </div>
+        <p className={verdict.allowed ? 'ok-text' : 'bad-text'} role="status" id="ck-result" style={{ margin: '10px 0 0' }}><strong>{verdict.allowed ? 'Allowed' : 'Refused'}.</strong> {verdict.reason}</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>Refusals on a real export or alert are recorded on the Audit log. In the build the rule is applied on the server, so a request that bypasses the screens is refused the same way.</p>
       </section>
 
       <section className="card">
@@ -134,7 +172,7 @@ export function Access() {
                 const c = state.customers.find((x) => x.id === p.customerId)
                 return (
                   <tr key={p.username}>
-                    <td className="mono">{p.username}</td><td>{customerName(p.customerId)}</td><td>{ROLE_LABEL[p.role]}</td>
+                    <td className="mono">{p.username}</td><td>{customerName(p.customerId)}</td><td>{ROLE_LABEL[p.role]}{p.active === false && <span className="badge b-bad" style={{ marginLeft: 6 }}>Disabled</span>}</td>
                     <td className="small">{(p.scope ?? c?.commodities ?? []).map(cap).join(', ')}</td>
                     <td className="small">{screensFor(p.role).length} of {menu.length}: {screensFor(p.role).join(', ')}</td>
                     <td className="small">{p.changed ? new Date(p.changed).toLocaleString('en-GB') : <span className="muted">Not changed</span>}</td>

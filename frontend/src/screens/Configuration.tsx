@@ -1,3 +1,4 @@
+import { PerformanceCheck } from '../components/PerformanceCheck'
 import { useState, type ReactNode } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
@@ -86,6 +87,8 @@ export function Configuration() {
         Settings the delivery team maintains without a code change. Every change is logged with who made it.
       </PageHead>
       <div className="notice info" role="note">Values here are proposals. They stay changeable until the specialists and the client confirm them (see the open queries log).</div>
+
+      <PerformanceCheck />
 
       <Group title="Comparison limit" current={`${s.comparisonLimit} suppliers`} editable={editable}
         error={validateLimit(nLimit)} dirty={nLimit !== s.comparisonLimit}

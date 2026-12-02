@@ -1,0 +1,62 @@
+import { useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { formatTime } from './ui'
+import { DataTable } from './DataTable'
+import { FEEDS, useFeedLoss } from '../prototype/feedloss'
+import { SPECS, runSync, useSync } from '../prototype/sync'
+
+// PF-02: how Credibl data reaches the platform, per product, and what the last pull did.
+export function CrediblConnection() {
+  const { user, can } = useAuth()
+  const sync = useSync()
+  const lost = useFeedLoss()
+  const [open, setOpen] = useState('C-04')
+  const [result, setResult] = useState<string | null>(null)
+  const spec = SPECS[open]
+  const label = FEEDS.find((f) => f.code === open)?.label
+
+  return (
+    <section className="card">
+      <header><h2>Credibl connection</h2><span className="muted small">{FEEDS.length} products · simulated pull</span></header>
+      <p className="muted small" style={{ marginTop: 0 }}>Each Credibl product is pulled on its own schedule and its fields are mapped onto the platform's own. Records that cannot be mapped go to the quarantine on Source health. Prototype: a pull is simulated with representative counts and illustrative payloads; the Credibl sandbox and real payloads are still to come (CQ-21, CQ-22).</p>
+      <div className="row">
+        <button className="btn primary" disabled={!can('data.import')} onClick={() => { const r = runSync(user.name); setResult(`${r.ok} feeds pulled, ${r.failed} failed${r.failed ? '; last-known values kept for those' : ''}.`) }}>Run a pull now</button>
+        {!can('data.import') && <span className="muted small">Your role can read this but not run a pull.</span>}
+        {result && <span className="small" role="status" id="sync-result">{result}</span>}
+      </div>
+      <div className="table-wrap">
+        <DataTable>
+          <thead><tr><th>Product</th><th>Schedule</th><th>Last good pull</th><th>Last attempt</th><th>Fetched</th><th>Mapped</th><th>Quarantined</th><th>Result</th></tr></thead>
+          <tbody>
+            {FEEDS.map((f) => {
+              const a = sync.attempt[f.code], g = sync.lastGood[f.code]
+              return (
+                <tr key={f.code}>
+                  <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule}</td>
+                  <td className="small">{formatTime(g.at)}</td><td className="small">{formatTime(a.at)}</td>
+                  <td>{a.fetched}</td><td>{a.mapped}</td><td>{a.quarantined}</td>
+                  <td><span className={`badge ${a.ok ? 'b-ok' : 'b-bad'}`}>{a.ok ? 'Pulled' : 'Failed'}</span> <span className="small muted">{f.code in lost && !a.ok ? a.note : a.ok ? a.note : a.note}</span></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </DataTable>
+      </div>
+      <div className="row" style={{ marginTop: 10, alignItems: 'flex-end' }}>
+        <div className="field"><label htmlFor="cc-feed">Show the field mapping for</label>
+          <select id="cc-feed" value={open} onChange={(e) => setOpen(e.target.value)}>{FEEDS.map((f) => <option key={f.code} value={f.code}>{f.code} {f.label}</option>)}</select></div>
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, marginTop: 8 }}>
+        <div>
+          <h3>{label}: mapping</h3>
+          <DataTable aria-label={`Field mapping for ${open}`}><thead><tr><th>Credibl field</th><th>Platform field</th></tr></thead>
+            <tbody>{spec.fields.map(([a, b]) => <tr key={a}><td className="mono">{a}</td><td>{b}</td></tr>)}</tbody></DataTable>
+        </div>
+        <div>
+          <h3>Illustrative payload from <span className="mono" style={{ textTransform: 'none' }}>{spec.endpoint}</span></h3>
+          <pre className="mono small" style={{ margin: 0, padding: 10, background: 'var(--surface-2)', borderRadius: 8, overflow: 'auto' }}>{JSON.stringify(spec.sample, null, 2)}</pre>
+        </div>
+      </div>
+    </section>
+  )
+}

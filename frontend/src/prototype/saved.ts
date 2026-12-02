@@ -18,6 +18,8 @@ export interface Saved {
   ranked: SavedRow[]; notRanked: SavedOut[]
   rules: ReturnType<typeof getSettingsSnapshot> & { taxonomyVersion?: number | null }
   commodity?: string // the commodity it was about; older saves are tungsten
+  customerId?: string // who owns it; older saves belong to the first customer
+  shared?: boolean // visible to everyone at the same customer who may see the commodity, not only the person who saved it
   pack: SavedPack | null // the latest issued pack when this was saved
 }
 
@@ -37,7 +39,8 @@ const seed = (): Saved[] => {
   const ids = ['A', 'B', 'C', 'E', 'L']
   const { ranked, notRanked } = snapshot(ids, DEFAULT_WEIGHTS, DEFAULT_REQUIREMENT)
   return [{
-    id: 'seed-1', name: 'APT renewal, first shortlist (example)', savedAt: '2026-11-20T10:30:00.000Z', savedBy: 'Procurement Manager',
+    id: 'seed-1', name: 'APT renewal, first shortlist (example)', savedAt: '2026-11-20T10:30:00.000Z', savedBy: 'Procurement Manager', customerId: 'pilot', shared: true, // the example is shared so every demo user can open it
+   
     requirement: { ...DEFAULT_REQUIREMENT, decision: 'renewal' }, weights: { ...DEFAULT_WEIGHTS }, selected: ids, ranked, notRanked,
     rules: { greenBelow: 2.5, redAbove: 3.5, minCoveragePct: 70, priceGoodPct: 95, priceBadPct: 115, defaultWeights: { ...DEFAULT_WEIGHTS }, weightMin: 0, weightMax: 100, limit: 10, lastChange: 'proposed defaults, no changes' },
     pack: null,
@@ -59,7 +62,7 @@ const emit = (next: Saved[]) => {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useSaved = () => useSyncExternalStore(subscribe, () => state)
 
-export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null): string | null {
+export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot'): string | null {
   const n = name.trim()
   if (!n) return 'Give the comparison a name.'
   if (ids.length < 1) return 'There is nothing to save yet.'
@@ -67,7 +70,7 @@ export function saveComparison(name: string, ids: string[], weights: Record<Dim,
   const { ranked, notRanked } = snapshot(ids, weights, requirement)
   if (!ranked.length) return 'No supplier is ranked, so there is no result to save.'
   const at = new Date().toISOString()
-  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten' }, ...state])
+  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared: false }, ...state])
   auditRecord('Saved comparisons', `Comparison saved: ${n}`, `${ranked.length} ranked, leader ${ranked[0].name}`, by)
   return null
 }
@@ -78,3 +81,17 @@ export function usePackForSave(): SavedPack | null {
   const p = packs[packs.length - 1]
   return p ? { version: p.version, issuedAt: p.issuedAt, reviewedBy: p.reviewedBy, recommended: p.data.recommendation.name } : null
 }
+
+/** Share a saved comparison with the rest of the customer's team, or take it back. Only the person who saved it can change this. */
+export function setShared(id: string, shared: boolean, by: string): string | null {
+  const s = state.find((x) => x.id === id)
+  if (!s) return 'Unknown comparison.'
+  if (s.savedBy !== by) return `Only ${s.savedBy} can change who sees this comparison.`
+  if (!!s.shared === shared) return null
+  emit(state.map((x) => (x.id === id ? { ...x, shared } : x)))
+  auditRecord('Saved comparisons', `${shared ? 'Shared with the customer' : 'Made private'}: ${s.name}`, shared ? 'Visible to the customer\'s team' : 'Visible only to the person who saved it', by)
+  return null
+}
+/** What one person may see: their own, plus the shared ones of their customer, for commodities they are entitled to. */
+export const visibleTo = (s: Saved, who: string, customerId: string, entitled: string[]) =>
+  entitled.includes(s.commodity ?? 'tungsten') && (s.savedBy === who || (!!s.shared && (s.customerId ?? 'pilot') === customerId))
