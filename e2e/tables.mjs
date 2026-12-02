@@ -8,11 +8,12 @@ const A = 'u-admin'
 const { ctx, page: p, errors } = await devPage(browser)
 
 // ---- every table has a pager and a sort button on each named header ----
-const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review']
+const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit']
 for (const path of SCREENS) {
   await p.goto(as(path, A)); await p.waitForTimeout(500)
   const r = await p.evaluate(() => {
-    const tables = [...document.querySelectorAll('main table, .main table, table')].filter((t, i, all) => all.indexOf(t) === i)
+    // the editable configuration grids are forms, not data tables, so they neither page nor sort
+    const tables = [...document.querySelectorAll('table')].filter((t) => !t.classList.contains('edit-grid') && !t.closest('.demo-users'))
     let plain = 0
     for (const t of tables) {
       const heads = [...t.querySelectorAll('thead th')].filter((th) => (th.textContent ?? '').replace(/↕|▲|▼/g, '').trim() !== '' && !th.querySelector('.sr-only'))

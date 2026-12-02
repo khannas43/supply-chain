@@ -24,5 +24,9 @@ export const SCREENS: ScreenDef[] = [
   { id: 'S07', path: '/sources', label: 'Source health', group: 'Product', purpose: 'Source freshness, ingestion runs and quarantine.' },
   { id: 'MS08', path: '/configuration', label: 'Configuration', group: 'Support', purpose: 'Comparison limit and other settings, with a change log.' },
   { id: 'MS10', path: '/master', label: 'Supplier master', group: 'Support', purpose: 'Supplier identities, aliases and qualification.' },
+  { id: 'MS13', path: '/commodities', label: 'Commodity packs', group: 'Support', purpose: 'What a commodity needs to be served, versioned and published.' },
+  { id: 'MS15', path: '/taxonomy', label: 'Taxonomy and rules', group: 'Support', purpose: 'The shared risk taxonomy and the scoring rules in force.' },
+  { id: 'MS14', path: '/access', label: 'Users and entitlements', group: 'Support', purpose: 'Customer commodities, and each user\'s role and scope.' },
+  { id: 'MS18', path: '/audit', label: 'Audit log', group: 'Support', purpose: 'Who changed what and when.' },
   { id: 'MS09', path: '/review', label: 'Data review', group: 'Support', purpose: 'Rejected rows and unconfirmed matches.' },
 ]

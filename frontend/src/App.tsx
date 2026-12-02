@@ -14,11 +14,19 @@ import { Decision } from './screens/Decision'
 import { SupplierMaster } from './screens/SupplierMaster'
 import { DataReview } from './screens/DataReview'
 import { Requirement } from './screens/Requirement'
+import { CommodityPacks } from './screens/CommodityPacks'
+import { Taxonomy } from './screens/Taxonomy'
+import { Access } from './screens/Access'
+import { AuditLog } from './screens/AuditLog'
 import { Comparison } from './screens/Comparison'
 
 const BUILT: Record<string, JSX.Element> = {
   MS11: <Market />,
   MS12: <SupplierDashboard />,
+  MS13: <CommodityPacks />,
+  MS14: <Access />,
+  MS15: <Taxonomy />,
+  MS18: <AuditLog />,
   MS01: <Requirement />,
   MS02: <DataQuotes />,
   MS04: <SupplierProfile />,
