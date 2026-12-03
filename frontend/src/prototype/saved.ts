@@ -42,7 +42,7 @@ const seed = (): Saved[] => {
     id: 'seed-1', name: 'APT renewal, first shortlist (example)', savedAt: '2026-11-20T10:30:00.000Z', savedBy: 'Procurement Manager', customerId: 'pilot', shared: true, // the example is shared so every demo user can open it
    
     requirement: { ...DEFAULT_REQUIREMENT, decision: 'renewal' }, weights: { ...DEFAULT_WEIGHTS }, selected: ids, ranked, notRanked,
-    rules: { greenBelow: 2.5, redAbove: 3.5, minCoveragePct: 70, priceGoodPct: 95, priceBadPct: 115, defaultWeights: { ...DEFAULT_WEIGHTS }, weightMin: 0, weightMax: 100, limit: 10, lastChange: 'proposed defaults, no changes' },
+    rules: { taxonomyVersion: 1, greenBelow: 2.5, redAbove: 3.5, minCoveragePct: 70, priceGoodPct: 95, priceBadPct: 115, defaultWeights: { ...DEFAULT_WEIGHTS }, weightMin: 0, weightMax: 100, limit: 10, lastChange: 'proposed defaults, no changes' },
     pack: null,
   }]
 }

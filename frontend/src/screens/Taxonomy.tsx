@@ -9,7 +9,7 @@ import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { useSettings } from '../prototype/settings'
 import {
-  L1_DIMENSION, LEVEL1, METRIC_CHOICES, OWNERS, discardTaxDraft, nextCode, publishTaxonomy, saveTaxDraft, startTaxDraft, taxProblems, useTaxonomy,
+  L1_DIMENSION, LEVEL1, METRIC_CHOICES, metricLabel, OWNERS, discardTaxDraft, nextCode, publishTaxonomy, saveTaxDraft, startTaxDraft, taxProblems, useTaxonomy,
   type TaxRow,
 } from '../prototype/taxonomy'
 
@@ -98,7 +98,7 @@ export function Taxonomy() {
             <div className="table-wrap">
               <DataTable>
                 <thead><tr><th>Code</th><th>Level 1</th><th>Level 2 risk</th><th>Commodity indicator</th><th>Scored metric</th><th>Source</th><th>Owner</th></tr></thead>
-                <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small mono">{r.metric || 'not scored'}</td><td className="small">{r.source}</td><td className="small">{r.owner}</td></tr>)}</tbody>
+                <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small" title={r.metric || undefined}>{r.metric ? metricLabel(r.metric) || r.metric : <span className="muted">not scored</span>}</td><td className="small">{r.source}</td><td className="small">{r.owner}</td></tr>)}</tbody>
               </DataTable>
             </div>
           )}
