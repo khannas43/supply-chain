@@ -11,6 +11,7 @@ from jwt.algorithms import RSAAlgorithm
 from fastapi import HTTPException
 
 from app import auth, config
+from tests.identities import IDS
 
 ISSUER = "http://localhost:8180/realms/supplychain"
 
@@ -51,7 +52,7 @@ def realm(monkeypatch):
 
 def token(roles=("analyst",), *, key=KEY1, kid="k1", alg="RS256", scope=None, **over):
     now = int(time.time())
-    claims = {"iss": ISSUER, "aud": "supplychain-api", "sub": "user-1", "name": "Alice Analyst", "preferred_username": "alice",
+    claims = {"iss": ISSUER, "aud": "supplychain-api", "sub": "user-1", "name": "Risk Analyst A", "preferred_username": "risk.analyst.a",
               "iat": now, "exp": now + 300, "realm_access": {"roles": list(roles)}}
     if scope is not None:
         claims["commodity_scope"] = scope
@@ -78,7 +79,7 @@ def test_health_and_login_config_are_public_everything_else_needs_a_token(client
 
 def test_dev_mode_login_config_and_open_reads(client):
     assert client.get("/api/auth/config").json() == {"mode": "dev"}
-    assert client.get("/api/alerts").status_code == 200
+    assert client.get("/api/alerts").status_code == 401
 
 
 @pytest.mark.parametrize("make", [
@@ -137,11 +138,11 @@ def test_the_token_name_and_roles_reach_the_audit_trail(client, realm, seeded):
     from sqlalchemy import text
 
     with seeded.connect() as c:
-        assert c.execute(text("SELECT actor FROM audit_event WHERE event = 'alert.disposition'")).scalar_one() == "Alice Analyst"
+        assert c.execute(text("SELECT actor FROM audit_event WHERE event = 'alert.disposition'")).scalar_one() == "Risk Analyst A"
 
 
 def test_a_user_with_two_roles_gets_the_union(client, realm):
-    h = bearer(roles=("manager", "steward"))
+    h = bearer(roles=("manager", "steward"), name="Data Steward", preferred_username="data.steward")
     assert client.post("/api/options/O-T-5/shortlist", json={"shortlisted": True}, headers=h).status_code == 200
     assert client.post("/api/quarantine/Q-0032/replay", json={"correction": "USD"}, headers=h).status_code == 200
     assert client.post("/api/sources/src-policy/enabled", json={"enabled": False}, headers=h).status_code == 403  # admin only
@@ -187,7 +188,7 @@ def test_a_scope_naming_a_retired_commodity_sees_nothing(client, realm):
 
 
 def test_scope_in_dev_mode_works_the_same_way(client):
-    h = {"X-Actor-Id": "u", "X-Actor-Name": "U", "X-Actor-Role": "analyst", "X-Actor-Scope": "tungsten"}
+    h = {"X-Actor-Id": IDS["analyst"], "X-Actor-Name": "Risk Analyst A", "X-Actor-Role": "analyst", "X-Actor-Scope": "tungsten"}
     assert scoped(client, h)["alerts"] == ["AL-T-001", "AL-T-002", "AL-T-003", "AL-T-004"]
 
 
@@ -217,7 +218,7 @@ def test_scope_also_limits_what_can_be_changed(client, realm, seeded):
 
 
 def test_dev_mode_lists_the_demo_identities(client):
-    people = client.get("/api/people").json()
+    people = client.get("/api/people", headers={"X-Actor-Id": IDS["admin"], "X-Actor-Name": "admin", "X-Actor-Role": "admin"}).json()
     assert len(people) == 7 and {"id": "u-analyst-a", "name": "Risk Analyst A", "roles": ["analyst"]} in people
 
 
@@ -225,11 +226,11 @@ def test_people_appear_after_they_sign_in(client, realm, seeded):
     from app import people
 
     people.forget()
-    assert client.get("/api/people", headers=bearer()).json() == [{"id": "user-1", "name": "Alice Analyst", "roles": ["analyst"]}]  # demo rows are hidden
-    bob = bearer(roles=("manager", "steward"), sub="user-2", name="Bob Manager")
+    assert client.get("/api/people", headers=bearer()).json() == [{"id": "user-1", "name": "Risk Analyst A", "roles": ["analyst"]}]  # demo rows are hidden
+    bob = bearer(roles=("manager", "steward"), sub="user-2", name="Bob Manager", preferred_username="procurement.manager")
     client.get("/api/alerts", headers=bob)
     names = {p["name"]: p["roles"] for p in client.get("/api/people", headers=bearer()).json()}
-    assert names == {"Alice Analyst": ["analyst"], "Bob Manager": ["manager", "steward"]}
+    assert names == {"Risk Analyst A": ["analyst"], "Bob Manager": ["manager", "steward"]}
     from sqlalchemy import text
 
     with seeded.begin() as c:
@@ -256,7 +257,7 @@ OPEN_TO_ALL = ["/api/alerts", "/api/overview?commodity=tungsten", "/api/sources"
 
 
 def reads(client, role):
-    h = {"X-Actor-Id": f"u-{role}", "X-Actor-Name": role, "X-Actor-Role": role}
+    h = {"X-Actor-Id": IDS[role], "X-Actor-Name": role, "X-Actor-Role": role}
     return {p: client.get(p, headers=h).status_code for p in SOURCE_HEALTH + RULES_AND_DATA + SIMULATOR + OPEN_TO_ALL}
 
 
@@ -275,11 +276,13 @@ def test_reads_follow_the_role_matrix(client, role, source_health, rules_data, s
 
 
 def test_anonymous_dev_reads_stay_open_but_keycloak_mode_needs_the_role(client, realm):
-    assert client.get("/api/quarantine", headers=bearer(roles=("viewer",))).status_code == 403
-    assert client.get("/api/quarantine", headers=bearer(roles=("steward",))).status_code == 200
+    viewer = bearer(roles=("viewer",), name="Executive Viewer", preferred_username="executive.viewer")
+    steward = bearer(roles=("steward",), name="Data Steward", preferred_username="data.steward")
+    assert client.get("/api/quarantine", headers=viewer).status_code == 403
+    assert client.get("/api/quarantine", headers=steward).status_code == 200
     assert client.get("/api/simulator/run", headers=bearer(roles=("analyst",))).status_code == 403
     assert client.get("/api/simulator/run", headers=bearer(roles=("admin",))).status_code == 200
 
 
 def test_anonymous_dev_reads_are_open(client):
-    assert all(client.get(p).status_code == 200 for p in SOURCE_HEALTH + RULES_AND_DATA + SIMULATOR)
+    assert all(client.get(p).status_code == 401 for p in SOURCE_HEALTH + RULES_AND_DATA + SIMULATOR + OPEN_TO_ALL)

@@ -38,7 +38,7 @@ export function PerformanceCheck() {
     const r: Run = { at: new Date().toISOString(), by: user.name, page: nav ? Math.round(nav.loadEventEnd || nav.domContentLoadedEventEnd) : null, rows: SIZES.map((n) => ({ n, ms: Math.round(measure(n) * 100) / 100 })) }
     try { localStorage.setItem(KEY, JSON.stringify(r)) } catch { /* ignore */ }
     setRun(r)
-    auditRecord('Settings', 'Performance check run', `Slowest comparison ${Math.max(...r.rows.map((x) => x.ms))} ms against a ${TARGET_MS} ms target`, user.name)
+    auditRecord('Performance check', 'Performance check run', `Slowest comparison ${Math.max(...r.rows.map((x) => x.ms))} ms against a ${TARGET_MS} ms target`, user.name)
   }
   const worst = run ? Math.max(...run.rows.map((x) => x.ms), run.page ?? 0) : 0
   const pass = run ? worst <= TARGET_MS : null

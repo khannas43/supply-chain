@@ -4,8 +4,7 @@ from app.config import get_settings
 from app.settings_rules import defaults
 
 
-def who(role):
-    return {"X-Actor-Id": f"u-{role}", "X-Actor-Name": role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 def test_reset_is_hidden_unless_enabled(client):

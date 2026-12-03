@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session
 
 from .. import audit, clock
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, maybe_actor, require_role
 from ..deps import get_session
 from ..models import Action, ActionStatusHistory, Alert, Assessment, AuditEvent, ResponseOption
 from ..schemas import ActionOut, AuditOut, Commodity, ReassignIn, StatusEntryOut, StatusIn
 
-router = APIRouter(prefix="/api/actions", tags=["actions"])
+router = APIRouter(prefix="/api/actions", tags=["actions"], dependencies=[Depends(require_access("api"))])
 
 ACTION_STATUSES = ("open", "in_progress", "review", "done")
 

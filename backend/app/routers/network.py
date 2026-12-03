@@ -4,12 +4,13 @@ from sqlalchemy.orm import Session
 
 from .. import network
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, maybe_actor
 from ..deps import get_session
 from ..models import Node
 from ..schemas import Commodity, Direction, EdgeOut, NodeOut, TraverseNodeOut, TraverseOut
 
-router = APIRouter(prefix="/api/network", tags=["network"])
+router = APIRouter(prefix="/api/network", tags=["network"], dependencies=[Depends(require_access("api"))])
 
 
 @router.get("/nodes", response_model=list[NodeOut])

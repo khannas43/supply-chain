@@ -5,8 +5,7 @@ import pytest
 from app.settings_rules import defaults
 
 
-def who(role, id_=None, name=None):
-    return {"X-Actor-Id": id_ or f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 ADMIN, ANALYST, MANAGER, STEWARD, VIEWER = (who(r) for r in ("admin", "analyst", "manager", "steward", "viewer"))

@@ -11,13 +11,16 @@ from app import worker
 SAMPLES = {'supplier_network': 'from_id,to_id,material,source,effective_from,confidence\nt-supx,t-milly,"tungsten concentrate",Curated file v2,2026-01-01,medium\nt-milly,t-plantz,tungsten carbide powder,Curated file v2,2026-01-01,high\nt-supw,t-traderq,"tungsten concentrate",Curated file v2,2026-13-40,low\nt-nowhere,t-milly,tungsten concentrate,Curated file v2,2026-01-01,low', 'inventory': 'plant_id,material,usable_qty,unit,as_of\nt-plantz,tungsten carbide powder,120,t,2026-11-07\nt-plantk,tungsten carbide powder,9,t,2026-11-06\nt-plantz,tungsten carbide powder,n/a,t,2026-11-07'}
 
 
-def who(role, id_=None, name=None):
-    return {"X-Actor-Id": id_ or f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 ADMIN, STEWARD, ANALYST, MANAGER, VIEWER = (who(r) for r in ("admin", "steward", "analyst", "manager", "viewer"))
 DEMO = ADMIN  # the simulator is driven by an admin
 ASOF = "asOf=2026-11-09T09:00:00Z"
+
+
+def g(client, path):
+    return client.get(path, headers=ANALYST)
 
 
 def count(engine, table, where=""):
@@ -36,7 +39,7 @@ def audit_events(engine, event):
 def test_admin_can_pause_and_enable_a_source(client, seeded):
     r = client.post("/api/sources/src-policy/enabled", json={"enabled": False}, headers=ADMIN)
     assert r.status_code == 200 and r.json()["enabled"] is False and r.json()["state"] == "paused"
-    states = {s["id"]: s["state"] for s in client.get("/api/sources").json()}
+    states = {s["id"]: s["state"] for s in g(client, "/api/sources").json()}
     assert states["src-policy"] == "paused"
     assert client.post("/api/sources/src-policy/enabled", json={"enabled": False}, headers=ADMIN).status_code == 409
     assert client.post("/api/sources/src-policy/enabled", json={"enabled": True}, headers=ADMIN).json()["state"] == "fresh"
@@ -52,28 +55,28 @@ def test_only_admin_changes_source_state(client):
 
 
 def test_runs_newest_first_with_filters(client):
-    runs = client.get("/api/runs").json()
+    runs = g(client, "/api/runs").json()
     assert runs[0]["id"] == "RUN-0115" and len(runs) == 5
-    assert [r["id"] for r in client.get("/api/runs?sourceId=src-logistics").json()] == ["RUN-0115", "RUN-0113"]
-    assert len(client.get("/api/runs?limit=2").json()) == 2
-    assert client.get("/api/runs?limit=0").status_code == 422
+    assert [r["id"] for r in g(client, "/api/runs?sourceId=src-logistics").json()] == ["RUN-0115", "RUN-0113"]
+    assert len(g(client, "/api/runs?limit=2").json()) == 2
+    assert g(client, "/api/runs?limit=0").status_code == 422
 
 
 def test_quarantine_list_and_replay_request(client, seeded):
-    items = client.get("/api/quarantine").json()
+    items = g(client, "/api/quarantine").json()
     assert {q["id"] for q in items} == {"Q-0031", "Q-0032"} and items[0]["sourceName"]
     r = client.post("/api/quarantine/Q-0031/replay", json={"correction": "3"}, headers=STEWARD)
     assert r.status_code == 200 and r.json()["status"] == "replay_requested" and r.json()["correction"] == "3"
-    assert [q["id"] for q in client.get("/api/quarantine?status=quarantined").json()] == ["Q-0032"]
+    assert [q["id"] for q in g(client, "/api/quarantine?status=quarantined").json()] == ["Q-0032"]
     assert client.post("/api/quarantine/Q-0031/replay", json={"correction": "4"}, headers=ADMIN).status_code == 409
     assert audit_events(seeded, "quarantine.replay_requested") == [("Steward", "Q-0031", "corrected value: 3")]
 
 
 def test_replay_of_a_seeded_item_fails_clearly_because_its_record_was_not_kept(client, seeded):
     client.post("/api/quarantine/Q-0031/replay", json={"correction": "3"}, headers=STEWARD)
-    assert client.get("/api/pipeline/queue").json()["workerBacklog"] == 1
+    assert g(client, "/api/pipeline/queue").json()["workerBacklog"] == 1
     worker.drain(seeded)
-    q = next(x for x in client.get("/api/quarantine").json() if x["id"] == "Q-0031")
+    q = next(x for x in g(client, "/api/quarantine").json() if x["id"] == "Q-0031")
     assert q["status"] == "quarantined" and q["reason"].startswith("Replay failed: The original record was not retained")
 
 
@@ -87,9 +90,9 @@ def test_quarantine_replay_permissions_and_validation(client):
 
 
 def test_dead_letter_and_queue(client):
-    dead = client.get("/api/dead-letter").json()
+    dead = g(client, "/api/dead-letter").json()
     assert [d["id"] for d in dead] == ["DL-0004"] and dead[0]["attempts"] == 3
-    assert client.get("/api/pipeline/queue").json() == {"workerBacklog": 0, "deadMessages": 0, "oldestPendingSeconds": None, "kafka": "not_connected", "nifi": "not_connected"}
+    assert g(client, "/api/pipeline/queue").json() == {"workerBacklog": 0, "deadMessages": 0, "oldestPendingSeconds": None, "kafka": "not_connected", "nifi": "not_connected"}
 
 
 # ---- S08: rules ----
@@ -100,14 +103,14 @@ def thresholds(rule, v):
 
 
 def rule(client, rule_id):
-    return next(r for r in client.get("/api/rules").json() if r["id"] == rule_id)
+    return next(r for r in g(client, "/api/rules").json() if r["id"] == rule_id)
 
 
 def test_rule_list(client):
-    rules = client.get("/api/rules").json()
+    rules = g(client, "/api/rules").json()
     assert {r["id"] for r in rules} == {"R-T-EXP", "R-T-LOG", "R-T-PRC"}
     assert [(v["v"], v["status"]) for v in rule(client, "R-T-EXP")["versions"]] == [("0.9", "superseded"), ("1.0", "published")]
-    assert [r["id"] for r in client.get("/api/rules?commodity=tungsten").json()] == ["R-T-EXP", "R-T-LOG", "R-T-PRC"]
+    assert [r["id"] for r in g(client, "/api/rules?commodity=tungsten").json()] == ["R-T-EXP", "R-T-LOG", "R-T-PRC"]
 
 
 def test_draft_starts_a_new_version_and_never_edits_the_published_one(client, seeded):
@@ -159,21 +162,21 @@ def test_publish_rules(client):
 
 
 def test_assumptions_library(client):
-    all_ = client.get("/api/assumptions").json()
+    all_ = g(client, "/api/assumptions").json()
     assert {a["id"] for a in all_} == {"AS-T-2", "AS-T-1"}
-    assert [a["id"] for a in client.get("/api/assumptions?status=approved").json()] == ["AS-T-1"]
-    assert [a["id"] for a in client.get("/api/assumptions?alertId=AL-T-003").json()] == ["AS-T-2"]
-    assert client.get("/api/assumptions?status=weird").status_code == 422
+    assert [a["id"] for a in g(client, "/api/assumptions?status=approved").json()] == ["AS-T-1"]
+    assert [a["id"] for a in g(client, "/api/assumptions?alertId=AL-T-003").json()] == ["AS-T-2"]
+    assert g(client, "/api/assumptions?status=weird").status_code == 422
 
 
 def test_reference_data_and_adding_a_conversion(client, seeded):
-    ref = client.get("/api/reference").json()
+    ref = g(client, "/api/reference").json()
     assert len(ref["countries"]) == 4 and "CTRY_A" in next(c for c in ref["countries"] if c["code"] == "CTA")["aliases"]
     assert len(ref["forms"]) == 3 and len(ref["conversions"]) == 2
     body = {"from": "USD", "to": "EUR", "factor": "0.91", "effectiveFrom": "2026-12-01", "source": "Rate table v4"}
     r = client.post("/api/reference/conversions", json=body, headers=STEWARD)
     assert r.status_code == 201 and r.json()["id"] == "CV-4" and r.json()["from"] == "USD" and r.json()["factor"] == 0.91
-    assert len(client.get("/api/reference").json()["conversions"]) == 3
+    assert len(g(client, "/api/reference").json()["conversions"]) == 3
     assert client.post("/api/reference/conversions", json=body, headers=ADMIN).status_code == 409  # same units and date
     assert audit_events(seeded, "reference.conversion_added")[0][1] == "CV-4"
 
@@ -191,11 +194,11 @@ def test_conversion_validation_and_permissions(client):
 
 
 def dataset(client, id_):
-    return next(d for d in client.get("/api/imports/datasets").json() if d["id"] == id_)
+    return next(d for d in g(client, "/api/imports/datasets").json() if d["id"] == id_)
 
 
 def test_datasets_describe_what_each_import_needs(client):
-    ds = client.get("/api/imports/datasets").json()
+    ds = g(client, "/api/imports/datasets").json()
     assert {d["id"] for d in ds} == {"supplier_network", "inventory", "demand", "price", "alternatives"}
     net = dataset(client, "supplier_network")
     assert net["applied"] is True and "from_id" in net["required"] and net["sample"].startswith("from_id,")
@@ -244,9 +247,9 @@ def test_commit_applies_valid_rows_and_quarantines_the_rest(client, seeded):
     assert [tuple(x) for x in q] == [("Q-0033", "src-import", "IMP-001", "row 4 of IMP-001.csv", "effective_from"), ("Q-0034", "src-import", "IMP-001", "row 5 of IMP-001.csv", "from_id")]
     assert tuple(run) == ("src-import", "partial", 2, 2)
     assert audit_events(seeded, "import.committed") == [("Steward", "IMP-001", "supplier_network v1: 2 accepted, 2 quarantined")]
-    assert client.get("/api/imports").json()[0]["id"] == "IMP-001"
+    assert g(client, "/api/imports").json()[0]["id"] == "IMP-001"
     # the new links are real: Supplier W now reaches Mill Y directly
-    assert client.get("/api/network/traverse?focus=t-milly&direction=downstream&depth=1").status_code == 200
+    assert g(client, "/api/network/traverse?focus=t-milly&direction=downstream&depth=1").status_code == 200
 
 
 def test_importing_the_same_file_twice_changes_nothing(client, seeded):
@@ -286,9 +289,9 @@ def start(client, scenario="SC-T-2", headers=DEMO):
 
 
 def test_scenarios_and_idle_state(client):
-    scenarios = client.get("/api/simulator/scenarios").json()
+    scenarios = client.get("/api/simulator/scenarios", headers=ADMIN).json()
     assert {s["id"] for s in scenarios} == {"SC-T-2", "SC-T-1"} and scenarios[0]["events"][0]["at"] == 0
-    assert client.get("/api/simulator/run").json()["status"] == "idle"
+    assert client.get("/api/simulator/run", headers=ADMIN).json()["status"] == "idle"
 
 
 def test_start_a_run(client, seeded):
@@ -297,11 +300,11 @@ def test_start_a_run(client, seeded):
     s = r.json()
     assert (s["status"], s["runId"], s["seed"], s["emitted"], s["totalEvents"], s["offsetHours"]) == ("running", "run-4711-001", 4711, 1, 3, 0)
     assert s["virtualNow"].startswith("2026-11-07T08:00") and len(s["log"]) == 1 and "export restriction" in s["log"][0]["text"]
-    assert client.get("/api/simulator/run").json()["runId"] == "run-4711-001"
-    assert client.get("/api/pipeline/queue").json()["workerBacklog"] == 1  # collected, waiting for the worker
+    assert client.get("/api/simulator/run", headers=ADMIN).json()["runId"] == "run-4711-001"
+    assert g(client, "/api/pipeline/queue").json()["workerBacklog"] == 1  # collected, waiting for the worker
     worker.drain(seeded)
-    assert client.get("/api/pipeline/queue").json()["workerBacklog"] == 0
-    assert "(sim-policy v1)" in client.get("/api/runs").json()[0]["note"]
+    assert g(client, "/api/pipeline/queue").json()["workerBacklog"] == 0
+    assert "(sim-policy v1)" in g(client, "/api/runs").json()[0]["note"]
     assert start(client).status_code == 409  # one run at a time
     assert audit_events(seeded, "simulator.started")[0][1] == "run-4711-001"
 
@@ -341,38 +344,38 @@ def test_injected_failures_reach_source_health(client, seeded):
     start(client)
     worker.drain(seeded)
     inject = lambda kind: client.post("/api/simulator/run/inject", json={"kind": kind}, headers=DEMO)
-    states = lambda: {s["id"]: s["state"] for s in client.get("/api/sources").json()}
+    states = lambda: {s["id"]: s["state"] for s in g(client, "/api/sources").json()}
 
     assert inject("timeout").status_code == 200
     assert states()["src-logistics"] == "failing"
-    assert client.get("/api/runs").json()[0]["status"] == "failed"
+    assert g(client, "/api/runs").json()[0]["status"] == "failed"
     assert inject("recover").status_code == 200
     assert states()["src-logistics"] == "fresh"
 
-    before = len(client.get("/api/quarantine").json())
+    before = len(g(client, "/api/quarantine").json())
     assert inject("malformed").status_code == 200 and inject("missing_field").status_code == 200
     worker.drain(seeded)
-    q = client.get("/api/quarantine").json()
+    q = g(client, "/api/quarantine").json()
     assert len(q) == before + 2 and {x["reason"] for x in q[:2]} == {"Payload is not valid JSON", "Missing required field: country"}
     assert q[0]["status"] == "quarantined"
 
     assert inject("duplicate").status_code == 200
     worker.drain(seeded)
-    assert client.get("/api/runs").json()[0]["duplicate"] == 1
+    assert g(client, "/api/runs").json()[0]["duplicate"] == 1
     assert inject("late").status_code == 200 and inject("rate_limit").status_code == 200
     worker.drain(seeded)
-    assert client.get("/api/simulator/run").json()["log"][-1]["text"].startswith("Injected HTTP 429")
+    assert client.get("/api/simulator/run", headers=ADMIN).json()["log"][-1]["text"].startswith("Injected HTTP 429")
     assert client.post("/api/simulator/run/inject", json={"kind": "weird"}, headers=DEMO).status_code == 422
 
 
 def test_reset_ends_the_run_and_leaves_decisions_alone(client, seeded):
-    actions_before = client.get("/api/actions").json()
+    actions_before = g(client, "/api/actions").json()
     start(client)
     client.post("/api/simulator/run/advance", json={"hours": 6}, headers=DEMO)
     r = client.post("/api/simulator/run/reset", headers=DEMO)
     assert r.status_code == 200 and r.json()["status"] == "idle" and r.json()["log"] == []
     assert client.post("/api/simulator/run/reset", headers=DEMO).status_code == 409
-    assert client.get("/api/actions").json() == actions_before
+    assert g(client, "/api/actions").json() == actions_before
     assert count(seeded, "sim_log") >= 2  # the history is kept
     again = start(client)
     assert again.status_code == 201 and again.json()["runId"] == "run-4711-002"

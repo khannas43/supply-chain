@@ -4,13 +4,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit
+from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..ids import next_id
 from ..models import CommodityForm, Country, CountryAlias, UnitConversion
 from ..schemas import ConversionIn, ConversionOut, CountryOut, FormOut, ReferenceOut
 
-router = APIRouter(prefix="/api/reference", tags=["reference data"])
+router = APIRouter(prefix="/api/reference", tags=["reference data"], dependencies=[Depends(require_access("api"))])
 
 
 def _conversion(c: UnitConversion) -> ConversionOut:

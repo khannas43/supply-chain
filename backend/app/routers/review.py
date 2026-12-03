@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import chain, clock, docstore
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 
-router = APIRouter(prefix="/api/review", tags=["review"])
+router = APIRouter(prefix="/api/review", tags=["review"], dependencies=[Depends(require_access("api"))])
 KEY = "review"
 STATES = {"open", "resolved", "dismissed"}
 CODES = {"AMBIGUOUS_SUPPLIER", "UNKNOWN_SUPPLIER", "UNRECOGNISED_CURRENCY", "INVALID_VALUE", "CREDIBL_MATCH"}

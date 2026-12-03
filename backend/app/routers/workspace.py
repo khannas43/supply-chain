@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import audit, clock
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, read_role, require_role
 from ..deps import get_session
 from ..models import AppDoc, AuditEvent, QuoteFile, UserDoc
@@ -23,7 +24,8 @@ from ..workspace_schemas import (
     DOC_MODELS, AuditEventOut, DocIn, DocKey, DocOut, QuoteFileIn, QuoteFileOut, WorkspaceIn,
 )
 
-router = APIRouter(prefix="/api", tags=["workspace"])
+router = APIRouter(prefix="/api", tags=["workspace"], dependencies=[Depends(require_access("api"))])
+EXPORT = Depends(require_access("export"))
 
 # who may change each shared document (the role matrix: Configuration, Data & quotes and Source health are for these roles)
 EDITORS = ("analyst", "steward", "admin")
@@ -130,7 +132,7 @@ def list_quote_files(session: Session = Depends(get_session), _a: Actor = Depend
     return [_file_out(f) for f in session.scalars(select(QuoteFile).order_by(QuoteFile.id.desc()).limit(100))]
 
 
-@router.get("/quote-files/{file_id}/content")
+@router.get("/quote-files/{file_id}/content", dependencies=[EXPORT])
 def quote_file_content(file_id: int, session: Session = Depends(get_session), _a: Actor = Depends(require_role(*EDITORS))) -> Response:
     f = session.get(QuoteFile, file_id)
     if f is None:

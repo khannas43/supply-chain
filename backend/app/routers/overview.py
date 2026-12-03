@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session
 
 from .. import clock, sources as source_health
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, maybe_actor
 from ..deps import get_session
 from ..models import Action, Alert, Assessment, Source, SourceCommodity
 from ..schemas import ActionCountsOut, Commodity, OverviewOut, SourceOut, TrendPoint
 
-router = APIRouter(prefix="/api", tags=["overview"])
+router = APIRouter(prefix="/api", tags=["overview"], dependencies=[Depends(require_access("api"))])
 
 
 def source_out(s: Source, commodities: list[str], now: datetime) -> SourceOut:

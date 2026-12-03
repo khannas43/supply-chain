@@ -5,9 +5,7 @@ from datetime import date, timedelta
 from sqlalchemy import text
 
 
-def who(role, id_=None, name=None):
-    id_ = id_ or f"u-{role}"
-    return {"X-Actor-Id": id_, "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 A = who("analyst", "u-analyst-a", "Risk Analyst A")
@@ -39,7 +37,7 @@ def test_propose_replaces_the_current_assumption_and_stays_unavailable(client, s
     assert body["proposedBy"] == {"id": "u-analyst-a", "name": "Risk Analyst A"}
     with seeded.connect() as c:
         assert c.execute(text("SELECT status FROM assumption WHERE id = 'AS-T-2'")).scalar_one() == "superseded"
-    calc = client.get("/api/alerts/AL-T-003/assessment").json()["calc"]
+    calc = client.get("/api/alerts/AL-T-003/assessment", headers=A).json()["calc"]
     assert calc["atRisk"] is None and calc["reason"] == "The disruption assumption is awaiting approval."
     assert audit_events(seeded, "assumption.proposed") == [("Risk Analyst A", "AS-T-3", "40% affected share")]
 
@@ -47,7 +45,7 @@ def test_propose_replaces_the_current_assumption_and_stays_unavailable(client, s
 def test_proposing_over_an_approved_assumption_keeps_old_snapshots(client):
     r = client.post("/api/alerts/AL-T-001/assumptions", json={"affectedSharePct": 50, "basis": "Revised"}, headers=A)
     assert r.status_code == 201 and r.json()["id"] == "AS-T-3"
-    a = client.get("/api/alerts/AL-T-001/assessment").json()
+    a = client.get("/api/alerts/AL-T-001/assessment", headers=A).json()
     assert a["calc"]["atRisk"] is None  # the newer assumption is not approved yet
     assert [v["v"] for v in a["versions"]] == [1, 2]  # nothing was rewritten
 
@@ -67,7 +65,7 @@ def test_propose_validation_and_permissions(client):
 def test_approval_by_a_second_analyst_creates_a_new_snapshot(client, seeded):
     approved = approve_primary(client)
     assert approved["status"] == "approved" and approved["decidedBy"]["id"] == "u-analyst-b"
-    a = client.get("/api/alerts/AL-T-003/assessment").json()
+    a = client.get("/api/alerts/AL-T-003/assessment", headers=A).json()
     assert a["version"] == 2
     assert a["calc"] == {"coverDays": 6.0, "atRisk": 100.0, "gapDays": 4.0, "incrementalCost": 3000.0, "reason": None}
     assert [v["v"] for v in a["versions"]] == [1, 2]
@@ -78,7 +76,7 @@ def test_approval_by_a_second_analyst_creates_a_new_snapshot(client, seeded):
 def test_proposer_cannot_decide_their_own_assumption(client):
     r = client.post("/api/assumptions/AS-T-2/decision", json={"decision": "approved"}, headers=A)
     assert r.status_code == 403 and "different analyst" in r.json()["detail"]
-    assert client.get("/api/alerts/AL-T-003/assessment").json()["version"] == 1
+    assert client.get("/api/alerts/AL-T-003/assessment", headers=A).json()["version"] == 1
 
 
 def test_decision_permissions_and_states(client):
@@ -95,7 +93,7 @@ def test_decision_permissions_and_states(client):
 def test_rejection_leaves_the_snapshot_alone(client):
     r = client.post("/api/assumptions/AS-T-2/decision", json={"decision": "rejected", "note": "too high"}, headers=B)
     assert r.status_code == 200 and r.json()["status"] == "rejected"
-    a = client.get("/api/alerts/AL-T-003/assessment").json()
+    a = client.get("/api/alerts/AL-T-003/assessment", headers=A).json()
     assert a["version"] == 1 and a["calc"]["reason"] == "The disruption assumption was rejected."
 
 
@@ -103,7 +101,7 @@ def test_rejection_leaves_the_snapshot_alone(client):
 
 
 def test_options_before_approval(client):
-    r = client.get(f"/api/alerts/AL-T-003/options?{ASOF}").json()
+    r = client.get(f"/api/alerts/AL-T-003/options?{ASOF}", headers=A).json()
     assert r["assessmentVersion"] == 1 and r["currency"] == "USD" and r["coverDays"] == 6.0 and r["assumptionStatus"] == "proposed"
     assert [o["option"]["id"] for o in r["ranked"]] == ["O-T-5"]
     first = r["ranked"][0]
@@ -118,12 +116,12 @@ def test_options_before_approval(client):
 
 def test_options_after_approval_show_gap_and_cost(client):
     approve_primary(client)
-    first = client.get(f"/api/alerts/AL-T-003/options?{ASOF}").json()["ranked"][0]
+    first = client.get(f"/api/alerts/AL-T-003/options?{ASOF}", headers=A).json()["ranked"][0]
     assert first["gapDays"] == 4.0 and first["incrementalCost"] == 3000.0
 
 
 def test_tungsten_options_rank_by_gap_then_cost(client):
-    r = client.get(f"/api/alerts/AL-T-001/options?{ASOF}").json()
+    r = client.get(f"/api/alerts/AL-T-001/options?{ASOF}", headers=A).json()
     ranked = [(o["rank"], o["option"]["id"], o["gapDays"], o["incrementalCost"]) for o in r["ranked"]]
     assert ranked == [(1, "O-T-4", 0.0, 151200.0), (2, "O-T-1", 15.0, 86400.0)]
     spot = r["ranked"][0]
@@ -133,26 +131,26 @@ def test_tungsten_options_rank_by_gap_then_cost(client):
 
 
 def test_a_quote_that_lapses_makes_an_option_ineligible(client):
-    r = client.get("/api/alerts/AL-T-001/options?asOf=2026-12-01").json()
+    r = client.get("/api/alerts/AL-T-001/options?asOf=2026-12-01", headers=A).json()
     assert [o["option"]["id"] for o in r["ranked"]] == ["O-T-1"]
     assert "Quote expired on 2026-11-20." in next(o for o in r["ineligible"] if o["option"]["id"] == "O-T-4")["reasons"]
 
 
 def test_options_for_unknown_or_unassessed_alert(client):
-    assert client.get("/api/alerts/nope/options").status_code == 404
-    assert client.get("/api/alerts/AL-T-002/options").status_code == 404
+    assert client.get("/api/alerts/nope/options", headers=A).status_code == 404
+    assert client.get("/api/alerts/AL-T-002/options", headers=A).status_code == 404
 
 
 def test_shortlist_is_shared_and_role_limited(client):
     url = "/api/options/O-T-5/shortlist"
     assert client.post(url, json={"shortlisted": True}, headers=A).json() == {"optionId": "O-T-5", "shortlisted": True}
     assert client.post(url, json={"shortlisted": True}, headers=MANAGER).status_code == 200  # idempotent
-    row = client.get(f"/api/alerts/AL-T-003/options?{ASOF}").json()["ranked"][0]
+    row = client.get(f"/api/alerts/AL-T-003/options?{ASOF}", headers=A).json()["ranked"][0]
     assert row["shortlisted"] is True
     assert client.post(url, json={"shortlisted": True}, headers=who("viewer")).status_code == 403
     assert client.post(url, json={"shortlisted": True}).status_code == 401
     client.post(url, json={"shortlisted": False}, headers=A)
-    assert client.get(f"/api/alerts/AL-T-003/options?{ASOF}").json()["ranked"][0]["shortlisted"] is False
+    assert client.get(f"/api/alerts/AL-T-003/options?{ASOF}", headers=A).json()["ranked"][0]["shortlisted"] is False
     assert client.post("/api/options/none/shortlist", json={"shortlisted": True}, headers=A).status_code == 404
 
 
@@ -174,7 +172,7 @@ def test_manager_records_a_decision_as_an_action(client, seeded):
     assert a["ownerId"] == "u-analyst-b" and a["createdBy"] == "Procurement Manager"
     assert [h["to"] for h in a["history"]] == ["open"] and a["history"][0]["from"] is None
     assert audit_events(seeded, "decision.created") == [("Procurement Manager", "AC-T-005", "Alternative Supplier V, owner Risk Analyst B")]
-    assert client.get("/api/actions/AC-T-005").json()["id"] == "AC-T-005"
+    assert client.get("/api/actions/AC-T-005", headers=A).json()["id"] == "AC-T-005"
 
 
 def test_a_decision_records_the_approved_state_it_was_made_on(client):
@@ -211,35 +209,35 @@ def test_action_ids_continue_the_sequence(client):
 
 
 def test_action_list_filters_and_flags(client):
-    all_ = client.get(f"/api/actions?{ASOF}").json()
+    all_ = client.get(f"/api/actions?{ASOF}", headers=A).json()
     assert [a["id"] for a in all_] == ["AC-T-002", "AC-T-004", "AC-T-003", "AC-T-001"]  # by target date, then id
-    assert [a["id"] for a in client.get("/api/actions?commodity=tungsten").json()] == ["AC-T-002", "AC-T-004", "AC-T-003", "AC-T-001"]
-    assert client.get("/api/actions?commodity=wheat").status_code == 422
-    assert [a["id"] for a in client.get("/api/actions?status=review").json()] == ["AC-T-002", "AC-T-004"]
-    assert [a["id"] for a in client.get("/api/actions?ownerId=u-manager").json()] == ["AC-T-003", "AC-T-001"]
-    assert client.get("/api/actions?status=weird").status_code == 422
+    assert [a["id"] for a in client.get("/api/actions?commodity=tungsten", headers=A).json()] == ["AC-T-002", "AC-T-004", "AC-T-003", "AC-T-001"]
+    assert client.get("/api/actions?commodity=wheat", headers=A).status_code == 422
+    assert [a["id"] for a in client.get("/api/actions?status=review", headers=A).json()] == ["AC-T-002", "AC-T-004"]
+    assert [a["id"] for a in client.get("/api/actions?ownerId=u-manager", headers=A).json()] == ["AC-T-003", "AC-T-001"]
+    assert client.get("/api/actions?status=weird", headers=A).status_code == 422
     by_id = {a["id"]: a for a in all_}
     assert {i for i, a in by_id.items() if a["overdue"]} == {"AC-T-004", "AC-T-002"}
-    assert {a["id"] for a in client.get(f"/api/actions?overdueOnly=true&{ASOF}").json()} == {"AC-T-004", "AC-T-002"}
+    assert {a["id"] for a in client.get(f"/api/actions?overdueOnly=true&{ASOF}", headers=A).json()} == {"AC-T-004", "AC-T-002"}
     assert by_id["AC-T-002"]["reviewNeeded"] is True and by_id["AC-T-002"]["currentAssessmentVersion"] == 2
     assert by_id["AC-T-004"]["reviewNeeded"] is False
 
 
 def test_a_newer_assessment_flags_actions_but_does_not_change_them(client):
-    before = client.get("/api/actions/AC-T-003").json()
+    before = client.get("/api/actions/AC-T-003", headers=A).json()
     approve_primary(client)
-    after = client.get("/api/actions/AC-T-003").json()
+    after = client.get("/api/actions/AC-T-003", headers=A).json()
     assert before["reviewNeeded"] is False and after["reviewNeeded"] is True
     assert after["status"] == before["status"] and after["ownerId"] == before["ownerId"] and after["assessmentVersion"] == 1
 
 
 def test_action_detail_includes_history_and_audit(client):
     client.post("/api/actions/AC-T-001/status", json={"status": "review", "note": "ready"}, headers=MANAGER)
-    a = client.get("/api/actions/AC-T-001").json()
+    a = client.get("/api/actions/AC-T-001", headers=A).json()
     assert [h["to"] for h in a["history"]] == ["open", "in_progress", "review"]
     assert a["history"][-1]["note"] == "ready" and a["history"][-1]["from"] == "in_progress"
     assert [(e["event"], e["detail"]) for e in a["audit"]] == [("action.status", "review: ready")]
-    assert client.get("/api/actions/none").status_code == 404
+    assert client.get("/api/actions/none", headers=A).status_code == 404
 
 
 def test_owner_can_move_forward_but_not_close(client):

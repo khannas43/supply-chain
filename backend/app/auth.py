@@ -36,6 +36,7 @@ class Actor:
     name: str
     roles: frozenset[str]
     scope: frozenset[str] | None = None  # commodities this user may see; None means all
+    username: str | None = None  # preferred_username from the token, or the dev identity id
 
     def has(self, *roles: str) -> bool:
         return bool(self.roles & set(roles))
@@ -116,7 +117,13 @@ def actor_from_claims(claims: dict) -> Actor:
     if "commodity_scope" in claims:
         raw = claims["commodity_scope"]
         scope = frozenset(raw if isinstance(raw, list) else [raw]) & COMMODITIES  # an empty result sees nothing
-    return Actor(claims["sub"], claims.get("name") or claims.get("preferred_username") or claims["sub"], roles, scope)
+    return Actor(
+        claims["sub"],
+        claims.get("name") or claims.get("preferred_username") or claims["sub"],
+        roles,
+        scope,
+        username=claims.get("preferred_username"),
+    )
 
 
 def _bearer(request: Request) -> str | None:
@@ -136,7 +143,7 @@ def _from_headers(id_: str | None, name: str | None, role: str | None, scope: st
         return None
     roles = frozenset(r.strip() for r in role.split(",") if r.strip())
     scoped = None if scope is None else frozenset(c.strip() for c in scope.split(",") if c.strip())
-    return Actor(id_, name, roles, scoped)
+    return Actor(id_, name, roles, scoped, username=id_)
 
 
 # ---- dependencies ----
@@ -199,7 +206,50 @@ def require_role(*roles: str):
     return dependency
 
 
-# Same map as frontend/src/auth/roles.ts CAPABILITY. Do not invent roles.
+# Same maps as frontend/src/auth/roles.ts. Do not invent roles.
+ROLE_LABEL: dict[str, str] = {
+    "viewer": "Executive Viewer",
+    "analyst": "Risk Analyst",
+    "manager": "Procurement Manager",
+    "steward": "Data Steward",
+    "admin": "Platform Admin",
+}
+
+_ALL = ("viewer", "analyst", "manager", "steward", "admin")
+SCREEN_VIEW: dict[str, tuple[str, ...]] = {
+    "MS01": _ALL,
+    "MS02": ("analyst", "steward", "admin"),
+    "MS04": _ALL,
+    "MS05": _ALL,
+    "MS06": ("analyst", "manager", "steward", "admin"),
+    "MS08": ("analyst", "steward", "admin"),
+    "MS09": ("analyst", "steward", "admin"),
+    "MS10": ("analyst", "steward", "admin"),
+    "MS03": _ALL,
+    "MS11": _ALL,
+    "MS12": _ALL,
+    "MS13": ("analyst", "steward", "admin"),
+    "MS16": _ALL,
+    "MS17": ("analyst", "manager", "steward", "admin"),
+    "MS19": ("analyst", "manager", "steward", "admin"),
+    "MS14": ("admin",),
+    "MS15": ("analyst", "steward", "admin"),
+    "MS18": ("analyst", "steward", "admin"),
+    "S01": _ALL,
+    "S02": _ALL,
+    "S03": _ALL,
+    "S04": _ALL,
+    "S05": _ALL,
+    "S06": _ALL,
+    "S07": ("analyst", "steward", "admin"),
+    "S08": ("analyst", "steward", "admin"),
+    "S09": ("admin",),
+    "RP1": _ALL,
+    "RP2": _ALL,
+    "RP3": _ALL,
+    "RP4": ("analyst", "steward", "admin"),
+}
+
 CAPABILITY: dict[str, tuple[str, ...]] = {
     "alert.disposition": ("analyst",),
     "assumption.propose": ("analyst",),

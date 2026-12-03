@@ -12,8 +12,8 @@ from app import alerting, clock, processing, seed, storage, worker
 from app.models import Observation
 
 DEMO = seed.SEED_FILE
-ANALYST = {"X-Actor-Id": "u-analyst-a", "X-Actor-Name": "Risk Analyst A", "X-Actor-Role": "analyst"}
-STEWARD = {"X-Actor-Id": "u-steward", "X-Actor-Name": "Data Steward", "X-Actor-Role": "steward"}
+ANALYST = {"X-Actor-Id": "risk.analyst.a", "X-Actor-Name": "Risk Analyst A", "X-Actor-Role": "analyst"}
+STEWARD = {"X-Actor-Id": "data.steward", "X-Actor-Name": "Data Steward", "X-Actor-Role": "steward"}
 
 
 @pytest.fixture
@@ -133,7 +133,7 @@ def test_every_stored_payload_passes_the_real_validators(demo):
 
 
 def test_alerts_trace_back_to_openable_evidence(demo_client, demo):
-    for alert in demo_client.get("/api/alerts").json():
+    for alert in demo_client.get("/api/alerts", headers=ANALYST).json():
         r = demo_client.get(f"/api/evidence/{alert['evidence']['id']}/raw", headers=ANALYST)
         assert r.status_code == 200, alert["id"]
         assert r.headers["x-content-sha256"] == alert["evidence"]["sha256"]
@@ -146,7 +146,7 @@ def test_alerts_trace_back_to_openable_evidence(demo_client, demo):
     ("AL-T-001", 68.75, 16.9, 6.25, 140270),
 ])
 def test_assessed_alerts_calculate_what_was_designed(demo_client, alert_id, cover, at_risk, gap, cost):
-    a = demo_client.get(f"/api/alerts/{alert_id}/assessment").json()
+    a = demo_client.get(f"/api/alerts/{alert_id}/assessment", headers=ANALYST).json()
     c = a["calc"]
     assert c["reason"] is None and c["coverDays"] == pytest.approx(cover, abs=0.01) and c["atRisk"] == pytest.approx(at_risk)
     assert c["gapDays"] == pytest.approx(gap, abs=0.01) and c["incrementalCost"] == cost
@@ -155,19 +155,19 @@ def test_assessed_alerts_calculate_what_was_designed(demo_client, alert_id, cove
 
 
 def test_the_other_states_say_why_nothing_is_calculated(demo_client):
-    pending = demo_client.get("/api/alerts/AL-T-002/assessment").json()["calc"]
+    pending = demo_client.get("/api/alerts/AL-T-002/assessment", headers=ANALYST).json()["calc"]
     assert pending["atRisk"] is None and pending["reason"] == "The disruption assumption is awaiting approval." and pending["coverDays"] == pytest.approx(68.75)
-    rejected = demo_client.get("/api/alerts/AL-T-007/assessment").json()["calc"]
+    rejected = demo_client.get("/api/alerts/AL-T-007/assessment", headers=ANALYST).json()["calc"]
     assert rejected["atRisk"] is None and rejected["reason"] == "The disruption assumption was rejected."
-    assert demo_client.get("/api/alerts/AL-T-004/assessment").status_code == 404  # no assessment yet, not a zero
+    assert demo_client.get("/api/alerts/AL-T-004/assessment", headers=ANALYST).status_code == 404  # no assessment yet, not a zero
 
 
 def test_response_options_cover_every_case(demo_client):
-    r = demo_client.get("/api/alerts/AL-T-007/options").json()  # assumption rejected: nothing is calculated, options stay listed
+    r = demo_client.get("/api/alerts/AL-T-007/options", headers=ANALYST).json()  # assumption rejected: nothing is calculated, options stay listed
     assert [(o["rank"], o["option"]["id"]) for o in r["ranked"]] == [(1, "O-T-12"), (2, "O-T-10")]
     assert all(o["gapDays"] is None for o in r["ranked"]) and [o["quoteStatus"] for o in r["ranked"]] == ["expiring", "expiring"]
     assert [o["option"]["id"] for o in r["complementary"]] == ["O-T-11"] and r["ineligible"] == []
-    t = demo_client.get("/api/alerts/AL-T-001/options").json()
+    t = demo_client.get("/api/alerts/AL-T-001/options", headers=ANALYST).json()
     assert t["assessmentVersion"] == 3 and [o["option"]["id"] for o in t["ineligible"]] == ["O-T-04"]
     # two options cover the gap completely (lead time under the 68.75 days of cover); the cheaper ranks first
     assert [(o["option"]["id"], o["gapDays"], o["incrementalCost"]) for o in t["ranked"]] == [
@@ -176,7 +176,7 @@ def test_response_options_cover_every_case(demo_client):
 
 
 def test_actions_show_every_flag(demo_client):
-    actions = {a["id"]: a for a in demo_client.get("/api/actions").json()}
+    actions = {a["id"]: a for a in demo_client.get("/api/actions", headers=ANALYST).json()}
     assert len(actions) == 6 and {a["status"] for a in actions.values()} == {"open", "in_progress", "review", "done"}
     assert {i for i, a in actions.items() if a["overdue"]} == {"AC-T-002"}
     assert {i for i, a in actions.items() if a["reviewNeeded"]} == {"AC-T-002"}  # decided on an older assessment version
@@ -186,12 +186,12 @@ def test_actions_show_every_flag(demo_client):
 
 
 def test_sources_show_every_health_state(demo_client):
-    states = {s["id"]: s["state"] for s in demo_client.get("/api/sources").json()}
+    states = {s["id"]: s["state"] for s in demo_client.get("/api/sources", headers=ANALYST).json()}
     assert states == {"src-policy": "fresh", "src-logistics": "stale", "src-price": "fresh", "src-import": "fresh"}
 
 
 def test_the_overview_has_something_to_show(demo_client):
-    t = demo_client.get("/api/overview?commodity=tungsten").json()
+    t = demo_client.get("/api/overview?commodity=tungsten", headers=ANALYST).json()
     assert t["activeAlerts"] == 7 and t["alertsBySeverity"] == {"critical": 3, "medium": 2, "low": 2}  # dismissed alerts are not active
     assert t["assessedAlerts"] == 3 and sum(p["count"] for p in t["trend"]) >= 4
     assert t["actions"] == {"open": 2, "inProgress": 2, "review": 1, "done": 1}
@@ -213,7 +213,7 @@ def test_the_legacy_quarantine_row_explains_why_it_cannot_replay(demo_client, de
 
 
 def test_a_new_simulator_run_adds_to_this_world(demo_client, demo):
-    DEMO_OP = {"X-Actor-Id": "u-admin", "X-Actor-Name": "Platform Admin", "X-Actor-Role": "admin"}
+    DEMO_OP = {"X-Actor-Id": "platform.admin", "X-Actor-Name": "Platform Admin", "X-Actor-Role": "admin"}
     from app import simulator
 
     simulator.SCENARIOS = simulator.load_scenarios()  # the real scenarios, written for this network
@@ -221,7 +221,7 @@ def test_a_new_simulator_run_adds_to_this_world(demo_client, demo):
     for hours in (6, 24, 18):
         demo_client.post("/api/simulator/run/advance", json={"hours": hours}, headers=DEMO_OP)
     worker.drain(demo)
-    new = demo_client.get("/api/alerts?commodity=tungsten").json()
+    new = demo_client.get("/api/alerts?commodity=tungsten", headers=ANALYST).json()
     fresh = [a for a in new if a["scenarioRun"].startswith("SC-T-2 /")]
     assert sorted((a["location"], a["severity"]) for a in fresh) == [("Germany", "medium"), ("Netherlands", "medium"), ("Russia", "critical")]
     russia = next(a for a in fresh if a["location"] == "Russia")

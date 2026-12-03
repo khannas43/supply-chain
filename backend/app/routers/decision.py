@@ -16,11 +16,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit, chain, clock
+from ..access_rule import require_access
 from ..auth import Actor, require_role
 from ..deps import get_session
 from ..models import DecisionState, IssuedPack
 
-router = APIRouter(prefix="/api/decision", tags=["decision"])
+router = APIRouter(prefix="/api/decision", tags=["decision"], dependencies=[Depends(require_access("api"))])
 WHO = ("analyst", "manager", "steward", "admin")  # the roles that can open Decision & pack
 EMPTY: dict[str, Any] = {"recommendId": None, "rationale": "", "recordedBy": None, "recordedById": None, "recordedAt": None, "submitted": False, "review": None}
 

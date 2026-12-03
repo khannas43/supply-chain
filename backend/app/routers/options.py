@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import assess, audit, calc, clock
 from .. import options as rules
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, maybe_actor, require_role
 from ..deps import get_session
 from ..ids import next_id
@@ -15,7 +16,7 @@ from ..models import Action, ActionStatusHistory, Alert, OptionShortlist, Respon
 from ..routers.actions import build_actions
 from ..schemas import ActionOut, DecisionIn, OptionRowOut, ResponseOptionOut, ResponseOptionsOut, ShortlistIn
 
-router = APIRouter(prefix="/api", tags=["response options"])
+router = APIRouter(prefix="/api", tags=["response options"], dependencies=[Depends(require_access("api"))])
 
 
 @router.get("/alerts/{alert_id}/options", response_model=ResponseOptionsOut)

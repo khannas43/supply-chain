@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from .. import assess, audit, clock
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..ids import next_id
@@ -13,7 +14,7 @@ from ..models import Alert, Assessment, Assumption
 from ..routers.alerts import assumption_out
 from ..schemas import AssumptionDecisionIn, AssumptionIn, AssumptionOut
 
-router = APIRouter(prefix="/api", tags=["assumptions"])
+router = APIRouter(prefix="/api", tags=["assumptions"], dependencies=[Depends(require_access("api"))])
 
 
 def _pct(a: Assumption) -> str:

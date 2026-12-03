@@ -8,8 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 
-def who(role, id_=None, name=None):
-    return {"X-Actor-Id": id_ or f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 ADMIN, ANALYST, MANAGER, STEWARD, VIEWER = (who(r) for r in ("admin", "analyst", "manager", "steward", "viewer"))
@@ -113,7 +112,7 @@ def test_a_request_without_a_caller_is_refused(client):
 
 
 def test_each_user_has_their_own_workspace(client):
-    a, b = who("analyst", "u-a", "A"), who("viewer", "u-b", "B")
+    a, b = who("analyst", "risk.analyst.a", "Risk Analyst A"), who("viewer", "executive.viewer", "Executive Viewer")
     assert client.get("/api/me/workspace", headers=a).json()["value"] is None
     client.put("/api/me/workspace", json={"value": {"selected": ["A", "B"], "requirement": {"volumeT": 70}}}, headers=a)
     client.put("/api/me/workspace", json={"value": {"selected": ["C"]}}, headers=b)
@@ -167,9 +166,9 @@ def test_the_person_who_recorded_it_cannot_review_it(client):
     ready(client)
     r = client.post("/api/decision/review", json={"outcome": "confirmed"}, headers=ANALYST)
     assert r.status_code == 403
-    other = who("analyst", "u-analyst-b", "Analyst B")
+    other = who("analyst", "risk.analyst.b", "Risk Analyst B")
     r = client.post("/api/decision/review", json={"outcome": "confirmed", "comment": "ok"}, headers=other)
-    assert r.status_code == 200 and r.json()["draft"]["review"]["by"] == "Analyst B"
+    assert r.status_code == 200 and r.json()["draft"]["review"]["by"] == "Risk Analyst B"
     assert client.post("/api/decision/review", json={"outcome": "confirmed"}, headers=STEWARD).status_code == 409  # already reviewed
 
 
@@ -182,7 +181,7 @@ def test_repeating_the_same_draft_does_not_reopen_a_submitted_review(client):
 
 def test_returning_needs_a_comment_and_changing_the_draft_reopens_the_review(client):
     ready(client)
-    other = who("manager", "u-m", "Manager")
+    other = who("manager", "procurement.manager", "Procurement Manager")
     assert client.post("/api/decision/review", json={"outcome": "returned"}, headers=other).status_code == 422
     assert client.post("/api/decision/review", json={"outcome": "returned", "comment": "weights?"}, headers=other).status_code == 200
     d = client.get("/api/decision", headers=ANALYST).json()["draft"]
@@ -196,12 +195,12 @@ def test_a_pack_needs_a_confirmed_review_and_an_issued_pack_never_changes(client
     assert client.post("/api/decision/issue", json={"data": pack}, headers=ANALYST).status_code == 409
     ready(client)
     assert client.post("/api/decision/issue", json={"data": pack}, headers=ANALYST).status_code == 409  # submitted, not reviewed
-    other = who("manager", "u-m", "Manager")
+    other = who("manager", "procurement.manager", "Procurement Manager")
     client.post("/api/decision/review", json={"outcome": "confirmed"}, headers=other)
     r = client.post("/api/decision/issue", json={"data": pack}, headers=ANALYST)
     assert r.status_code == 201
     packs = r.json()["packs"]
-    assert [p["version"] for p in packs] == [1] and packs[0]["issuedBy"] == "Analyst" and packs[0]["reviewedBy"] == "Manager"
+    assert [p["version"] for p in packs] == [1] and packs[0]["issuedBy"] == "Analyst" and packs[0]["reviewedBy"] == "Procurement Manager"
     client.post("/api/decision/reset", headers=ANALYST)  # a new decision; the pack stays
     ready(client)
     client.post("/api/decision/review", json={"outcome": "confirmed"}, headers=other)
@@ -222,7 +221,7 @@ def test_decision_access_follows_the_screen(client):
 
 def test_every_decision_step_is_in_the_audit_trail(client):
     ready(client)
-    client.post("/api/decision/review", json={"outcome": "confirmed"}, headers=who("manager", "u-m", "Manager"))
+    client.post("/api/decision/review", json={"outcome": "confirmed"}, headers=who("manager", "procurement.manager", "Procurement Manager"))
     client.post("/api/decision/issue", json={"data": {}}, headers=ANALYST)
     events = [e["event"] for e in client.get("/api/audit?ref=decision", headers=ADMIN).json()]
     assert events == ["decision.issued", "decision.reviewed", "decision.submitted", "decision.drafted"]

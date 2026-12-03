@@ -1,19 +1,36 @@
-"""Clears the six shared stores so one browser suite cannot see another's data.
+"""Clears the shared stores so one browser suite cannot see another's data.
 
 Enabled only when TEST_ENDPOINTS=1. Quote files and issued packs are append-only to the application,
-so this uses TRUNCATE, which does not fire the row triggers that reject DELETE.
+so this uses TRUNCATE, which does not fire the row triggers that reject DELETE. Access tables are
+restored to the seed in access.ts, not left empty.
 """
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .. import chain
+from .. import access_store, chain
+from ..access_rule import require_access_query
 from ..config import get_settings
 from ..deps import get_session
+from ..models import AppUser
 
 router = APIRouter(prefix="/api/test", tags=["test"])
-STORES = ("settings", "quotes", "readiness", "master", "review")
+STORES = ("settings", "quotes", "readiness", "master", "review", "access")
+
+
+def _test_endpoints_on() -> None:
+    if not get_settings().test_endpoints:
+        raise HTTPException(404, "Not found")
+
+
+@router.get("/access-probe")
+def access_probe(
+    _: None = Depends(_test_endpoints_on),
+    _person: AppUser = Depends(require_access_query),
+) -> dict:
+    """Uses the same access dependency the data routes use. Off unless TEST_ENDPOINTS=1."""
+    return {"ok": True}
 
 
 @router.post("/reset")
@@ -26,6 +43,7 @@ def reset_stores(session: Session = Depends(get_session)) -> dict:
     # The chain rejects DELETE for the app role. This test path is the superuser exception, then the pilot seeds go back.
     chain.wipe(session)
     chain.reseed(session)
+    access_store.restore(session)
     session.commit()
     return {"ok": True, "cleared": list(STORES)}
 

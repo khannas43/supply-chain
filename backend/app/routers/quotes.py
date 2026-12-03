@@ -11,12 +11,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import chain, clock, docstore
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 from ..models import QuoteFile
 from ..workspace_schemas import Quote
 
 router = APIRouter(prefix="/api/quotes", tags=["quotes"])
+API = Depends(require_access("api"))
+EXPORT = Depends(require_access("export"))
 KEY = "quotes"
 EDITORS = require_capability("data.import", "config.edit")
 EMPTY: dict[str, Any] = {"quotes": {}, "meta": {}, "log": []}
@@ -93,13 +96,13 @@ def _row_out(row: RowIn, quote: dict | None) -> dict[str, Any]:
     }
 
 
-@router.get("")
+@router.get("", dependencies=[API])
 def get_quotes(session: Session = Depends(get_session), _actor: Actor = Depends(current_actor)) -> dict:
     value, version = docstore.read(session, KEY)
     return _view(value, version)
 
 
-@router.put("")
+@router.put("", dependencies=[API])
 def put_quotes(body: dict, session: Session = Depends(get_session), actor: Actor = Depends(EDITORS)) -> dict:
     """Replace the shared quote document. Used when a browser still holds a copy and the server has none."""
     if not isinstance(body, dict) or not isinstance(body.get("quotes", {}), dict) or not isinstance(body.get("meta", {}), dict) or not isinstance(body.get("log", []), list):
@@ -110,7 +113,7 @@ def put_quotes(body: dict, session: Session = Depends(get_session), actor: Actor
     return _view(saved, version)
 
 
-@router.post("/commit")
+@router.post("/commit", dependencies=[API])
 def commit_quotes(payload: dict, session: Session = Depends(get_session), actor: Actor = Depends(EDITORS)) -> dict:
     try:
         body = CommitIn.model_validate(payload)
@@ -150,7 +153,7 @@ def commit_quotes(payload: dict, session: Session = Depends(get_session), actor:
     return {**_view(state, version), "fileId": file.id, "sha256": file.sha256}
 
 
-@router.post("/remove")
+@router.post("/remove", dependencies=[API])
 def remove_quote(body: IdIn, session: Session = Depends(get_session), actor: Actor = Depends(EDITORS)) -> dict:
     current, _version = docstore.read(session, KEY)
     state = _state(current)
@@ -166,7 +169,7 @@ def remove_quote(body: IdIn, session: Session = Depends(get_session), actor: Act
     return _view(state, version)
 
 
-@router.post("/reset")
+@router.post("/reset", dependencies=[API])
 def reset_quotes(session: Session = Depends(get_session), actor: Actor = Depends(EDITORS)) -> dict:
     at = clock.now().isoformat()
     state = {
@@ -179,7 +182,7 @@ def reset_quotes(session: Session = Depends(get_session), actor: Actor = Depends
     return _view(state, version)
 
 
-@router.get("/files/{file_id}")
+@router.get("/files/{file_id}", dependencies=[API])
 def quote_file(file_id: int, session: Session = Depends(get_session), _actor: Actor = Depends(current_actor)) -> dict:
     row = session.get(QuoteFile, file_id)
     if row is None:
@@ -191,7 +194,7 @@ def quote_file(file_id: int, session: Session = Depends(get_session), _actor: Ac
     }
 
 
-@router.get("/files/{file_id}/content")
+@router.get("/files/{file_id}/content", dependencies=[EXPORT])
 def quote_file_content(file_id: int, session: Session = Depends(get_session), _actor: Actor = Depends(current_actor)) -> Response:
     row = session.get(QuoteFile, file_id)
     if row is None:
@@ -199,7 +202,7 @@ def quote_file_content(file_id: int, session: Session = Depends(get_session), _a
     return Response(row.content, media_type=row.media_type or "text/csv", headers={"X-Content-SHA256": row.sha256})
 
 
-@router.get("/files")
+@router.get("/files", dependencies=[API])
 def list_files(session: Session = Depends(get_session), _actor: Actor = Depends(current_actor)) -> list[dict]:
     rows = session.scalars(select(QuoteFile).order_by(QuoteFile.id.desc()).limit(100))
     return [{"id": row.id, "fileName": row.file_name, "sha256": row.sha256, "accepted": row.accepted, "rejected": row.rejected} for row in rows]

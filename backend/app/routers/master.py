@@ -7,10 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import chain, clock, docstore
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 
-router = APIRouter(prefix="/api/master", tags=["master"])
+router = APIRouter(prefix="/api/master", tags=["master"], dependencies=[Depends(require_access("api"))])
 KEY = "master"
 LEI = re.compile(r"^[A-Z0-9]{20}$")
 

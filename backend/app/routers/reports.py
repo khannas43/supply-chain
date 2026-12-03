@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .. import clock, scope, sources as source_health
+from ..access_rule import require_access
 from ..auth import Actor, maybe_actor, read_role
 from ..deps import get_session
 from ..models import (
@@ -14,7 +15,7 @@ from ..models import (
 from ..schemas import Commodity
 from ..storage import EvidenceMissing, get_store, sha256
 
-router = APIRouter(prefix="/api/reports", tags=["reports"])
+router = APIRouter(prefix="/api/reports", tags=["reports"], dependencies=[Depends(require_access("api"))])
 
 SEVERITIES = ("critical", "high", "medium", "low")
 

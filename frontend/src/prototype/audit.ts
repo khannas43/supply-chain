@@ -146,7 +146,7 @@ const useServer = () => useSyncExternalStore(subscribe, () => serverRows, () => 
 const useChain = () => useSyncExternalStore(subscribe, () => integrity, () => integrity)
 export const useAuditReady = () => useSyncExternalStore(subscribe, () => settled, () => settled)
 
-export const AREAS = ['Settings', 'Quotes', 'Credibl readiness', 'Decision', 'Supplier master', 'Data review', 'Commodity packs', 'Taxonomy', 'Access', 'Credibl feeds'] as const
+export const AREAS = ['Settings', 'Quotes', 'Credibl readiness', 'Decision', 'Supplier master', 'Data review', 'Commodity packs', 'Taxonomy', 'Access', 'Credibl feeds', 'Performance check'] as const
 
 /** Every recorded change, newest first. Online this is the one server table. */
 export function useAuditRows(): AuditRow[] {

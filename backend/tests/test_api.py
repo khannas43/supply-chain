@@ -1,13 +1,22 @@
+from tests.identities import who
+
+ANALYST = who("analyst", name="Risk Analyst A")
+
+
+def actor(role):
+    return who(role)
+
+
 def test_alert_list_and_filters(client):
-    all_ = client.get("/api/alerts").json()
+    all_ = client.get("/api/alerts", headers=ANALYST).json()
     assert {a["id"] for a in all_} == {"AL-T-003", "AL-T-004", "AL-T-001", "AL-T-002"}
-    assert [a["id"] for a in client.get("/api/alerts?commodity=tungsten&severity=critical").json()] == ["AL-T-001"]
-    assert [a["id"] for a in client.get("/api/alerts?mode=replay").json()] == ["AL-T-002"]
-    assert client.get("/api/alerts?severity=urgent").status_code == 422
+    assert [a["id"] for a in client.get("/api/alerts?commodity=tungsten&severity=critical", headers=ANALYST).json()] == ["AL-T-001"]
+    assert [a["id"] for a in client.get("/api/alerts?mode=replay", headers=ANALYST).json()] == ["AL-T-002"]
+    assert client.get("/api/alerts?severity=urgent", headers=ANALYST).status_code == 422
 
 
 def test_alert_shape_matches_the_frontend_type(client):
-    a = client.get("/api/alerts/AL-T-003").json()
+    a = client.get("/api/alerts/AL-T-003", headers=ANALYST).json()
     assert a["ruleVersion"] == "tungsten-export-policy v1.0"
     assert a["assessmentStatus"] == "partial" and a["severity"] == "high" and a["confidence"] == "medium"
     assert a["exposedNodeIds"] == ["t-supx", "t-milly", "t-plantz", "t-prodp"]
@@ -17,17 +26,17 @@ def test_alert_shape_matches_the_frontend_type(client):
 
 
 def test_alert_without_assessment_has_no_exposure(client):
-    a = client.get("/api/alerts/AL-T-004").json()
+    a = client.get("/api/alerts/AL-T-004", headers=ANALYST).json()
     assert a["exposed"] is None and a["daysOfCover"] is None
 
 
 def test_unknown_alert_is_404(client):
-    assert client.get("/api/alerts/nope").status_code == 404
-    assert client.get("/api/alerts/nope/assessment").status_code == 404
+    assert client.get("/api/alerts/nope", headers=ANALYST).status_code == 404
+    assert client.get("/api/alerts/nope/assessment", headers=ANALYST).status_code == 404
 
 
 def test_assessment_is_partial_while_the_assumption_awaits_approval(client):
-    r = client.get("/api/alerts/AL-T-003/assessment").json()
+    r = client.get("/api/alerts/AL-T-003/assessment", headers=ANALYST).json()
     assert r["version"] == 1
     assert r["calc"]["coverDays"] == 6.0
     assert r["calc"]["atRisk"] is None and r["calc"]["gapDays"] is None and r["calc"]["incrementalCost"] is None
@@ -38,7 +47,7 @@ def test_assessment_is_partial_while_the_assumption_awaits_approval(client):
 
 
 def test_tungsten_assessment_uses_the_approved_assumption(client):
-    r = client.get("/api/alerts/AL-T-001/assessment").json()
+    r = client.get("/api/alerts/AL-T-001/assessment", headers=ANALYST).json()
     assert r["version"] == 2
     assert r["calc"] == {"coverDays": 45.0, "atRisk": 10.8, "gapDays": 15.0, "incrementalCost": 86400.0, "reason": None}
     assert [v["v"] for v in r["versions"]] == [1, 2]
@@ -46,17 +55,17 @@ def test_tungsten_assessment_uses_the_approved_assumption(client):
 
 
 def test_alert_with_no_assessment_returns_404_for_assessment(client):
-    assert client.get("/api/alerts/AL-T-002/assessment").status_code == 404
+    assert client.get("/api/alerts/AL-T-002/assessment", headers=ANALYST).status_code == 404
 
 
 def test_network_nodes(client):
-    nodes = client.get("/api/network/nodes?commodity=tungsten").json()
+    nodes = client.get("/api/network/nodes?commodity=tungsten", headers=ANALYST).json()
     assert len(nodes) == 13 and all(n["commodity"] == "tungsten" for n in nodes)
-    assert client.get("/api/network/nodes?commodity=wheat").status_code == 422  # no longer a commodity
+    assert client.get("/api/network/nodes?commodity=wheat", headers=ANALYST).status_code == 422  # no longer a commodity
 
 
 def test_traverse_endpoint(client):
-    r = client.get("/api/network/traverse?focus=t-milly&depth=3").json()
+    r = client.get("/api/network/traverse?focus=t-milly&depth=3", headers=ANALYST).json()
     assert r["totalReachable"] == 6 and r["truncated"] is False
     assert r["cycleEdgeIds"] == ["e3", "e4"]
     levels = {n["node"]["id"]: n["level"] for n in r["nodes"]}
@@ -66,23 +75,16 @@ def test_traverse_endpoint(client):
 
 
 def test_traverse_limits_and_validation(client):
-    assert client.get("/api/network/traverse?focus=t-milly&limit=2").json()["truncated"] is True
-    assert client.get("/api/network/traverse?focus=t-milly&depth=9").status_code == 422
-    assert client.get("/api/network/traverse?focus=t-milly&direction=sideways").status_code == 422
-    assert client.get("/api/network/traverse?focus=ghost").status_code == 404
-
-
-ANALYST = {"X-Actor-Id": "u-analyst-a", "X-Actor-Name": "Risk Analyst A", "X-Actor-Role": "analyst"}
-
-
-def actor(role):
-    return {"X-Actor-Id": f"u-{role}", "X-Actor-Name": role.title(), "X-Actor-Role": role}
+    assert client.get("/api/network/traverse?focus=t-milly&limit=2", headers=ANALYST).json()["truncated"] is True
+    assert client.get("/api/network/traverse?focus=t-milly&depth=9", headers=ANALYST).status_code == 422
+    assert client.get("/api/network/traverse?focus=t-milly&direction=sideways", headers=ANALYST).status_code == 422
+    assert client.get("/api/network/traverse?focus=ghost", headers=ANALYST).status_code == 404
 
 
 def test_disposition_is_recorded_and_audited(client, seeded):
     r = client.post("/api/alerts/AL-T-003/disposition", json={"disposition": "confirmed", "rationale": " Policy verified "}, headers=ANALYST)
     assert r.status_code == 200 and r.json()["disposition"] == "confirmed"
-    assert client.get("/api/alerts/AL-T-003").json()["disposition"] == "confirmed"
+    assert client.get("/api/alerts/AL-T-003", headers=ANALYST).json()["disposition"] == "confirmed"
     from sqlalchemy import text
 
     with seeded.connect() as c:
@@ -95,7 +97,7 @@ def test_disposition_needs_a_signed_in_analyst(client):
     assert client.post("/api/alerts/AL-T-003/disposition", json=body).status_code == 401
     for role in ("viewer", "manager", "steward", "admin"):
         assert client.post("/api/alerts/AL-T-003/disposition", json=body, headers=actor(role)).status_code == 403, role
-    assert client.get("/api/alerts/AL-T-003").json()["disposition"] == "new"
+    assert client.get("/api/alerts/AL-T-003", headers=ANALYST).json()["disposition"] == "new"
 
 
 def test_disposition_validation(client):
@@ -110,7 +112,7 @@ AS_OF = "asOf=2026-11-09T09:00:00Z"
 
 
 def test_overview_for_tungsten(client):
-    r = client.get(f"/api/overview?commodity=tungsten&{AS_OF}").json()
+    r = client.get(f"/api/overview?commodity=tungsten&{AS_OF}", headers=ANALYST).json()
     assert r["activeAlerts"] == 4 and r["alertsBySeverity"] == {"critical": 1, "high": 1, "medium": 1, "low": 1}
     assert r["assessedAlerts"] == 2
     assert r["actions"] == {"open": 0, "inProgress": 2, "review": 2, "done": 0}
@@ -121,16 +123,16 @@ def test_overview_for_tungsten(client):
 
 def test_overview_excludes_dismissed_alerts(client):
     client.post("/api/alerts/AL-T-004/disposition", json={"disposition": "dismissed", "rationale": "noise"}, headers=ANALYST)
-    r = client.get(f"/api/overview?commodity=tungsten&{AS_OF}").json()
+    r = client.get(f"/api/overview?commodity=tungsten&{AS_OF}", headers=ANALYST).json()
     assert r["activeAlerts"] == 3 and r["alertsBySeverity"] == {"critical": 1, "high": 1, "low": 1}
 
 
 def test_source_freshness_states(client):
-    by_id = {s["id"]: s for s in client.get(f"/api/sources?{AS_OF}").json()}
+    by_id = {s["id"]: s for s in client.get(f"/api/sources?{AS_OF}", headers=ANALYST).json()}
     assert by_id["src-policy"]["state"] == "fresh"
     assert by_id["src-logistics"]["state"] == "stale" and by_id["src-logistics"]["hoursSinceUsable"] == 24.9
     assert by_id["src-import"]["policyHours"] == 168
-    assert {s["id"] for s in client.get(f"/api/sources?commodity=tungsten&{AS_OF}").json()} == {"src-policy", "src-logistics", "src-price", "src-import"}
+    assert {s["id"] for s in client.get(f"/api/sources?commodity=tungsten&{AS_OF}", headers=ANALYST).json()} == {"src-policy", "src-logistics", "src-price", "src-import"}
 
 
 def test_failing_and_paused_sources_never_read_as_fresh(client, seeded):
@@ -139,5 +141,5 @@ def test_failing_and_paused_sources_never_read_as_fresh(client, seeded):
     with seeded.begin() as c:
         c.execute(text("UPDATE source SET last_error = 'Timeout after 30 s' WHERE id = 'src-policy'"))
         c.execute(text("UPDATE source SET enabled = false WHERE id = 'src-price'"))
-    by_id = {s["id"]: s["state"] for s in client.get(f"/api/sources?{AS_OF}").json()}
+    by_id = {s["id"]: s["state"] for s in client.get(f"/api/sources?{AS_OF}", headers=ANALYST).json()}
     assert by_id["src-policy"] == "failing" and by_id["src-price"] == "paused"

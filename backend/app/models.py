@@ -15,7 +15,7 @@ from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, LargeBinary,
     Integer, Numeric, String, Text, UniqueConstraint, text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 COMMODITIES = ("tungsten",)
@@ -650,3 +650,45 @@ class IssuedPack(Base):
     issued_by: Mapped[str] = mapped_column(String(200))
     reviewed_by: Mapped[str] = mapped_column(String(200))
     data: Mapped[dict] = mapped_column(JSONB)
+
+
+# ---- Access: customers, entitlements and users (PF-04). Separate from person (action owners). ----
+
+
+ACCESS_ROLES = ("viewer", "analyst", "manager", "steward", "admin")
+
+
+class Customer(Base):
+    """A tenant. Entitled commodities live on customer_commodity, not on this row."""
+
+    __tablename__ = "customer"
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+
+
+class CustomerCommodity(Base):
+    __tablename__ = "customer_commodity"
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customer.id"), primary_key=True)
+    commodity: Mapped[str] = mapped_column(String(40), primary_key=True)
+
+
+class AppUser(Base):
+    """A user of the application: role and commodity scope inside their customer's entitlement.
+
+    scope NULL means every commodity the customer is entitled to. This is not the person table,
+    which only names action owners from sign-in.
+    """
+
+    __tablename__ = "app_user"
+    __table_args__ = (
+        _check("role", ACCESS_ROLES, "ck_app_user_role"),
+        Index("ix_app_user_customer", "customer_id"),
+    )
+    username: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(20))
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customer.id"))
+    scope: Mapped[list[str] | None] = mapped_column(ARRAY(String(40)), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    invited: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    changed_at: Mapped[datetime | None] = mapped_column(TS)

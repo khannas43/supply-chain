@@ -2,12 +2,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..access_rule import require_access
 from ..config import get_settings
 from ..deps import get_session
 from ..models import Person
 from ..schemas import PersonDirectoryOut
 
-router = APIRouter(prefix="/api/people", tags=["people"])
+router = APIRouter(prefix="/api/people", tags=["people"], dependencies=[Depends(require_access("api"))])
 
 
 @router.get("", response_model=list[PersonDirectoryOut])

@@ -12,9 +12,9 @@ from app import clock, storage, worker
 from app.collect import collect
 from app.models import Outbox
 
-STEWARD = {"X-Actor-Id": "u-steward", "X-Actor-Name": "Data Steward", "X-Actor-Role": "steward"}
-ANALYST = {"X-Actor-Id": "u-analyst-a", "X-Actor-Name": "Risk Analyst A", "X-Actor-Role": "analyst"}
-VIEWER = {"X-Actor-Id": "u-viewer", "X-Actor-Name": "Executive Viewer", "X-Actor-Role": "viewer"}
+STEWARD = {"X-Actor-Id": "data.steward", "X-Actor-Name": "Data Steward", "X-Actor-Role": "steward"}
+ANALYST = {"X-Actor-Id": "risk.analyst.a", "X-Actor-Name": "Risk Analyst A", "X-Actor-Role": "analyst"}
+VIEWER = {"X-Actor-Id": "executive.viewer", "X-Actor-Name": "Executive Viewer", "X-Actor-Role": "viewer"}
 RUN = "T / run-1"
 
 
@@ -131,7 +131,7 @@ def test_a_policy_event_becomes_an_alert_with_exposure_and_a_trail(client, seede
     c = deliver(seeded, "src-policy", wrap(policy()))
     [(alert_id, severity, confidence, location, status, rule_v, run)] = alerts(seeded)
     assert (alert_id, severity, confidence, location, status, rule_v, run) == ("AL-T-005", "critical", "medium", "Country A", "partial", "1.0", RUN)
-    a = client.get(f"/api/alerts/{alert_id}").json()
+    a = client.get(f"/api/alerts/{alert_id}", headers=ANALYST).json()
     assert a["title"] == "Export licence tightening, Country A" and a["ruleVersion"] == "tungsten-export-policy v1.0"
     assert a["ruleInputs"][-1] == "confidence 60% >= floor 60%" and a["mode"] == "simulated"
     assert a["exposedNodeIds"][0] == "t-supx" and {"t-milly", "t-plantz", "t-prodp"} <= set(a["exposedNodeIds"])
@@ -190,7 +190,7 @@ def test_events_that_do_not_meet_a_rule_raise_nothing(seeded):
 
 
 def test_only_the_published_rule_version_applies(client, seeded):
-    ANALYST_B = {"X-Actor-Id": "u-analyst-b", "X-Actor-Name": "Risk Analyst B", "X-Actor-Role": "analyst"}
+    ANALYST_B = {"X-Actor-Id": "risk.analyst.b", "X-Actor-Name": "Risk Analyst B", "X-Actor-Role": "analyst"}
     client.post("/api/rules/R-T-EXP/draft", json={"thresholds": [{"key": "conf", "value": 90}]}, headers=ANALYST)
     deliver(seeded, "src-policy", wrap(policy(recordId="a")), run="r1")
     assert [a[5] for a in alerts(seeded)] == ["1.0"]  # the draft's 90% floor did not apply
@@ -280,10 +280,10 @@ def test_an_unsupported_schema_goes_to_the_dead_letter_list_without_retries(clie
     deliver(seeded, "src-policy", wrap(policy(), schema=9))
     assert q(seeded, "SELECT status, attempts, last_error FROM outbox") == [("dead", 1, "Schema version 9 not supported (mapping v1 only)")]
     assert q(seeded, "SELECT status FROM ingestion") == [("failed",)]
-    dead = client.get("/api/dead-letter").json()[0]
+    dead = client.get("/api/dead-letter", headers=ANALYST).json()[0]
     assert dead["reason"].startswith("Schema version 9") and dead["sourceId"] == "src-policy"
     assert q(seeded, "SELECT count(*) FROM audit_event WHERE event = 'message.dead'") == [(1,)]
-    assert client.get("/api/pipeline/queue").json()["deadMessages"] == 1
+    assert client.get("/api/pipeline/queue", headers=ANALYST).json()["deadMessages"] == 1
 
 
 def test_a_checksum_mismatch_is_permanent(seeded):
@@ -344,7 +344,7 @@ def test_a_corrected_record_is_replayed_through_the_same_pipeline(client, seeded
     deliver(seeded, "src-policy", wrap(policy(country=None)))
     [(qid,)] = q(seeded, "SELECT id FROM quarantine_item WHERE id NOT IN ('Q-0031','Q-0032')")
     request_replay(client, qid, "Country A")
-    assert client.get("/api/pipeline/queue").json()["workerBacklog"] == 1
+    assert client.get("/api/pipeline/queue", headers=ANALYST).json()["workerBacklog"] == 1
     worker.drain(seeded)
     assert q(seeded, "SELECT status FROM quarantine_item WHERE id = :i", i=qid) == [("resolved",)]
     assert len(alerts(seeded)) == 1 and outcomes(seeded) == ["alert_raised"]
@@ -379,7 +379,7 @@ def test_a_malformed_payload_is_replayed_from_a_corrected_record(client, seeded)
 
 # ---- the simulator end to end ----
 
-DEMO = {"X-Actor-Id": "u-admin", "X-Actor-Name": "Platform Admin", "X-Actor-Role": "admin"}
+DEMO = {"X-Actor-Id": "platform.admin", "X-Actor-Name": "Platform Admin", "X-Actor-Role": "admin"}
 
 
 def sim(client, path, body=None):
@@ -398,7 +398,7 @@ def test_a_policy_and_logistics_run_produces_the_expected_alerts(client, seeded)
     sim(client, "/api/simulator/run/advance", {"hours": 24})
     worker.drain(seeded)
     assert len(alerts(seeded)) == 2 and outcomes(seeded) == ["alert_raised", "alert_raised", "no_rule_match"]
-    a = client.get("/api/alerts/AL-T-005").json()
+    a = client.get("/api/alerts/AL-T-005", headers=ANALYST).json()
     assert a["scenarioRun"] == "SC-T-2 / run-4711-001" and a["mode"] == "simulated"
     assert client.get("/api/evidence/EV-ING-00001/raw", headers=ANALYST).json()["records"][0]["country"] == "Country A"
 

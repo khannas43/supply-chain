@@ -1,8 +1,7 @@
 """Readiness checklist: shared status and the config.edit capability."""
 
 
-def who(role, id_=None, name=None):
-    return {"X-Actor-Id": id_ or f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 def doc(status="received"):

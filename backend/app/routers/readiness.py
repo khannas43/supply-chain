@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import chain, docstore
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 
-router = APIRouter(prefix="/api/readiness", tags=["readiness"])
+router = APIRouter(prefix="/api/readiness", tags=["readiness"], dependencies=[Depends(require_access("api"))])
 KEY = "readiness"
 STATUSES = {"awaiting", "received", "confirmed", "blocked"}
 

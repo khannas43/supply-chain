@@ -11,11 +11,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import chain, clock
+from ..access_rule import require_access
 from ..auth import CAPABILITY, Actor, current_actor, require_role
 from ..deps import get_session
 
 router = APIRouter(prefix="/api", tags=["audit"])
 READ = require_role("analyst", "steward", "admin")  # SCREEN_VIEW for MS18
+API = Depends(require_access("api"))
+EXPORT = Depends(require_access("export"))
 
 
 class AuditIn(BaseModel):
@@ -33,6 +36,7 @@ CLIENT_AREAS = {
     "Credibl feeds": "feed.simulate",
     "Saved comparisons": "comparison.save",
     "Watchlist": "watch.edit",
+    "Performance check": "config.edit",
 }
 
 
@@ -40,7 +44,7 @@ def _filters(area: str, who: str, text: str) -> tuple[str | None, str | None, st
     return area.strip() or None, who.strip() or None, text.strip() or None
 
 
-@router.get("/audit.csv")
+@router.get("/audit.csv", dependencies=[EXPORT])
 def export_csv(
     area: str = "",
     who: str = "",
@@ -52,12 +56,12 @@ def export_csv(
     return Response(content=chain.csv_text(rows), media_type="text/csv")
 
 
-@router.get("/audit/verify")
+@router.get("/audit/verify", dependencies=[API])
 def verify(session: Session = Depends(get_session), _actor: Actor = Depends(READ)) -> dict:
     return chain.verify(session)
 
 
-@router.get("/audit/log")
+@router.get("/audit/log", dependencies=[API])
 def list_events(
     area: str = "",
     who: str = "",
@@ -72,7 +76,7 @@ def list_events(
     return {"rows": [chain.row_out(row) for row in rows], "total": total}
 
 
-@router.post("/audit", status_code=201)
+@router.post("/audit", status_code=201, dependencies=[API])
 def record(body: AuditIn, session: Session = Depends(get_session), actor: Actor = Depends(current_actor)) -> dict:
     """Records an event for a store that is still in the browser.
 

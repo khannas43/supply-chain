@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from .. import assess, audit, calc
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, maybe_actor, require_role
 from ..deps import get_session
 from ..models import (
@@ -17,7 +18,7 @@ from ..schemas import (
     PersonOut, ResponseOptionOut, Severity, VersionOut,
 )
 
-router = APIRouter(prefix="/api/alerts", tags=["alerts"])
+router = APIRouter(prefix="/api/alerts", tags=["alerts"], dependencies=[Depends(require_access("api"))])
 
 
 def _latest_assessments(session: Session, alert_ids: list[str]) -> dict[str, Assessment]:

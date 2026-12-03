@@ -16,8 +16,11 @@ FIXED = "3f4550d0cb02271f137a60e99f9e01be48067e75207428f138fde851d1ebe29a"
 EXAMPLE = ("2026-11-09T09:00:00+00:00", "Platform Admin", "Commodity packs", "Tungsten: version 1 published", "Initial pack for the pilot")
 
 
+from tests.identities import IDS
+
+
 def who(role, name=None):
-    return {"X-Actor-Id": f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+    return {"X-Actor-Id": IDS[role], "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
 
 
 ADMIN, ANALYST, MANAGER, STEWARD, VIEWER = (who(r) for r in ("admin", "analyst", "manager", "steward", "viewer"))
@@ -155,6 +158,7 @@ CLIENT_AREAS = [
     ("Credibl feeds", "admin", "steward"),
     ("Saved comparisons", "manager", "viewer"),
     ("Watchlist", "steward", "viewer"),
+    ("Performance check", "analyst", "viewer"),
 ]
 
 
@@ -174,6 +178,17 @@ def test_an_unknown_audit_area_is_refused_and_not_recorded(client):
     refused = client.post("/api/audit", json={"area": "Settings", "action": "changed", "detail": "10 → 12"}, headers=ADMIN)
     assert refused.status_code == 422
     assert client.get("/api/audit/log", headers=ANALYST).json()["total"] == 0
+
+
+def test_performance_check_area_needs_config_edit_and_settings_stays_off_the_client_route(client):
+    body = {"area": "Performance check", "action": "Performance check run", "detail": "Slowest comparison 0.5 ms against a 3000 ms target"}
+    assert client.post("/api/audit", json=body, headers=VIEWER).status_code == 403
+    assert client.post("/api/audit", json=body, headers=MANAGER).status_code == 403
+    saved = client.post("/api/audit", json=body, headers=ANALYST)
+    assert saved.status_code == 201 and saved.json()["area"] == "Performance check"
+    listed = client.get("/api/audit/log", params={"area": "Performance check"}, headers=ANALYST).json()
+    assert listed["total"] == 1 and listed["rows"][0]["action"] == "Performance check run"
+    assert client.post("/api/audit", json={"area": "Settings", "action": "Performance check run", "detail": "x"}, headers=ADMIN).status_code == 422
 
 
 def test_a_repeated_client_id_is_the_same_event(client):

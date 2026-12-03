@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..access_rule import require_access
 from ..auth import Actor, read_role
 from ..deps import get_session
 from ..models import Evidence, Ingestion, Observation
@@ -10,7 +11,7 @@ from ..schemas import EvidenceOut, ExternalValueOut
 router = APIRouter(prefix="/api", tags=["external"])
 
 
-@router.get("/external-data", response_model=list[ExternalValueOut])
+@router.get("/external-data", response_model=list[ExternalValueOut], dependencies=[Depends(require_access("api"))])
 def external_data(
     commodity: str | None = Query(None, pattern="^tungsten$"),
     limit: int = Query(100, ge=1, le=500),

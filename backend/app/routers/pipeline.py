@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import audit
+from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..envelope import TOPIC_REPLAY, ReplayEnvelope
@@ -13,13 +14,15 @@ from .. import clock
 from ..schemas import DeadOut, EnabledIn, QuarantineOut, QueueOut, ReplayIn, RunOut, SourceOut
 
 router = APIRouter(prefix="/api", tags=["pipeline"])
+API = Depends(require_access("api"))
+EXPORT = Depends(require_access("export"))
 
 
 def _names(session: Session) -> dict[str, str]:
     return dict(session.execute(select(Source.id, Source.name)).all())
 
 
-@router.post("/sources/{source_id}/enabled", response_model=SourceOut)
+@router.post("/sources/{source_id}/enabled", response_model=SourceOut, dependencies=[API])
 def set_enabled(
     source_id: str,
     body: EnabledIn,
@@ -39,7 +42,7 @@ def set_enabled(
     return source_out(src, commodities, clock.now())
 
 
-@router.get("/runs", response_model=list[RunOut])
+@router.get("/runs", response_model=list[RunOut], dependencies=[API])
 def list_runs(
     source_id: str | None = Query(None, alias="sourceId"),
     limit: int = Query(50, ge=1, le=200),
@@ -52,7 +55,7 @@ def list_runs(
     return [RunOut.model_validate(r) for r in session.scalars(query)]
 
 
-@router.get("/quarantine", response_model=list[QuarantineOut])
+@router.get("/quarantine", response_model=list[QuarantineOut], dependencies=[API])
 def list_quarantine(
     status: str | None = Query(None, pattern="^(quarantined|replay_requested|resolved)$"),
     session: Session = Depends(get_session),
@@ -72,7 +75,7 @@ def list_quarantine(
     ]
 
 
-@router.post("/quarantine/{item_id}/replay", response_model=QuarantineOut)
+@router.post("/quarantine/{item_id}/replay", response_model=QuarantineOut, dependencies=[API])
 def request_replay(
     item_id: str,
     body: ReplayIn,
@@ -105,7 +108,7 @@ def request_replay(
     )
 
 
-@router.get("/dead-letter", response_model=list[DeadOut])
+@router.get("/dead-letter", response_model=list[DeadOut], dependencies=[API])
 def list_dead_letter(session: Session = Depends(get_session), _actor: Actor | None = Depends(read_role("analyst", "steward", "admin"))) -> list[DeadOut]:
     names = _names(session)
     rows = session.scalars(select(DeadLetter).order_by(DeadLetter.received_at.desc()))
@@ -116,7 +119,7 @@ def list_dead_letter(session: Session = Depends(get_session), _actor: Actor | No
     ]
 
 
-@router.get("/pipeline/queue", response_model=QueueOut)
+@router.get("/pipeline/queue", response_model=QueueOut, dependencies=[API])
 def queue(session: Session = Depends(get_session), _actor: Actor | None = Depends(read_role("analyst", "steward", "admin"))) -> QueueOut:
     """Messages waiting for the worker, and messages it gave up on. Kafka and NiFi are not connected yet."""
     counts = dict(session.execute(select(Outbox.status, func.count()).group_by(Outbox.status)).all())
@@ -128,7 +131,7 @@ def queue(session: Session = Depends(get_session), _actor: Actor | None = Depend
     )
 
 
-@router.get("/evidence/{evidence_id}/raw")
+@router.get("/evidence/{evidence_id}/raw", dependencies=[EXPORT])
 def raw_evidence(
     evidence_id: str,
     actor: Actor = Depends(require_role("analyst", "manager", "steward", "admin")),

@@ -7,13 +7,14 @@ from sqlalchemy.orm import Session
 
 from .. import audit, clock
 from .. import imports as csvimport
+from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..ids import next_id
 from ..models import ImportRecord, IngestionRun, Node, QuarantineItem, Source, SupplyEdge
 from ..schemas import DatasetOut, ImportIn, ImportOut, ImportReportOut, RejectedOut
 
-router = APIRouter(prefix="/api/imports", tags=["imports"])
+router = APIRouter(prefix="/api/imports", tags=["imports"], dependencies=[Depends(require_access("api"))])
 
 
 def _check(session: Session, body: ImportIn) -> tuple[csvimport.Dataset, csvimport.Report]:

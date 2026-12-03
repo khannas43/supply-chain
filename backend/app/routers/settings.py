@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import chain, clock, docstore
+from ..access_rule import require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 from ..settings_rules import change_entries, normalize, tunables_of, validate_change
 
-router = APIRouter(prefix="/api/settings", tags=["settings"])
+router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(require_access("api"))])
 KEY = "settings"
 FIELDS = (
     "comparisonLimit", "greenBelow", "redAbove", "minCoverage", "priceGoodPct", "priceBadPct",

@@ -4,12 +4,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import audit, simulator
+from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..models import SimLog, SimRun
 from ..schemas import AdvanceIn, InjectIn, ScenarioOut, SimEventOut, SimLogOut, SimStateOut, StartIn
 
-router = APIRouter(prefix="/api/simulator", tags=["simulator"])
+router = APIRouter(prefix="/api/simulator", tags=["simulator"], dependencies=[Depends(require_access("api"))])
 operator = require_role("admin")
 
 

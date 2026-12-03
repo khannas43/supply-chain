@@ -6,8 +6,7 @@ import hashlib
 QUOTE = {"priceUsdPerT": 40000, "freightUsd": 60000, "tariffPct": 0, "leadWeeks": 8, "quotedOn": "2026-11-20"}
 
 
-def who(role, id_=None, name=None):
-    return {"X-Actor-Id": id_ or f"u-{role}", "X-Actor-Name": name or role.title(), "X-Actor-Role": role}
+from tests.identities import who
 
 
 ANALYST, MANAGER, VIEWER = (who(r) for r in ("analyst", "manager", "viewer"))

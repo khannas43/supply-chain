@@ -2,10 +2,11 @@ import httpx
 from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import text
 
+from .access_rule import require_access
 from .config import get_settings
 from .db import get_engine
 from .auth import guard
-from .routers import actions, alerts, assumptions, auditlog, authconfig, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
+from .routers import access, actions, alerts, assumptions, auditlog, authconfig, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
 
 router = APIRouter(prefix="/api")
 
@@ -16,7 +17,7 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-@router.get("/health/db")
+@router.get("/health/db", dependencies=[Depends(require_access("api"))])
 def health_db() -> dict:
     try:
         with get_engine().connect() as conn:
@@ -74,4 +75,5 @@ app.include_router(readiness.router)
 app.include_router(master.router)
 app.include_router(review.router)
 app.include_router(auditlog.router)
+app.include_router(access.router)
 app.include_router(testreset.router)

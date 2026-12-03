@@ -6,12 +6,13 @@ from sqlalchemy.orm import Session
 
 from .. import audit, clock
 from .. import scope
+from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..models import Rule, RuleVersion
 from ..schemas import Commodity, DraftIn, RuleOut, RuleVersionOut, ThresholdOut
 
-router = APIRouter(prefix="/api/rules", tags=["rules"])
+router = APIRouter(prefix="/api/rules", tags=["rules"], dependencies=[Depends(require_access("api"))])
 
 
 def _key(v: str) -> tuple[int, ...]:
