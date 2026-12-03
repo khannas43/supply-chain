@@ -1,0 +1,168 @@
+// Every table pages (10, 20, 50 or 100 rows) and sorts from any header. Checked on each screen that has tables.
+// Usage:  APP_URL=http://127.0.0.1:5180 node tables.mjs
+import { APP, as, devPage, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const browser = await launch()
+const A = 'u-admin'
+const { ctx, page: p, errors } = await devPage(browser)
+
+const tableScan = () => p.evaluate(() => {
+  const tables = [...document.querySelectorAll('table')]
+  let plain = 0
+  for (const t of tables) {
+    const heads = [...t.querySelectorAll('thead th')].filter((th) => (th.textContent ?? '').replace(/↕|▲|▼/g, '').trim() !== '' && !th.querySelector('.sr-only'))
+    if (heads.some((th) => !th.querySelector('button.thbtn'))) plain++
+  }
+  return { tables: tables.length, pagers: document.querySelectorAll('.pager').length, plain }
+})
+
+// ---- every table has a pager and a sort button on each named header ----
+const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist', '/sources']
+for (const path of SCREENS) {
+  await p.goto(as(path, A)); await p.waitForTimeout(500)
+  const r = await tableScan()
+  ok(`${path}: every table has paging and every named header sorts`, r.tables > 0 ? r.tables === r.pagers && r.plain === 0 : true, `${r.tables} tables, ${r.pagers} pagers, ${r.plain} with unsortable headers`)
+}
+
+// Commodity packs in edit mode (six EditGrid tables plus list)
+await p.goto(as('/commodities', A)); await p.waitForSelector('.page-head h1')
+await p.getByRole('button', { name: 'Start a draft from v1' }).click(); await p.waitForTimeout(400)
+let r = await tableScan()
+ok('Commodity packs (draft edit): every table pages and sorts', r.tables === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
+
+// Taxonomy with a draft (editable grid)
+await p.goto(as('/taxonomy', A)); await p.waitForSelector('.page-head h1')
+await p.getByRole('button', { name: /^Start a draft from/ }).click(); await p.waitForTimeout(400)
+r = await tableScan()
+ok('Taxonomy (draft): every table pages and sorts', r.tables === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
+
+// Source health: each tab
+for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
+  await p.goto(as('/sources', A)); await p.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
+  await p.getByRole('tab', { name: tab }).click(); await p.waitForTimeout(500)
+  r = await tableScan()
+  ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, r.tables === 0 || (r.tables === r.pagers && r.plain === 0), `${r.tables} tables, ${r.pagers} pagers`)
+}
+
+// ---- behaviour on the supplier dashboard (14 suppliers) ----
+await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
+const vis = () => p.locator('tbody tr:not([hidden])').count()
+const col = async (n) => (await p.locator(`tbody tr:not([hidden]) td:nth-child(${n})`).allInnerTexts())
+ok('the checkbox column header is not a sort button', (await p.locator('thead th').first().locator('button').count()) === 0)
+ok('the page size choices are 10, 20, 50 and 100', (await p.locator('.pager select option').allInnerTexts()).join(',') === '10,20,50,100')
+ok('10 rows show by default', (await vis()) === 10)
+ok('the pager says which rows are showing', /1 to 10 of 14/.test(await p.locator('.pager [role=status]').innerText()))
+await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
+ok('Next shows the remaining 4 suppliers', (await vis()) === 4 && /11 to 14 of 14/.test(await p.locator('.pager [role=status]').innerText()))
+ok('Next is disabled on the last page', await p.getByRole('button', { name: 'Next page' }).isDisabled())
+await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
+ok('20 per page shows all 14', (await vis()) === 14)
+ok('the page size is remembered', (await p.evaluate(() => localStorage.getItem('proto.pageSize'))) === '20')
+await p.selectOption('.pager select', '10')
+
+const countryHead = p.locator('thead th', { hasText: 'Country' }).first()
+await countryHead.locator('button').click(); await p.waitForTimeout(200)
+let countries = await col(3)
+ok('clicking a header sorts ascending', countries.length === 10 && countries.every((c, i) => i === 0 || countries[i - 1].localeCompare(c) <= 0), countries.slice(0, 4).join(', '))
+ok('and marks the header ascending', (await countryHead.getAttribute('aria-sort')) === 'ascending')
+await countryHead.locator('button').click(); await p.waitForTimeout(200)
+countries = await col(3)
+ok('a second click sorts descending', countries.every((c, i) => i === 0 || countries[i - 1].localeCompare(c) >= 0) && (await countryHead.getAttribute('aria-sort')) === 'descending', countries.slice(0, 4).join(', '))
+await countryHead.locator('button').click(); await p.waitForTimeout(200)
+ok('a third click clears the sort', (await countryHead.getAttribute('aria-sort')) === 'none')
+await p.locator('thead th', { hasText: 'Capacity' }).first().locator('button').click(); await p.waitForTimeout(200)
+const caps = (await col(5)).map((t) => (/^[\d,]/.test(t.trim()) ? Number(t.replace(/[^0-9]/g, '')) : null)).filter((x) => x != null)
+ok('numbers sort by value, not as text', caps.length > 3 && caps.every((c, i) => i === 0 || caps[i - 1] <= c), caps.join(', '))
+await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
+ok('sorting applies across pages (page 2 continues the order)', (await vis()) === 4)
+
+// rows keep their state while paging: pick a supplier on page 2, go back, come back
+const box = p.locator('tbody tr:not([hidden]) input[type=checkbox]').first()
+await box.check(); await p.getByRole('button', { name: 'Previous page' }).click(); await p.waitForTimeout(100)
+await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(100)
+ok('a selection survives paging', await p.locator('tbody tr:not([hidden]) input[type=checkbox]').first().isChecked())
+
+// ---- the comparison keeps each supplier's rank number when sorted ----
+await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')
+const rankByName = async () => Object.fromEntries((await p.locator('table.rank tbody tr:not([hidden])').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('td:nth-child(2) a')?.textContent ?? '', tr.querySelector('td:first-child')?.textContent ?? '']))))
+const before = await rankByName()
+await p.locator('table.rank thead th', { hasText: 'Total landed cost' }).locator('button').click(); await p.waitForTimeout(200)
+await p.locator('table.rank thead th', { hasText: 'Total landed cost' }).locator('button').click(); await p.waitForTimeout(200)
+const after = await rankByName()
+ok('Comparison: sorting by landed cost keeps every supplier on its own rank number', Object.keys(before).length > 1 && Object.entries(before).every(([n, r]) => after[n] === r), `${Object.keys(before).length} suppliers`)
+
+// ---- tables that need a little setup: the decision pack, readiness and licences ----
+await p.goto(as('/decision', A)); await p.waitForSelector('#rec')
+await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest overall score with an acceptable landed cost.'); await p.waitForTimeout(400)
+const packTables = await p.evaluate(() => ({ t: document.querySelectorAll('.pack table').length, pagers: document.querySelectorAll('.pack .pager').length }))
+ok('Decision pack preview: every table pages and sorts', packTables.t >= 5 && packTables.t === packTables.pagers, `${packTables.t} tables, ${packTables.pagers} pagers`)
+await p.goto(as('/sources', A)); await p.getByRole('tab', { name: 'Credibl readiness' }).click(); await p.waitForTimeout(300)
+ok('Credibl readiness table pages and sorts', (await p.locator('.pager').count()) >= 1 && (await p.locator('thead th button.thbtn').count()) >= 5)
+await p.getByRole('tab', { name: 'Licences' }).click(); await p.waitForTimeout(300)
+const lic = await p.locator('table').count()
+ok('Licences table pages and sorts', lic >= 1 && (await p.locator('.pager').count()) === lic)
+await p.locator('thead th', { hasText: 'Tier' }).locator('button').click(); await p.waitForTimeout(200)
+const tiers = await p.locator('tbody tr:not([hidden]) td:nth-child(4)').allInnerTexts()
+ok('Licences sorts by tier', tiers.length > 3 && tiers.every((t, i) => i === 0 || tiers[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), tiers.slice(0, 4).join(', '))
+
+// ---- Users table: role column sorts by the label shown ----
+await p.goto(as('/access', A)); await p.waitForSelector('table[aria-label="Users"]')
+const roleHead = p.locator('table[aria-label="Users"] thead th', { hasText: 'Role' })
+await roleHead.locator('button').click(); await p.waitForTimeout(250)
+const roles = await p.locator('table[aria-label="Users"] tbody tr:not([hidden]) td:nth-child(4) select option:checked').allInnerTexts()
+ok('Access Users: sorting Role orders by the role label shown', roles.length > 2 && roles.every((t, i) => i === 0 || roles[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), roles.slice(0, 5).join(', '))
+
+// ---- editable grid: typing does not move the row under an active sort ----
+await p.goto(as('/commodities', A)); await p.waitForSelector('.page-head h1')
+const start = p.getByRole('button', { name: /^Start a draft from/ })
+if (await start.count()) await start.click()
+await p.waitForTimeout(300)
+const grid = p.locator('table[aria-label="Product forms"]')
+await grid.locator('thead th', { hasText: 'Product form' }).locator('button').click(); await p.waitForTimeout(250)
+const firstRow = grid.locator('tbody tr:not([hidden])').first()
+const firstLabel = await firstRow.locator('input').first().getAttribute('aria-label')
+const firstVal = await firstRow.locator('input').first().inputValue()
+await firstRow.locator('input').first().fill(`${firstVal}x`)
+await p.waitForTimeout(200)
+const stillFirst = await grid.locator('tbody tr:not([hidden])').first().locator('input').first().getAttribute('aria-label')
+ok('Product forms: typing in a sorted grid does not move the row', firstLabel === stillFirst, `${firstLabel} → ${stillFirst}`)
+
+// ---- add row lands on the right page with focus; remove row works ----
+const formsPager = p.locator('table[aria-label="Product forms"] + .pager')
+await formsPager.locator('select').selectOption('10'); await p.waitForTimeout(150)
+const totalBefore = await grid.locator('tbody tr').count()
+for (let n = totalBefore; n < 11; n++) await p.getByRole('button', { name: 'Add a product form' }).click()
+await p.getByRole('button', { name: 'Add a product form' }).click(); await p.waitForTimeout(300)
+const status = await formsPager.locator('[role=status]').innerText()
+const totalAfter = Number((/\sof (\d+)/.exec(status) ?? [])[1] ?? 0)
+ok('Add product form: pager shows the new row on page 2', totalAfter > 10 && /11 to \d+ of/.test(status), status)
+const focused = await p.evaluate(() => {
+  const el = document.activeElement
+  return el && (el.tagName === 'INPUT' || el.tagName === 'SELECT') && /Product forms: Product form, row \d+/.test(el.getAttribute('aria-label') ?? '')
+})
+ok('Add product form: focus is in the new row', focused)
+await grid.locator('tbody tr:not([hidden])').getByRole('button', { name: /^Remove row/ }).first().click(); await p.waitForTimeout(200)
+ok('Remove product form: stays on a page that still has rows', (await grid.locator('tbody tr:not([hidden])').count()) >= 1 && (await formsPager.locator('[role=status]').innerText()).includes(' of '))
+
+const real = errors.filter((e) => !/401/.test(e)) // the stubbed sign-in has no token, so the Source health API calls answer 401
+ok('no page errors', real.length === 0, real.join(' | '))
+await ctx.close()
+
+// ---- Source health tables come from the API: check them with a real sign-in when the password is to hand ----
+const PW = process.env.DEMO_USER_PASSWORD
+if (PW) {
+  const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const q = await c2.newPage()
+  await q.goto(`${APP}/sources`)
+  await q.fill('#login-user', 'platform.admin'); await q.fill('#login-pass', PW)
+  await q.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await q.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
+  for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
+    await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
+    const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
+    ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
+  }
+  await c2.close()
+} else console.log('SKIP  Source health tables (set DEMO_USER_PASSWORD to check them with a real sign-in)')
+await finish(browser)

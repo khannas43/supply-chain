@@ -25,8 +25,8 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .deps import get_session
 
-ROLES = frozenset({"viewer", "analyst", "manager", "steward", "admin", "demo_operator"})
-COMMODITIES = frozenset({"wheat", "tungsten"})
+ROLES = frozenset({"viewer", "analyst", "manager", "steward", "admin"})
+COMMODITIES = frozenset({"tungsten"})
 PUBLIC_PREFIXES = ("/api/health", "/api/docs", "/api/openapi.json", "/api/auth/config")
 
 

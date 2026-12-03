@@ -1,12 +1,104 @@
 import { useState } from 'react'
+import { DataTable } from '../components/DataTable'
 import { api } from '../api/client'
 import { useApi } from '../api/hooks'
-import type { DeadData, QuarantineData, QueueData, RunData, SourceHealth } from '../api/types'
+import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, SourceHealth } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useApp } from '../components/AppContext'
-import { ModeBadge, PageHead, STATE_BADGE, Tabs, formatTime } from '../components/ui'
+import { CompletenessBadge, ModeBadge, PageHead, STATE_BADGE, StalenessBadge, Tabs, formatTime } from '../components/ui'
+import { fmtDate } from '../prototype/data'
+import { TIER_LABEL, licenceRows } from '../prototype/licence'
+import { STATUS_LABEL, updateReadiness, useReadiness, type ReadyStatus } from '../prototype/readiness'
 
-type Tab = 'sources' | 'runs' | 'quarantine' | 'dead' | 'queue'
+type Tab = 'sources' | 'readiness' | 'licences' | 'external' | 'runs' | 'quarantine' | 'dead' | 'queue'
+
+const STATUS_BADGE: Record<ReadyStatus, string> = { awaiting: 'b-warn', received: 'b-neutral', confirmed: 'b-ok', blocked: 'b-bad' }
+
+function Readiness() {
+  const { user, can } = useAuth()
+  const { items, log } = useReadiness()
+  const editable = can('config.edit')
+  const done = items.filter((i) => i.status === 'confirmed').length
+  return (
+    <>
+      <section className="card">
+        <header><h2>Credibl and input readiness</h2><span className="muted small">{done} of {items.length} confirmed</span></header>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
+        </p>
+        <div className="table-wrap">
+          <DataTable>
+            <thead><tr><th>Area</th><th>Item</th><th>Why it matters</th><th>Ref</th><th>Owner</th><th>Status</th><th>Note</th></tr></thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id}>
+                  <td className="small">{i.area}</td>
+                  <td><strong>{i.item}</strong></td>
+                  <td className="small">{i.needed}</td>
+                  <td className="small">{i.ref}</td>
+                  <td className="small">{i.owner}</td>
+                  <td>
+                    {editable ? (
+                      <select aria-label={`Status of ${i.item}`} value={i.status} onChange={(e) => updateReadiness(i.id, { status: e.target.value as ReadyStatus }, user.name)}>
+                        {(Object.keys(STATUS_LABEL) as ReadyStatus[]).map((k) => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}
+                      </select>
+                    ) : <span className={`badge ${STATUS_BADGE[i.status]}`}>{STATUS_LABEL[i.status]}</span>}
+                    {i.at && <div className="muted small">{i.by}, {formatTime(i.at)}</div>}
+                  </td>
+                  <td>
+                    <input aria-label={`Note for ${i.item}`} value={i.note} disabled={!editable} placeholder="Date, contact or blocker" style={{ width: 180 }}
+                      onChange={(e) => updateReadiness(i.id, { note: e.target.value }, user.name)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
+        {!editable && <p className="muted small" style={{ marginBottom: 0 }}>Your role can view but not change readiness.</p>}
+      </section>
+      <section className="card">
+        <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
+        {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
+          <div className="table-wrap"><DataTable>
+            <thead><tr><th>When</th><th>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
+            <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
+          </DataTable></div>
+        )}
+      </section>
+    </>
+  )
+}
+
+function Licences() {
+  const rows = licenceRows()
+  const unconfirmed = rows.filter((r) => r.rule.tier === 'unconfirmed').length
+  return (
+    <section className="card">
+      <header><h2>Source licences</h2><span className="muted small">{rows.length} sources · {unconfirmed} to be confirmed</span></header>
+      <p className="muted small" style={{ marginTop: 0 }}>
+        What each source allows on screen and in an export. The display and export rules are proposed; Credibl must confirm data rights before client-facing exports are accepted. An item whose licence is not confirmed is shown with a flag and withheld from exports.
+      </p>
+      <div className="table-wrap">
+        <DataTable>
+          <thead><tr><th>Source</th><th>Used for</th><th>Licence as recorded</th><th>Tier</th><th>On screen</th><th>In exports</th><th>As of</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="small">{r.source}</td>
+                <td className="small">{r.usedFor}</td>
+                <td className="small">{r.licence}</td>
+                <td><span className={`badge ${r.rule.tier === 'unconfirmed' ? 'b-warn' : 'b-neutral'}`}>{TIER_LABEL[r.rule.tier]}</span></td>
+                <td className="small">{r.rule.display}</td>
+                <td className="small">{r.rule.exportable ? <span className="badge b-ok">Allowed</span> : <span className="badge b-bad">Withheld</span>}<div className="muted">{r.rule.exportNote}</div></td>
+                <td className="small">{r.asOf ? fmtDate(r.asOf) : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>
+    </section>
+  )
+}
 
 export function Sources() {
   const [tab, setTab] = useState<Tab>('sources')
@@ -18,13 +110,14 @@ export function Sources() {
   const runs = useApi<RunData[]>('/runs', poll)
   const quarantine = useApi<QuarantineData[]>('/quarantine', poll)
   const dead = useApi<DeadData[]>('/dead-letter', poll)
+  const external = useApi<ExternalValue[]>(tab === 'external' ? '/external-data' : null, poll)
   const queue = useApi<QueueData>(tab === 'queue' ? '/pipeline/queue' : null, poll)
   const [fix, setFix] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
 
   const name = (id: string) => sources.data?.find((s) => s.id === id)?.name ?? id
   const open = (quarantine.data ?? []).filter((q) => q.status === 'quarantined').length
-  const failure = sources.error ?? runs.error ?? quarantine.error ?? dead.error ?? queue.error
+  const failure = sources.error ?? external.error ?? runs.error ?? quarantine.error ?? dead.error ?? queue.error
 
   const act = async (work: () => Promise<unknown>, after: () => void) => {
     setError(null)
@@ -39,13 +132,16 @@ export function Sources() {
   return (
     <div className="page">
       <PageHead title="Source and pipeline health">
-        Whether data is flowing and what is stuck. A failed or stale source shows when it last delivered usable data; it never shows as healthy, and it is not a risk disposition.
+        Whether data is flowing and what is stuck. A failed or stale source shows when it last delivered usable data.
       </PageHead>
       {(failure || error) && (
         <div className="notice" role="alert">{error ?? failure} <button className="btn" onClick={() => { sources.reload(); runs.reload(); quarantine.reload(); dead.reload() }}>Retry</button></div>
       )}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'sources', label: 'Sources' },
+        { id: 'readiness', label: 'Credibl readiness' },
+        { id: 'licences', label: 'Licences' },
+        { id: 'external', label: 'External data' },
         { id: 'runs', label: 'Runs' },
         { id: 'quarantine', label: `Quarantine (${open})` },
         { id: 'dead', label: `Dead letter (${dead.data?.length ?? 0})` },
@@ -55,7 +151,7 @@ export function Sources() {
       {tab === 'sources' && (
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Source</th><th>Mode</th><th>Last attempt</th><th>Last usable data</th><th>Policy</th><th>State</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
@@ -68,15 +164,42 @@ export function Sources() {
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
+        </section>
+      )}
+
+      {tab === 'readiness' && <Readiness />}
+      {tab === 'licences' && <Licences />}
+
+      {tab === 'external' && (
+        <section className="card" style={{ padding: 0 }}>
+          {external.data === null ? <div className="empty" role="status">Loading…</div> : external.data.length === 0 ? (
+            <div className="empty">No external data yet. Set CREDIBL_MODE=mock in .env to load sample Credibl data, or http once Credibl gives access.</div>
+          ) : (
+            <div className="table-wrap"><DataTable>
+              <thead><tr><th>Indicator</th><th>Value</th><th>As of</th><th>Freshness</th><th>Completeness</th><th>Upstream source</th><th>Evidence</th></tr></thead>
+              <tbody>{external.data.map((v) => (
+                <tr key={v.id}>
+                  <td><strong>{v.indicator.replace(/_/g, ' ')}</strong><div className="muted small">{v.country}</div></td>
+                  <td>{v.value ?? '—'}<div className="muted small">{v.confidencePct}% confidence</div></td>
+                  <td>{formatTime(v.asOf)}</td>
+                  <td><StalenessBadge value={v.staleness} /></td>
+                  <td><CompletenessBadge value={v.completeness} /></td>
+                  <td>{v.originSource ?? '—'}<div className="muted small">{v.attribution}</div></td>
+                  <td><button className="btn" onClick={() => openEvidence({ title: `${v.indicator.replace(/_/g, ' ')}, ${v.country}: ${v.headline}`, mode: v.mode, evidence: v.evidence, provenance: v })}>View</button></td>
+                </tr>
+              ))}</tbody>
+            </DataTable></div>
+          )}
+          <p className="muted small" style={{ padding: '0 16px' }}>Every value shows where it came from, what date it describes, when the provider last refreshed it, and the terms it was licensed under. Values collected from the sample data are labelled Simulated.</p>
         </section>
       )}
 
       {tab === 'runs' && (
         <section className="card" style={{ padding: 0 }}>
           {runs.data === null ? <div className="empty" role="status">Loading…</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Run</th><th>Source</th><th>Started</th><th>Status</th><th>Accepted</th><th>Duplicate</th><th>Quarantined</th><th>Note</th></tr></thead>
               <tbody>{runs.data.map((r) => (
                 <tr key={r.id}>
@@ -85,7 +208,7 @@ export function Sources() {
                   <td>{r.accepted}</td><td>{r.duplicate}</td><td>{r.quarantined}</td><td>{r.note}</td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
         </section>
       )}
@@ -93,7 +216,7 @@ export function Sources() {
       {tab === 'quarantine' && (
         <section className="card" style={{ padding: 0 }}>
           {quarantine.data === null ? <div className="empty" role="status">Loading…</div> : quarantine.data.length === 0 ? <div className="empty">Nothing in quarantine.</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Record</th><th>Reason</th><th>Bad value</th><th>Evidence</th><th>Correction and replay</th></tr></thead>
               <tbody>{quarantine.data.map((q) => (
                 <tr key={q.id}>
@@ -115,7 +238,7 @@ export function Sources() {
                   </td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
           <p className="muted small" style={{ padding: '0 16px' }}>A replay applies your corrected value to the original record and runs it through the same pipeline. If it passes, the item is resolved; if not, it returns here with the new reason. Nothing repairs business meaning automatically.</p>
         </section>
@@ -124,12 +247,12 @@ export function Sources() {
       {tab === 'dead' && (
         <section className="card" style={{ padding: 0 }}>
           {dead.data === null ? <div className="empty" role="status">Loading…</div> : (
-            <div className="table-wrap"><table>
+            <div className="table-wrap"><DataTable>
               <thead><tr><th>Record</th><th>Source</th><th>Received</th><th>Reason</th><th>Attempts</th></tr></thead>
               <tbody>{dead.data.map((d) => (
                 <tr key={d.id}><td className="mono">{d.id}</td><td>{d.sourceName}</td><td>{formatTime(d.receivedAt)}</td><td>{d.reason}<div className="muted small mono">{d.objectKey}</div></td><td>{d.attempts}</td></tr>
               ))}</tbody>
-            </table></div>
+            </DataTable></div>
           )}
         </section>
       )}

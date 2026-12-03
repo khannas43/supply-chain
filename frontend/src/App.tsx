@@ -3,46 +3,66 @@ import { Shell } from './components/Shell'
 import { Guard } from './screens/Guard'
 import { Placeholder } from './screens/Placeholder'
 import { SCREENS } from './screens/registry'
-import { Overview } from './screens/Overview'
-import { RiskInbox } from './screens/RiskInbox'
-import { SupplierNetwork } from './screens/SupplierNetwork'
-import { Impact } from './screens/Impact'
-import { Response } from './screens/Response'
-import { Actions } from './screens/Actions'
 import { Sources } from './screens/Sources'
-import { RulesData } from './screens/RulesData'
-import { Simulator } from './screens/Simulator'
-import { ActionsReport, ConcentrationReport, LifecycleReport, RiskExposureReport } from './screens/Reports'
+import { SupplierDashboard } from './screens/SupplierDashboard'
+import { Market } from './screens/Market'
+import { SupplierProfile } from './screens/SupplierProfile'
+import { Configuration } from './screens/Configuration'
+import { DataQuotes } from './screens/DataQuotes'
+import { StressTest } from './screens/StressTest'
+import { Decision } from './screens/Decision'
+import { SupplierMaster } from './screens/SupplierMaster'
+import { DataReview } from './screens/DataReview'
+import { Requirement } from './screens/Requirement'
+import { CommodityPacks } from './screens/CommodityPacks'
+import { Taxonomy } from './screens/Taxonomy'
+import { Access } from './screens/Access'
+import { AuditLog } from './screens/AuditLog'
+import { Portfolio, useEntitled } from './screens/Portfolio'
+import { SavedComparisons } from './screens/SavedComparisons'
+import { Watchlist } from './screens/Watchlist'
+import { Comparison } from './screens/Comparison'
 
 const BUILT: Record<string, JSX.Element> = {
-  S01: <Overview />,
-  S02: <RiskInbox />,
-  S03: <SupplierNetwork />,
-  S04: <Impact />,
-  S05: <Response />,
-  S06: <Actions />,
+  MS11: <Market />,
+  MS12: <SupplierDashboard />,
+  MS13: <CommodityPacks />,
+  MS16: <Portfolio />,
+  MS17: <SavedComparisons />,
+  MS19: <Watchlist />,
+  MS14: <Access />,
+  MS15: <Taxonomy />,
+  MS18: <AuditLog />,
+  MS01: <Requirement />,
+  MS02: <DataQuotes />,
+  MS04: <SupplierProfile />,
+  MS05: <StressTest />,
+  MS06: <Decision />,
+  MS08: <Configuration />,
+  MS09: <DataReview />,
+  MS10: <SupplierMaster />,
+  MS03: <Comparison />,
   S07: <Sources />,
-  S08: <RulesData />,
-  S09: <Simulator />,
-  RP1: <RiskExposureReport />,
-  RP2: <ConcentrationReport />,
-  RP3: <ActionsReport />,
-  RP4: <LifecycleReport />,
+}
+
+// a user entitled to one commodity lands on its overview; one entitled to several lands on the portfolio (PF-05)
+function Landing() {
+  return <Navigate to={useEntitled().length > 1 ? '/portfolio' : '/market'} replace />
 }
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Shell />}>
-        <Route index element={<Navigate to="/overview" replace />} />
-        {SCREENS.map((s) => (
+        <Route index element={<Landing />} />
+        {SCREENS.filter((s) => !s.hidden).map((s) => (
           <Route
             key={s.id}
             path={s.path}
             element={<Guard screen={s.id}>{BUILT[s.id] ?? <Placeholder screen={s} />}</Guard>}
           />
         ))}
-        <Route path="*" element={<Navigate to="/overview" replace />} />
+        <Route path="*" element={<Navigate to="/market" replace />} />
       </Route>
     </Routes>
   )

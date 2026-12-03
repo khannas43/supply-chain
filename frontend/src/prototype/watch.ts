@@ -1,0 +1,84 @@
+import { useSyncExternalStore } from 'react'
+import { auditRecord } from './audit'
+import { SUPPLIER_BY_ID, completeness, headline, qualFor, quoteOf, RATING_LABEL, type Supplier } from './data'
+import { currentVersion, recordOf, useMaster } from './master'
+import { useQuotes } from './quotes'
+import { useSettings } from './settings'
+
+// Watchlist: suppliers someone wants to hear about. A watched supplier's headline rating, sanctions status, qualification, quote and
+// record are compared with how they stood when it was last acknowledged; each difference is a notification (NFR-10, Phase 2 candidate).
+// Prototype: the changes come from what a user can do in the app (load a quote, record a qualification, change a rule, edit the
+// supplier record). A live feed would add changes from Credibl in the build phase. Kept in this browser.
+export interface Snap { headline: string; sanctions: string; rmi: string; qualification: string; quote: string; data: string; record: string }
+export interface Watched { since: string; by: string; snap: Snap }
+interface State { watched: Record<string, Watched> }
+
+const FORM = 'APT'
+const KEY = 'proto.watch.v1'
+const load = (): State => {
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && v.watched) return v } catch { /* none */ }
+  return { watched: {} }
+}
+let state = load()
+const listeners = new Set<() => void>()
+const emit = (next: State) => {
+  state = next
+  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
+  listeners.forEach((l) => l())
+}
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+const useWatchState = () => useSyncExternalStore(subscribe, () => state)
+
+const QUAL_LABEL: Record<string, string> = { qualified: 'Qualified', pending: 'Pending', not_qualified: 'Not qualified', unknown: 'Unknown' }
+const money = (n: number | undefined) => (n == null ? 'No quote' : `USD ${Math.round(n).toLocaleString('en-GB')} per t`)
+
+export function snapOf(s: Supplier): Snap {
+  const q = quoteOf(s)
+  return {
+    headline: RATING_LABEL[headline(s)], sanctions: s.sanctions, rmi: s.rmi, qualification: QUAL_LABEL[qualFor(s, FORM)],
+    quote: money(q?.priceUsdPerT) + (q?.missing?.length ? ` (${q.missing.join(', ')} unknown)` : ''),
+    data: `${Math.round(completeness(s) * 100)}%`, record: `Record version ${currentVersion(recordOf(s.id))}`,
+  }
+}
+
+export const FIELD_LABEL: Record<keyof Snap, string> = {
+  headline: 'Headline rating', sanctions: 'Sanctions status', rmi: 'RMI smelter status', qualification: `Qualification (${FORM})`,
+  quote: 'Quote', data: 'Data completeness', record: 'Supplier record',
+}
+
+export interface Notice { supplierId: string; supplier: string; field: keyof Snap; from: string; to: string }
+
+export const watchedIds = () => Object.keys(state.watched)
+export const isWatched = (id: string) => id in state.watched
+
+export function watch(id: string, by: string) {
+  if (isWatched(id)) return
+  emit({ watched: { ...state.watched, [id]: { since: new Date().toISOString(), by, snap: snapOf(SUPPLIER_BY_ID[id]) } } })
+  auditRecord('Watchlist', `${SUPPLIER_BY_ID[id].name}: watching`, '', by)
+}
+export function unwatch(id: string, by: string) {
+  const { [id]: _gone, ...rest } = state.watched
+  emit({ watched: rest })
+  auditRecord('Watchlist', `${SUPPLIER_BY_ID[id].name}: stopped watching`, '', by)
+}
+/** Mark a supplier's changes as seen: from now on it is compared with how it stands today. */
+export function acknowledge(id: string, by: string) {
+  const w = state.watched[id]
+  if (!w) return
+  emit({ watched: { ...state.watched, [id]: { ...w, snap: snapOf(SUPPLIER_BY_ID[id]) } } })
+  auditRecord('Watchlist', `${SUPPLIER_BY_ID[id].name}: changes marked as seen`, '', by)
+}
+
+/** Everything that has changed for a watched supplier since it was last acknowledged. */
+export function useWatch() {
+  const s = useWatchState()
+  useMaster(); useQuotes(); useSettings() // re-check when any of these change
+  const notices: Notice[] = []
+  for (const [id, w] of Object.entries(s.watched)) {
+    const now = snapOf(SUPPLIER_BY_ID[id])
+    for (const f of Object.keys(FIELD_LABEL) as (keyof Snap)[]) {
+      if (w.snap[f] !== now[f]) notices.push({ supplierId: id, supplier: SUPPLIER_BY_ID[id].name, field: f, from: w.snap[f], to: now[f] })
+    }
+  }
+  return { watched: s.watched, notices }
+}

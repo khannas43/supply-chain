@@ -15,3 +15,6 @@ docs/
 
 # generated large sample data (see seed/generate_large.py)
 backend/seed/demo-large.json
+
+# local-only demo password shown on the sign-in page; generated from .env
+frontend/src/auth/demo-passwords.local.ts

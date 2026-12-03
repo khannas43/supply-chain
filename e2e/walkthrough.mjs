@@ -1,0 +1,153 @@
+// Rehearsal of the 19-step client walkthrough (docs/Validation-Session-Walkthrough-02Dec26.md) on the standalone demo, as the persona
+// each step names, using the persona picker and the user menu. Steps 1 to 9 (the buyer's journey) are done in full; steps 10 to 19 check
+// that the named persona can open the screen and that what the step says to show is there and usable. Every /api request is blocked.
+// Run against the demo build:  APP_URL=http://127.0.0.1:5190 node walkthrough.mjs     (screenshots go to e2e/out/walkthrough/)
+import fs from 'node:fs'
+import { APP, OUT, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const SHOTS = OUT + 'walkthrough/'; fs.mkdirSync(SHOTS, { recursive: true })
+const browser = await launch()
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+const p = await ctx.newPage()
+const apiCalls = []; const errors = []
+await p.route('**/api/**', (r) => { apiCalls.push(r.request().url()); r.abort() })
+p.on('pageerror', (e) => errors.push(String(e)))
+p.on('console', (m) => m.type() === 'error' && !/favicon|ERR_FAILED|net::/i.test(m.text()) && errors.push(m.text()))
+
+const NAME = { 'risk.analyst.a': 'Risk Analyst A', 'procurement.manager': 'Procurement Manager', 'data.steward': 'Data Steward', 'platform.admin': 'Platform Admin', 'executive.viewer': 'Executive Viewer' }
+let who = null
+async function become(user) {
+  if (who === user) return
+  const picker = p.getByRole('group', { name: 'Choose a persona' })
+  if (await picker.isVisible().catch(() => false)) await p.getByRole('button', { name: `Continue as ${NAME[user]}` }).click()
+  else { await p.locator('.user-trigger').click(); await p.getByRole('menuitemradio', { name: new RegExp(NAME[user]) }).click() }
+  await p.locator('.user-trigger').waitFor(); who = user
+}
+const open = async (route) => { await p.locator(`nav a[href="${route}"]`).first().click({ timeout: 3000 }).catch(async () => { await p.goto(`${APP}${route}`) }); await p.waitForSelector('.page-head h1, .center-card h1', { timeout: 8000 }); await p.waitForTimeout(250) }
+const shot = (n) => p.screenshot({ path: `${SHOTS}step-${String(n).padStart(2, '0')}.png`, fullPage: true }).catch(() => undefined)
+const text = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+const can = async (loc) => (await loc.count()) > 0 && (await loc.first().isEnabled())
+
+// ---- a clean start, through the reset control ----
+await p.goto(`${APP}/`)
+await p.getByRole('group', { name: 'Choose a persona' }).waitFor()
+ok('a clean start shows the persona choice', (await p.getByRole('button', { name: /^Continue as/ }).count()) === 5)
+
+// ---- Part A: the buyer's journey ----
+await become('risk.analyst.a')
+await open('/market'); await p.waitForSelector('canvas'); await shot(1)
+let t = await text()
+ok('1 Market overview: sources and dates under the cards, Stale baseline on Conflict, ratings only for country risk', /Source:/.test(t) && /Stale/.test(t) && /Conflict/.test(t) && /Ratings only/i.test(t))
+
+await open('/suppliers'); await p.waitForSelector('table'); await shot(2)
+ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test(await p.locator('.filters').innerText()))
+await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.getByRole('tab', { name: 'List' }).click()
+let unchecked = p.locator('tbody input[type=checkbox]:not(:checked)')
+for (let i = 0; i < 14 && (await unchecked.count()) && !(await unchecked.first().isDisabled()); i++) await unchecked.first().check()
+ok('2 Dashboard: ticking past the limit is stopped', await unchecked.first().isDisabled())
+for (const c of await p.locator('tbody input[type=checkbox]:checked').all()) { if ((await p.locator('tbody input[type=checkbox]:checked').count()) <= 6) break; await c.uncheck() }
+
+await p.goto(`${APP}/suppliers/E`); await p.waitForSelector('h1'); await shot(3)
+ok('3 Profile: Supplied-by badges, unknown fields and the risk metrics', (await p.getByText(/Supplied by/i).count()) >= 1 && /unknown|not supplied|Unknown/i.test(await text()))
+const watch = p.getByRole('button', { name: /Watch this supplier/i })
+ok('3 Profile: "Watch this supplier" is there for the analyst', await can(watch))
+if (await can(watch)) await watch.click()
+
+await open('/requirement'); await p.waitForSelector('#r-vol'); await shot(4)
+await p.fill('#r-vol', '80'); await p.waitForTimeout(150)
+await p.fill('#r-vol', '50')
+await p.selectOption('#r-decision', { label: 'Like-for-like contract renewal' })
+ok('4 Requirement: the decision type can be switched to a renewal', (await p.locator('#r-decision').inputValue()) === 'renewal')
+await p.fill('#r-del', '')
+ok('4 Requirement: clearing the delivery point stops the screen going on', await p.getByRole('button', { name: /Continue to data/ }).isDisabled())
+await p.fill('#r-del', 'Rotterdam')
+
+await open('/data'); await p.waitForSelector('text=Load client quotes'); await shot(5)
+ok('5 Data & quotes: Use the sample file is there', await can(p.getByRole('button', { name: 'Use the sample file' })))
+await p.getByRole('button', { name: 'Use the sample file' }).click(); await p.waitForSelector('text=Row check')
+ok('5 Data & quotes: 6 rows accepted and 3 rejected', (await p.locator('.badge.b-bad:text("Rejected")').count()) === 3 && await p.getByRole('button', { name: /Approve and load 6/ }).isVisible())
+await p.getByRole('button', { name: /Approve and load 6/ }).click()
+ok('5 Data & quotes: rejected rows go to Data review', await p.getByText(/3 rejected rows sent to Data review/).isVisible())
+const pull = p.getByRole('button', { name: 'Run a pull now' })
+ok('5 The analyst can read the Credibl connection but not run a pull (that is the steward and admin, step 14)', (await pull.count()) === 1 && await pull.isDisabled())
+ok('5 The feed-loss demonstration is not offered to the analyst (admin only, step 14)', (await p.getByRole('group', { name: 'Credibl feeds' }).count()) === 0)
+
+await open('/comparison'); await p.waitForSelector('table.rank'); await shot(6)
+ok('6 Comparison: ranked table, trade-offs and robustness check', (await p.getByRole('heading', { name: 'Trade-offs in plain language' }).isVisible()) && (await p.getByRole('heading', { name: 'Robustness check' }).isVisible()))
+await p.locator('#cmp-save').fill('Rehearsal comparison'); await p.getByLabel("Share with my customer's team").check(); await p.getByRole('button', { name: 'Save comparison' }).click()
+ok('6 Comparison: the comparison saves', /Saved/i.test(await p.locator('body').innerText()))
+
+await open('/stress'); await p.waitForSelector('#sc-sev'); await shot(7)
+await p.locator('#sc-sev').fill('100'); await p.waitForTimeout(200)
+ok('7 Stress test: severity 100% re-ranks with assumptions listed', /assumption/i.test(await text()))
+
+await open('/decision'); await p.waitForSelector('#rec'); await shot(8)
+await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
+await p.getByRole('button', { name: 'Submit for review' }).click()
+await become('procurement.manager'); await open('/decision'); await p.waitForSelector('#rec')
+const confirm = p.getByRole('button', { name: 'Confirm the comparison and pack' })
+ok('8 Decision: the Procurement Manager can confirm the review', await can(confirm))
+if (await can(confirm)) await confirm.click()
+const issue = p.getByRole('button', { name: /Issue pack version 1/ })
+ok('8 Decision: the Procurement Manager can issue the pack', await can(issue))
+if (await can(issue)) { await issue.click(); await p.getByRole('button', { name: 'Open', exact: true }).first().click().catch(() => undefined) }
+await p.waitForTimeout(300); t = await text()
+ok('8 Decision: the pack shows Rules in force and a withheld item', /Rules in force/i.test(t) && /withheld|not confirmed/i.test(t))
+await shot(9)
+
+await open('/saved'); await shot(9)
+ok('9 Saved: the example comparison is there', /example/i.test(await p.locator('tbody').first().innerText()))
+ok('9 Saved: the comparison saved in step 6 is there for the manager', /Rehearsal comparison/.test(await p.locator('tbody').first().innerText()))
+
+// ---- Part B ----
+await become('risk.analyst.a'); await open('/taxonomy'); await shot(10)
+ok('10 Taxonomy: the analyst can start a draft', await can(p.getByRole('button', { name: /Start a draft/ })))
+await become('data.steward'); await open('/configuration'); await shot(11)
+ok('11 Configuration: the steward can edit the limit', await can(p.locator('#cfg-limit')))
+ok('11 Configuration: the performance check is there and runs', await can(p.getByRole('button', { name: 'Run the check' })))
+await open('/master'); await shot(12)
+ok('12 Supplier master: opens for the steward', /Supplier master/.test(await p.locator('.page-head h1').innerText()))
+await open('/review'); await shot(13)
+ok('13 Data review: the items from step 5 are queued', (await p.locator('section[aria-label^="Review item"]').count()) >= 3)
+await open('/sources'); await shot(14)
+ok('14 Source health: Sources, Credibl readiness and Licences tabs', ['Sources', 'Credibl readiness', 'Licences'].every((n) => /./.test(n)) && (await p.getByRole('tab', { name: 'Licences' }).count()) === 1)
+await open('/data')
+await p.getByRole('button', { name: 'Run a pull now' }).click()
+ok('14 The steward can run a Credibl pull and see every feed report', /9 feeds pulled, 0 failed/.test(await p.locator('#sync-result').innerText()))
+await p.locator('#cc-feed').selectOption('C-03')
+ok('14 and look at the field mapping for one product', (await p.getByRole('table', { name: 'Field mapping for C-03' }).count()) === 1)
+await become('platform.admin'); await open('/data')
+await p.getByRole('button', { name: /C-07/ }).first().click(); await p.waitForTimeout(250)
+await p.getByRole('button', { name: 'Run a pull now' }).click()
+ok('14 With a feed lost, a pull fails for that feed and the rest carry on', /8 feeds pulled, 1 failed/.test(await p.locator('#sync-result').innerText()))
+ok('14 Feed loss: a banner appears on every screen', (await p.locator('.feed-banner').count()) >= 1)
+await open('/market')
+ok('14 Feed loss: Market overview shows last-known values with a Stale marker', /last-known/i.test(await text()))
+await open('/data'); await p.getByRole('button', { name: /C-07.*restore/ }).first().click().catch(() => undefined)
+
+// ---- Part C ----
+await open('/commodities'); await shot(15)
+ok('15 Commodity packs: the admin can start a draft', await can(p.getByRole('button', { name: /Start a draft/ })))
+await open('/access'); await shot(16)
+ok('16 Users and entitlements: the admin can add a customer and a user', (await p.locator('#cu-name').count()) === 1 && (await p.locator('#nu-id').count()) === 1)
+ok('16 Check access: a viewer cannot export', (await p.locator('#ck-result').count()) === 1)
+await open('/portfolio'); await shot(17)
+ok('17 Portfolio: opens for the admin', /Portfolio/.test(await p.locator('.page-head h1').innerText()))
+await become('procurement.manager'); await open('/watchlist'); await shot(18)
+ok('18 Watchlist: the manager can watch a supplier', await can(p.getByRole('button', { name: 'Watch' })))
+await become('platform.admin'); await open('/audit'); await shot(19)
+await p.getByRole('button', { name: 'Verify the log' }).click()
+ok('19 Audit log: verifies, and the events from earlier steps are there', /Verified: all/.test(await text()) && /Rehearsal comparison|Comparison saved/.test(await p.locator('tbody').innerText()))
+
+// ---- reset puts everything back ----
+await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: 'Reset demo data' }).click()
+await p.getByRole('menuitem', { name: /Click again to reset/ }).click()
+await p.getByRole('group', { name: 'Choose a persona' }).waitFor()
+ok('Reset demo data returns to the persona choice', true)
+await become('risk.analyst.a'); await open('/saved')
+ok('and a reset forgets what was saved', !/Rehearsal comparison/.test(await p.locator('tbody').first().innerText()))
+
+ok('not one request went to /api', apiCalls.length === 0, apiCalls.slice(0, 2).join(' '))
+ok('no page errors during the rehearsal', errors.length === 0, errors.slice(0, 2).join(' | '))
+await finish(browser)

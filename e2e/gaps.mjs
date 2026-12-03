@@ -1,0 +1,114 @@
+// Checks for the Requirement and Comparison changes: incomplete requirement is blocked, the ranked table
+// sorts and stays readable at the limit, and the comparison loads inside 3 seconds (IIP-11, NFR-07).
+// Usage:  APP_URL=http://127.0.0.1:4173 node gaps.mjs     (APP_URL defaults to the Docker web app on 8095)
+import { APP, as, devPage, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const browser = await launch()
+const A = 'u-admin'
+const ALL = 'ABCDEFGHIJKLMN'.split('')
+
+{
+  const { ctx, page: p, errors } = await devPage(browser)
+
+  // ---- Requirement: incomplete is blocked, decision type is recorded ----
+  await p.goto(as('/requirement', A)); await p.waitForSelector('#r-vol')
+  ok('Requirement offers a decision type', (await p.locator('#r-decision option').count()) === 2)
+  await p.selectOption('#r-decision', 'renewal')
+  await p.fill('#r-del', '')
+  await p.waitForTimeout(200)
+  ok('Requirement: a blank delivery point blocks "Continue" (disabled, not just styled)', await p.getByRole('button', { name: /Continue to data/ }).isDisabled())
+  ok('Requirement: says the comparison is not shown', /incomplete, so no comparison is shown/.test(await p.locator('.notice').first().innerText()))
+  await p.goto(as('/comparison', A)); await p.waitForTimeout(400)
+  ok('Comparison: an incomplete requirement shows no ranking', (await p.locator('table.rank').count()) === 0)
+  ok('Comparison: says why', /requirement is incomplete/.test(await p.locator('body').innerText()))
+  await p.goto(as('/requirement', A)); await p.waitForSelector('#r-vol')
+  await p.fill('#r-del', 'Rotterdam'); await p.waitForTimeout(200)
+  ok('Requirement: completing it re-enables "Continue"', await p.getByRole('link', { name: /Continue to data/ }).isVisible())
+
+  // ---- Comparison at the limit: all 14 suppliers, timing, sorting, sticky header ----
+  await p.evaluate((ids) => {
+    sessionStorage.setItem('proto.selection.v4', JSON.stringify({ selected: ids, requirement: { commodity: 'Tungsten', form: 'APT', grade: 'Standard', volumeT: 50, timeframe: '12 months', delivery: 'Rotterdam', decision: 'renewal' }, weights: { price: 30, security: 30, logistics: 15, geo: 25 }, scenario: { severity: 50, durationMonths: 6, destination: 'Netherlands' } }))
+    const base = JSON.parse(localStorage.getItem('proto.settings.v2') ?? 'null') ?? { log: [], weights: { price: 30, security: 30, logistics: 15, geo: 25 }, profiles: [] }
+    localStorage.setItem('proto.settings.v2', JSON.stringify({ ...base, comparisonLimit: 25 }))
+  }, ALL)
+  const t0 = Date.now()
+  await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')
+  const ms = Date.now() - t0
+  ok(`Comparison with all 14 suppliers loads in under 3 s`, ms < 3000, `${ms} ms (page load to ranked table, representative data, no live Credibl latency)`)
+  const firstRows = await p.locator('table.rank tbody tr td:first-child').allInnerTexts()
+  ok('Comparison ranks every eligible supplier', firstRows.length >= 5, `${firstRows.length} ranked`)
+  ok('Comparison shows data completeness and confidence for each supplier', (await p.locator('table.rank').innerText()).match(/Confidence (Higher|Lower)/g)?.length === firstRows.length)
+  ok('Comparison shows the decision type', /Like-for-like contract renewal/.test(await p.locator('body').innerText()))
+  await p.getByRole('button', { name: /^Total landed cost/ }).click(); await p.waitForTimeout(200)
+  const costs = (await p.locator('table.rank tbody tr td:nth-child(3) .linkbtn').allInnerTexts()).map((t) => Number(t.replace(/[^0-9]/g, '')))
+  ok('Sorting by landed cost orders the table ascending', costs.every((c, i) => i === 0 || costs[i - 1] <= c), costs.join(', '))
+  await p.getByRole('button', { name: /^Total landed cost/ }).click(); await p.waitForTimeout(200)
+  const costsDesc = (await p.locator('table.rank tbody tr td:nth-child(3) .linkbtn').allInnerTexts()).map((t) => Number(t.replace(/[^0-9]/g, '')))
+  ok('A second click reverses the order', costsDesc.every((c, i) => i === 0 || costsDesc[i - 1] >= c))
+  const ranks = await p.locator('table.rank tbody tr td:first-child').allInnerTexts()
+  ok('Rank numbers stay fixed when the table is re-sorted', ranks.slice().sort().join() !== ranks.join() || ranks.length < 2)
+  const pos = await p.locator('table.rank thead th').first().evaluate((el) => getComputedStyle(el).position)
+  ok('The ranked table header is sticky', pos === 'sticky')
+  // ---- Supplier dashboard: qualification and data-completeness filters, optional map ----
+  await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
+  const filterBy = async (label, value) => p.locator('.field', { hasText: label }).locator('select').selectOption(value)
+  await filterBy('Qualification', 'qualified'); await p.waitForTimeout(200)
+  const qualRows = await p.locator('tbody tr').count()
+  ok('Qualification filter narrows the list', qualRows > 0 && qualRows < 14, `${qualRows} of 14 qualified for APT`)
+  await p.locator('.field', { hasText: 'Qualification' }).locator('select').selectOption('any')
+  await filterBy('Data completeness', 'short'); await p.waitForTimeout(200)
+  const shortRows = await p.locator('tbody tr').count()
+  await filterBy('Data completeness', 'enough'); await p.waitForTimeout(200)
+  const enoughRows = await p.locator('tbody tr').count()
+  ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 14, `${enoughRows} rankable, ${shortRows} short`)
+  await p.locator('.field', { hasText: 'Data completeness' }).locator('select').selectOption('any')
+  await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas')
+  ok('The map says it is optional and not yet approved', /not yet approved for the MVP/.test(await p.locator('body').innerText()))
+  // every prototype supplier has coordinates, so the missing-coordinates note must stay hidden (it appears when registry coverage has gaps)
+  ok('No missing-coordinates note while every supplier has a site', !/have no recorded site coordinates/.test(await p.locator('body').innerText()))
+
+  // ---- Market overview: World Monitor display follows the licence tier ----
+  await p.goto(as('/market', A)); await p.waitForSelector('table.rank')
+  const riskCells = await p.locator('table.rank td.heat').allInnerTexts()
+  ok('Country risk shows ratings only while the tier is not confirmed', riskCells.length > 0 && riskCells.every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())), riskCells.slice(0, 3).join(', '))
+  ok('Market says why the scores are withheld', /licence tier .* not confirmed/.test(await p.locator('body').innerText()))
+  ok('The conflict column is marked as a stale baseline', /Stale baseline/.test(await p.locator('table.rank thead').innerText()))
+  await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
+  await p.selectOption('#cfg-tier', 'business')
+  await p.locator('section:has(#cfg-tier)').getByRole('button', { name: 'Save', exact: true }).click()
+  await p.goto(as('/market', A)); await p.waitForSelector('table.rank')
+  const riskCells2 = await p.locator('table.rank td.heat').allInnerTexts()
+  ok('Numeric scores show once the Business tier is selected', riskCells2.every((t) => /^\d\.\d$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))
+  await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
+  ok('The tier change is in the change log', /World Monitor display tier/.test(await p.locator('body').innerText()))
+  await p.selectOption('#cfg-tier', 'unconfirmed')
+  await p.locator('section:has(#cfg-tier)').getByRole('button', { name: 'Save', exact: true }).click()
+
+  // ---- Supplier profile: who supplied each item ----
+  await p.goto(as('/suppliers/A', A)); await p.waitForSelector('table')
+  const rowOf = (name) => p.locator('tr', { has: p.locator('td', { hasText: new RegExp(`^${name}`) }) }).first()
+  ok('Profile has a "Supplied by" column', (await p.locator('th', { hasText: 'Supplied by' }).count()) >= 2)
+  ok('Registry facts are marked Credibl', /Credibl/.test(await rowOf('Ownership').innerText()))
+  ok('Qualification is marked Client', /Client/.test(await rowOf('Qualification').innerText()))
+  ok('The RMI list is marked Third party', /Third party/.test(await rowOf('RMI smelter status').innerText()))
+  ok('A quoted lead time is marked Client in the risk table', /Client/.test(await rowOf('Quoted lead time').innerText()))
+  await p.goto(as('/master?s=A', A)); await p.waitForSelector('#m-own')
+  await p.fill('#m-own', 'Test Holding, entered by hand')
+  await p.getByRole('button', { name: 'Save changes' }).click(); await p.waitForTimeout(300)
+  await p.goto(as('/suppliers/A', A)); await p.waitForSelector('table')
+  ok('A value entered in the Supplier Master is marked as collected by the delivery team', /Collected by the delivery team/.test(await rowOf('Ownership').innerText()))
+  ok('An unedited registry field stays Credibl', /Credibl/.test(await rowOf('Product forms').innerText()))
+  // ---- the line under each page title stays on one line, and is not cut off, at a laptop width ----
+  await p.setViewportSize({ width: 1280, height: 800 })
+  for (const path of ['/market', '/suppliers', '/requirement', '/data', '/comparison', '/stress', '/decision', '/sources', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist']) {
+    await p.goto(as(path, A)); await p.waitForSelector('.page-head p')
+    const m = await p.locator('.page-head p').first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 20, cut: el.scrollWidth > el.clientWidth + 1, len: el.textContent.length }))
+    ok(`${path}: the description is one line and fully shown at 1280 px`, m.h < m.lh * 1.6 && !m.cut, `${m.len} characters, ${Math.round(m.h)} px high${m.cut ? ', CUT OFF' : ''}`)
+  }
+
+  const real = errors.filter((e) => !/401/.test(e)) // the stubbed sign-in has no token, so the Source health API calls answer 401
+  ok('No page errors', real.length === 0, real.join(' | '))
+  await ctx.close()
+}
+await finish(browser)
