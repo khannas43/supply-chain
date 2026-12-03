@@ -1,3 +1,4 @@
+import { STANDALONE } from '../api/standalone'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_LABEL } from '../auth/roles'
@@ -43,10 +44,10 @@ export function UserMenu() {
               <span className="tick" aria-hidden="true">{busy === o.key ? '…' : current(o.key) ? '✓' : ''}</span>
             </button>
           ))}
-          {mode === 'keycloak' && (
+          {(mode === 'keycloak' || STANDALONE) && (
             <>
               <div className="user-pop-sep" />
-              <button type="button" role="menuitem" className="user-opt signout" onClick={() => { setOpen(false); signOut() }}>Sign out</button>
+              <button type="button" role="menuitem" className="user-opt signout" onClick={() => { setOpen(false); signOut() }}>{STANDALONE ? 'Choose another persona' : 'Sign out'}</button>
             </>
           )}
         </div>

@@ -4,6 +4,29 @@ Local application that maps a supply chain, detects commodity risk events, asses
 
 Status: nine screens on the API; ingestion path (collect, worker, rules, alerts) working with the simulator; Docker stack with database, schema, demo data, API and worker. The API serves alerts, network traversal and assessments ; all nine screens use it. Writes need an identity (development headers for now).
 
+## Run the demonstration (no Docker, no database, no server)
+
+The prototype screens keep their data in the browser, so the demonstration needs only Node 18 or later.
+
+```
+cd frontend
+npm install                 # once
+npm run dev:demo            # opens http://127.0.0.1:5180 ; choose a persona, no password
+```
+
+To hand it to someone without Node tooling, build it once and share the folder:
+
+```
+npm run build:demo          # writes frontend/dist-demo, plain static files
+npm run preview:demo        # serves it at http://127.0.0.1:5190
+# or any static server with a fallback to index.html, for example:  npx serve -s dist-demo
+```
+
+Choose who you are on the first screen (Platform Admin, Risk Analyst A, Data Steward, Procurement Manager, Executive Viewer);
+"Choose another persona" in the user menu switches. Data is kept in that browser only; clearing site data resets it. Source health and
+the evidence drawer show representative sample data labelled Simulated. Nothing is sent anywhere: the check `e2e/standalone.mjs`
+blocks every `/api` request and passes. The Docker stack below is for the build phase, not the demonstration.
+
 ## Layout
 
 | Path | Content |

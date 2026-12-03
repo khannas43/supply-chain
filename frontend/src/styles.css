@@ -367,3 +367,10 @@ td.mono { white-space: nowrap; }
 .commodity-trigger { gap: 8px; padding: 5px 12px; }
 .commodity-trigger .menu-label { color: var(--muted); font-size: 12px; }
 .commodity-menu .user-pop { min-width: 250px; }
+
+/* ---- standalone demo: choose a persona ---- */
+.persona-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 18px 0; width: 100%; }
+.persona-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 14px 16px; background: #fff; border: 1px solid #dde3ee; border-radius: 12px; cursor: pointer; font: inherit; color: #172033; box-shadow: 0 1px 2px rgba(23, 32, 51, .05); transition: border-color .15s, box-shadow .15s, transform .15s; }
+.persona-card:hover, .persona-card:focus-visible { border-color: #1f5fbf; box-shadow: 0 6px 18px rgba(31, 95, 191, .15); transform: translateY(-1px); outline: none; }
+.persona-role { font-size: 12px; font-weight: 600; color: #1f5fbf; text-transform: uppercase; letter-spacing: .04em; }
+.persona-blurb { font-size: 13px; color: #5b6b80; }

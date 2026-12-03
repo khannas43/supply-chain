@@ -7,7 +7,10 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "dev:demo": "vite --host 127.0.0.1 --mode demo",
+    "build:demo": "tsc -b && vite build --mode demo --outDir dist-demo",
+    "preview:demo": "vite preview --host 127.0.0.1 --port 5190 --outDir dist-demo"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.1",

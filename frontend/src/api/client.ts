@@ -1,4 +1,5 @@
 import type { Identity } from '../data/types'
+import { STANDALONE, standaloneRaw, standaloneRequest } from './standalone'
 
 // How requests identify the caller. With Keycloak it is the access token; in dev mode it is the
 // development identity sent as headers (the server only honours those in dev mode).
@@ -47,6 +48,7 @@ function describe(detail: unknown, fallback: string): string {
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders() }
+  if (STANDALONE) return Promise.resolve().then(() => standaloneRequest<T>(method, path, body))
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   let res: Response
   try {
@@ -69,6 +71,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
 
 // The original payload exactly as stored, with the checksum the server verified.
 async function raw(path: string): Promise<{ body: string; sha256: string | null }> {
+  if (STANDALONE) return Promise.resolve().then(() => standaloneRaw(path))
   const headers = authHeaders()
   let res: Response
   try {

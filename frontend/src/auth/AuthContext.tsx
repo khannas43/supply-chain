@@ -7,6 +7,8 @@ import type { Commodity } from '../data/types'
 import { CAPABILITY, ROLE_LABEL, SCREEN_VIEW, type Capability, type Role, type ScreenId } from './roles'
 import { IDENTITIES } from './users'
 import { applyAssignment, useAccess } from '../prototype/access'
+import { STANDALONE } from '../api/standalone'
+import { PersonaPicker } from '../components/PersonaPicker'
 import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
 
 export interface SessionUser {
@@ -50,27 +52,36 @@ function Centered({ children }: { children: ReactNode }) {
 
 // ---- dev mode: identity switch ----
 
+const PERSONA_KEY = 'proto.persona'
 function DevAuth({ children }: { children: ReactNode }) {
   // Dev only: ?as=u-admin opens the app as that identity, which makes role-specific screens easy to check.
-  const [userId, setUserId] = useState(() => {
+  // Standalone demo: nobody is signed in until a persona is chosen, and signing out returns to that choice.
+  const [userId, setUserId] = useState<string | null>(() => {
     const asked = new URLSearchParams(window.location.search).get('as')
-    return IDENTITIES.some((i) => i.id === asked) ? asked! : 'u-analyst-a'
+    if (IDENTITIES.some((i) => i.id === asked)) return asked!
+    if (STANDALONE) { try { const s = sessionStorage.getItem(PERSONA_KEY); return IDENTITIES.some((i) => i.id === s) ? s : null } catch { return null } }
+    return 'u-analyst-a'
   })
+  const choose = (key: string | null) => {
+    if (STANDALONE) { try { key ? sessionStorage.setItem(PERSONA_KEY, key) : sessionStorage.removeItem(PERSONA_KEY) } catch { /* ignore */ } }
+    setUserId(key)
+  }
   const access = useAccess()
   const value = useMemo<Auth>(() => {
-    const identity = IDENTITIES.find((i) => i.id === userId)!
+    const identity = IDENTITIES.find((i) => i.id === userId) ?? IDENTITIES[1]
     setApiToken(null)
     setApiActor(identity) // set during render so requests made by child effects already carry the identity
     const user: SessionUser = applyAssignment({ id: identity.id, username: identity.id, name: identity.name, roles: [identity.role], scope: identity.scope ?? null } as SessionUser, access.people)
     const switchOptions = IDENTITIES.map((i) => ({ key: i.id, name: i.name, role: i.role, scope: i.scope ? `${i.scope.join(', ')} only` : undefined }))
-    return { mode: 'dev', user, switchOptions, switchUser: async (key: string) => { setUserId(key); return null }, signOut: () => undefined, ...authority(user) }
+    return { mode: 'dev', user, switchOptions, switchUser: async (key: string) => { choose(key); return null }, signOut: () => { if (STANDALONE) choose(null) }, ...authority(user) }
   }, [userId, access])
+  if (userId === null) return <PersonaPicker onChoose={choose} />
   if (value.user.disabled) {
     return (
       <Centered>
         <h1>Account disabled</h1>
         <p>You are signed in as <strong>{value.user.name}</strong>, but an administrator has disabled your account.</p>
-        <button className="btn" onClick={() => setUserId('u-admin')}>Continue as Platform Admin (dev only)</button>
+        <button className="btn" onClick={() => choose('u-admin')}>Continue as Platform Admin (dev only)</button>
       </Centered>
     )
   }
@@ -237,6 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (STANDALONE) { setConfig({ mode: 'dev' }); return }
     let live = true
     fetch('/api/auth/config')
       .then((r) => (r.ok ? (r.json() as Promise<Config>) : Promise.reject(new Error(`Request failed (${r.status})`))))
