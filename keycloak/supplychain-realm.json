@@ -93,6 +93,18 @@
       "name": "Supply Chain API",
       "enabled": true,
       "bearerOnly": true
+    },
+    {
+      "clientId": "supplychain-admin",
+      "name": "Supply Chain admin API",
+      "enabled": true,
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "authorizationServicesEnabled": false,
+      "secret": "supplychain-admin-secret-placeholder"
     }
   ],
   "users": [

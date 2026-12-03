@@ -43,12 +43,24 @@ def is_live(commodity: str) -> bool:
 
 
 def is_self(actor: Actor, person: AppUser) -> bool:
-    """Own-role and own-disable: the signed-in actor, not a name in the body.
+    """Own-role and own-disable: match preferred_username first, then display name — never Keycloak sub."""
+    if actor.username and actor.username == person.username:
+        return True
+    return actor.name == person.name
 
-    The prototype compared ``person.name === by``. The actor's display name is the same check;
-    the actor id matching the username covers callers who identify by user id.
-    """
-    return actor.name == person.name or actor.id == person.username
+
+def _active_admin_count(session: Session, *, excluding: str | None = None) -> int:
+    rows = session.scalars(select(AppUser).where(AppUser.role == "admin", AppUser.active.is_(True)))
+    people = [p for p in rows if p.username != excluding]
+    return len(people)
+
+
+def _would_remove_last_admin(session: Session, person: AppUser, *, new_role: str | None = None, disable: bool = False) -> bool:
+    if person.role != "admin" or person.active is False:
+        return False
+    if disable or (new_role is not None and new_role != "admin"):
+        return _active_admin_count(session, excluding=person.username) == 0
+    return False
 
 
 def _scope_text(scope: list[str] | None) -> str:
@@ -153,7 +165,7 @@ def scope_problem(session: Session, customer_id: str, scope: list[str] | None) -
     return f"{', '.join(over)} {'are' if len(over) > 1 else 'is'} not in {c.name}'s entitlement." if over else None
 
 
-def set_entitlement(session: Session, customer_id: str, commodities: list[str], actor: Actor) -> str | None:
+def validate_set_entitlement(session: Session, customer_id: str, commodities: list[str], actor: Actor) -> str | None:
     c = _customer(session, customer_id)
     if not c:
         return "Unknown customer."
@@ -170,13 +182,32 @@ def set_entitlement(session: Session, customer_id: str, commodities: list[str], 
     if stuck:
         names = ", ".join(p.username for p in stuck)
         return f"{names} {'are' if len(stuck) > 1 else 'is'} scoped to a commodity you are removing. Change their scope first."
+    return None
+
+
+def entitlement_no_op(session: Session, customer_id: str, commodities: list[str]) -> bool:
+    return _commodities_of(session, customer_id) == commodities
+
+
+def apply_set_entitlement(session: Session, customer_id: str, commodities: list[str], actor: Actor) -> str | None:
+    c = _customer(session, customer_id)
+    assert c is not None
     previous = _commodities_of(session, customer_id)
     _set_commodities(session, customer_id, commodities)
     _record(session, actor, f"{c.name}: entitlement changed", f"{', '.join(previous)} → {', '.join(commodities)}")
     return None
 
 
-def set_person(session: Session, username: str, role: str, scope: list[str] | None, actor: Actor) -> str | None:
+def set_entitlement(session: Session, customer_id: str, commodities: list[str], actor: Actor) -> str | None:
+    err = validate_set_entitlement(session, customer_id, commodities, actor)
+    if err:
+        return err
+    if entitlement_no_op(session, customer_id, commodities):
+        return None
+    return apply_set_entitlement(session, customer_id, commodities, actor)
+
+
+def validate_set_person(session: Session, username: str, role: str, scope: list[str] | None, actor: Actor) -> str | None:
     p = _person(session, username)
     if not p:
         return "Unknown user."
@@ -184,11 +215,22 @@ def set_person(session: Session, username: str, role: str, scope: list[str] | No
         return "Unknown user."
     if is_self(actor, p) and p.role != role:
         return "You cannot change your own role. Ask another administrator."
+    if _would_remove_last_admin(session, p, new_role=role):
+        return "At least one active administrator must remain."
     problem = scope_problem(session, p.customer_id, scope)
     if problem:
         return problem
-    if p.role == role and _same_scope(p.scope, scope):
-        return None
+    return None
+
+
+def person_no_op(session: Session, username: str, role: str, scope: list[str] | None) -> bool:
+    p = _person(session, username)
+    return p is not None and p.role == role and _same_scope(p.scope, scope)
+
+
+def apply_set_person(session: Session, username: str, role: str, scope: list[str] | None, actor: Actor) -> str | None:
+    p = _person(session, username)
+    assert p is not None
     previous_role, previous_scope = p.role, list(p.scope) if p.scope is not None else None
     p.role = role
     p.scope = list(scope) if scope is not None else None
@@ -200,7 +242,16 @@ def set_person(session: Session, username: str, role: str, scope: list[str] | No
     return None
 
 
-def add_customer(session: Session, name: str, commodities: list[str], actor: Actor) -> str | None:
+def set_person(session: Session, username: str, role: str, scope: list[str] | None, actor: Actor) -> str | None:
+    err = validate_set_person(session, username, role, scope, actor)
+    if err:
+        return err
+    if person_no_op(session, username, role, scope):
+        return None
+    return apply_set_person(session, username, role, scope, actor)
+
+
+def validate_add_customer(session: Session, name: str, commodities: list[str], actor: Actor) -> str | None:
     n = name.strip()
     if not n:
         return "Give the customer a name."
@@ -212,6 +263,14 @@ def add_customer(session: Session, name: str, commodities: list[str], actor: Act
     live = live_problem(commodities)
     if live:
         return live
+    slug = re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-")
+    if slug and _customer(session, slug):
+        return f"A customer called “{n}” already exists."
+    return None
+
+
+def apply_add_customer(session: Session, name: str, commodities: list[str], actor: Actor) -> str | None:
+    n = name.strip()
     count = session.scalar(select(func.count()).select_from(Customer)) or 0
     slug = re.sub(r"[^a-z0-9]+", "-", n.lower())
     if slug.startswith("-"):
@@ -226,7 +285,14 @@ def add_customer(session: Session, name: str, commodities: list[str], actor: Act
     return None
 
 
-def move_user(session: Session, username: str, customer_id: str, actor: Actor) -> str | None:
+def add_customer(session: Session, name: str, commodities: list[str], actor: Actor) -> str | None:
+    err = validate_add_customer(session, name, commodities, actor)
+    if err:
+        return err
+    return apply_add_customer(session, name, commodities, actor)
+
+
+def validate_move_user(session: Session, username: str, customer_id: str, actor: Actor) -> str | None:
     p = _person(session, username)
     to = _customer(session, customer_id)
     if not p or not to:
@@ -234,8 +300,18 @@ def move_user(session: Session, username: str, customer_id: str, actor: Actor) -
     problem = scope_problem(session, customer_id, list(p.scope) if p.scope is not None else None)
     if problem:
         return f"{problem} Change {username}'s scope first."
-    if p.customer_id == customer_id:
-        return None
+    return None
+
+
+def move_no_op(session: Session, username: str, customer_id: str) -> bool:
+    p = _person(session, username)
+    return p is not None and p.customer_id == customer_id
+
+
+def apply_move_user(session: Session, username: str, customer_id: str, actor: Actor) -> str | None:
+    p = _person(session, username)
+    to = _customer(session, customer_id)
+    assert p is not None and to is not None
     from_c = _customer(session, p.customer_id)
     p.customer_id = customer_id
     _touch(p)
@@ -246,14 +322,34 @@ def move_user(session: Session, username: str, customer_id: str, actor: Actor) -
     return None
 
 
-def set_active(session: Session, username: str, active: bool, actor: Actor) -> str | None:
+def move_user(session: Session, username: str, customer_id: str, actor: Actor) -> str | None:
+    err = validate_move_user(session, username, customer_id, actor)
+    if err:
+        return err
+    if move_no_op(session, username, customer_id):
+        return None
+    return apply_move_user(session, username, customer_id, actor)
+
+
+def validate_set_active(session: Session, username: str, active: bool, actor: Actor) -> str | None:
     p = _person(session, username)
     if not p:
         return "Unknown user."
     if is_self(actor, p) and not active:
         return "You cannot disable your own account."
-    if (p.active is not False) == active:
-        return None
+    if _would_remove_last_admin(session, p, disable=not active):
+        return "At least one active administrator must remain."
+    return None
+
+
+def active_no_op(session: Session, username: str, active: bool) -> bool:
+    p = _person(session, username)
+    return p is not None and (p.active is not False) == active
+
+
+def apply_set_active(session: Session, username: str, active: bool, actor: Actor) -> str | None:
+    p = _person(session, username)
+    assert p is not None
     p.active = active
     _touch(p)
     _record(
@@ -263,7 +359,16 @@ def set_active(session: Session, username: str, active: bool, actor: Actor) -> s
     return None
 
 
-def add_user(session: Session, username: str, name: str, role: str, customer_id: str, actor: Actor) -> str | None:
+def set_active(session: Session, username: str, active: bool, actor: Actor) -> str | None:
+    err = validate_set_active(session, username, active, actor)
+    if err:
+        return err
+    if active_no_op(session, username, active):
+        return None
+    return apply_set_active(session, username, active, actor)
+
+
+def validate_add_user(session: Session, username: str, name: str, role: str, customer_id: str, actor: Actor) -> str | None:
     u = username.strip().lower()
     n = name.strip()
     if not USER_ID.fullmatch(u):
@@ -276,14 +381,36 @@ def add_user(session: Session, username: str, name: str, role: str, customer_id:
         return "Choose a customer."
     if role not in ACCESS_ROLES:
         return "Unknown user."
+    return None
+
+
+def apply_add_user(session: Session, username: str, name: str, role: str, customer_id: str, actor: Actor) -> str | None:
     session.add(AppUser(
-        username=u, name=n, role=role, customer_id=customer_id, scope=None,
+        username=username, name=name, role=role, customer_id=customer_id, scope=None,
         active=True, invited=True, changed_at=clock.now(),
     ))
     session.flush()
     customer = _customer(session, customer_id)
     _record(
-        session, actor, f"{u}: user added",
+        session, actor, f"{username}: user added",
         f"{ROLE_LABEL[role]} at {customer.name if customer else customer_id}; invitation recorded",
     )
     return None
+
+
+def add_user(session: Session, username: str, name: str, role: str, customer_id: str, actor: Actor) -> str | None:
+    u = username.strip().lower()
+    err = validate_add_user(session, u, name, role, customer_id, actor)
+    if err:
+        return err
+    return apply_add_user(session, u, name.strip(), role, customer_id, actor)
+
+
+def validate_temp_password(session: Session, username: str) -> str | None:
+    if _person(session, username) is None:
+        return "Unknown user."
+    return None
+
+
+def record_temp_password_audit(session: Session, username: str, actor: Actor) -> None:
+    _record(session, actor, f"{username}: temporary password set", "A one-time password was set in Keycloak")

@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     keycloak_realm: str = "supplychain"
     keycloak_issuer: str = "http://localhost:8180/realms/supplychain"
 
+    # "off": access writes touch the database only (default in dev). "http": sync users through Keycloak.
+    keycloak_admin_mode: str = ""
+    keycloak_admin_client_id: str = "supplychain-admin"
+    keycloak_admin_client_secret: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

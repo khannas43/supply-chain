@@ -34,6 +34,8 @@ services:
       TEST_ENDPOINTS: ${TEST_ENDPOINTS:-0}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-supplychain-web}
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-supplychain-api}
+      KEYCLOAK_ADMIN_MODE: ${KEYCLOAK_ADMIN_MODE:-}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
     volumes:
       - evidence:/data/evidence
     extra_hosts:

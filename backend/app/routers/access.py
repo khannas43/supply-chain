@@ -5,10 +5,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import access_store
+from .. import access_store, access_sync
 from ..access_rule import CHANNELS, check_access, require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
+from ..keycloak_admin import drift_report, generate_temporary_password
 
 router = APIRouter(prefix="/api/access", tags=["access"], dependencies=[Depends(require_access("api"))])
 MANAGE = require_capability("access.manage")
@@ -41,29 +42,31 @@ def check(
     return {"allowed": result.allowed, "reason": result.reason}
 
 
+@router.get("/drift")
+def get_drift(session: Session = Depends(get_session), _actor: Actor = Depends(MANAGE)) -> dict:
+    return drift_report(session)
+
+
 @router.put("/customers/{customer_id}/entitlement")
 def put_entitlement(
     customer_id: str, body: dict, session: Session = Depends(get_session), actor: Actor = Depends(MANAGE),
 ) -> dict:
-    err = access_store.set_entitlement(session, customer_id, _commodities(body if isinstance(body, dict) else {}), actor)
-    return _finish(session, err)
+    return access_sync.write_entitlement(session, customer_id, _commodities(body if isinstance(body, dict) else {}), actor)
 
 
 @router.post("/customers")
 def post_customer(body: dict, session: Session = Depends(get_session), actor: Actor = Depends(MANAGE)) -> dict:
     payload = body if isinstance(body, dict) else {}
-    err = access_store.add_customer(session, str(payload.get("name") or ""), _commodities(payload), actor)
-    return _finish(session, err)
+    return access_sync.write_customer(session, str(payload.get("name") or ""), _commodities(payload), actor)
 
 
 @router.post("/users")
 def post_user(body: dict, session: Session = Depends(get_session), actor: Actor = Depends(MANAGE)) -> dict:
     payload = body if isinstance(body, dict) else {}
-    err = access_store.add_user(
+    return access_sync.write_user(
         session, str(payload.get("username") or ""), str(payload.get("name") or ""),
         str(payload.get("role") or ""), str(payload.get("customerId") or ""), actor,
     )
-    return _finish(session, err)
 
 
 @router.put("/users/{username}")
@@ -72,11 +75,10 @@ def put_person(username: str, body: dict, session: Session = Depends(get_session
     scope = payload.get("scope")
     if scope is not None and not isinstance(scope, list):
         raise HTTPException(422, "Choose at least one commodity, or leave the scope open to every entitled commodity.")
-    err = access_store.set_person(
+    return access_sync.write_person(
         session, username, str(payload.get("role") or ""),
         [str(item) for item in scope] if isinstance(scope, list) else None, actor,
     )
-    return _finish(session, err)
 
 
 @router.put("/users/{username}/customer")
@@ -84,8 +86,7 @@ def put_user_customer(
     username: str, body: dict, session: Session = Depends(get_session), actor: Actor = Depends(MANAGE),
 ) -> dict:
     payload = body if isinstance(body, dict) else {}
-    err = access_store.move_user(session, username, str(payload.get("customerId") or ""), actor)
-    return _finish(session, err)
+    return access_sync.write_move_user(session, username, str(payload.get("customerId") or ""), actor)
 
 
 @router.put("/users/{username}/active")
@@ -95,12 +96,12 @@ def put_user_active(
     payload = body if isinstance(body, dict) else {}
     if not isinstance(payload.get("active"), bool):
         raise HTTPException(422, "Unknown user.")
-    err = access_store.set_active(session, username, payload["active"], actor)
-    return _finish(session, err)
+    return access_sync.write_active(session, username, payload["active"], actor)
 
 
-def _finish(session: Session, err: str | None) -> dict[str, Any]:
-    if err:
-        raise HTTPException(422, err)
-    session.commit()
-    return access_store.state(session)
+@router.post("/users/{username}/temporary-password")
+def post_temporary_password(
+    username: str, session: Session = Depends(get_session), actor: Actor = Depends(MANAGE),
+) -> dict[str, str]:
+    password = generate_temporary_password()
+    return access_sync.write_temporary_password(session, username, password, actor)

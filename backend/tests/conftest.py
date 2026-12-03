@@ -13,6 +13,10 @@ from app import clock, simulator, storage
 from app.config import get_settings
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "keycloak: integration test against a running Keycloak")
+
+
 def _alembic(url: str) -> Config:
     cfg = Config("alembic.ini")
     cfg.set_main_option("sqlalchemy.url", url)

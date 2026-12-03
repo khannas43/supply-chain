@@ -1,11 +1,16 @@
+import logging
+from contextlib import asynccontextmanager
+
 import httpx
 from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from .access_rule import require_access
 from .config import get_settings
 from .db import get_engine
 from .auth import guard
+from .keycloak_admin import effective_keycloak_admin_mode, log_drift_warning
 from .routers import access, actions, alerts, assumptions, auditlog, authconfig, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
 
 router = APIRouter(prefix="/api")
@@ -44,12 +49,24 @@ def health_keycloak() -> dict:
     return {"status": "ok", "issuer": r.json().get("issuer"), "expected_issuer": s.keycloak_issuer}
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if effective_keycloak_admin_mode() != "off":
+        try:
+            with Session(get_engine()) as session:
+                log_drift_warning(session)
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Keycloak drift check skipped: %s", type(exc).__name__)
+    yield
+
+
 app = FastAPI(
     title="Supply Chain Risk API",
     version="0.0.1",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     dependencies=[Depends(guard)],
+    lifespan=lifespan,
 )
 app.include_router(router)
 app.include_router(alerts.router)

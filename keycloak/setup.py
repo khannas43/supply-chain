@@ -109,6 +109,45 @@ def main():
     else:
         sys.exit(f"Could not check the realm ({status})")
 
+    admin_secret = os.environ.get("KEYCLOAK_ADMIN_CLIENT_SECRET")
+    if admin_secret:
+        def _ensure_admin_client() -> None:
+            cid = "supplychain-admin"
+            status, found = call("GET", f"{base}/admin/realms/{realm}/clients?clientId={cid}", token)
+            client = found[0] if status == 200 and found else None
+            want = next((c for c in realm_def["clients"] if c["clientId"] == cid), None)
+            if client is None and want:
+                status, body = call("POST", f"{base}/admin/realms/{realm}/clients", token, {k: v for k, v in want.items() if k != "secret"})
+                if status not in (200, 201):
+                    sys.exit(f"Creating {cid} failed ({status}): {body}")
+                status, found = call("GET", f"{base}/admin/realms/{realm}/clients?clientId={cid}", token)
+                client = found[0] if status == 200 and found else None
+            if client is None:
+                sys.exit(f"Client {cid} is missing.")
+            client["secret"] = admin_secret
+            client["serviceAccountsEnabled"] = True
+            status, _ = call("PUT", f"{base}/admin/realms/{realm}/clients/{client['id']}", token, client)
+            if status not in (200, 204):
+                sys.exit(f"Updating {cid} failed ({status}).")
+            status, svc = call("GET", f"{base}/admin/realms/{realm}/clients/{client['id']}/service-account-user", token)
+            if status != 200 or not svc:
+                sys.exit(f"Service account for {cid} is missing ({status}).")
+            svc_id = svc["id"]
+            status, rm = call("GET", f"{base}/admin/realms/{realm}/clients?clientId=realm-management", token)
+            if status != 200 or not rm:
+                sys.exit("realm-management client is missing.")
+            rm_id = rm[0]["id"]
+            for role in ("view-users", "query-users", "manage-users"):
+                status, role_body = call("GET", f"{base}/admin/realms/{realm}/clients/{rm_id}/roles/{role}", token)
+                if status != 200:
+                    sys.exit(f"Role {role} is missing ({status}).")
+                call("POST", f"{base}/admin/realms/{realm}/users/{svc_id}/role-mappings/clients/{rm_id}", token, [role_body])
+            print(f"Configured client '{cid}' and its service-account realm-management roles.")
+
+        _ensure_admin_client()
+    else:
+        print("KEYCLOAK_ADMIN_CLIENT_SECRET unset; supplychain-admin was not configured.")
+
     if a.keep_passwords:
         return
     password = os.environ.get("DEMO_USER_PASSWORD") or secrets.token_urlsafe(12)
