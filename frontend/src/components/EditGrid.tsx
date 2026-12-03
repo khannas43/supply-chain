@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { DataTable } from './DataTable'
 
-// A small editable grid for configuration rows: text, number and choice cells, with add and remove. It is a form, not a data table,
-// so it does not page or sort (rows would jump while being typed into).
+// Editable configuration rows: text, number and choice cells, with add and remove. Uses DataTable for sort and paging;
+// sort order is held steady while cells are edited.
 export interface Col<T> {
   key: keyof T & string
   label: string
@@ -22,10 +23,18 @@ export function EditGrid<T extends object>({ label, columns, rows, onChange, edi
   addLabel?: string
   empty?: ReactNode
 }) {
+  const [focusRow, setFocusRow] = useState<number | null>(null)
   const set = (i: number, key: string, value: string | number) => onChange(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)))
+  const add = () => {
+    if (!makeRow) return
+    const next = rows.length
+    onChange([...rows, makeRow()])
+    setFocusRow(next)
+  }
+  const remove = (i: number) => onChange(rows.filter((_, j) => j !== i))
   return (
     <div className="table-wrap">
-      <table className="edit-grid" aria-label={label}>
+      <DataTable className="edit-grid" aria-label={label} editable={editable} focusRowIndex={focusRow} onFocusRowDone={() => setFocusRow(null)}>
         <thead>
           <tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}{editable && makeRow && <th><span className="sr-only">Remove</span></th>}</tr>
         </thead>
@@ -45,13 +54,13 @@ export function EditGrid<T extends object>({ label, columns, rows, onChange, edi
                 }
                 return <td key={c.key}><input aria-label={name} value={String(v ?? '')} style={{ width: c.width ?? 160 }} onChange={(e) => set(i, c.key, e.target.value)} /></td>
               })}
-              {editable && makeRow && <td><button type="button" className="btn" aria-label={`Remove row ${i + 1} of ${label}`} onClick={() => onChange(rows.filter((_, j) => j !== i))}>Remove</button></td>}
+              {editable && makeRow && <td><button type="button" className="btn" aria-label={`Remove row ${i + 1} of ${label}`} onClick={() => remove(i)}>Remove</button></td>}
             </tr>
           ))}
           {!rows.length && <tr><td colSpan={columns.length + 1} className="empty">{empty ?? 'Nothing here yet.'}</td></tr>}
         </tbody>
-      </table>
-      {editable && makeRow && <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => onChange([...rows, makeRow()])}>{addLabel ?? 'Add a row'}</button>}
+      </DataTable>
+      {editable && makeRow && <button type="button" className="btn" style={{ marginTop: 8 }} onClick={add}>{addLabel ?? 'Add a row'}</button>}
     </div>
   )
 }

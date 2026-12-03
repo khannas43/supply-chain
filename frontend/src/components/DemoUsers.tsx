@@ -1,5 +1,6 @@
 import { ROLE_LABEL } from '../auth/roles'
 import { DEMO_USERS, SEEDED_PASSWORD } from '../auth/demoUsers'
+import { DataTable } from './DataTable'
 
 // Collapsed by default, under the sign-in card: who can sign in, and (on a machine that has the local file) their password.
 // "Use" fills the sign-in form with that account.
@@ -9,7 +10,7 @@ export function DemoUsers({ onPick }: { onPick?: (username: string, password: st
     <details className="demo-users">
       <summary><span>Demo accounts</span><span className="muted small">{DEMO_USERS.length} users, one per role</span></summary>
       <div className="table-wrap">
-        <table>
+        <DataTable>
           <thead><tr><th>User id</th><th>Role</th>{pw && <th className="col-pw">Password</th>}{onPick && <th><span className="sr-only">Fill in</span></th>}</tr></thead>
           <tbody>
             {DEMO_USERS.map((u) => (
@@ -21,7 +22,7 @@ export function DemoUsers({ onPick }: { onPick?: (username: string, password: st
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>
         {pw

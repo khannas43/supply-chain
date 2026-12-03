@@ -106,7 +106,7 @@ export function Access() {
       <section className="card">
         <header><h2>Users</h2><span className="muted small">{state.people.length} users</span></header>
         <div className="table-wrap">
-          <table className="edit-grid" aria-label="Users">
+          <DataTable className="edit-grid" aria-label="Users" editable>
             <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th>Role</th><th>Commodity scope</th><th>Account</th></tr></thead>
             <tbody>
               {state.people.map((p) => (
@@ -136,7 +136,7 @@ export function Access() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
         {manage && (
           <div className="row" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}>

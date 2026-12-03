@@ -7,21 +7,42 @@ const browser = await launch()
 const A = 'u-admin'
 const { ctx, page: p, errors } = await devPage(browser)
 
+const tableScan = () => p.evaluate(() => {
+  const tables = [...document.querySelectorAll('table')]
+  let plain = 0
+  for (const t of tables) {
+    const heads = [...t.querySelectorAll('thead th')].filter((th) => (th.textContent ?? '').replace(/↕|▲|▼/g, '').trim() !== '' && !th.querySelector('.sr-only'))
+    if (heads.some((th) => !th.querySelector('button.thbtn'))) plain++
+  }
+  return { tables: tables.length, pagers: document.querySelectorAll('.pager').length, plain }
+})
+
 // ---- every table has a pager and a sort button on each named header ----
-const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist']
+const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist', '/sources']
 for (const path of SCREENS) {
   await p.goto(as(path, A)); await p.waitForTimeout(500)
-  const r = await p.evaluate(() => {
-    // the editable configuration grids are forms, not data tables, so they neither page nor sort
-    const tables = [...document.querySelectorAll('table')].filter((t) => !t.classList.contains('edit-grid') && !t.closest('.demo-users'))
-    let plain = 0
-    for (const t of tables) {
-      const heads = [...t.querySelectorAll('thead th')].filter((th) => (th.textContent ?? '').replace(/↕|▲|▼/g, '').trim() !== '' && !th.querySelector('.sr-only'))
-      if (heads.some((th) => !th.querySelector('button.thbtn'))) plain++
-    }
-    return { tables: tables.length, pagers: document.querySelectorAll('.pager').length, plain }
-  })
+  const r = await tableScan()
   ok(`${path}: every table has paging and every named header sorts`, r.tables > 0 ? r.tables === r.pagers && r.plain === 0 : true, `${r.tables} tables, ${r.pagers} pagers, ${r.plain} with unsortable headers`)
+}
+
+// Commodity packs in edit mode (six EditGrid tables plus list)
+await p.goto(as('/commodities', A)); await p.waitForSelector('.page-head h1')
+await p.getByRole('button', { name: 'Start a draft from v1' }).click(); await p.waitForTimeout(400)
+let r = await tableScan()
+ok('Commodity packs (draft edit): every table pages and sorts', r.tables === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
+
+// Taxonomy with a draft (editable grid)
+await p.goto(as('/taxonomy', A)); await p.waitForSelector('.page-head h1')
+await p.getByRole('button', { name: /^Start a draft from/ }).click(); await p.waitForTimeout(400)
+r = await tableScan()
+ok('Taxonomy (draft): every table pages and sorts', r.tables === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
+
+// Source health: each tab
+for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
+  await p.goto(as('/sources', A)); await p.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
+  await p.getByRole('tab', { name: tab }).click(); await p.waitForTimeout(500)
+  r = await tableScan()
+  ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, r.tables === 0 || (r.tables === r.pagers && r.plain === 0), `${r.tables} tables, ${r.pagers} pagers`)
 }
 
 // ---- behaviour on the supplier dashboard (14 suppliers) ----
@@ -85,6 +106,45 @@ await p.locator('thead th', { hasText: 'Tier' }).locator('button').click(); awai
 const tiers = await p.locator('tbody tr:not([hidden]) td:nth-child(4)').allInnerTexts()
 ok('Licences sorts by tier', tiers.length > 3 && tiers.every((t, i) => i === 0 || tiers[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), tiers.slice(0, 4).join(', '))
 
+// ---- Users table: role column sorts by the label shown ----
+await p.goto(as('/access', A)); await p.waitForSelector('table[aria-label="Users"]')
+const roleHead = p.locator('table[aria-label="Users"] thead th', { hasText: 'Role' })
+await roleHead.locator('button').click(); await p.waitForTimeout(250)
+const roles = await p.locator('table[aria-label="Users"] tbody tr:not([hidden]) td:nth-child(4) select option:checked').allInnerTexts()
+ok('Access Users: sorting Role orders by the role label shown', roles.length > 2 && roles.every((t, i) => i === 0 || roles[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), roles.slice(0, 5).join(', '))
+
+// ---- editable grid: typing does not move the row under an active sort ----
+await p.goto(as('/commodities', A)); await p.waitForSelector('.page-head h1')
+const start = p.getByRole('button', { name: /^Start a draft from/ })
+if (await start.count()) await start.click()
+await p.waitForTimeout(300)
+const grid = p.locator('table[aria-label="Product forms"]')
+await grid.locator('thead th', { hasText: 'Product form' }).locator('button').click(); await p.waitForTimeout(250)
+const firstRow = grid.locator('tbody tr:not([hidden])').first()
+const firstLabel = await firstRow.locator('input').first().getAttribute('aria-label')
+const firstVal = await firstRow.locator('input').first().inputValue()
+await firstRow.locator('input').first().fill(`${firstVal}x`)
+await p.waitForTimeout(200)
+const stillFirst = await grid.locator('tbody tr:not([hidden])').first().locator('input').first().getAttribute('aria-label')
+ok('Product forms: typing in a sorted grid does not move the row', firstLabel === stillFirst, `${firstLabel} → ${stillFirst}`)
+
+// ---- add row lands on the right page with focus; remove row works ----
+const formsPager = p.locator('table[aria-label="Product forms"] + .pager')
+await formsPager.locator('select').selectOption('10'); await p.waitForTimeout(150)
+const totalBefore = await grid.locator('tbody tr').count()
+for (let n = totalBefore; n < 11; n++) await p.getByRole('button', { name: 'Add a product form' }).click()
+await p.getByRole('button', { name: 'Add a product form' }).click(); await p.waitForTimeout(300)
+const status = await formsPager.locator('[role=status]').innerText()
+const totalAfter = Number((/\sof (\d+)/.exec(status) ?? [])[1] ?? 0)
+ok('Add product form: pager shows the new row on page 2', totalAfter > 10 && /11 to \d+ of/.test(status), status)
+const focused = await p.evaluate(() => {
+  const el = document.activeElement
+  return el && (el.tagName === 'INPUT' || el.tagName === 'SELECT') && /Product forms: Product form, row \d+/.test(el.getAttribute('aria-label') ?? '')
+})
+ok('Add product form: focus is in the new row', focused)
+await grid.locator('tbody tr:not([hidden])').getByRole('button', { name: /^Remove row/ }).first().click(); await p.waitForTimeout(200)
+ok('Remove product form: stays on a page that still has rows', (await grid.locator('tbody tr:not([hidden])').count()) >= 1 && (await formsPager.locator('[role=status]').innerText()).includes(' of '))
+
 const real = errors.filter((e) => !/401/.test(e)) // the stubbed sign-in has no token, so the Source health API calls answer 401
 ok('no page errors', real.length === 0, real.join(' | '))
 await ctx.close()
@@ -101,7 +161,7 @@ if (PW) {
   for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
     await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
     const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
-    ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
+    ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
   }
   await c2.close()
 } else console.log('SKIP  Source health tables (set DEMO_USER_PASSWORD to check them with a real sign-in)')
