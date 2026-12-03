@@ -62,7 +62,7 @@ const emit = (next: Saved[]) => {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useSaved = () => useSyncExternalStore(subscribe, () => state)
 
-export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot'): string | null {
+export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot', shared = false): string | null {
   const n = name.trim()
   if (!n) return 'Give the comparison a name.'
   if (ids.length < 1) return 'There is nothing to save yet.'
@@ -70,7 +70,7 @@ export function saveComparison(name: string, ids: string[], weights: Record<Dim,
   const { ranked, notRanked } = snapshot(ids, weights, requirement)
   if (!ranked.length) return 'No supplier is ranked, so there is no result to save.'
   const at = new Date().toISOString()
-  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared: false }, ...state])
+  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared }, ...state])
   auditRecord('Saved comparisons', `Comparison saved: ${n}`, `${ranked.length} ranked, leader ${ranked[0].name}`, by)
   return null
 }

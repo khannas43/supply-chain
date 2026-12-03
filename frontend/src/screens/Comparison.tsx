@@ -35,6 +35,7 @@ export function Comparison() {
   const customerId = useMyCustomer()
   const pack = usePackForSave()
   const [saveName, setSaveName] = useState('')
+  const [shareSave, setShareSave] = useState(false)
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const total = weightsTotal(draft)
@@ -100,8 +101,11 @@ export function Comparison() {
           <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
             <div className="field"><label htmlFor="cmp-save">Save this comparison</label>
               <input id="cmp-save" value={saveName} placeholder="A name to find it by" onChange={(e) => { setSaveName(e.target.value); setSaveMsg(null) }} style={{ minWidth: 260 }} /></div>
+            <label className="row" style={{ gap: 6 }} title="Private to you unless you tick this; you can change it later on Saved comparisons">
+              <input type="checkbox" checked={shareSave} onChange={(e) => setShareSave(e.target.checked)} /> Share with my customer's team
+            </label>
             <button className="btn" disabled={paused || !enough}
-              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
+              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId, shareSave); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
             {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
           </div>
         )}

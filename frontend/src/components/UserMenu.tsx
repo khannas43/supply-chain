@@ -1,4 +1,4 @@
-import { STANDALONE } from '../api/standalone'
+import { STANDALONE, resetDemoData } from '../api/standalone'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_LABEL } from '../auth/roles'
@@ -10,10 +10,11 @@ export function UserMenu() {
   const { mode, user, switchOptions, switchUser, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const [sure, setSure] = useState(false) // the reset asks for a second click, so it is never done by accident
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) { setSure(false); return }
     const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); root.current?.querySelector<HTMLButtonElement>('.user-trigger')?.focus() } }
     document.addEventListener('mousedown', away); document.addEventListener('keydown', esc)
@@ -48,6 +49,11 @@ export function UserMenu() {
             <>
               <div className="user-pop-sep" />
               <button type="button" role="menuitem" className="user-opt signout" onClick={() => { setOpen(false); signOut() }}>{STANDALONE ? 'Choose another persona' : 'Sign out'}</button>
+              {STANDALONE && (
+                <button type="button" role="menuitem" className="user-opt signout" title="Forgets every change made in this browser and starts again" onClick={() => (sure ? resetDemoData() : setSure(true))}>
+                  {sure ? 'Click again to reset everything' : 'Reset demo data'}
+                </button>
+              )}
             </>
           )}
         </div>

@@ -136,3 +136,11 @@ export function standaloneRaw(path: string): { body: string; sha256: string } {
   const body = payloadOf(decodeURIComponent(m[1]))
   return { body, sha256: sha256(body) }
 }
+
+/** Start the demonstration again: forget everything kept in this browser (settings, quotes, packs, saved comparisons, the chosen persona) and return to the first screen. */
+export function resetDemoData() {
+  for (const area of [localStorage, sessionStorage]) {
+    try { Object.keys(area).filter((k) => k.startsWith('proto.')).forEach((k) => area.removeItem(k)) } catch { /* storage unavailable */ }
+  }
+  window.location.assign('/')
+}
