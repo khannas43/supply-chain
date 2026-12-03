@@ -433,6 +433,24 @@ class AuditEvent(Base):
     detail: Mapped[str] = mapped_column(Text, server_default=text("''"))
 
 
+class AuditChain(Base):
+    """The Audit log screen. Append-only: a trigger rejects UPDATE and DELETE, and the app role has neither privilege.
+
+    This is separate from audit_event, which is the operational log the rest of the API already writes.
+    """
+
+    __tablename__ = "audit_chain"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    at: Mapped[str] = mapped_column(String(64))
+    by_user: Mapped[str] = mapped_column(String(200))
+    area: Mapped[str] = mapped_column(String(80))
+    action: Mapped[str] = mapped_column(Text)
+    detail: Mapped[str] = mapped_column(Text)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+    client_id: Mapped[str | None] = mapped_column(String(80), unique=True)
+
+
 # ---- Simulator ----
 
 

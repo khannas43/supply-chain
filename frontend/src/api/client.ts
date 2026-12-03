@@ -9,6 +9,7 @@ let onUnauthorized: (() => void) | null = null
 export const setApiActor = (a: Identity | null) => {
   actor = a
 }
+export const getApiActor = () => actor
 export const setApiToken = (source: (() => string | null) | null) => {
   tokenSource = source
 }
@@ -16,7 +17,15 @@ export const setUnauthorizedHandler = (handler: (() => void) | null) => {
   onUnauthorized = handler
 }
 
-function authHeaders(): Record<string, string> {
+function authHeaders(as?: Identity | null): Record<string, string> {
+  if (as) {
+    return {
+      'X-Actor-Id': as.id,
+      'X-Actor-Name': as.name,
+      'X-Actor-Role': as.role,
+      ...(as.scope ? { 'X-Actor-Scope': as.scope.join(',') } : {}),
+    }
+  }
   if (tokenSource) {
     const token = tokenSource()
     return token ? { Authorization: `Bearer ${token}` } : {}
@@ -47,8 +56,8 @@ function describe(detail: unknown, fallback: string): string {
 
 type Method = 'GET' | 'POST' | 'PUT'
 
-async function request<T>(method: Method, path: string, body?: unknown, keepalive = false): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders() }
+async function request<T>(method: Method, path: string, body?: unknown, keepalive = false, as?: Identity | null): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', ...authHeaders(as) }
   const payload = body === undefined ? undefined : JSON.stringify(body)
   if (payload !== undefined) headers['Content-Type'] = 'application/json'
   // keepalive lets a save finish after navigation. Browsers cap those bodies at 64KB, so a quote file goes as a normal fetch.
@@ -93,6 +102,6 @@ async function raw(path: string): Promise<{ body: string; sha256: string | null 
 export const api = {
   raw,
   get: <T,>(path: string) => request<T>('GET', path),
-  post: <T,>(path: string, body?: unknown, keepalive = false) => request<T>('POST', path, body, keepalive),
+  post: <T,>(path: string, body?: unknown, keepalive = false, as?: Identity | null) => request<T>('POST', path, body, keepalive, as),
   put: <T,>(path: string, body?: unknown, keepalive = false) => request<T>('PUT', path, body, keepalive),
 }

@@ -31,6 +31,7 @@ services:
       KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8180/realms/supplychain}
       EVIDENCE_DIR: /data/evidence
       AUTH_MODE: ${AUTH_MODE:-keycloak}
+      TEST_ENDPOINTS: ${TEST_ENDPOINTS:-0}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-supplychain-web}
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-supplychain-api}
     volumes:

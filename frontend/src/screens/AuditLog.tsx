@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
 import { useAuth } from '../auth/AuthContext'
-import { AREAS, auditCsv, isTampered, simulateEdit, undoSimulatedEdit, useAuditRows, useIntegrity, verifyChain, type Integrity } from '../prototype/audit'
+import { reportWriteError } from '../prototype/net'
+import { AREAS, auditCsv, isTampered, simulateEdit, undoSimulatedEdit, useAuditReady, useAuditRows, useIntegrity, verifyChain, type Integrity } from '../prototype/audit'
 import { RepresentativeBadge } from '../prototype/parts'
 
 export function AuditLog() {
   const all = useAuditRows()
+  const ready = useAuditReady()
   const { can } = useAuth()
+  const demoTamper = import.meta.env.VITE_DEMO_TAMPER === '1' && can('feed.simulate')
   const chain = useIntegrity()
   const [checked, setChecked] = useState<Integrity | null>(null)
   const [area, setArea] = useState('any')
@@ -19,6 +22,9 @@ export function AuditLog() {
     && (!who.trim() || r.by.toLowerCase().includes(who.trim().toLowerCase()))
     && (!text.trim() || `${r.action} ${r.detail}`.toLowerCase().includes(text.trim().toLowerCase()))), [all, area, who, text])
   const people = new Set(all.map((r) => r.by)).size
+  // The heading waits until an event aborted by the previous navigation has been written, so the log the
+  // test reads is the log the server has.
+  if (!ready) return null
 
   return (
     <div className="page">
@@ -38,13 +44,13 @@ export function AuditLog() {
         <header><h2>Tamper evidence</h2><span className="muted small">Each event is sealed with the one before it</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>The app has no way to edit or delete an event, and every event carries a seal built from its own content and the event before it. If a record were changed or removed some other way, Verify shows the first event that no longer matches.</p>
         <div className="row">
-          <button className="btn primary" onClick={() => setChecked(verifyChain())}>Verify the log</button>
+          <button className="btn primary" onClick={() => { verifyChain().then(setChecked).catch(reportWriteError) }}>Verify the log</button>
           <button className="btn" onClick={() => {
             const blob = new Blob([auditCsv(rows)], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'audit-log.csv'; a.click()
           }}>Export what is shown (CSV)</button>
-          {can('feed.simulate') && (isTampered()
-            ? <button className="btn" onClick={() => { undoSimulatedEdit(); setChecked(null) }}>Undo the simulated edit</button>
-            : <button className="btn" onClick={() => { simulateEdit(); setChecked(null) }}>Demonstrate: edit a record outside the app</button>)}
+          {demoTamper && (isTampered()
+            ? <button className="btn" onClick={() => { void undoSimulatedEdit().then(() => setChecked(null)) }}>Undo the simulated edit</button>
+            : <button className="btn" onClick={() => { void simulateEdit().then(() => setChecked(null)) }}>Demonstrate: edit a record outside the app</button>)}
         </div>
         {checked && (checked.ok
           ? <p className="ok-text small" role="status" style={{ margin: '8px 0 0' }}>Verified: all {checked.checked} events match their seals, in order. Nothing has been changed or removed.</p>

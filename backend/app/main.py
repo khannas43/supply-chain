@@ -5,7 +5,7 @@ from sqlalchemy import text
 from .config import get_settings
 from .db import get_engine
 from .auth import guard
-from .routers import actions, alerts, assumptions, authconfig, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
+from .routers import actions, alerts, assumptions, auditlog, authconfig, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
 
 router = APIRouter(prefix="/api")
 
@@ -73,4 +73,5 @@ app.include_router(quotes.router)
 app.include_router(readiness.router)
 app.include_router(master.router)
 app.include_router(review.router)
+app.include_router(auditlog.router)
 app.include_router(testreset.router)

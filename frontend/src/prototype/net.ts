@@ -44,6 +44,16 @@ function setWriteError(message: string) {
   publish()
 }
 
+export function reportWriteError(error: unknown) {
+  if (error instanceof ApiError && (error.status === 0 || error.status === 401)) {
+    conn = 'down'
+    writeError = DISCONNECT
+  } else {
+    writeError = error instanceof ApiError ? error.message : 'The change could not be saved.'
+  }
+  publish()
+}
+
 // ---- same-tab cache and the unacked write queue (not localStorage) ----
 
 export interface OutboxItem { id: number; method: 'POST' | 'PUT'; path: string; body: unknown }

@@ -24,6 +24,10 @@ await other.page.goto(as('/configuration', B))
 await other.page.locator('section:has(#cfg-limit)').getByText('Current: 16').waitFor()
 ok('a setting saved by one user is visible to the other', /Current: 16/.test(await other.page.locator('section:has(#cfg-limit)').innerText()))
 
+await other.page.goto(as('/audit', B))
+await other.page.getByRole('cell', { name: 'Comparison limit' }).waitFor()
+ok('an audit event recorded in one browser appears in the other', /Comparison limit/.test(await other.page.locator('tbody').innerText()) && /10 → 16/.test(await other.page.locator('tbody').innerText()))
+
 // ---- a quote file loaded in one browser, as the original bytes, is in the other ----
 const csv = 'supplier,price_usd_per_t,currency,unit,freight_usd,insurance_usd,handling_usd,tariff_pct,payment_terms,lead_weeks,quote_date,fx_rate,fx_rate_date\nArdenne Tungsten Refining,40000,USD,t,45000,9000,6000,0,Net 60,8,2026-11-20,,\n'
 await admin.page.goto(as('/data', A))

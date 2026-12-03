@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import docstore
+from .. import chain, clock, docstore
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 
@@ -38,6 +38,18 @@ def put_review(body: dict, session: Session = Depends(get_session), actor: Actor
         if item.get("code") not in CODES:
             raise HTTPException(422, "The review code is not recognised.")
     saved = {"items": body["items"]}
+    current, _version = docstore.read(session, KEY)
+    old_items = {item.get("id"): item for item in ((current or {}).get("items") or []) if isinstance(item, dict)}
+    for item in saved["items"]:
+        previous = old_items.get(item.get("id")) or {}
+        old_events = previous.get("events") or []
+        for event in (item.get("events") or [])[len(old_events):]:
+            if not isinstance(event, dict):
+                continue
+            chain.append(
+                session, at=str(event.get("at") or clock.now().isoformat()), by=str(event.get("by") or actor.name),
+                area="Data review", action=f"{item['id']}: {event.get('action', '')}", detail=str(event.get("detail") or ""),
+            )
     version = docstore.write(session, KEY, saved, actor.name)
     session.commit()
     return _view(saved, version)

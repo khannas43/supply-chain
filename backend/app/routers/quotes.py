@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import clock, docstore
+from .. import chain, clock, docstore
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 from ..models import QuoteFile
@@ -136,7 +136,9 @@ def commit_quotes(payload: dict, session: Session = Depends(get_session), actor:
         state["quotes"][supplier_id] = quote
         state["meta"][supplier_id] = {"file": body.fileName, "loadedAt": at, "by": actor.name}
     rejected = len(body.rows) - len(accepted_rows)
-    state["log"] = [{"at": at, "by": actor.name, "file": body.fileName, "accepted": len(accepted_rows), "rejected": rejected}, *state["log"]][:100]
+    entry = {"at": at, "by": actor.name, "file": body.fileName, "accepted": len(accepted_rows), "rejected": rejected}
+    state["log"] = [entry, *state["log"]][:100]
+    chain.quote_event(session, entry)
     file = QuoteFile(
         file_name=body.fileName, sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data), content=data,
         mapping_version=body.mappingVersion, accepted=len(accepted_rows), rejected=rejected, uploaded_by=actor.name,
@@ -156,7 +158,9 @@ def remove_quote(body: IdIn, session: Session = Depends(get_session), actor: Act
     state["meta"].pop(body.id, None)
     at = clock.now().isoformat()
     note = f"Removed the quote for {body.id}; price falls back to the indicative reference"
-    state["log"] = [{"at": at, "by": actor.name, "file": "–", "accepted": 0, "rejected": 0, "note": note}, *state["log"]][:100]
+    entry = {"at": at, "by": actor.name, "file": "–", "accepted": 0, "rejected": 0, "note": note}
+    state["log"] = [entry, *state["log"]][:100]
+    chain.quote_event(session, entry)
     version = docstore.write(session, KEY, state, actor.name)
     session.commit()
     return _view(state, version)
@@ -169,6 +173,7 @@ def reset_quotes(session: Session = Depends(get_session), actor: Actor = Depends
         "quotes": {}, "meta": {},
         "log": [{"at": at, "by": actor.name, "file": "–", "accepted": 0, "rejected": 0, "note": "Reset to the preloaded representative sample"}],
     }
+    chain.quote_event(session, state["log"][0])
     version = docstore.write(session, KEY, state, actor.name)
     session.commit()
     return _view(state, version)

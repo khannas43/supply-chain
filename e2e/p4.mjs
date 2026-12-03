@@ -2,7 +2,9 @@
 // take effect (PF-04, PF-06), one access rule for every way in (NFR-02), saved comparisons shared within a customer (SC-10), the
 // Credibl pull and mapping (PF-02) and the 3-second performance check (NFR-07).
 // Usage:  APP_URL=http://127.0.0.1:5180 node p4.mjs
-import { as, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -13,13 +15,20 @@ const text = () => p.locator('body').innerText()
 // ---- NFR-06: tamper-evident audit ----
 await go('/audit')
 await p.getByRole('button', { name: 'Verify the log' }).click()
+await p.getByRole('status').filter({ hasText: 'Verified' }).waitFor()
 ok('the audit log verifies as intact', /Verified: all \d+ events match their seals/.test(await p.getByRole('status').filter({ hasText: 'Verified' }).innerText()))
-await p.getByRole('button', { name: 'Demonstrate: edit a record outside the app' }).click()
+const tamper = await fetch(`${APP}/api/test/audit-tamper`, { method: 'POST' })
+if (!tamper.ok) throw new Error(`tamper endpoint ${tamper.status}`)
+await go('/audit')
 await p.getByRole('button', { name: 'Verify the log' }).click()
+await p.getByRole('alert').filter({ hasText: 'chain is broken' }).waitFor()
 ok('a record changed outside the app is detected, and the break is located', /chain is broken/.test(await p.getByRole('alert').first().innerText()))
 ok('the integrity tile says so', /Broken/.test(await p.locator('.tile', { hasText: 'Integrity' }).innerText()))
-await p.getByRole('button', { name: 'Undo the simulated edit' }).click()
+const undo = await fetch(`${APP}/api/test/audit-undo`, { method: 'POST' })
+if (!undo.ok) throw new Error(`undo endpoint ${undo.status}`)
+await go('/audit')
 await p.getByRole('button', { name: 'Verify the log' }).click()
+await p.getByRole('status').filter({ hasText: 'Verified' }).waitFor()
 ok('and it verifies again once the edit is undone', (await p.getByText('Verified: all').count()) === 1)
 await go('/audit', 'u-analyst-a')
 ok('only an admin sees the demonstration control', (await p.getByRole('button', { name: /Demonstrate: edit/ }).count()) === 0)

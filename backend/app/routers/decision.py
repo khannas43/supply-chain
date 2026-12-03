@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import audit, clock
+from .. import audit, chain, clock
 from ..auth import Actor, require_role
 from ..deps import get_session
 from ..models import DecisionState, IssuedPack
@@ -134,6 +134,7 @@ def submit(session: Session = Depends(get_session), actor: Actor = Depends(requi
     if len((draft.get("rationale") or "").strip()) < 10:
         raise HTTPException(409, "Write a rationale of at least a sentence first")
     draft.update(recordedBy=actor.name, recordedById=actor.id, recordedAt=clock.now().isoformat(), submitted=True, review=None)
+    chain.append(session, at=draft["recordedAt"], by=actor.name, area="Decision", action="Recommendation submitted for review", detail=draft.get("rationale") or "")
     return _save(session, st, draft, actor, "decision.submitted", {"recommendId": draft["recommendId"]})
 
 
@@ -149,6 +150,8 @@ def review(body: ReviewIn, session: Session = Depends(get_session), actor: Actor
         raise HTTPException(422, "Say what needs changing when returning a recommendation")
     draft["review"] = {"by": actor.name, "at": clock.now().isoformat(), "outcome": body.outcome, "comment": body.comment.strip()}
     draft["submitted"] = body.outcome == "confirmed"
+    action = "Review confirmed" if body.outcome == "confirmed" else "Returned for changes"
+    chain.append(session, at=draft["review"]["at"], by=actor.name, area="Decision", action=action, detail=draft["review"]["comment"])
     return _save(session, st, draft, actor, "decision.reviewed", {"outcome": body.outcome, "recordedBy": draft.get("recordedBy")})
 
 
@@ -161,8 +164,10 @@ def issue(body: IssueIn, session: Session = Depends(get_session), actor: Actor =
     if len(json.dumps(body.data)) > 2_000_000:
         raise HTTPException(413, "The pack is too large")
     version = (session.scalar(select(func.max(IssuedPack.version))) or 0) + 1
+    at = clock.now().isoformat()
     session.add(IssuedPack(version=version, issued_at=clock.now(), issued_by=actor.name, reviewed_by=rev["by"], data=body.data))
     audit.record(session, actor.name, "decision.issued", "decision", json.dumps({"version": version, "reviewedBy": rev["by"]}))
+    chain.append(session, at=at, by=actor.name, area="Decision", action=f"Pack version {version} issued", detail=f"Reviewed by {rev['by']}")
     session.commit()
     return _out(session)
 

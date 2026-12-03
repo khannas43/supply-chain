@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import clock, docstore
+from .. import chain, clock, docstore
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 from ..settings_rules import change_entries, normalize, tunables_of, validate_change
@@ -57,6 +57,9 @@ def put_settings(body: dict, session: Session = Depends(get_session), actor: Act
     elif isinstance(stored_seq, int):
         saved["clientSeq"] = stored_seq
     if entries or version == 0 or saved.get("clientSeq") != (current or {}).get("clientSeq"):
+        if entries:
+            for entry in reversed(entries):
+                chain.append(session, at=at, by=actor.name, area="Settings", action=entry["setting"], detail=f"{entry['from']} → {entry['to']}")
         version = docstore.write(session, KEY, saved, actor.name)
         session.commit()
     return _view(saved, version)

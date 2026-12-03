@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import docstore
+from .. import chain, docstore
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
 
@@ -34,6 +34,24 @@ def put_readiness(body: dict, session: Session = Depends(get_session), actor: Ac
         if not isinstance(item, dict) or item.get("status") not in STATUSES:
             raise HTTPException(422, "Status must be awaiting, received, confirmed or blocked.")
     saved = {"items": body["items"], "log": list(body["log"])[:200]}
+    current, _version = docstore.read(session, KEY)
+    old_log = list((current or {}).get("log") or [])
+    seen: dict[tuple, int] = {}
+    for entry in old_log:
+        key = (entry.get("at"), entry.get("by"), entry.get("item"), entry.get("from"), entry.get("to"))
+        seen[key] = seen.get(key, 0) + 1
+    fresh = []
+    for entry in saved["log"]:
+        key = (entry.get("at"), entry.get("by"), entry.get("item"), entry.get("from"), entry.get("to"))
+        if seen.get(key, 0):
+            seen[key] -= 1
+        else:
+            fresh.append(entry)
+    for entry in reversed(fresh):
+        chain.append(
+            session, at=str(entry.get("at") or ""), by=str(entry.get("by") or actor.name), area="Credibl readiness",
+            action=str(entry.get("item") or ""), detail=f"{entry.get('from', '')} → {entry.get('to', '')}",
+        )
     version = docstore.write(session, KEY, saved, actor.name)
     session.commit()
     return _view(saved, version)
