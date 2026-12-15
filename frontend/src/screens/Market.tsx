@@ -5,6 +5,7 @@ import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
 import { fmtDate, ratingOf } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
+import { FreshnessNote } from '../components/FreshnessNote'
 import {
   COUNTRY_RISK, FLOWS, HHI, PRICES, PRICE_UNIT, RISK_COLS, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
 } from '../prototype/market'
@@ -19,8 +20,7 @@ function SourceNote({ s, feeds }: { s: Src; feeds: string }) {
   const lost = lossOf(feeds)
   return (
     <p className="muted small" style={{ marginBottom: 0 }}>
-      Source: {s.source}. As of {fmtDate(s.asOf)}, refreshed {fmtDate(s.refreshed)}. {s.licence}.
-      {s.stale && <> <span className="badge b-warn" title="Part of this data is an annual baseline">Part stale</span></>}
+      Source: {s.source}. <FreshnessNote product={s.product} asOf={s.asOf} /> Refreshed {fmtDate(s.refreshed)}. {s.licence}.
       {lost && <> <span className="badge b-bad">Feed {lost.code} lost since {fmtDate(lost.since.slice(0, 10))}: last-known values as of {fmtDate(s.asOf)}</span></>}
     </p>
   )
@@ -53,10 +53,10 @@ function TungstenMarket() {
       <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: invented figures shaped like the Credibl data products. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
 
       <div className="grid tiles">
-        <div className="tile"><h3>World mine supply</h3><div className="big">{TOTAL_PRODUCTION.toFixed(0)} kt</div><div className="sub">tungsten content, latest year</div></div>
-        <div className="tile"><h3>Largest producer</h3><div className="big">{pct(china)}</div><div className="sub">China’s share of mine supply</div></div>
-        <div className="tile"><h3>Top-three share</h3><div className="big">{pct(TOP3_SHARE)}</div><div className="sub">HHI {HHI.toLocaleString('en-GB')} (a lower bound; 10,000 = one supplier)</div></div>
-        <div className="tile"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">EUR {last.toLocaleString('en-GB')}/t</div><div className="sub">{change >= 0 ? '+' : ''}{(change * 100).toFixed(0)}% over 12 months. EU import unit value, per tonne of product; not a benchmark price.</div></div>
+        <div className="tile"><h3>World mine supply</h3><div className="big">{TOTAL_PRODUCTION.toFixed(0)} kt</div><div className="sub">tungsten content, latest year</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
+        <div className="tile"><h3>Largest producer</h3><div className="big">{pct(china)}</div><div className="sub">China’s share of mine supply</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
+        <div className="tile"><h3>Top-three share</h3><div className="big">{pct(TOP3_SHARE)}</div><div className="sub">HHI {HHI.toLocaleString('en-GB')} (a lower bound; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
+        <div className="tile"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">EUR {last.toLocaleString('en-GB')}/t</div><div className="sub">{change >= 0 ? '+' : ''}{(change * 100).toFixed(0)}% over 12 months. EU import unit value, per tonne of product; not a benchmark price.</div><div><FreshnessNote product={SRC.price.product} asOf={SRC.price.asOf} /></div></div>
       </div>
 
       <div className="grid two">
@@ -116,7 +116,7 @@ function TungstenMarket() {
           {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld and only the ratings show. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
             <DataTable className="rank">
-              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}{c === 'Conflict' && <div><span className="badge b-warn" title="Annual baseline: not current between releases">Stale baseline</span></div>}</th>)}<th>Overall</th></tr></thead>
+              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}{c === 'Conflict' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}</th>)}<th>Overall</th></tr></thead>
               <tbody>
                 {COUNTRY_RISK.map((c) => {
                   const o = countryOverall(c.scores)
@@ -134,7 +134,7 @@ function TungstenMarket() {
               </tbody>
             </DataTable>
           </div>
-          <p className="muted small">Conflict uses an annual baseline and is stale between releases. Ownership exposure is not screened. A missing score would show as unknown, never as a good one.</p>
+          <p className="muted small">Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Ownership exposure is not screened. A missing score would show as unknown, never as a good one.</p>
           <SourceNote s={SRC.risk} feeds="C-07 C-08 C-10 C-11" />
         </section>
       </div>

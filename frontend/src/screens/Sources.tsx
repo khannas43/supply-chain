@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { api } from '../api/client'
 import { useApi } from '../api/hooks'
-import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, SourceHealth } from '../api/types'
+import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, SourceHealth, SourceState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useApp } from '../components/AppContext'
 import { CompletenessBadge, ModeBadge, PageHead, STATE_BADGE, StalenessBadge, Tabs, formatTime } from '../components/ui'
 import { fmtDate } from '../prototype/data'
+import { deliveryOverdue, freshnessOf, freshnessRuleFor } from '../data/freshness'
 import { TIER_LABEL, licenceRows } from '../prototype/licence'
 import { STATUS_LABEL, updateReadiness, useReadiness, type ReadyStatus } from '../prototype/readiness'
 
@@ -100,6 +101,14 @@ function Licences() {
   )
 }
 
+// A feed is judged by its own rule (annual, monthly or lagged), not by one number of hours. A source with no rule keeps its policy in hours.
+const rule = (s: { id: string }) => freshnessRuleFor(s.id.replace(/^credibl-/, ''))
+const stateOf = (s: { id: string; state: SourceState; lastUsable: string | null }): SourceState => {
+  const r = rule(s)
+  if (!r || s.state === 'failing' || s.state === 'paused') return s.state
+  return deliveryOverdue(r, s.lastUsable, new Date().toISOString()) ? 'stale' : 'fresh'
+}
+
 export function Sources() {
   const [tab, setTab] = useState<Tab>('sources')
   const { can } = useAuth()
@@ -159,8 +168,8 @@ export function Sources() {
                   <td><ModeBadge mode={s.mode} /></td>
                   <td>{s.lastAttempt ? formatTime(s.lastAttempt) : '—'}</td>
                   <td>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</td>
-                  <td>{s.policyHours} h</td>
-                  <td><span className={`badge ${STATE_BADGE[s.state][0]}`}>{STATE_BADGE[s.state][1]}</span></td>
+                  <td>{rule(s) ? <>{freshnessOf(rule(s)!, new Date().toISOString()).cadence}<div className="muted small">{freshnessOf(rule(s)!, new Date().toISOString()).rule}</div></> : <>{s.policyHours} h</>}</td>
+                  <td><span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span></td>
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>

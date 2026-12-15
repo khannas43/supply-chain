@@ -4,6 +4,8 @@ import { CrediblConnection } from '../components/CrediblConnection'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ModeBadge, PageHead, formatTime } from '../components/ui'
+import { FreshnessNote } from '../components/FreshnessNote'
+import { freshnessOf, freshnessRuleFor, type FreshnessRule } from '../data/freshness'
 import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, quoteOf, usd } from '../prototype/data'
 import { SRC } from '../prototype/market'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
@@ -26,6 +28,8 @@ const cell = (v: string | undefined) => (v === undefined || v === '' ? <span cla
 
 const ROW_BADGE = { accepted: ['b-ok', 'Accepted'], warning: ['b-warn', 'Accepted with warning'], rejected: ['b-bad', 'Rejected'] } as const
 
+const isStale = (product: string, asOf: string, own?: FreshnessRule) => { const r = own ?? freshnessRuleFor(product); return r ? freshnessOf(r, asOf).stale : false }
+
 export function DataQuotes() {
   const { user, can } = useAuth()
   const { selected, requirement } = useSelection()
@@ -41,11 +45,11 @@ export function DataQuotes() {
   const editable = can('data.import') || can('config.edit')
 
   const fresh = [
-    { product: 'C-01', what: 'Commodity reference', source: 'Credibl reference data', asOf: '2026-11-01', refreshed: '2026-11-25', stale: false },
-    { product: 'C-02', what: 'Country supply', source: SRC.supply.source, asOf: SRC.supply.asOf, refreshed: SRC.supply.refreshed, stale: false },
-    { product: 'C-03', what: 'Trade flows', source: SRC.trade.source, asOf: SRC.trade.asOf, refreshed: SRC.trade.refreshed, stale: false },
-    { product: 'C-04', what: 'Price references', source: SRC.price.source, asOf: SRC.price.asOf, refreshed: SRC.price.refreshed, stale: false },
-    ...METRICS.filter((m) => m.product !== 'Client quote').map((m) => ({ product: m.product, what: m.label, source: m.source, asOf: m.asOf, refreshed: m.refreshed, stale: !!m.stale })),
+    { product: 'C-01', what: 'Commodity reference', source: 'Credibl reference data', asOf: '2026-11-01', refreshed: '2026-11-25' },
+    { product: 'C-02', what: 'Country supply', source: SRC.supply.source, asOf: SRC.supply.asOf, refreshed: SRC.supply.refreshed },
+    { product: 'C-03', what: 'Trade flows', source: SRC.trade.source, asOf: SRC.trade.asOf, refreshed: SRC.trade.refreshed },
+    { product: 'C-04', what: 'Price references', source: SRC.price.source, asOf: SRC.price.asOf, refreshed: SRC.price.refreshed },
+    ...METRICS.filter((m) => m.product !== 'Client quote').map((m) => ({ product: m.product, what: m.label, source: m.source, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })),
   ]
 
   const onFile = async (f?: File) => {
@@ -88,13 +92,13 @@ export function DataQuotes() {
         <header><h2>Credibl data products</h2><span className="muted small">Status and freshness</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Product</th><th>Content</th><th>Source</th><th>As of</th><th>Refreshed</th><th>Status</th></tr></thead>
+            <thead><tr><th>Product</th><th>Content</th><th>Source</th><th>As of and rule</th><th>Refreshed</th><th>Status</th></tr></thead>
             <tbody>
               {fresh.map((f, i) => (
                 <tr key={i}>
                   <td>{f.product}</td><td className="small">{f.what}</td><td className="small">{f.source}</td>
-                  <td className="small">{fmtDate(f.asOf)}</td><td className="small">{fmtDate(f.refreshed)}</td>
-                  <td>{lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span></> : f.stale ? <span className="badge b-warn" title="Annual baseline">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
+                  <td className="small"><FreshnessNote product={f.product} asOf={f.asOf} rule={'rule' in f ? f.rule : undefined} /></td><td className="small">{fmtDate(f.refreshed)}</td>
+                  <td>{lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span></> : isStale(f.product, f.asOf, 'rule' in f ? f.rule : undefined) ? <span className="badge b-warn" title="Older than this source's own rule allows">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
                 </tr>
               ))}
             </tbody>

@@ -38,7 +38,8 @@ ok('a clean start shows the persona choice', (await p.getByRole('button', { name
 await become('risk.analyst.a')
 await open('/market'); await p.waitForSelector('canvas'); await shot(1)
 let t = await text()
-ok('1 Market overview: sources and dates under the cards, Stale baseline on Conflict, ratings only for country risk', /Source:/.test(t) && /Stale/.test(t) && /Conflict/.test(t) && /Ratings only/i.test(t))
+ok('1 Market overview: sources and dates under the cards, Annual baseline on Conflict, ratings only for country risk', /Source:/.test(t) && /Annual baseline/.test(t) && /Conflict/.test(t) && /Ratings only/i.test(t))
+ok('1 Market overview: each tile shows its as-of date, how often it is published and how far behind it usually is', (t.match(/As of \d+ \w+ \d{4} · (Annual|Monthly)(, lagged)?, (no usual delay|usually \d+ months? behind)/g) ?? []).length >= 4)
 
 await open('/suppliers'); await p.waitForSelector('table'); await shot(2)
 ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test(await p.locator('.filters').innerText()))

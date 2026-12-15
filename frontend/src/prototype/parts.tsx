@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricScore, quoteOf, ratingOf, registryCompleteness, usd,
+  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricFreshness, metricScore, metricStale, quoteOf, ratingOf, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { useSelection } from './selection'
@@ -86,7 +86,8 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
                     <>
                       {m.source}<br />
                       <span className="muted">As of {fmtDate(m.asOf)}, refreshed {fmtDate(m.refreshed)}</span>
-                      {m.stale && <> <span className="badge b-warn">Stale</span></>}
+                      {metricFreshness(m) && <span className="muted"> · {metricFreshness(m)!.cadence}, {metricFreshness(m)!.delay}</span>}
+                      {metricStale(m) && <> <span className="badge b-warn" title={`Older than its own rule allows: ${metricFreshness(m)!.rule}`}>Stale</span></>}
                       {lossOf(m.product) && <> <span className="badge b-bad" title={`Feed ${lossOf(m.product)!.code} is lost since ${lossOf(m.product)!.since.slice(0, 10)}. This is the last-known value.`}>Feed lost: last-known</span></>}
                       <br /><span className="muted">{m.licence}</span>
                     </>

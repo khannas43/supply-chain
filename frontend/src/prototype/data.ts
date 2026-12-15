@@ -6,6 +6,7 @@
 
 import type { Figure } from '../data/figure'
 import { isEmergingStage, type Stage } from '../data/stage'
+import { ANNUAL_BASELINE, freshnessOf, freshnessRuleFor, type Freshness, type FreshnessRule } from '../data/freshness'
 
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
 // 'unknown' is no score at all. 'insufficient' is a supplier or country with some data but under the coverage line (CONFIG.minCoverage),
@@ -83,7 +84,8 @@ export interface MetricDef {
   source: string
   asOf: string
   refreshed: string
-  stale?: boolean
+  /** The metric's own rule when it differs from its product's (an annual baseline inside a monthly product). */
+  freshness?: FreshnessRule
   licence: string
   note: string
 }
@@ -93,11 +95,14 @@ export const METRICS: MetricDef[] = [
   { id: 'sec_cap', dim: 'security', label: 'Producer capacity and mine life', product: 'C-05', source: 'Company filings and technical reports (listed producers only)', asOf: '2026-07-28', refreshed: '2026-11-20', licence: 'Public filings. Compiled by Credibl', note: 'Refreshed annually. Not disclosed by most Chinese producers.' },
   { id: 'log_route', dim: 'logistics', label: 'Route and chokepoint risk', product: 'C-11 / C-07', source: 'IMF PortWatch', asOf: '2026-11-24', refreshed: '2026-11-25', licence: 'Public domain. Source: IMF PortWatch', note: 'Malacca and Red Sea transit exposure for the origin route.' },
   { id: 'log_lead', dim: 'logistics', label: 'Quoted lead time', product: 'Client quote', source: 'Client quote (Excel upload)', asOf: '2026-11-20', refreshed: '2026-11-20', licence: 'Client data', note: 'Only available once a quote is loaded.' },
-  { id: 'geo_conflict', dim: 'geo', label: 'Conflict intensity at origin', product: 'C-07', source: 'UCDP georeferenced events (annual baseline)', asOf: '2026-04-30', refreshed: '2026-11-10', stale: true, licence: 'Attribution required. Source: UCDP, Uppsala University', note: 'Baseline only; stale between annual releases.' },
+  { id: 'geo_conflict', dim: 'geo', label: 'Conflict intensity at origin', product: 'C-07', source: 'UCDP georeferenced events (annual baseline)', asOf: '2026-04-30', refreshed: '2026-11-10', freshness: ANNUAL_BASELINE, licence: 'Attribution required. Source: UCDP, Uppsala University', note: 'Baseline only; stale between annual releases.' },
   { id: 'geo_export', dim: 'geo', label: 'Export-control exposure', product: 'C-08', source: 'MOFCOM and GACC notices (translated, reviewed)', asOf: '2026-11-20', refreshed: '2026-11-25', licence: 'Public notice. Translation by Credibl', note: 'AI-extracted and human-reviewed before it affects a score.' },
   { id: 'geo_tariff', dim: 'geo', label: 'Tariff exposure', product: 'C-10', source: 'WTO / USITC tariff schedules', asOf: '2026-09-30', refreshed: '2026-11-18', licence: 'Public domain', note: 'Tariff on the origin and destination pair.' },
   { id: 'geo_hazard', dim: 'geo', label: 'Site hazard exposure', product: 'C-12', source: 'Prepared physical-hazard layers', asOf: '2026-06-30', refreshed: '2026-11-18', licence: 'Attribution required; rights to be confirmed', note: 'Consumed only with approved rights.' },
 ]
+// Freshness comes from the source's own rule (annual, monthly or lagged), not from a flag set by hand. Null for a source with no rule (a client quote).
+export const metricFreshness = (m: MetricDef): Freshness | null => { const r = m.freshness ?? freshnessRuleFor(m.product); return r ? freshnessOf(r, m.asOf) : null }
+export const metricStale = (m: MetricDef) => metricFreshness(m)?.stale ?? false
 export const METRIC_BY_ID = Object.fromEntries(METRICS.map((m) => [m.id, m])) as Record<MetricId, MetricDef>
 // applicable metrics = the eight above plus the landed-cost metric under Price
 export const APPLICABLE_METRICS = METRICS.length + 1
