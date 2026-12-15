@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
+import { isEmergingStage } from '../data/stage'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
@@ -90,7 +91,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     requirement: req,
     recommendation: { id: recommendId, name: rec?.name ?? recommendId, rationale, reasons },
     considered: all.map((a) => ({
-      id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, emerging: ['Exploration', 'Development', 'Ramp-up'].includes(a.supplier.stage),
+      id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, emerging: isEmergingStage(a.supplier.stage),
       status: a.status === 'ranked' ? 'Ranked' : a.status === 'excluded' ? 'Excluded' : a.status === 'review' ? 'Review required' : 'Insufficient data',
       reasons: a.reasons, missing: a.status === 'insufficient' ? a.missing : [], total: a.landed.total, indicative: a.landed.indicative,
       coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn),

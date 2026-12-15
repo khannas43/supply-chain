@@ -5,6 +5,7 @@
 // applicable metrics and at least one per dimension). Replace with API data in the build.
 
 import type { Figure } from '../data/figure'
+import { isEmergingStage, type Stage } from '../data/stage'
 
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
 // 'unknown' is no score at all. 'insufficient' is a supplier or country with some data but under the coverage line (CONFIG.minCoverage),
@@ -101,7 +102,7 @@ export const METRIC_BY_ID = Object.fromEntries(METRICS.map((m) => [m.id, m])) as
 // applicable metrics = the eight above plus the landed-cost metric under Price
 export const APPLICABLE_METRICS = METRICS.length + 1
 
-export type Stage = 'Producing' | 'Ramp-up' | 'Development' | 'Exploration'
+export type { Stage }
 export type AssetType = 'Mine' | 'Refinery' | 'Project'
 export type Qualification = 'qualified' | 'pending' | 'not_qualified' | 'unknown'
 export type Sanctions = 'clear' | 'review' | 'match'
@@ -154,8 +155,7 @@ export const qualEdited = (s: Supplier, form: string) => qualOverrides[s.id]?.[f
 export const hasCoords = (s: Supplier) => Number.isFinite(siteOf(s).lat) && Number.isFinite(siteOf(s).lon)
 
 export const quoteOf = (s: Supplier): Quote | null => (s.id in quoteOverrides ? quoteOverrides[s.id] : s.quote)
-export const EMERGING_STAGES: Stage[] = ['Exploration', 'Development', 'Ramp-up']
-export const isEmerging = (s: Supplier) => EMERGING_STAGES.includes(s.stage)
+export const isEmerging = (s: Supplier) => isEmergingStage(s.stage)
 
 const q = (priceUsdPerT: number, freightUsd: number, tariffPct: number, leadWeeks: number): Quote => ({ priceUsdPerT, freightUsd, tariffPct, leadWeeks, quotedOn: '2026-11-20' })
 

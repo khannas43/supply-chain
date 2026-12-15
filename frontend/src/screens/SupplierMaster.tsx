@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { STAGE_LABELS } from '../data/stage'
 import { DataTable } from '../components/DataTable'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -194,7 +195,7 @@ function NewSupplier({ prefill, onDone, onCancel }: { prefill: string; onDone: (
         <div className="field"><label htmlFor="n-legal">Legal name</label><input id="n-legal" value={f.legalName} onChange={(e) => setF({ ...f, legalName: e.target.value })} /></div>
         <div className="field"><label htmlFor="n-country">Country of origin</label><input id="n-country" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} /></div>
         <div className="field"><label htmlFor="n-type">Asset type</label><select id="n-type" value={f.assetType} onChange={(e) => setF({ ...f, assetType: e.target.value as AssetType })}>{['Mine', 'Refinery', 'Project'].map((x) => <option key={x}>{x}</option>)}</select></div>
-        <div className="field"><label htmlFor="n-stage">Stage</label><select id="n-stage" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value as Stage })}>{['Producing', 'Ramp-up', 'Development', 'Exploration'].map((x) => <option key={x}>{x}</option>)}</select></div>
+        <div className="field"><label htmlFor="n-stage">Stage</label><select id="n-stage" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value as Stage })}>{STAGE_LABELS.map((x) => <option key={x}>{x}</option>)}</select></div>
         <div className="field"><label htmlFor="n-cap">Capacity (t/yr, if disclosed)</label><input id="n-cap" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} /></div>
       </div>
       <div className="row" style={{ marginTop: 10 }}>

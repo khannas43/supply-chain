@@ -6,6 +6,7 @@ import {
   CONFIG, SUPPLIERS, qualFor, completeness, coverageOf, hasCoords, registryCompleteness, dashboardRatings, headline, isEmerging,
 } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
+import { STAGE_LABELS } from '../data/stage'
 import { Coverage, QualBadge, RagBadge, RegistryBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
@@ -84,7 +85,7 @@ export function SupplierDashboard() {
         <div className="filters">
           <div className="field"><label>Search</label><input value={f.q} onChange={(e) => set('q')(e.target.value)} placeholder="Name or country" /></div>
           <Filter label="Country" value={f.country} onChange={set('country')} options={uniq(SUPPLIERS.map((s) => s.country)).map((c) => [c, c])} />
-          <Filter label="Stage" value={f.stage} onChange={set('stage')} options={['Producing', 'Ramp-up', 'Development', 'Exploration'].map((c) => [c, c])} />
+          <Filter label="Stage" value={f.stage} onChange={set('stage')} options={STAGE_LABELS.map((c) => [c, c])} />
           <Filter label="Emerging" value={f.emerging} onChange={set('emerging')} options={[['yes', 'Emerging only'], ['no', 'Established only']]} />
           <Filter label="Product form" value={f.form} onChange={set('form')} options={uniq(SUPPLIERS.flatMap((s) => s.forms)).map((c) => [c, c])} />
           <Filter label="Asset type" value={f.asset} onChange={set('asset')} options={['Mine', 'Refinery', 'Project'].map((c) => [c, c])} />
