@@ -38,7 +38,7 @@ export function licenceRows(): LicenceRow[] {
   const rows: Omit<LicenceRow, 'rule'>[] = [
     { key: 'supply', source: SRC.supply.source, usedFor: 'Market overview: supply and reserves', licence: SRC.supply.licence, asOf: SRC.supply.asOf },
     { key: 'trade', source: SRC.trade.source, usedFor: 'Market overview: trade flows', licence: SRC.trade.licence, asOf: SRC.trade.asOf },
-    { key: 'price', source: SRC.price.source, usedFor: 'Market overview and indicative landed cost', licence: SRC.price.licence, asOf: SRC.price.asOf },
+    { key: 'price', source: SRC.price.source, usedFor: 'Market overview price trend (proxy, not a benchmark)', licence: SRC.price.licence, asOf: SRC.price.asOf },
     { key: 'risk', source: SRC.risk.source, usedFor: 'Market overview: country risk; World Monitor-derived scores', licence: `${SRC.risk.licence}. World Monitor display depends on the licence tier (to be confirmed)`, asOf: SRC.risk.asOf },
     ...METRICS.map((m) => ({ key: m.id, source: m.source, usedFor: `Supplier scores: ${m.label}`, licence: m.licence, asOf: m.asOf })),
     { key: 'rmi', source: 'RMI conformant smelter list', usedFor: 'Knock-out rule: smelter conformance', licence: 'Owner, delivery date and licence to be confirmed', asOf: '' },

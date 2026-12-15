@@ -3,9 +3,10 @@ import { DataTable } from '../components/DataTable'
 import { useSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
-import { CONFIG, fmtDate, ratingOf } from '../prototype/data'
+import { fmtDate, ratingOf } from '../prototype/data'
+import { DataValue } from '../components/DataValue'
 import {
-  COUNTRY_RISK, FLOWS, HHI, PRICES, RISK_COLS, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
+  COUNTRY_RISK, FLOWS, HHI, PRICES, PRICE_UNIT, RISK_COLS, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
 } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
@@ -39,8 +40,8 @@ export function Market() {
 function TungstenMarket() {
   const { worldMonitorTier } = useSettings()
   const showScores = worldMonitorTier === 'business'
-  const last = PRICES[PRICES.length - 1].usdPerT
-  const yearAgo = PRICES[PRICES.length - 13].usdPerT
+  const last = PRICES[PRICES.length - 1].eurPerT
+  const yearAgo = PRICES[PRICES.length - 13].eurPerT
   const change = last / yearAgo - 1
   const china = SHARES[0].share
 
@@ -55,7 +56,7 @@ function TungstenMarket() {
         <div className="tile"><h3>World mine supply</h3><div className="big">{TOTAL_PRODUCTION.toFixed(0)} kt</div><div className="sub">tungsten content, latest year</div></div>
         <div className="tile"><h3>Largest producer</h3><div className="big">{pct(china)}</div><div className="sub">China’s share of mine supply</div></div>
         <div className="tile"><h3>Top-three share</h3><div className="big">{pct(TOP3_SHARE)}</div><div className="sub">HHI {HHI.toLocaleString('en-GB')} (a lower bound; 10,000 = one supplier)</div></div>
-        <div className="tile"><h3>APT reference price</h3><div className="big">USD {last.toLocaleString('en-GB')}/t</div><div className="sub">{change >= 0 ? '+' : ''}{(change * 100).toFixed(0)}% over 12 months, monthly series</div></div>
+        <div className="tile"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">EUR {last.toLocaleString('en-GB')}/t</div><div className="sub">{change >= 0 ? '+' : ''}{(change * 100).toFixed(0)}% over 12 months. EU import unit value, per tonne of product; not a benchmark price.</div></div>
       </div>
 
       <div className="grid two">
@@ -82,13 +83,14 @@ function TungstenMarket() {
       </div>
 
       <section className="card">
-        <header><h2>APT reference price, 24 months</h2><span className="muted small">USD per tonne, monthly. Used as the indicative price where there is no quote ({CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD/t).</span></header>
-        <Chart height={260} label={`Monthly APT reference price from ${monthLabel(PRICES[0].month)} to ${monthLabel(PRICES[23].month)}, rising from ${PRICES[0].usdPerT} to ${last} USD per tonne`} build={(t) => ({
-          grid: { left: 56, right: 16, top: 12, bottom: 28 }, tooltip: { trigger: 'axis' },
+        <header><h2>Price proxy, 24 months <span className="badge b-neutral">proxy, trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. Shows direction and volatility; it is not compared with any benchmark.</span></header>
+        <Chart height={260} label={`Monthly price proxy from ${monthLabel(PRICES[0].month)} to ${monthLabel(PRICES[23].month)}, ${PRICES[0].eurPerT} to ${last} euro per tonne of product. Trend only, not a benchmark.`} build={(t) => ({
+          grid: { left: 56, right: 16, top: 12, bottom: 28 }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => `EUR ${Number(v).toLocaleString('en-GB')}/t` },
           xAxis: { type: 'category', data: PRICES.map((p) => monthLabel(p.month)), ...axisStyle(t) },
           yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, formatter: (v: number) => `${v / 1000}k` }, splitLine: { lineStyle: { color: t.grid } } },
-          series: [{ type: 'line', data: PRICES.map((p) => p.usdPerT), smooth: true, showSymbol: false, lineStyle: { width: 2.5, color: t.series[0] }, areaStyle: { color: t.series[0], opacity: 0.08 } }],
+          series: [{ type: 'line', data: PRICES.map((p) => p.eurPerT), smooth: true, showSymbol: false, lineStyle: { width: 2.5, color: t.series[0] }, areaStyle: { color: t.series[0], opacity: 0.08 } }],
         })} />
+        <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} /> <span className="muted">Benchmark not licensed, so the proxy is not compared with any reference price.</span></p>
         <SourceNote s={SRC.price} feeds="C-04" />
       </section>
 

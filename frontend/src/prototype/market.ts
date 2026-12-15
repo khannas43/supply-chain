@@ -1,13 +1,13 @@
 // Representative market data for the Market Overview (S11). Shaped like Credibl C-01 to C-04 and C-07
 // country scores; the figures are invented for the prototype and are not USGS or Comtrade values.
-import { CONFIG, type Rating, ratingOf } from './data'
+import { type Rating, ratingOf } from './data'
 
 export interface Src { source: string; asOf: string; refreshed: string; licence: string; stale?: boolean }
 
 export const SRC: Record<'supply' | 'trade' | 'price' | 'risk', Src> = {
   supply: { source: 'USGS Mineral Commodity Summaries and BGS World Mineral Production', asOf: '2026-10-27', refreshed: '2026-11-25', licence: 'Attribution required. Source: U.S. Geological Survey; British Geological Survey' },
   trade: { source: 'UN Comtrade (HS 2611, 2841.80, 8101)', asOf: '2026-09-30', refreshed: '2026-11-18', licence: 'Shown aggregated; bulk redistribution is restricted. Source: UN Comtrade' },
-  price: { source: 'Monthly APT reference price (Credibl Tier 1 reference, shown as Credibl-derived values)', asOf: CONFIG.referencePriceAsOf, refreshed: '2026-11-25', licence: 'Credibl-derived; raw Tier 1 feed is not shown' },
+  price: { source: 'EU import unit values for tungsten products (proxy series; no APT benchmark)', asOf: '2026-09-30', refreshed: '2026-11-25', licence: 'Derived by the firm from public import statistics. Fit for trend and volatility only; a benchmark price is not licensed' },
   risk: { source: 'Credibl country indicators (USGS, MOFCOM/GACC, UCDP, WTO/USITC, IMF PortWatch)', asOf: '2026-11-20', refreshed: '2026-11-25', licence: 'Credibl-derived scores; UCDP attribution required', stale: true },
 }
 
@@ -35,12 +35,14 @@ export const FLOWS: { from: string; to: string; kt: number }[] = [
   { from: 'Russia', to: 'China', kt: 0.8 }, { from: 'Rwanda', to: 'Belgium', kt: 0.7 }, { from: 'Bolivia', to: 'United States', kt: 0.6 },
 ]
 
-// 24 monthly APT reference prices, USD per tonne, ending at the reference price used for indicative cost
-export const PRICES: { month: string; usdPerT: number }[] = Array.from({ length: 24 }, (_, i) => {
-  const d = new Date(Date.UTC(2024, 11 + i, 1))
+// 24 monthly price proxies, EUR per tonne of product (EU import unit values), October 2024 to September 2026.
+// A proxy is fit for trend and volatility only. It is not an APT benchmark and is never compared with one.
+export const PRICE_UNIT = 'EUR per tonne of product'
+export const PRICES: { month: string; eurPerT: number }[] = Array.from({ length: 24 }, (_, i) => {
+  const d = new Date(Date.UTC(2024, 9 + i, 1))
   const month = d.toISOString().slice(0, 7)
-  const v = i === 23 ? CONFIG.referencePriceUsdPerT : Math.round((28000 + 13000 * (i / 23) ** 1.4 + 600 * Math.sin(i * 1.3)) / 50) * 50
-  return { month, usdPerT: v }
+  const v = Math.round((21000 + 9000 * (i / 23) ** 1.4 + 450 * Math.sin(i * 1.3)) / 50) * 50
+  return { month, eurPerT: v }
 })
 
 export const RISK_COLS = ['Supply share', 'Export', 'Conflict', 'Tariff', 'Route'] as const
