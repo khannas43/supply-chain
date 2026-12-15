@@ -71,8 +71,8 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   await p.locator('.field', { hasText: 'Data completeness' }).locator('select').selectOption('any')
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas')
   ok('The map says it is optional and not yet approved', /not yet approved for the MVP/.test(await p.locator('body').innerText()))
-  // every prototype supplier has coordinates, so the missing-coordinates note must stay hidden (it appears when registry coverage has gaps)
-  ok('No missing-coordinates note while every supplier has a site', !/have no recorded site coordinates/.test(await p.locator('body').innerText()))
+  // two prototype suppliers (Fergana, Nay Pyi) have no recorded coordinates, so the map names the gap instead of hiding it (a supplier without a site is not drawn at 0,0)
+  ok('The map says how many suppliers have no recorded site coordinates', /\b2 of these suppliers have no recorded site coordinates/.test(await p.locator('body').innerText()))
 
   // ---- Market overview: World Monitor display follows the licence tier ----
   await p.goto(as('/market', A)); await p.waitForSelector('table.rank')
