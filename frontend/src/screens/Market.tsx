@@ -7,7 +7,7 @@ import { fmtDate, ratingOf } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { FreshnessNote } from '../components/FreshnessNote'
 import {
-  COUNTRY_RISK, FLOWS, HHI, PRICES, PRICE_UNIT, RISK_COLS, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
+  COUNTRY_RISK, FLOWS, HHI, PRICES, PRICE_UNIT, RISK_COLS, RISK_COLUMN, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
 } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
@@ -116,7 +116,10 @@ function TungstenMarket() {
           {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld and only the ratings show. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
             <DataTable className="rank">
-              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}{c === 'Conflict' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}</th>)}<th>Overall</th></tr></thead>
+              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}
+                {c === 'Conflict' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
+                {!RISK_COLUMN[c].available && <div><span className="badge b-neutral" title={`${RISK_COLUMN[c].note}: supplied by product ${RISK_COLUMN[c].product}, which is not delivered yet`}>Not available · {RISK_COLUMN[c].product}</span></div>}
+              </th>)}<th>Overall</th></tr></thead>
               <tbody>
                 {COUNTRY_RISK.map((c) => {
                   const o = countryOverall(c.scores)
@@ -124,17 +127,24 @@ function TungstenMarket() {
                     <tr key={c.country}>
                       <td>{c.country}</td>
                       {c.scores.map((v, i) => {
+                        const col = RISK_COLS[i], def = RISK_COLUMN[col]
+                        // the product is not delivered: say so and say which one will supply it
+                        if (!def.available) return <td key={i} className="na" title={`${def.note}: not available until product ${def.product} is delivered`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not available</span><div className="muted small">{def.product}</div></div></td>
+                        if (v == null) return <td key={i} className="na" title={`${def.note}: the source has no figure for ${c.country}`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not reported</span></div></td>
                         const r = ratingOf(v)
-                        return <td key={i} className={`heat heat-${r}`} title={`${RISK_COLS[i]}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? v.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>
+                        return <td key={i} className={`heat heat-${r}`} title={`${col}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? v.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>
                       })}
-                      <td><RagBadge rating={o.rating} score={showScores ? o.score : undefined} /></td>
+                      <td>
+                        <RagBadge rating={o.rating} score={showScores ? o.score : undefined} />
+                        <div className="muted small">{o.withData} of {o.applicable} indicators{o.partial && o.withData > 0 && ' · partial indicators'}</div>
+                      </td>
                     </tr>
                   )
                 })}
               </tbody>
             </DataTable>
           </div>
-          <p className="muted small">Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Ownership exposure is not screened. A missing score would show as unknown, never as a good one.</p>
+          <p className="muted small">Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Ownership exposure is not screened. Export, Tariff and Route show “not available” until their products (C-08, C-10, C-11) are delivered, and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score.</p>
           <SourceNote s={SRC.risk} feeds="C-07 C-08 C-10 C-11" />
         </section>
       </div>

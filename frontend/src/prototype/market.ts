@@ -46,7 +46,20 @@ export const PRICES: { month: string; eurPerT: number }[] = Array.from({ length:
 })
 
 export const RISK_COLS = ['Supply share', 'Export', 'Conflict', 'Tariff', 'Route'] as const
-export const COUNTRY_RISK: { country: string; scores: number[] }[] = [
+export type RiskCol = (typeof RISK_COLS)[number]
+
+// Which data product supplies each column. A column whose product is not delivered yet is "not available": it is never shown as 0 or left blank,
+// and it is left out of the country's overall score (the stand-in numbers stay in COUNTRY_RISK for when the product arrives).
+export const RISK_COLUMN: Record<RiskCol, { product: string; available: boolean; note: string }> = {
+  'Supply share': { product: 'C-02', available: true, note: 'Country share of world supply' },
+  Export: { product: 'C-08', available: false, note: 'Export-control exposure' },
+  Conflict: { product: 'C-07', available: true, note: 'Organised violence (annual baseline)' },
+  Tariff: { product: 'C-10', available: false, note: 'Tariff exposure' },
+  Route: { product: 'C-11', available: false, note: 'Route and chokepoint risk' },
+}
+
+// null = the product is delivered but has no figure for this country ("not reported")
+export const COUNTRY_RISK: { country: string; scores: (number | null)[] }[] = [
   { country: 'China', scores: [5.0, 4.6, 1.8, 3.8, 3.6] },
   { country: 'Russia', scores: [3.8, 3.2, 3.8, 3.5, 3.9] },
   { country: 'Rwanda', scores: [2.5, 2.2, 4.3, 2.4, 3.4] },
@@ -54,10 +67,27 @@ export const COUNTRY_RISK: { country: string; scores: number[] }[] = [
   { country: 'Bolivia', scores: [2.4, 2.0, 2.6, 2.2, 3.3] },
   { country: 'Austria', scores: [2.0, 1.5, 1.2, 1.5, 1.8] },
   { country: 'Portugal', scores: [1.8, 1.4, 1.3, 1.4, 1.9] },
+  // a country the source scores but has no usable indicator for: grey, no rating, never a good one
+  { country: 'South Korea', scores: [null, null, null, null, null] },
 ]
-export const countryOverall = (scores: number[]): { score: number; rating: Rating } => {
-  const score = scores.reduce((a, b) => a + b, 0) / scores.length
-  return { score, rating: ratingOf(score) }
+
+export interface CountryOverall {
+  /** Average of the indicators that have data; null when none do. Same 1 to 5 scale and bands as everywhere else. */
+  score: number | null
+  rating: Rating
+  /** Indicators with data of the indicators this table covers. */
+  withData: number
+  applicable: number
+  /** Some of the table's indicators are not delivered yet, so the score rests on fewer than all of them. */
+  partial: boolean
+}
+export const countryOverall = (scores: (number | null)[]): CountryOverall => {
+  const used = scores.filter((v, i): v is number => v != null && RISK_COLUMN[RISK_COLS[i]].available)
+  const applicable = RISK_COLS.length
+  const partial = RISK_COLS.some((c) => !RISK_COLUMN[c].available)
+  if (!used.length) return { score: null, rating: 'insufficient', withData: 0, applicable, partial }
+  const score = used.reduce((a, b) => a + b, 0) / used.length
+  return { score, rating: ratingOf(score), withData: used.length, applicable, partial }
 }
 
 // Alternative origins and spare capacity for the stress test (representative; Credibl scenario template output)

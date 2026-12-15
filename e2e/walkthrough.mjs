@@ -39,6 +39,15 @@ await become('risk.analyst.a')
 await open('/market'); await p.waitForSelector('canvas'); await shot(1)
 let t = await text()
 ok('1 Market overview: sources and dates under the cards, Annual baseline on Conflict, ratings only for country risk', /Source:/.test(t) && /Annual baseline/.test(t) && /Conflict/.test(t) && /Ratings only/i.test(t))
+{
+  const rows = await p.locator('table.rank tbody tr').all()
+  const cells = []; for (const r of rows) cells.push(await r.locator('td').allInnerTexts())
+  const want = [[2, 'C-08'], [4, 'C-10'], [5, 'C-11']] // Export, Tariff, Route (column 0 is the country)
+  ok('1 Market overview: Export, Tariff and Route say "Not available" with the product that will supply them, never 0 or blank',
+    rows.length > 0 && cells.every((c) => want.every(([i, code]) => new RegExp(`^Not available\\s*${code}$`).test(c[i].trim()))))
+  ok('1 Market overview: the overall rating says how many indicators it rests on, and a country with none is Insufficient data',
+    cells.every((c) => /\d of 5 indicators/.test(c[6])) && cells.some((c) => /Insufficient data/.test(c[6]) && /0 of 5/.test(c[6])))
+}
 ok('1 Market overview: each tile shows its as-of date, how often it is published and how far behind it usually is', (t.match(/As of \d+ \w+ \d{4} · (Annual|Monthly)(, lagged)?, (no usual delay|usually \d+ months? behind)/g) ?? []).length >= 4)
 
 await open('/suppliers'); await p.waitForSelector('table'); await shot(2)
