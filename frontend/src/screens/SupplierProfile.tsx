@@ -2,10 +2,10 @@ import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DIMS, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, dashboardRatings, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
+  CONFIG, DIMS, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
 } from '../prototype/data'
 import { type Origin } from '../prototype/provenance'
-import { CostBuildUp, MetricTable, OriginBadge, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge, rmiLabel } from '../prototype/parts'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge, rmiLabel } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
 import { unwatch, useWatch, watch } from '../prototype/watch'
@@ -57,7 +57,7 @@ export function SupplierProfile() {
         <RepresentativeBadge />
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
-        <span className="muted small">headline rating</span>
+        <span className="muted small">{headline(s) === 'insufficient' ? 'no headline rating: too few metrics have data' : 'headline rating'}</span>
         <span style={{ flex: 1 }} />
         {can('watch.edit') && (s.id in watched
           ? <button className="btn" onClick={() => unwatch(s.id, user.name)}>Stop watching</button>
@@ -72,7 +72,7 @@ export function SupplierProfile() {
         {([['Supply security', r.security], ['Logistics', r.logistics], ['Geopolitical and regulatory', r.geo]] as const).map(([label, rating]) => (
           <div className="tile" key={label}><h3>{label}</h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
         ))}
-        <div className="tile"><h3>Data completeness</h3><div className="big">{comp}%</div><div className="sub">of applicable metrics have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
+        <div className="tile"><h3>Data completeness</h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
       </div>
 
       <section className="card">

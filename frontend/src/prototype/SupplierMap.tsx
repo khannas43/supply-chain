@@ -55,7 +55,7 @@ export function MapLegend() {
   const dot = (colour: string, text: string) => <span><span className="dot" style={{ background: `var(${colour})`, borderRadius: 3 }} />{text}</span>
   return (
     <div className="legend" aria-label="Map legend">
-      {dot('--ok', 'Green')}{dot('--warn', 'Amber')}{dot('--bad', 'Red')}{dot('--muted', 'Unknown')}
+      {dot('--ok', 'Green')}{dot('--warn', 'Amber')}{dot('--bad', 'Red')}{dot('--muted', 'Unknown or insufficient data')}
       <span>▲ Mine · ■ Refinery · ◆ Project</span>
       <span>Dashed ring = emerging supplier</span>
       <span className="muted">Colour is the headline rating (worst of the three risk dimensions). Scroll to zoom, drag to move.</span>

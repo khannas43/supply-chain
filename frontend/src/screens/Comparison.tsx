@@ -3,10 +3,10 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PROFILES, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
+  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PROFILES, RATING_LABEL, coverageOf, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
   type Assessment, type Dim, type Supplier,
 } from '../prototype/data'
-import { RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
+import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { saveComparison, usePackForSave } from '../prototype/saved'
@@ -20,7 +20,7 @@ function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplie
     <td className={`heat heat-${r}`}>
       <button className="heatbtn" onClick={() => onOpen(a.supplier, dim)} title="Open the evidence behind this score">
         <strong>{v == null ? '–' : v.toFixed(1)}</strong>
-        <span className="small">{r === 'unknown' ? 'Unknown' : r[0].toUpperCase() + r.slice(1)}</span>
+        <span className="small">{RATING_LABEL[r]}</span>
       </button>
     </td>
   )
@@ -158,7 +158,7 @@ export function Comparison() {
                     <td>
                       <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
-                      <div className="muted small">Data {Math.round(a.coverage * 100)}% · Confidence {confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx)}</div>
+                      <div className="muted small">Data {Math.round(a.coverage * 100)}% ({coverageOf(a.supplier).withData} of {coverageOf(a.supplier).applicable}) · Confidence {confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx)}</div>
                       {a.landed.indicative && <span className="muted small">Lower confidence: no quote, price is indicative</span>}
                       {a.landed.unknown.length > 0 && <span className="muted small">Lower confidence: {a.landed.unknown.join(' and ')} unknown; price score held at {CONFIG.unknownCostFloor} or worse</span>}
                     </td>
@@ -225,7 +225,7 @@ export function Comparison() {
                     <td>
                       {a.status === 'excluded' && <span className="badge b-bad">Excluded (knock-out)</span>}
                       {a.status === 'review' && <span className="badge b-warn">Review required</span>}
-                      {a.status === 'insufficient' && <span className="badge b-warn">Insufficient data</span>}
+                      {a.status === 'insufficient' && <><RagBadge rating="insufficient" /><div><Coverage {...coverageOf(a.supplier)} /></div></>}
                     </td>
                     <td className="small">{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div className="muted">Excluded whatever its score or price.</div>}</td>
                     <td className="small">{a.status === 'insufficient' ? a.missing.map((m) => <div key={m}>{m}</div>) : <span className="muted">–</span>}</td>

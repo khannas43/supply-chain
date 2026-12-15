@@ -15,6 +15,11 @@ export const RagBadge = ({ rating, score }: { rating: Rating; score?: number | n
   </span>
 )
 
+// with_data of applicable: the share the 70% rule is judged on
+export const Coverage = ({ withData, applicable }: { withData: number; applicable: number }) => (
+  <span className="muted small" title={`${withData} of ${applicable} applicable metrics have data`}>{withData} of {applicable} metrics</span>
+)
+
 export const RepresentativeBadge = () => <span className="badge b-sim" title="Invented data shaped like the Credibl and client inputs">Representative</span>
 
 const QUAL: Record<Qualification, [string, string]> = {

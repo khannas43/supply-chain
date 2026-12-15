@@ -3,9 +3,9 @@ import { DataTable } from '../components/DataTable'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHead, Tabs } from '../components/ui'
 import {
-  CONFIG, SUPPLIERS, qualFor, completeness, hasCoords, dashboardRatings, headline, isEmerging,
+  CONFIG, SUPPLIERS, qualFor, completeness, coverageOf, hasCoords, dashboardRatings, headline, isEmerging,
 } from '../prototype/data'
-import { QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
+import { Coverage, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 
@@ -87,7 +87,7 @@ export function SupplierDashboard() {
           <Filter label="Emerging" value={f.emerging} onChange={set('emerging')} options={[['yes', 'Emerging only'], ['no', 'Established only']]} />
           <Filter label="Product form" value={f.form} onChange={set('form')} options={uniq(SUPPLIERS.flatMap((s) => s.forms)).map((c) => [c, c])} />
           <Filter label="Asset type" value={f.asset} onChange={set('asset')} options={['Mine', 'Refinery', 'Project'].map((c) => [c, c])} />
-          <Filter label="Headline rating" value={f.rating} onChange={set('rating')} options={[['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['unknown', 'Unknown']]} />
+          <Filter label="Headline rating" value={f.rating} onChange={set('rating')} options={[['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['insufficient', 'Insufficient data'], ['unknown', 'Unknown']]} />
           <Filter label="Sanctions" value={f.sanctions} onChange={set('sanctions')} options={[['clear', 'Clear'], ['review', 'Review'], ['match', 'Match']]} />
           <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not disclosed']]} />
           <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
@@ -146,9 +146,10 @@ export function SupplierDashboard() {
                     <td><RagBadge rating={r.security} /></td>
                     <td><RagBadge rating={r.logistics} /></td>
                     <td><RagBadge rating={r.geo} /></td>
-                    <td><RagBadge rating={headline(s)} /></td>
+                    <td><RagBadge rating={headline(s)} />{headline(s) === 'insufficient' && <div><Coverage {...coverageOf(s)} /></div>}</td>
                     <td>
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
+                      <div><Coverage {...coverageOf(s)} /></div>
                     </td>
                   </tr>
                 )
@@ -158,7 +159,7 @@ export function SupplierDashboard() {
           </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a 1 to 5 scale where 1 is most favourable. Headline is the worst of the three. “Unknown” means no data, never a good score.
+          Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a 1 to 5 scale where 1 is most favourable. Headline is the worst of the three. “Unknown” means no data and “Insufficient data” means fewer than {Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data; neither is ever a good score.
           Open a supplier for the source and date behind each item.
         </p>
       </section>}

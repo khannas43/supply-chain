@@ -45,7 +45,7 @@ export function Portfolio() {
     const count = (r: Rating) => suppliers.filter((s) => headline(s) === r).length
     return {
       commodity: c, pack: pack && latest(pack) ? `v${latest(pack)!.v}` : 'Not published', level: pack?.level === 'basic' ? 'Basic pack' : 'Full pack',
-      suppliers: suppliers.length, green: count('green'), amber: count('amber'), red: count('red'), unknown: count('unknown'),
+      suppliers: suppliers.length, green: count('green'), amber: count('amber'), red: count('red'), insufficient: count('insufficient'), unknown: count('unknown'),
       data: suppliers.length ? Math.round((suppliers.reduce((a, s) => a + completeness(s), 0) / suppliers.length) * 100) : null,
       watched: c === 'tungsten' ? Object.keys(watched).length : 0, unseen: c === 'tungsten' ? notices.length : 0,
     }
@@ -72,7 +72,7 @@ export function Portfolio() {
         <header><h2>By commodity</h2></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Commodity</th><th>Pack</th><th>Suppliers</th><th>Green</th><th>Amber</th><th>Red</th><th>Unknown</th><th>Data completeness</th><th>Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th>Commodity</th><th>Pack</th><th>Suppliers</th><th>Green</th><th>Amber</th><th>Red</th><th>Insufficient data</th><th>Unknown</th><th>Data completeness</th><th>Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.commodity}>
@@ -80,7 +80,7 @@ export function Portfolio() {
                   <td className="small">{r.level}, {r.pack}</td>
                   <td>{r.suppliers || <span className="muted">No data yet</span>}</td>
                   <td>{r.suppliers ? <span className="badge b-ok">{r.green}</span> : '–'}</td><td>{r.suppliers ? <span className="badge b-warn">{r.amber}</span> : '–'}</td>
-                  <td>{r.suppliers ? <span className="badge b-bad">{r.red}</span> : '–'}</td><td>{r.suppliers ? r.unknown : '–'}</td>
+                  <td>{r.suppliers ? <span className="badge b-bad">{r.red}</span> : '–'}</td><td>{r.suppliers ? r.insufficient : '–'}</td><td>{r.suppliers ? r.unknown : '–'}</td>
                   <td>{r.data == null ? '–' : `${r.data}%`}</td><td>{r.watched}{r.unseen > 0 && <span className="badge b-warn" style={{ marginLeft: 6 }}>{r.unseen} unseen</span>}</td>
                   <td>{r.commodity === 'tungsten' || packs.some((p) => p.id === r.commodity && p.versions.length > 0) ? <Link className="btn" to="/market" onClick={() => setActiveCommodity(r.commodity)}>Open overview</Link> : <span className="muted small">Pack not published</span>}</td>
                 </tr>

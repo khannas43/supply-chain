@@ -5,7 +5,9 @@
 // applicable metrics and at least one per dimension). Replace with API data in the build.
 
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
-export type Rating = 'green' | 'amber' | 'red' | 'unknown'
+// 'unknown' is no score at all. 'insufficient' is a supplier or country with some data but under the coverage line (CONFIG.minCoverage),
+// so no rating is given. Both are grey and neither is ever treated as good.
+export type Rating = 'green' | 'amber' | 'red' | 'unknown' | 'insufficient'
 
 export const DIMS: { id: Dim; label: string; short: string }[] = [
   { id: 'price', label: 'Price and total cost', short: 'Price' },
@@ -189,9 +191,9 @@ export const SUPPLIER_BY_ID = Object.fromEntries(SUPPLIERS.map((s) => [s.id, s])
 
 export const ratingOf = (score: number | null): Rating =>
   score == null ? 'unknown' : score < CONFIG.greenBelow ? 'green' : score > CONFIG.redAbove ? 'red' : 'amber'
-const RANK: Record<Rating, number> = { unknown: -1, green: 0, amber: 1, red: 2 }
+const RANK: Record<Rating, number> = { unknown: -1, insufficient: -1, green: 0, amber: 1, red: 2 }
 export const worst = (rs: Rating[]): Rating => rs.reduce<Rating>((a, b) => (RANK[b] > RANK[a] ? b : a), 'unknown')
-export const RATING_LABEL: Record<Rating, string> = { green: 'Green', amber: 'Amber', red: 'Red', unknown: 'Unknown' }
+export const RATING_LABEL: Record<Rating, string> = { green: 'Green', amber: 'Amber', red: 'Red', unknown: 'Unknown', insufficient: 'Insufficient data' }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
@@ -287,10 +289,12 @@ export function dimensionScore(s: Supplier, dim: Dim, volumeT: number, sc?: Scen
 export function dashboardRatings(s: Supplier): Record<Exclude<Dim, 'price'>, Rating> {
   return { security: ratingOf(dimensionScore(s, 'security', 0)), logistics: ratingOf(dimensionScore(s, 'logistics', 0)), geo: ratingOf(dimensionScore(s, 'geo', 0)) }
 }
-export const headline = (s: Supplier): Rating => worst(Object.values(dashboardRatings(s)))
+// Under the coverage line there is no headline: the supplier shows 'insufficient data' instead of a colour built on a few metrics.
+export const headline = (s: Supplier): Rating => (completeness(s) < CONFIG.minCoverage ? 'insufficient' : worst(Object.values(dashboardRatings(s))))
 
 // share of applicable metrics with data; price always has a cost, quoted or indicative (same basis as the 70% rule)
-export const completeness = (s: Supplier) => (APPLICABLE_METRICS - METRICS.filter((m) => metricScore(s, m.id) == null).length) / APPLICABLE_METRICS
+export const coverageOf = (s: Supplier) => ({ withData: APPLICABLE_METRICS - METRICS.filter((m) => metricScore(s, m.id) == null).length, applicable: APPLICABLE_METRICS })
+export const completeness = (s: Supplier) => { const c = coverageOf(s); return c.withData / c.applicable }
 
 // Confidence in a supplier's result. Lower when the price is indicative, a cost input is unknown, the quote used a
 // client-supplied exchange rate, or under 85% of metrics have data (85% is a placeholder until the client sets it).
