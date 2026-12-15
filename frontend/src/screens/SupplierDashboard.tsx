@@ -3,9 +3,10 @@ import { DataTable } from '../components/DataTable'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHead, Tabs } from '../components/ui'
 import {
-  CONFIG, SUPPLIERS, qualFor, completeness, coverageOf, hasCoords, dashboardRatings, headline, isEmerging,
+  CONFIG, SUPPLIERS, qualFor, completeness, coverageOf, hasCoords, registryCompleteness, dashboardRatings, headline, isEmerging,
 } from '../prototype/data'
-import { Coverage, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
+import { DataValue } from '../components/DataValue'
+import { Coverage, QualBadge, RagBadge, RegistryBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 
@@ -89,7 +90,7 @@ export function SupplierDashboard() {
           <Filter label="Asset type" value={f.asset} onChange={set('asset')} options={['Mine', 'Refinery', 'Project'].map((c) => [c, c])} />
           <Filter label="Headline rating" value={f.rating} onChange={set('rating')} options={[['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['insufficient', 'Insufficient data'], ['unknown', 'Unknown']]} />
           <Filter label="Sanctions" value={f.sanctions} onChange={set('sanctions')} options={[['clear', 'Clear'], ['review', 'Review'], ['match', 'Match']]} />
-          <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not disclosed']]} />
+          <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
           <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
           <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
           <div className="field"><label>&nbsp;</label><button className="btn" onClick={() => setF({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY })}>Reset filters</button></div>
@@ -140,16 +141,17 @@ export function SupplierDashboard() {
                     </td>
                     <td>{s.country}</td>
                     <td>{s.assetType}<div className="muted small">{s.stage}</div></td>
-                    <td>{s.capacityT != null ? s.capacityT.toLocaleString('en-GB') : <span className="muted">Not disclosed</span>}</td>
+                    <td><DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} /></td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
                     <td><SanctionsBadge value={s.sanctions} /></td>
                     <td><RagBadge rating={r.security} /></td>
                     <td><RagBadge rating={r.logistics} /></td>
                     <td><RagBadge rating={r.geo} /></td>
-                    <td><RagBadge rating={headline(s)} />{headline(s) === 'insufficient' && <div><Coverage {...coverageOf(s)} /></div>}</td>
+                    <td><RagBadge rating={headline(s)} /></td>
                     <td>
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
                       <div><Coverage {...coverageOf(s)} /></div>
+                      <div><span className="muted small">Registry </span><RegistryBadge s={s} /></div>
                     </td>
                   </tr>
                 )

@@ -4,6 +4,8 @@
 // Scope of Work v0.7 (1 = most favourable, green < 2.5, red > 3.5, ranking needs 70% of
 // applicable metrics and at least one per dimension). Replace with API data in the build.
 
+import type { Figure } from '../data/figure'
+
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
 // 'unknown' is no score at all. 'insufficient' is a supplier or country with some data but under the coverage line (CONFIG.minCoverage),
 // so no rating is given. Both are grey and neither is ever treated as good.
@@ -361,7 +363,7 @@ export const SITE: Record<string, SiteProfile> = {
   C: { site: 'Panasqueira district', lat: 40.15, lon: -7.75, owner: 'Costa Alta Resources (listed)', timeline: 'In production; reserve life to about 2036' },
   D: { site: 'Yekaterinburg works', lat: 56.84, lon: 60.61, owner: 'Dnepr Metallurgical (state-linked)', timeline: 'In production' },
   E: { site: 'Eyre Peninsula project', lat: -33.8, lon: 136.0, owner: 'Eyre Basin Ltd (listed)', timeline: 'Ramp-up to nameplate capacity expected 2027' },
-  F: { site: 'Karaganda deposit', lat: 49.8, lon: 73.1, owner: 'Not disclosed', timeline: 'In production; no filings available' },
+  F: { site: 'Karaganda deposit', lat: NaN, lon: NaN, owner: 'Not disclosed', timeline: 'In production; no filings available' },
   G: { site: 'Ganzhou smelter', lat: 25.83, lon: 114.93, owner: 'Gannan Group (state-owned)', timeline: 'In production' },
   H: { site: 'Huye highlands', lat: -2.6, lon: 29.74, owner: 'Huye Mining (private)', timeline: 'In production' },
   I: { site: 'Potosí district', lat: -19.58, lon: -65.75, owner: 'Illimani Resources (private)', timeline: 'In production' },
@@ -369,7 +371,25 @@ export const SITE: Record<string, SiteProfile> = {
   K: { site: 'Kluane claims', lat: 61.5, lon: -138.0, owner: 'Kluane Exploration (listed)', timeline: 'Drilling; no resource estimate yet' },
   L: { site: 'Gyeonggi refinery', lat: 37.2, lon: 127.3, owner: 'Lee & Han Materials (listed)', timeline: 'In production' },
   M: { site: 'Seridó mine', lat: -6.0, lon: -36.5, owner: 'Mantaro Metals (private)', timeline: 'In production' },
-  N: { site: 'Tanintharyi area', lat: 12.0, lon: 99.0, owner: 'Not disclosed', timeline: 'Unknown' },
+  N: { site: 'Tanintharyi area', lat: NaN, lon: NaN, owner: 'Not disclosed', timeline: 'Unknown' },
+}
+
+// Mine life in years, for mines and projects only (a refinery has none). null = the registry does not give it.
+export const MINE_LIFE_YEARS: Record<string, number | null> = { C: 10, E: 12, F: null, H: 8, I: 6, J: 15, K: null, M: 7, N: null }
+
+// What the registry has for a supplier. These are the fields a buyer reads before trusting a row; a gap is listed, never filled with 0.
+export interface RegistryCompleteness { status: 'complete' | 'partial'; missing: string[]; capacity: Figure; location: Figure; mineLife: Figure | null; owner: Figure }
+const REGISTRY_UNKNOWN_OWNER = /^(not disclosed|not recorded|unknown)$/i
+export function registryCompleteness(s: Supplier): RegistryCompleteness {
+  const site = siteOf(s)
+  const fig = (value: number | string | null, unit?: string): Figure => ({ value, unit, state: value == null ? 'missing' : 'current', displayClass: 'free' })
+  const capacity = fig(s.capacityT, 't/yr')
+  const location = fig(hasCoords(s) ? `${site.lat.toFixed(2)}, ${site.lon.toFixed(2)}` : null)
+  const mineLife = s.assetType === 'Refinery' ? null : fig(MINE_LIFE_YEARS[s.id] ?? null, 'years')
+  const owner = fig(REGISTRY_UNKNOWN_OWNER.test(site.owner.trim()) ? null : site.owner)
+  const missing = [['capacity', capacity], ['location', location], ['mine life', mineLife], ['owner', owner]]
+    .filter(([, f]) => f && (f as Figure).state === 'missing').map(([n]) => n as string)
+  return { status: missing.length ? 'partial' : 'complete', missing, capacity, location, mineLife, owner }
 }
 
 // ---- weighting profiles (Could), robustness check (Should) and trade-off summary (Should) ----

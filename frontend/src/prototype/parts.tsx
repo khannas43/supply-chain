@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricScore, quoteOf, ratingOf, usd,
+  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricScore, quoteOf, ratingOf, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { useSelection } from './selection'
@@ -19,6 +19,17 @@ export const RagBadge = ({ rating, score }: { rating: Rating; score?: number | n
 export const Coverage = ({ withData, applicable }: { withData: number; applicable: number }) => (
   <span className="muted small" title={`${withData} of ${applicable} applicable metrics have data`}>{withData} of {applicable} metrics</span>
 )
+
+// Registry completeness: complete, or partial with the fields the registry does not have
+export function RegistryBadge({ s, list = true }: { s: Supplier; list?: boolean }) {
+  const c = registryCompleteness(s)
+  return (
+    <span title={c.missing.length ? `The registry does not report: ${c.missing.join(', ')}` : 'The registry reports every field that applies'}>
+      <span className={`badge ${c.status === 'complete' ? 'b-ok' : 'b-warn'}`}>{c.status === 'complete' ? 'Complete' : 'Partial'}</span>
+      {list && c.missing.length > 0 && <span className="muted small"> missing: {c.missing.join(', ')}</span>}
+    </span>
+  )
+}
 
 export const RepresentativeBadge = () => <span className="badge b-sim" title="Invented data shaped like the Credibl and client inputs">Representative</span>
 

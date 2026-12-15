@@ -2,10 +2,11 @@ import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DIMS, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
+  CONFIG, DIMS, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, registryCompleteness, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
 } from '../prototype/data'
 import { type Origin } from '../prototype/provenance'
-import { CostBuildUp, Coverage, MetricTable, OriginBadge, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge, rmiLabel } from '../prototype/parts'
+import { DataValue } from '../components/DataValue'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryBadge, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge, rmiLabel } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
 import { unwatch, useWatch, watch } from '../prototype/watch'
@@ -30,16 +31,18 @@ export function SupplierProfile() {
   const on = selected.includes(s.id)
   const r = dashboardRatings(s)
   const comp = Math.round(completeness(s) * 100)
+  const reg0 = registryCompleteness(s)
 
   // a field the delivery team entered by hand in the Supplier Master is "collected by the delivery team", not Credibl's
   const edited = siteEditedFields(s)
   const reg = (field: 'site' | 'owner' | 'timeline'): Origin => (edited.includes(field) ? 'manual' : 'credibl')
   const rows: { item: string; value: React.ReactNode; source: string; asOf: string | null; origin: Origin }[] = [
     { item: 'Asset type and stage', value: <>{s.assetType}, {s.stage.toLowerCase()}{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}</>, source: REGISTRY.source, asOf: REGISTRY.asOf, origin: 'credibl' },
-    { item: 'Origin', value: <>{site.site}, {s.country} {Number.isFinite(site.lat) && <span className="muted small">({site.lat.toFixed(2)}, {site.lon.toFixed(2)})</span>}</>, source: REGISTRY.source, asOf: REGISTRY.asOf, origin: edited.includes('site') || edited.includes('lat') || edited.includes('lon') ? 'manual' : 'credibl' },
-    { item: 'Capacity', value: s.capacityT != null ? `${s.capacityT.toLocaleString('en-GB')} t APT-equivalent per year` : <span className="muted">Not disclosed</span>, source: 'Company filings and technical reports (listed producers only)', asOf: s.capacityT != null ? '2026-07-28' : null , origin: 'credibl' },
+    { item: 'Origin', value: <>{site.site}, {s.country} {Number.isFinite(site.lat) ? <span className="muted small">({site.lat.toFixed(2)}, {site.lon.toFixed(2)})</span> : <span className="muted small">Location: <DataValue figure={reg0.location} /></span>}</>, source: REGISTRY.source, asOf: REGISTRY.asOf, origin: edited.includes('site') || edited.includes('lat') || edited.includes('lon') ? 'manual' : 'credibl' },
+    { item: 'Capacity', value: <DataValue figure={{ ...reg0.capacity, unit: 't APT-equivalent per year' }} format={(n) => n.toLocaleString('en-GB')} />, source: 'Company filings and technical reports (listed producers only)', asOf: s.capacityT != null ? '2026-07-28' : null , origin: 'credibl' },
+    ...(reg0.mineLife ? [{ item: 'Mine life', value: <DataValue figure={reg0.mineLife} />, source: 'Company filings and technical reports (listed producers only)', asOf: reg0.mineLife.state === 'missing' ? null : REGISTRY.asOf, origin: 'credibl' as Origin }] : []),
     { item: 'Timeline', value: site.timeline, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('timeline') },
-    { item: 'Ownership', value: <>{site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('owner') },
+    { item: 'Ownership', value: <>{reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('owner') },
     { item: 'Product forms', value: s.forms.join(', '), source: REGISTRY.source, asOf: REGISTRY.asOf , origin: 'credibl' },
     { item: `Qualification (${requirement.form})`, value: <><QualBadge value={qualFor(s, requirement.form)} />{qualEdited(s, requirement.form) && <span className="muted small"> recorded in the Supplier Master</span>}</>, source: 'Client Engineering/Quality Lead, recorded in the Supplier Master', asOf: qualFor(s, requirement.form) === 'unknown' ? null : '2026-11-12' , origin: 'client' },
     { item: 'Sanctions screening', value: <SanctionsBadge value={s.sanctions} />, source: 'Credibl supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'credibl' },
@@ -58,6 +61,7 @@ export function SupplierProfile() {
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
         <span className="muted small">{headline(s) === 'insufficient' ? 'no headline rating: too few metrics have data' : 'headline rating'}</span>
+        <span className="muted small">· Registry</span><RegistryBadge s={s} />
         <span style={{ flex: 1 }} />
         {can('watch.edit') && (s.id in watched
           ? <button className="btn" onClick={() => unwatch(s.id, user.name)}>Stop watching</button>
