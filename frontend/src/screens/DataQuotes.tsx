@@ -102,25 +102,6 @@ export function DataQuotes() {
         </div>
       </section>
 
-      <CrediblConnection />
-
-      {can('feed.simulate') && (
-        <section className="card">
-          <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
-          <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards.</p>
-          <div className="row" role="group" aria-label="Credibl feeds">
-            {FEEDS.map((f) => {
-              const l = f.code in lostNow
-              return (
-                <button key={f.code} className={l ? 'btn primary' : 'btn'} aria-pressed={l} title={f.label}
-                  onClick={() => { if (l) { restoreFeed(f.code); auditRecord('Credibl feeds', `${f.code}: feed restored (simulated)`, f.label, user.name) } else { loseFeed(f.code, user.name); auditRecord('Credibl feeds', `${f.code}: feed lost (simulated)`, `${f.label}; last-known values shown as stale`, user.name) } }}>
-                  {f.code} {l ? 'lost, restore' : f.label}
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
 
       <section className="card">
         <header><h2>Load client quotes</h2><span className="muted small">Mapping {MAPPING_VERSION}</span></header>
@@ -236,6 +217,26 @@ export function DataQuotes() {
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>Expected columns: {FIELDS.map((f) => f.column).join(', ')}.</p>
       </section>
+
+      <CrediblConnection />
+
+      {can('feed.simulate') && (
+        <section className="card">
+          <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
+          <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards.</p>
+          <div className="row" role="group" aria-label="Credibl feeds">
+            {FEEDS.map((f) => {
+              const l = f.code in lostNow
+              return (
+                <button key={f.code} className={l ? 'btn primary' : 'btn'} aria-pressed={l} title={f.label}
+                  onClick={() => { if (l) { restoreFeed(f.code); auditRecord('Credibl feeds', `${f.code}: feed restored (simulated)`, f.label, user.name) } else { loseFeed(f.code, user.name); auditRecord('Credibl feeds', `${f.code}: feed lost (simulated)`, `${f.label}; last-known values shown as stale`, user.name) } }}>
+                  {f.code} {l ? 'lost, restore' : f.label}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
     </div>
   )
 }

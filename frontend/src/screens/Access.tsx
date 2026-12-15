@@ -64,7 +64,7 @@ export function Access() {
       <PageHead title="Users and entitlements">
         Which commodities each customer may see, and each user's role and commodity scope within it.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-neutral" title="PRD v4: customer and commodity entitlements arrive in Phase 2; in the MVP access is limited to the named team (open query CQ-34)">Phase 2 candidate</span><span className="muted small">Prototype: assignments are recorded and checked here, and the commodities each person sees follow them. PRD v4 puts entitlements in Phase 2. Real sign-in roles still come from Keycloak.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="badge b-neutral" title="PRD v4: customer and commodity entitlements arrive in Phase 2; in the MVP access is limited to the named team (open query CQ-34)">Phase 2 candidate</span><span className="muted small">Prototype: assignments are recorded and checked here, and the commodities each person sees follow them. PRD v4 puts entitlements in Phase 2. In the live product, sign-in roles come from the company's identity provider.</span></div>
 
       <section className="card">
         <header><h2>Customers and their entitlement</h2><span className="muted small">{state.customers.length} {state.customers.length === 1 ? 'customer' : 'customers'}</span></header>
@@ -106,7 +106,7 @@ export function Access() {
       <section className="card">
         <header><h2>Users</h2><span className="muted small">{state.people.length} users</span></header>
         <div className="table-wrap">
-          <table className="edit-grid" aria-label="Users">
+          <DataTable className="edit-grid" aria-label="Users" editable>
             <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th>Role</th><th>Commodity scope</th><th>Account</th></tr></thead>
             <tbody>
               {state.people.map((p) => (
@@ -136,7 +136,7 @@ export function Access() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
         {manage && (
           <div className="row" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--border)', alignItems: 'flex-end' }}>
@@ -148,7 +148,7 @@ export function Access() {
           </div>
         )}
         {error?.who === 'newuser' && <p className="bad-text small" role="alert">{error.message}</p>}
-        <p className="muted small" style={{ marginBottom: 0 }}>A role or scope change applies to that person the next time their screens load: their menu, the screens they can open and their commodities change. A disabled account is refused at sign-in. You cannot change your own role or disable your own account. A user added here is recorded as invited; in the build the account is created in Keycloak and an invitation is sent.</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>A role or scope change applies to that person the next time their screens load: their menu, the screens they can open and their commodities change. A disabled account is refused at sign-in. You cannot change your own role or disable your own account. A user added here is recorded as invited; in the live product the account is created in the identity provider and an invitation is sent.</p>
       </section>
 
       <section className="card">

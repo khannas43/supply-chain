@@ -7,6 +7,7 @@ import {
 // It works from the table's own <thead> and <tbody>, so screens keep writing ordinary rows. Sort keys are read from the rendered cells,
 // which means badges and links sort by what the user sees. Every row stays in the page (rows on other pages are hidden), so
 // anything in a row keeps its state while paging.
+// With editable set, sort order is fixed after a header click until the sort changes or a row is added or removed (rows do not jump while typing).
 export const PAGE_SIZES = [10, 20, 50, 100] as const
 const SIZE_KEY = 'proto.pageSize'
 
@@ -53,9 +54,30 @@ export function compareText(a: string, b: string): number {
   return x.localeCompare(y, 'en', { numeric: true, sensitivity: 'base' })
 }
 
+/** Sort key for a rendered cell: data-sort, then select label / input value, then text. */
+export function cellSortText(td: HTMLTableCellElement): string {
+  const override = td.getAttribute('data-sort')
+  if (override != null) return override
+  const input = td.querySelector('input')
+  if (input) return input.value
+  const select = td.querySelector('select')
+  if (select instanceof HTMLSelectElement) {
+    const opt = select.selectedOptions[0] ?? select.options[select.selectedIndex]
+    return opt?.text ?? ''
+  }
+  return td.textContent ?? ''
+}
+
 type Sort = { col: number; dir: 1 | -1 } | null
 
-export function DataTable({ children, ...rest }: ComponentProps<'table'>) {
+type Props = ComponentProps<'table'> & {
+  editable?: boolean
+  /** Data-row index to show and focus (first input or select) after add-row. */
+  focusRowIndex?: number | null
+  onFocusRowDone?: () => void
+}
+
+export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, ...rest }: Props) {
   const kids = flat(children)
   const thead = kids.find((k) => k.type === 'thead')
   const tbody = kids.find((k) => k.type === 'tbody')
@@ -64,6 +86,7 @@ export function DataTable({ children, ...rest }: ComponentProps<'table'>) {
   const [size, setSizeState] = useState(loadSize)
   const [page, setPage] = useState(0)
   const [keys, setKeys] = useState<Map<string, string[]>>(new Map())
+  const [frozenOrder, setFrozenOrder] = useState<number[] | null>(null)
 
   // the rows, each with a stable id
   const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr') : []), [tbody])
@@ -71,40 +94,95 @@ export function DataTable({ children, ...rest }: ComponentProps<'table'>) {
   const isMessage = (r: ReactElement) => flat((r.props as { children?: ReactNode }).children).some((c) => String((c.props as { className?: string }).className ?? '').split(' ').includes('empty'))
   const rowId = (r: ReactElement, i: number) => (r.key != null ? String(r.key) : `#${i}`)
 
-  // read the rendered text of every cell, so sorting follows what is on screen
-  useLayoutEffect(() => {
+  const ids = rows.map(rowId)
+  const idsKey = ids.join('\0')
+  const messageRows = new Set(rows.map((r, i) => (isMessage(r) ? i : -1)).filter((i) => i >= 0))
+
+  const sortIndices = (keyMap: Map<string, string[]>, s: Sort): number[] => {
+    const base = ids.map((_, i) => i).filter((i) => !messageRows.has(i))
+    if (!s) return base
+    const sorted = [...base]
+    sorted.sort((a, b) => {
+      const c = compareText(keyMap.get(ids[a])?.[s.col] ?? '', keyMap.get(ids[b])?.[s.col] ?? '') * s.dir
+      return c || a - b
+    })
+    return sorted
+  }
+
+  const readKeysFromDom = (): Map<string, string[]> => {
     const body = tbodyRef.current
-    if (!body || !sort) return
     const next = new Map<string, string[]>()
+    if (!body) return next
     for (const tr of Array.from(body.rows)) {
       const id = tr.dataset.rid
       if (id == null) continue
       const cells: string[] = []
       for (const td of Array.from(tr.cells)) {
-        cells.push(td.textContent ?? '')
+        cells.push(cellSortText(td))
         for (let s = 1; s < td.colSpan; s++) cells.push('')
       }
       next.set(id, cells)
     }
-    setKeys(next)
-  }, [tbody, sort])
-
-  if (!thead || !tbody) return <table {...rest}>{children}</table>
-
-  const ids = rows.map(rowId)
-  const messageRows = new Set(rows.map((r, i) => (isMessage(r) ? i : -1)).filter((i) => i >= 0))
-  const order = ids.map((_, i) => i).filter((i) => !messageRows.has(i))
-  if (sort) {
-    order.sort((a, b) => {
-      const c = compareText(keys.get(ids[a])?.[sort.col] ?? '', keys.get(ids[b])?.[sort.col] ?? '') * sort.dir
-      return c || a - b
-    })
+    return next
   }
+
+  // read rendered cell values for sorting
+  useLayoutEffect(() => {
+    if (!sort) {
+      setKeys(new Map())
+      if (editable) setFrozenOrder(null)
+      return
+    }
+    const body = tbodyRef.current
+    if (!body) return
+    const next = readKeysFromDom()
+    setKeys(next)
+    if (editable) setFrozenOrder(sortIndices(next, sort))
+  }, [editable ? idsKey : tbody, sort, editable, idsKey])
+
+  // live re-sort while cells change (read-only tables only)
+  useLayoutEffect(() => {
+    if (editable || !sort) return
+    const body = tbodyRef.current
+    if (!body) return
+    const next = readKeysFromDom()
+    setKeys(next)
+  }, [tbody, sort, editable])
+
+  const liveOrder = sort ? sortIndices(keys, sort) : ids.map((_, i) => i).filter((i) => !messageRows.has(i))
+  const rawOrder = editable && sort && frozenOrder ? frozenOrder : liveOrder
+  const order = rawOrder.filter((i) => i >= 0 && i < rows.length)
   const total = order.length
   const pages = Math.max(1, Math.ceil(total / size))
   const cur = Math.min(page, pages - 1)
   const from = cur * size
   const visible = new Set(order.slice(from, from + size))
+
+  useLayoutEffect(() => {
+    if (focusRowIndex == null || !thead || !tbody) return
+    const pos = order.indexOf(focusRowIndex)
+    if (pos >= 0) {
+      const want = Math.floor(pos / size)
+      if (want !== cur) setPage(want)
+    }
+  }, [focusRowIndex, order, size, cur, thead, tbody])
+
+  useLayoutEffect(() => {
+    if (focusRowIndex == null || !thead || !tbody) return
+    const rid = ids[focusRowIndex] ?? String(focusRowIndex)
+    const tr = tbodyRef.current?.querySelector(`tr[data-rid="${CSS.escape(rid)}"]`)
+    const el = tr?.querySelector<HTMLElement>('input, select, textarea')
+    if (el) {
+      el.focus()
+      onFocusRowDone?.()
+    }
+  }, [focusRowIndex, cur, order, ids, onFocusRowDone, thead, tbody])
+
+  useLayoutEffect(() => {
+    setPage((p) => Math.min(p, Math.max(0, pages - 1)))
+  }, [pages])
+
+  if (!thead || !tbody) return <table {...rest}>{children}</table>
 
   const setSize = (n: number) => {
     setSizeState(n); setPage(0)
@@ -135,7 +213,8 @@ export function DataTable({ children, ...rest }: ComponentProps<'table'>) {
     return cloneElement(hr, undefined, ...cells)
   })
 
-  const newRows = [...order, ...messageRows].map((i) => cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object))
+  const display = [...order, ...[...messageRows].filter((i) => rows[i])]
+  const newRows = display.map((i) => cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object))
   const shown = total === 0 ? '0' : `${from + 1} to ${Math.min(total, from + size)}`
   const others = kids.filter((k) => k !== thead && k !== tbody)
 
