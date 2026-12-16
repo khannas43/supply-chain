@@ -11,7 +11,7 @@ import { SRC } from '../prototype/market'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
 import { RepresentativeBadge } from '../prototype/parts'
 import { xlsxToCsv } from '../prototype/xlsx'
-import { FEEDS, loseFeed, lossOf, restoreFeed, useFeedLoss } from '../prototype/feedloss'
+import { LOSABLE_FEEDS, loseFeed, lossOf, restoreFeed, useFeedLoss } from '../prototype/feedloss'
 import { auditRecord } from '../prototype/audit'
 import { queueRejections, useReview } from '../prototype/review'
 import { useSelection } from '../prototype/selection'
@@ -229,7 +229,7 @@ export function DataQuotes() {
           <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
           <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards.</p>
           <div className="row" role="group" aria-label="Credibl feeds">
-            {FEEDS.map((f) => {
+            {LOSABLE_FEEDS.map((f) => {
               const l = f.code in lostNow
               return (
                 <button key={f.code} className={l ? 'btn primary' : 'btn'} aria-pressed={l} title={f.label}

@@ -1,5 +1,6 @@
 // Representative market data for the Market Overview (S11). Shaped like Credibl C-01 to C-04 and C-07
 // country scores; the figures are invented for the prototype and are not USGS or Comtrade values.
+import { isDelivered } from '../data/products'
 import { type Rating, ratingOf } from './data'
 
 export interface Src { source: string; asOf: string; refreshed: string; licence: string; product: string }
@@ -50,12 +51,13 @@ export type RiskCol = (typeof RISK_COLS)[number]
 
 // Which data product supplies each column. A column whose product is not delivered yet is "not available": it is never shown as 0 or left blank,
 // and it is left out of the country's overall score (the stand-in numbers stay in COUNTRY_RISK for when the product arrives).
+const column = (product: string, note: string) => ({ product, available: isDelivered(product), note })
 export const RISK_COLUMN: Record<RiskCol, { product: string; available: boolean; note: string }> = {
-  'Supply share': { product: 'C-02', available: true, note: 'Country share of world supply' },
-  Export: { product: 'C-08', available: false, note: 'Export-control exposure' },
-  Conflict: { product: 'C-07', available: true, note: 'Organised violence (annual baseline)' },
-  Tariff: { product: 'C-10', available: false, note: 'Tariff exposure' },
-  Route: { product: 'C-11', available: false, note: 'Route and chokepoint risk' },
+  'Supply share': column('C-02', 'Country share of world supply'),
+  Export: column('C-08', 'Export-control exposure'),
+  Conflict: column('C-07', 'Organised violence (annual baseline)'),
+  Tariff: column('C-10', 'Tariff exposure'),
+  Route: column('C-11', 'Route and chokepoint risk'),
 }
 
 // null = the product is delivered but has no figure for this country ("not reported")

@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from 'react'
+import { PRODUCT_BY_ID, isDelivered } from '../data/products'
 
 // A demonstration of feed loss (NFR-08): an admin marks one Credibl feed as lost, and everywhere that feed is used the screen shows its
 // last-known values with a Stale marker and the date they are from, while every other screen keeps working. Nothing is hidden or
 // shown as current. Prototype: a switch in this browser. In the build, the loss is detected from the feed itself.
-// Kept free of other imports on purpose, so any screen or module can read it.
-export const FEEDS = [
-  { code: 'C-02', label: 'Country supply and reserves' }, { code: 'C-03', label: 'Trade flows' }, { code: 'C-04', label: 'Price references' },
-  { code: 'C-05', label: 'Producer and asset registry' }, { code: 'C-07', label: 'Country risk scores' }, { code: 'C-08', label: 'Export controls' },
-  { code: 'C-10', label: 'Tariffs and trade measures' }, { code: 'C-11', label: 'Route and chokepoints' }, { code: 'C-12', label: 'Site hazards' },
-]
+// Kept free of other imports (apart from the product table) on purpose, so any screen or module can read it.
+// The products the platform pulls on a schedule (C-01 is reference data and C-09 has no pull specification yet). Names and delivery come from the
+// product table, so a feed is never listed as live when its product has not been delivered.
+export interface Feed { code: string; label: string; delivered: boolean }
+export const FEEDS: Feed[] = ['C-02', 'C-03', 'C-04', 'C-05', 'C-07', 'C-08', 'C-10', 'C-11', 'C-12']
+  .map((code) => ({ code, label: PRODUCT_BY_ID[code]?.name ?? code, delivered: isDelivered(code) }))
+/** The feeds that can be demonstrated as lost: a feed that was never delivered cannot be lost. */
+export const LOSABLE_FEEDS: Feed[] = FEEDS.filter((f) => f.delivered)
 export interface Loss { since: string; by: string }
 
 const KEY = 'proto.feedloss.v1'
