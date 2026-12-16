@@ -4,10 +4,11 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DATA_BASIS_LABEL, DIMS, METRICS, STAND_IN_NOTE, sanctionsIgnored, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
+  DATA_BASIS_LABEL, DIMS, METRICS, STAND_IN_NOTE, sanctionsIgnored, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { datesText, joinParts } from '../components/SourceLine'
+import { aptWo3Statement } from '../data/conversion'
 import { SANCTIONS_PRODUCT, deliveryLabel, notAvailableLabel, standInLabel } from '../data/products'
 import { useSelection } from './selection'
 
@@ -147,7 +148,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
         )}
         <dt>Duties and tariffs</dt><dd>{lc.unknown.includes('tariff') ? <span className="badge b-warn">Unknown: excluded from the total</span> : <>{usd(lc.tariff)}{lc.indicative && ' (not estimated)'}</>}</dd>
         <dt><strong>Total landed cost</strong></dt><dd><strong>{usd(lc.total)}</strong>{lc.unknown.length > 0 && <> <span className="badge b-warn">Incomplete</span></>}</dd>
-        <dt>Per tonne contained WO₃</dt><dd>{usd(lc.perTonneWo3)} <span className="muted small">at {CONFIG.contentWo3 * 100}% WO₃ in APT</span></dd>
+        <dt>Per tonne contained WO₃</dt><dd>{usd(lc.perTonneWo3)} <span className="muted small">at {aptWo3Statement()}</span></dd>
       </dl>
       {qt && (qt.paymentTerms || qt.fx) && (
         <p className="small" style={{ marginBottom: 4 }}>

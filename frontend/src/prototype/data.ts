@@ -7,6 +7,7 @@
 import type { Figure } from '../data/figure'
 import { isEmergingStage, type Stage } from '../data/stage'
 import { joinParts } from '../data/text'
+import { APT_WO3_FACTOR } from '../data/conversion'
 import { isStandIn, notAvailableLabel, undeliveredIn } from '../data/products'
 import { ANNUAL_BASELINE, freshnessOf, freshnessRuleFor, type Freshness, type FreshnessRule } from '../data/freshness'
 
@@ -33,7 +34,6 @@ export const CONFIG = {
   // A placeholder, not a market price: there is no licensed APT benchmark. It only gives the price score a level to be measured against.
   referencePriceUsdPerT: 41000,
   referencePriceAsOf: '2026-11-15', // the day the placeholder was set, not a market date
-  contentWo3: 0.88, // WO3 content of APT, used for the per-tonne WO3 view
   indicativeFreightPct: 0.03,
   priceGoodPct: 0.95, // landed cost per tonne at or below this share of the reference price scores 1
   priceBadPct: 1.15, // at or above this share scores 5
@@ -302,7 +302,7 @@ export function priceReference(ids: string[], volumeT: number, basis: PriceBasis
 }
 
 export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
-  const wo3 = volumeT * CONFIG.contentWo3
+  const wo3 = volumeT * APT_WO3_FACTOR
   const quote = quoteOf(s)
   const uplift = sc ? 1 + (CHINA_DEP[s.id] ?? 0) * scenarioEffects(sc).priceMid : 1
   if (quote) {

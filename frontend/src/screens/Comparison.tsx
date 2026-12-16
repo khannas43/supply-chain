@@ -6,6 +6,7 @@ import {
   CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, PROFILES, RATING_LABEL, coverageOf, referenceNotice, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
   type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
+import { aptWo3Statement } from '../data/conversion'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, METRICS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
@@ -203,7 +204,7 @@ export function Comparison() {
           {joinParts([
             'Overall is the weighted average of the four dimension scores',
             `Price score (prototype rule): landed cost per tonne against the price reference shown above, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more`,
-            referenceNotice(result.reference.used), result.reference.detail, PRICE_UNITS_NOTE,
+            referenceNotice(result.reference.used), result.reference.detail, PRICE_UNITS_NOTE, `Per-tonne WO₃ figures use ${aptWo3Statement()}`,
             `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one`,
           ])}
         </p>

@@ -114,6 +114,7 @@ ok('8 Decision: the issued pack names the price reference and says it is not a m
     const chunks = []; for await (const c of await dl.createReadStream()) chunks.push(c)
     const csv = Buffer.concat(chunks).toString('utf8')
     const line = csv.split('\n').find((l) => l.includes('Price reference')) ?? ''
+    ok('8 Decision: the CSV summary carries the WO3 conversion and its label', /Per tonne WO3 conversion[^\n]*88% WO₃ in APT\. Prototype assumption\. C-01 spec minimum is 0\.885\./.test(csv))
     const basisLine = csv.split('\n').find((l) => l.includes('Data basis')) ?? ''
     ok('8 Decision: the CSV summary carries the data basis and the stand-in wording', /Demonstration \(stand-ins included\)/.test(basisLine) && /Stand-in values are invented and shown for layout only\./.test(basisLine), basisLine.slice(0, 120))
     ok('8 Decision: the CSV summary carries the price reference and the plain statement', /Placeholder reference/.test(line) && /41000 USD per tonne/.test(line) && /not a market benchmark\. An APT benchmark is not licensed\./.test(line) && !/APT reference price/.test(csv), line.slice(0, 120))

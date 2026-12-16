@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
 import { isEmergingStage } from '../data/stage'
+import { aptWo3Statement } from '../data/conversion'
 import { SANCTIONS_PRODUCT, standInLabel } from '../data/products'
 import { joinParts } from '../data/text'
 import { lossOf, lostCodes } from './feedloss'
@@ -125,6 +126,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
       'Landed cost covers only costs documented in quotes and terms; financing and storage are not estimated.',
       joinParts([`Price score reference: ${ref.label}, USD ${Math.round(ref.usdPerT).toLocaleString('en-GB')} per tonne`, ref.detail, referenceNotice(ref.used)]),
       `Indicative prices (no quote) use that reference. The price score is landed cost per tonne against it, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more.`,
+      `Per-tonne WO₃ figures use ${aptWo3Statement()} They do not enter any score.`,
       'Landed cost is in USD. The market price proxy shown on the Market overview is in EUR per tonne of product; the two are not compared and no exchange rate is applied.',
       'Items whose licence is not confirmed are withheld from the issued pack and its exports (proposed rule, pending Credibl confirmation).',
       'All data in this prototype is representative; Credibl values come from an API-shaped stand-in.',
