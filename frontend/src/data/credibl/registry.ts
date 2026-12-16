@@ -18,7 +18,9 @@ export function countryCode(name: string): string | null {
   if (!byName) {
     byName = new Map()
     const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-    for (const a of A) for (const b of A) { try { const n = regionNames.of(a + b); if (n && n !== a + b && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), a + b) } catch { /* not a region */ } }
+    // the browser still names some retired codes (for example VD, the old Viet Nam code, is also "Vietnam"): they must never win over the current code
+    const RETIRED = new Set(['AN', 'BU', 'CS', 'DD', 'FX', 'NT', 'SU', 'TP', 'VD', 'YD', 'YU', 'ZR'])
+    for (const a of A) for (const b of A) { if (RETIRED.has(a + b)) continue; try { const n = regionNames.of(a + b); if (n && n !== a + b && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), a + b) } catch { /* not a region */ } }
   }
   return byName.get(name.toLowerCase()) ?? null
 }
