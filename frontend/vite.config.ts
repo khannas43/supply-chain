@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { credibleSamples } from './vite.credibl.mjs'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), credibleSamples()],
   server: {
     port: 5180,
     strictPort: true,

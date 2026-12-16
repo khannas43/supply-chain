@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The demo-build browser suites: they run against the standalone build (no backend), so scripts/gate.sh's dev server cannot run them.
+#   standalone walkthrough reference databasis delivery c07 credibl      (set GATE_DEMO_SUITES to run fewer)
+# Usage: scripts/gate-demo.sh        Prints one line per suite, "PASS|FAIL <suite> <detail>"; exit code 0 only if every suite passed.
+# It starts the preview server on port 5190 only if nothing is listening there, and stops only the one it started.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
+SUITES="${GATE_DEMO_SUITES:-standalone walkthrough reference databasis delivery c07 credibl}"
+PORT=5190; FAILED=0; STARTED=""
+tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command
+
+"$ROOT/scripts/sync-credibl-samples.sh" >/dev/null || { echo "FAIL samples the Credibl sample files could not be copied (see scripts/sync-credibl-samples.sh)"; exit 1; }
+if ! (cd frontend && npm run -s build:demo >/tmp/gate-demo-build.log 2>&1); then echo "FAIL build:demo $(grep -m1 -E 'error' /tmp/gate-demo-build.log | cut -c1-120)"; exit 1; fi
+
+if ! lsof -i :$PORT -sTCP:LISTEN >/dev/null 2>&1; then
+  (cd frontend && nohup npx vite preview --host 127.0.0.1 --port $PORT --outDir dist-demo >/dev/null 2>&1 & echo $! >/tmp/gate-demo-preview.pid); STARTED=1
+  for i in $(seq 1 20); do curl -sf http://127.0.0.1:$PORT/ >/dev/null 2>&1 && break; sleep 1; done
+fi
+
+for s in $SUITES; do
+  [ -f "e2e/$s.mjs" ] || { echo "FAIL $s no such suite"; FAILED=1; continue; }
+  out="$(cd e2e && APP_URL=http://127.0.0.1:$PORT tmo 600 node "$s.mjs" 2>&1)"
+  line="$(echo "$out" | grep -E 'checks passed' | tail -1)"
+  if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then echo "PASS $s $line"; else echo "FAIL $s $(echo "$out" | grep -E '^FAIL|Error' | head -1 | cut -c1-100)"; FAILED=1; fi
+done
+
+# stop only the preview server this script started (the process and anything it spawned)
+if [ -n "$STARTED" ] && [ -f /tmp/gate-demo-preview.pid ]; then pkill -P "$(cat /tmp/gate-demo-preview.pid)" 2>/dev/null; kill "$(cat /tmp/gate-demo-preview.pid)" 2>/dev/null; rm -f /tmp/gate-demo-preview.pid; fi
+exit $FAILED

@@ -32,6 +32,9 @@ for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>
 if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then (cd frontend && nohup npm run dev >>"$LOG" 2>&1 & echo $! >"$OUT/.vite.pid"); STARTED_VITE=1; sleep 8; fi
 for s in $SUITES; do [ -f "e2e/$s.mjs" ] && suite "$s"; done
 
+# the demo-build suites (standalone, walkthrough, reference, databasis, delivery, c07) run against the standalone build
+while read -r res name detail; do [ -n "$res" ] && row "demo e2e $name" "$res" "$detail"; done < <(scripts/gate-demo.sh 2>>"$LOG")
+
 # back to the real configuration, then the real sign-in checks
 docker compose up -d --no-deps api >>"$LOG" 2>&1
 for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done

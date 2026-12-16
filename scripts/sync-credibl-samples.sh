@@ -1,0 +1,39 @@
+#!/bin/bash
+# Copies the Credibl sample answers the frontend reads from docs/ (local only, gitignored) into
+# frontend/src/data/credibl/samples/ (also gitignored). The samples are not committed: they come from the supplier's draft pack.
+# Usage: scripts/sync-credibl-samples.sh [docs-folder]      The folder defaults to docs/Credibl-10Dec/samples.
+# The build (vite), the unit loaders and the e2e runner stop with a clear message if the copy is missing.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="${1:-$ROOT/docs/Credibl-10Dec/samples}"
+DEST="$ROOT/frontend/src/data/credibl/samples"
+
+# One line per file, kept in step with the loaders in frontend/src/data/credibl/. Add a line when a loader starts using a new file.
+FILES=(
+  # C-02 country supply: production, reserves, editions
+  c02/c02-01-countries-2025.json
+  c02/c02-02-country-CN.json
+  c02/c02-03-production-2021-2025.json
+  c02/c02-05-reserves.json
+  # C-07 risk scores (shape only: not in the sandbox)
+  c07/c07-01-country-scores.json
+)
+
+if [ ! -d "$SRC" ]; then
+  echo "sync-credibl-samples: the sample folder is missing: $SRC" >&2
+  echo "  It comes from the supplier's draft pack (docs/Credibl-10Dec). Put the pack there, or pass the folder as an argument." >&2
+  exit 1
+fi
+mkdir -p "$DEST"
+missing=0
+for f in "${FILES[@]}"; do
+  if [ -f "$SRC/$f" ]; then cp "$SRC/$f" "$DEST/$(basename "$f")"; else echo "sync-credibl-samples: not in the pack: $f" >&2; missing=1; fi
+done
+[ "$missing" = 0 ] || exit 1
+# drop copies no longer on the list, so the folder is exactly what the loaders use
+for have in "$DEST"/*.json; do
+  [ -e "$have" ] || continue
+  keep=0; for f in "${FILES[@]}"; do [ "$(basename "$f")" = "$(basename "$have")" ] && keep=1; done
+  [ "$keep" = 1 ] || rm -f "$have"
+done
+echo "sync-credibl-samples: ${#FILES[@]} files in $DEST"

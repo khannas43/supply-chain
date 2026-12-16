@@ -1,5 +1,13 @@
 import { chromium } from 'playwright-core'
 
+// the Credibl sample answers are copied in, not committed: stop with a clear message if they are not there
+import { existsSync as _exists, readdirSync as _ls } from 'node:fs'
+const _samples = new URL('../frontend/src/data/credibl/samples/', import.meta.url).pathname
+if (!_exists(_samples) || !_ls(_samples).some((f) => f.endsWith('.json'))) {
+  console.error('The Credibl sample files are missing. Run scripts/sync-credibl-samples.sh from the repository root, then rebuild.')
+  process.exit(2)
+}
+
 export const APP = process.env.APP_URL ?? 'http://127.0.0.1:8095'
 export const OUT = new URL('./out/', import.meta.url).pathname
 export const launch = () =>
