@@ -47,19 +47,19 @@ for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External 
   ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, r.tables === 0 || (r.tables === r.pagers && r.plain === 0), `${r.tables} tables, ${r.pagers} pagers`)
 }
 
-// ---- behaviour on the supplier dashboard (14 suppliers) ----
+// ---- behaviour on the supplier dashboard (20 suppliers: CHANGED from 14, six invented suppliers were added in the Requirement slice) ----
 await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
 const vis = () => p.locator('tbody tr:not([hidden])').count()
 const col = async (n) => (await p.locator(`tbody tr:not([hidden]) td:nth-child(${n})`).allInnerTexts())
 ok('the checkbox column header is not a sort button', (await p.locator('thead th').first().locator('button').count()) === 0)
 ok('the page size choices are 10, 20, 50 and 100', (await p.locator('.pager select option').allInnerTexts()).join(',') === '10,20,50,100')
 ok('10 rows show by default', (await vis()) === 10)
-ok('the pager says which rows are showing', /1 to 10 of 14/.test(await p.locator('.pager [role=status]').innerText()))
+ok('the pager says which rows are showing', /1 to 10 of 20/.test(await p.locator('.pager [role=status]').innerText()))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
-ok('Next shows the remaining 4 suppliers', (await vis()) === 4 && /11 to 14 of 14/.test(await p.locator('.pager [role=status]').innerText()))
+ok('Next shows the remaining 10 suppliers', (await vis()) === 10 && /11 to 20 of 20/.test(await p.locator('.pager [role=status]').innerText()))
 ok('Next is disabled on the last page', await p.getByRole('button', { name: 'Next page' }).isDisabled())
 await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
-ok('20 per page shows all 14', (await vis()) === 14)
+ok('20 per page shows all 20', (await vis()) === 20)
 ok('the page size is remembered', (await p.evaluate(() => localStorage.getItem('proto.pageSize'))) === '20')
 await p.selectOption('.pager select', '10')
 
@@ -77,7 +77,8 @@ await p.locator('thead th', { hasText: 'Capacity' }).first().locator('button').c
 const caps = (await col(5)).map((t) => (/^[\d,]/.test(t.trim()) ? Number(t.replace(/[^0-9]/g, '')) : null)).filter((x) => x != null)
 ok('numbers sort by value, not as text', caps.length > 3 && caps.every((c, i) => i === 0 || caps[i - 1] <= c), caps.join(', '))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
-ok('sorting applies across pages (page 2 continues the order)', (await vis()) === 4)
+// CHANGED 4 -> 10: page 2 of 20 suppliers holds 10 rows (it held the remaining 4 of 14)
+ok('sorting applies across pages (page 2 continues the order)', (await vis()) === 10)
 
 // rows keep their state while paging: pick a supplier on page 2, go back, come back
 const box = p.locator('tbody tr:not([hidden]) input[type=checkbox]').first()

@@ -1,7 +1,8 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
-import { DECISION_LABEL, FORMS, GRADES, qualFor, requirementIssues, SUPPLIERS, SUPPLIER_BY_ID, TIMEFRAMES, isEmerging, type ClientReference, type Requirement as Req } from '../prototype/data'
+import { DECISION_LABEL, FORMS, GRADES, TIGHT_SHARE, capacityFor, capacityVerdict, isEmerging, knockOutReasons, monthsOf, offerCheck, qualFor, requiredPerYear, requirementIssues, SUPPLIERS, TIMEFRAMES, type CapacityVerdict, type ClientReference, type Qualification, type Requirement as Req, type Supplier } from '../prototype/data'
 import { QualBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 
@@ -11,7 +12,36 @@ export function Requirement() {
 
   const volumeOk = Number.isFinite(requirement.volumeT) && requirement.volumeT > 0
   const deliveryOk = requirement.delivery.trim().length > 0
-  const notSelected = SUPPLIERS.filter((s) => !selected.includes(s.id))
+  // the supplier table: every candidate, with columns that follow the form, grade, volume and timeframe chosen above (nothing to save)
+  const [f, setF] = useState({ q: '', country: '', qual: '', emerging: false, offers: false, covers: false })
+  const grade = requirement.grade
+  const perYear = volumeOk ? requiredPerYear(requirement.volumeT, requirement.timeframe) : null
+  const rows = useMemo(() => SUPPLIERS.map((s) => {
+    const check = offerCheck(s, requirement.form, grade)
+    const cap = capacityFor(s, requirement.form)
+    return { s, check, cap, verdict: capacityVerdict(cap, requirement.volumeT, requirement.timeframe), qual: qualFor(s, requirement.form), out: knockOutReasons(s, { form: requirement.form, grade }) }
+  }), [requirement.form, grade, requirement.volumeT, requirement.timeframe])
+  const shown = rows.filter((r) => {
+    if (f.q.trim() && !`${r.s.name} ${r.s.country}`.toLowerCase().includes(f.q.trim().toLowerCase())) return false
+    if (f.country && r.s.country !== f.country) return false
+    if (f.qual && r.qual !== f.qual) return false
+    if (f.emerging && !isEmerging(r.s)) return false
+    if (f.offers && r.check === 'no') return false
+    if (f.covers && !(r.verdict === 'enough' || r.verdict === 'tight')) return false
+    return true
+  })
+  const notSelected = shown.filter((r) => !selected.includes(r.s.id)).map((r) => r.s)
+  const countries = [...new Set(SUPPLIERS.map((s) => s.country))].sort()
+  const atLimit = selected.length >= limit
+  // the selected suppliers a comparison would drop, and why
+  const chosen = rows.filter((r) => selected.includes(r.s.id))
+  const dropped = chosen.filter((r) => r.out.length > 0)
+  const offerWord = `${requirement.form} ${grade.toLowerCase()}`
+  const droppedLine = dropped.length === 0 ? null : (() => {
+    const notOffer = dropped.filter((r) => r.check === 'no').length
+    if (notOffer === dropped.length && dropped.every((r) => r.out.length === 1)) return `${dropped.length} of ${chosen.length} selected suppliers do not offer ${offerWord}.`
+    return `${dropped.length} of ${chosen.length} selected suppliers will be excluded from the comparison: ${[...new Set(dropped.flatMap((r) => r.out))].join('; ')}.`
+  })()
   const overLimit = selected.length > limit
   const issues = requirementIssues(requirement)
   // the client's own reference price for APT: the first thing the price score is measured against. It may be left empty.
@@ -87,40 +117,61 @@ export function Requirement() {
       <section className="card">
         <header>
           <h2>Suppliers to compare</h2>
-          <span className="muted small">{selected.length} of {limit}. Add or remove at any stage.</span>
+          <span className="muted small">{selected.length} of {limit} selected. Add or remove at any stage.</span>
         </header>
-        {selected.length === 0 ? (
-          <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div>
-        ) : (
-          <div className="table-wrap">
-            <DataTable>
-              <thead><tr><th>Supplier</th><th>Country</th><th>Qualification</th><th>{requirement.form} offered</th><th>Capacity vs {volumeOk ? requirement.volumeT : '–'} t</th><th /></tr></thead>
-              <tbody>
-                {selected.map((id) => {
-                  const s = SUPPLIER_BY_ID[id]
-                  const offers = s.forms.includes(requirement.form)
-                  const cap = s.capacityT == null ? <span className="muted">Not disclosed</span>
-                    : volumeOk && s.capacityT < requirement.volumeT ? <span className="badge b-warn">{s.capacityT.toLocaleString('en-GB')} t/yr: below volume</span>
-                      : <span className="badge b-ok">{s.capacityT.toLocaleString('en-GB')} t/yr</span>
-                  return (
-                    <tr key={id}>
-                      <td><Link to={`/suppliers/${s.id}`}>{s.name}</Link>{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}</td>
-                      <td>{s.country}</td>
-                      <td><QualBadge value={qualFor(s, requirement.form)} /></td>
-                      <td>{offers ? <span className="badge b-ok">Yes</span> : <span className="badge b-bad" title="Excluded in the comparison">No</span>}</td>
-                      <td>{cap}</td>
-                      <td><button className="btn" onClick={() => remove(id)} aria-label={`Remove ${s.name}`}>Remove</button></td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
+        <p className="small" style={{ margin: '0 0 8px' }} data-testid="rq-need">
+          {perYear == null
+            ? <span className="muted">Enter a volume above zero to compare each supplier’s capacity with the requirement.</span>
+            : <>Requirement: <strong>{requirement.volumeT.toLocaleString('en-GB')} t of {requirement.form} {grade.toLowerCase()}</strong> over {requirement.timeframe}, which is <strong>{fmtT(perYear)} t a year</strong> ({monthsOf(requirement.timeframe)} months). Capacity is in tonnes APT-equivalent a year, per product form. All supplier records here are <span className="badge b-sim">Representative</span>.</>}
+        </p>
+        <div className="filters" role="search" aria-label="Filter the suppliers" style={{ marginBottom: 6 }}>
+          <div className="field"><label htmlFor="rq-search">Search</label><input id="rq-search" value={f.q} placeholder="Name or country" onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
+          <div className="field"><label htmlFor="rq-country">Country</label>
+            <select id="rq-country" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })}><option value="">All</option>{countries.map((c) => <option key={c}>{c}</option>)}</select></div>
+          <div className="field"><label htmlFor="rq-qual">Qualification ({requirement.form})</label>
+            <select id="rq-qual" value={f.qual} onChange={(e) => setF({ ...f, qual: e.target.value })}><option value="">All</option>{(Object.keys(QUAL_WORD) as Qualification[]).map((k) => <option key={k} value={k}>{QUAL_WORD[k]}</option>)}</select></div>
+          <button className="btn" onClick={() => setF({ q: '', country: '', qual: '', emerging: false, offers: false, covers: false })}>Reset filters</button>
+        </div>
+        <div className="row" style={{ gap: 18, flexWrap: 'wrap', margin: '0 0 6px' }}>
+          <label className="row" style={{ gap: 6 }}><input type="checkbox" id="rq-emerging" checked={f.emerging} onChange={(e) => setF({ ...f, emerging: e.target.checked })} /> Emerging only</label>
+          <label className="row" style={{ gap: 6 }}><input type="checkbox" id="rq-offers" checked={f.offers} onChange={(e) => setF({ ...f, offers: e.target.checked })} /> Offers the selected form and grade</label>
+          <label className="row" style={{ gap: 6 }}><input type="checkbox" id="rq-covers" checked={f.covers} onChange={(e) => setF({ ...f, covers: e.target.checked })} /> Capacity covers the requirement (Enough or Tight)</label>
+        </div>
+        <p className="muted small" style={{ margin: '0 0 6px' }} role="status" data-testid="rq-count">Showing {shown.length} of {SUPPLIERS.length} suppliers</p>
+        <p className="muted small" style={{ margin: '0 0 8px' }} data-testid="rq-legend">
+          <span className="cap cap-enough">Enough</span> capacity covers the requirement a year. <span className="cap cap-tight">Tight</span> it covers it, but the requirement is above {Math.round(TIGHT_SHARE * 100)}% of capacity. <span className="cap cap-short">Short</span> capacity is below the requirement. Capacity never excludes a supplier.
+        </p>
+        {droppedLine && <div className="notice" role="status" data-testid="rq-dropped" style={{ marginBottom: 8 }}>{droppedLine} They stay in the list below and are excluded from the comparison.</div>}
+        <div className="table-wrap">
+          <DataTable>
+            <thead><tr><th>Selected</th><th>Supplier</th><th>Country</th><th>Qualification ({requirement.form})</th><th>Offers {offerWord}</th><th>Capacity for {requirement.form} (t/yr)</th><th>Capacity vs {volumeOk ? requirement.volumeT.toLocaleString('en-GB') : '–'} t</th></tr></thead>
+            <tbody>
+              {shown.map((r) => {
+                const s = r.s; const isSel = selected.includes(s.id); const out = r.out.length > 0
+                return (
+                  <tr key={s.id} className={`${isSel ? 'sel' : ''}${out ? ' excluded' : ''}`} data-testid={`rq-row-${s.id}`}>
+                    <td>
+                      {isSel
+                        ? <><span className="badge b-ok">Selected</span> <button className="btn" onClick={() => remove(s.id)} aria-label={`Remove ${s.name}`}>Remove</button></>
+                        : <button className="btn" disabled={atLimit} title={atLimit ? `The limit is ${limit}` : undefined} onClick={() => add(s.id)} aria-label={`Add ${s.name}`}>Add</button>}
+                    </td>
+                    <td><Link to={`/suppliers/${s.id}`}>{s.name}</Link>{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}{out && <div className="small" data-testid={`rq-why-${s.id}`}>Excluded in the comparison: {r.out.join('; ')}</div>}</td>
+                    <td>{s.country}</td>
+                    <td><QualBadge value={r.qual} /></td>
+                    <td data-testid={`rq-offers-${s.id}`}>{offerCell(r.check, s, requirement.form, grade)}</td>
+                    <td data-testid={`rq-cap-${s.id}`}>{r.cap == null ? <span className="muted">Not disclosed</span> : r.cap.toLocaleString('en-GB')}</td>
+                    <td data-testid={`rq-verdict-${s.id}`}>{verdictCell(r.verdict, perYear)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </DataTable>
+        </div>
+        {shown.length === 0 && <div className="empty">No supplier matches these filters.</div>}
         <div className="row" style={{ marginTop: 12 }}>
-          {selected.length < limit && notSelected.length > 0 && (
+          {selected.length < limit && (
             <select aria-label="Add a supplier" value="" onChange={(e) => e.target.value && add(e.target.value)}>
-              <option value="">+ Add supplier…</option>
+              <option value="">+ Add supplier… ({notSelected.length} match the filters)</option>
               {notSelected.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}
             </select>
           )}
@@ -133,9 +184,26 @@ export function Requirement() {
             : <button className="btn primary" disabled title={issues[0] ?? (selected.length < 2 ? 'Select at least two suppliers' : 'Remove suppliers above the limit')}>Continue to data & quotes</button>}
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Qualification is confirmed by the client’s Engineering/Quality Lead and recorded per product form in the Supplier Master; this prototype holds it for APT only. A supplier that does not offer the chosen form is excluded in the comparison.
+          Qualification is confirmed by the client’s Engineering/Quality Lead and recorded per product form in the Supplier Master; this prototype holds it for APT, WO3 and FeW (invented, Representative). A supplier that does not offer the chosen form and grade, is not qualified for it, or has a sanctions match is excluded in the comparison.
         </p>
       </section>
     </div>
   )
+}
+
+const QUAL_WORD: Record<Qualification, string> = { qualified: 'Qualified', pending: 'Pending', unknown: 'Unknown', not_qualified: 'Not qualified' }
+const fmtT = (n: number) => n.toLocaleString('en-GB', { maximumFractionDigits: 1 })
+
+// Yes or No for the chosen form and grade; a supplier with no grade record says so and is not excluded for it.
+function offerCell(check: 'yes' | 'no' | 'not_recorded', s: Supplier, form: string, grade: string) {
+  if (check === 'yes') return <span className="badge b-ok">Yes</span>
+  if (check === 'not_recorded') return <><span className="badge b-neutral">Yes</span> <span className="muted small">Grade not recorded</span></>
+  return <><span className="badge b-bad">No</span> <span className="small">{s.forms.includes(form) ? `Does not offer ${form} ${grade.toLowerCase()}` : `Does not offer ${form}`}</span></>
+}
+// Enough, Tight or Short: a shape and the word as well as the colour (● ▲ ■, as the rating chips do). Never a zero.
+function verdictCell(v: CapacityVerdict, perYear: number | null) {
+  if (v === 'no_volume') return <span className="muted">Enter a volume</span>
+  if (v === 'not_disclosed') return <span className="muted">Not disclosed</span>
+  const word = v === 'enough' ? 'Enough' : v === 'tight' ? 'Tight' : 'Short'
+  return <span className={`cap cap-${v}`} title={perYear != null ? `The requirement is ${fmtT(perYear)} t a year` : undefined}>{word}</span>
 }

@@ -279,6 +279,16 @@ tbody tr.clickable:hover { background: var(--surface-2); }
 .rag-amber::before, .heat-amber strong::before, .gn-chip.chip-amber::before { content: '▲'; content: '▲' / ''; }
 .rag-red::before, .heat-red strong::before, .gn-chip.chip-red::before { content: '■'; content: '■' / ''; }
 .rag-green::before, .rag-amber::before, .rag-red::before, .heat-green strong::before, .heat-amber strong::before, .heat-red strong::before, .gn-chip.chip-green::before, .gn-chip.chip-amber::before, .gn-chip.chip-red::before { margin-inline-end: 4px; font-size: .85em; }
+/* Requirement: Enough, Tight and Short carry a shape as well as the colour (the same shapes as the rating chips); an excluded supplier is greyed with the muted tokens (text stays readable) and carries its reason */
+.cap { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.cap-enough { background: var(--ok-soft); color: var(--ok); }
+.cap-tight { background: var(--warn-soft); color: var(--warn); }
+.cap-short { background: var(--bad-soft); color: var(--bad); }
+.cap-enough::before { content: '●'; content: '●' / ''; } .cap-tight::before { content: '▲'; content: '▲' / ''; } .cap-short::before { content: '■'; content: '■' / ''; }
+.cap-enough::before, .cap-tight::before, .cap-short::before { margin-inline-end: 4px; font-size: .85em; }
+tbody tr.excluded td { background: var(--surface-2); color: var(--muted); }
+tbody tr.excluded td a { color: var(--muted); text-decoration: underline; }
+tbody tr.excluded.sel td { background: var(--accent-soft); }
 .rag-unknown { background: var(--surface-2); color: var(--muted); }
 .rag-insufficient { background: var(--surface-2); color: var(--muted); outline: 1px dashed var(--muted); outline-offset: -1px; }
 .filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }

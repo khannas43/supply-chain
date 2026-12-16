@@ -171,6 +171,14 @@ let quoteOverrides: Record<string, Quote | null> = {}
 export const setQuoteOverrides = (o: Record<string, Quote | null>) => { quoteOverrides = o }
 
 
+/** One product form a supplier offers: the grades, the capacity for that form and the client's qualification of that form. All invented (Representative). */
+export type Grade = 'Standard' | 'High purity'
+export interface Offer {
+  grades: Grade[]
+  capacityT: number | null // tonnes APT-equivalent per year for this form (the same unit as the requirement volume); null = not disclosed
+  qualification: Qualification
+}
+
 export interface Supplier {
   id: string
   name: string
@@ -179,7 +187,8 @@ export interface Supplier {
   stage: Stage
   capacityT: number | null // tonnes APT-equivalent per year
   forms: string[]
-  qualification: Qualification
+  offers?: Record<string, Offer> // per form: grades, capacity, qualification. A supplier added in the Supplier Master has none ("Grade not recorded").
+  qualification: Qualification // for APT (the headline); the same value as offers.APT.qualification
   sanctions: Sanctions
   rmi: Rmi
   quote: Quote | null
@@ -191,7 +200,34 @@ export interface Supplier {
 let qualOverrides: Record<string, Record<string, Qualification>> = {}
 export const setQualOverrides = (o: Record<string, Record<string, Qualification>>) => { qualOverrides = o }
 // A form with no Supplier Master record falls back to the registry status for APT and is unknown otherwise.
-export const qualFor = (s: Supplier, form: string): Qualification => qualOverrides[s.id]?.[form] ?? (form === 'APT' ? s.qualification : 'unknown')
+export const qualFor = (s: Supplier, form: string): Qualification => qualOverrides[s.id]?.[form] ?? s.offers?.[form]?.qualification ?? (form === 'APT' ? s.qualification : 'unknown')
+
+// ---- what a supplier offers for the chosen form and grade, and whether its capacity covers the requirement ----
+/** yes: offers this form and grade. no: does not (see notOfferedReason). not_recorded: offers the form but no grade is recorded (a supplier added in the Supplier Master): the grade check is skipped. */
+export type OfferCheck = 'yes' | 'no' | 'not_recorded'
+export function offerCheck(s: Supplier, form: string, grade: string): OfferCheck {
+  if (!s.forms.includes(form)) return 'no'
+  const o = s.offers?.[form]
+  if (!o) return 'not_recorded'
+  return o.grades.includes(grade as Grade) ? 'yes' : 'no'
+}
+export const notOfferedReason = (s: Supplier, form: string, grade: string) => (s.forms.includes(form) ? `Does not offer ${form} ${grade.toLowerCase()}` : `Does not offer ${form}`)
+/** Capacity for the chosen form, tonnes APT-equivalent a year. null = not disclosed. A supplier with no per-form record has the one headline figure. */
+export const capacityFor = (s: Supplier, form: string): number | null => (s.offers?.[form] ? s.offers[form].capacityT : s.capacityT)
+
+/** The entered volume is the total over the timeframe, so a year's requirement is the volume scaled to twelve months. */
+export const monthsOf = (timeframe: string) => { const m = Number(timeframe.match(/\d+/)?.[0]); return Number.isFinite(m) && m > 0 ? m : 12 }
+export const requiredPerYear = (volumeT: number, timeframe: string) => volumeT / (monthsOf(timeframe) / 12)
+/** Tight: the capacity covers the requirement, but the requirement takes more than this share of it (under 25% headroom). A constant, not a setting. */
+export const TIGHT_SHARE = 0.8
+export type CapacityVerdict = 'enough' | 'tight' | 'short' | 'not_disclosed' | 'no_volume'
+/** Enough: capacity is at least the requirement per year. Tight: it covers it but the requirement is above TIGHT_SHARE of it. Short: below the requirement (the existing "below volume" test, per year). Capacity never excludes a supplier. */
+export function capacityVerdict(capacityT: number | null, volumeT: number, timeframe: string): CapacityVerdict {
+  if (!Number.isFinite(volumeT) || volumeT <= 0) return 'no_volume'
+  if (capacityT == null) return 'not_disclosed'
+  const need = requiredPerYear(volumeT, timeframe)
+  return capacityT < need ? 'short' : need > TIGHT_SHARE * capacityT ? 'tight' : 'enough'
+}
 let siteOverrides: Record<string, Partial<SiteProfile>> = {}
 export const setSiteOverrides = (o: Record<string, Partial<SiteProfile>>) => { siteOverrides = o }
 const NO_SITE: SiteProfile = { site: 'Not recorded', lat: NaN, lon: NaN, owner: 'Not recorded', timeline: 'Not recorded' }
@@ -235,7 +271,48 @@ export const SUPPLIERS: Supplier[] = [
     quote: null, scores: { sec_conc: 2.2, sec_cap: 2.9, log_route: 2.8, geo_conflict: 2.1, geo_export: 1.9, geo_tariff: 2.6, geo_hazard: 2.7 } },
   { id: 'N', name: 'Nay Pyi Ore Traders', country: 'Myanmar', assetType: 'Mine', stage: 'Producing', capacityT: null, forms: ['WO3'], qualification: 'unknown', sanctions: 'review', rmi: 'na',
     quote: null, scores: { sec_conc: 3.0, log_route: 3.7, geo_conflict: 4.6, geo_export: 2.8, geo_tariff: 2.5 }, note: 'Possible sanctions match to be reviewed.' },
+  // Six more invented candidates (Representative), so the Requirement filters have something to act on. None matches a registry site or owner by name and country.
+  { id: 'O', name: 'Meseta Tungsten Works', country: 'Spain', assetType: 'Refinery', stage: 'Producing', capacityT: 650, forms: ['APT', 'WO3'], qualification: 'qualified', sanctions: 'clear', rmi: 'conformant',
+    quote: q(40500, 70000, 0, 9), scores: { sec_conc: 2.2, sec_cap: 2.1, log_route: 2.0, geo_conflict: 1.3, geo_export: 1.5, geo_tariff: 1.4, geo_hazard: 1.8 } },
+  { id: 'P', name: 'Gobi Steppe Minerals', country: 'Mongolia', assetType: 'Mine', stage: 'Ramp-up', capacityT: null, forms: ['WO3'], qualification: 'unknown', sanctions: 'clear', rmi: 'na',
+    quote: null, scores: { sec_conc: 2.6, log_route: 3.5, geo_conflict: 2.0, geo_export: 3.0, geo_tariff: 2.4 }, note: 'Emerging; ramp-up, no quote received.' },
+  { id: 'Q', name: 'Andean Peak Resources', country: 'Peru', assetType: 'Mine', stage: 'Producing', capacityT: 120, forms: ['APT', 'WO3'], qualification: 'not_qualified', sanctions: 'clear', rmi: 'na',
+    quote: q(38800, 110000, 3, 13), scores: { sec_conc: 3.1, sec_cap: 3.2, log_route: 3.4, geo_conflict: 2.5, geo_export: 2.1, geo_tariff: 2.8, geo_hazard: 3.0 }, note: 'APT material was not qualified by the client.' },
+  { id: 'R', name: 'Siam Carbide Powders', country: 'Thailand', assetType: 'Refinery', stage: 'Producing', capacityT: 1800, forms: ['APT', 'WO3', 'FeW'], qualification: 'qualified', sanctions: 'clear', rmi: 'conformant',
+    quote: q(36800, 130000, 6, 11), scores: { sec_conc: 3.4, sec_cap: 1.9, log_route: 3.0, geo_conflict: 1.9, geo_export: 3.3, geo_tariff: 3.1, geo_hazard: 2.6 } },
+  { id: 'S', name: 'Rhein Specialty Metals', country: 'Germany', assetType: 'Refinery', stage: 'Producing', capacityT: null, forms: ['WO3', 'FeW'], qualification: 'unknown', sanctions: 'clear', rmi: 'conformant',
+    quote: null, scores: { sec_conc: 2.0, log_route: 1.9, geo_conflict: 1.1, geo_export: 1.4 }, note: 'Specialty FeW; most metrics not available.' },
+  { id: 'T', name: 'Sakura Ridge Metals', country: 'Japan', assetType: 'Project', stage: 'Development', capacityT: null, forms: ['APT', 'FeW'], qualification: 'unknown', sanctions: 'clear', rmi: 'na',
+    quote: null, scores: { sec_conc: 1.7, log_route: 2.4, geo_conflict: 1.2, geo_export: 1.3, geo_tariff: 1.9 }, note: 'Emerging; development stage, timeline to be confirmed.' },
 ]
+
+// Per form: grades, capacity (tonnes APT-equivalent a year, the unit of the requirement volume) and the client's qualification. All invented (Representative).
+// The existing 14 keep their forms, APT capacity and APT qualification exactly; A to F and L (the default shortlist and the saved example) keep APT Standard.
+const O = (grades: Grade[], capacityT: number | null, qualification: Qualification): Offer => ({ grades, capacityT, qualification })
+const STD: Grade[] = ['Standard']; const HP: Grade[] = ['High purity']; const BOTH: Grade[] = ['Standard', 'High purity']
+const OFFERS: Record<string, Record<string, Offer>> = {
+  A: { APT: O(BOTH, 1200, 'qualified'), WO3: O(STD, 800, 'qualified') },
+  B: { APT: O(STD, 2800, 'qualified'), WO3: O(BOTH, 1900, 'pending'), FeW: O(STD, 600, 'unknown') },
+  C: { APT: O(STD, 700, 'qualified'), WO3: O(STD, 450, 'qualified') },
+  D: { APT: O(STD, 1500, 'qualified'), WO3: O(STD, 1100, 'qualified') },
+  E: { APT: O(STD, 400, 'pending') },
+  F: { APT: O(STD, null, 'unknown') },
+  G: { APT: O(BOTH, 25000, 'qualified'), WO3: O(STD, 18000, 'qualified'), FeW: O(BOTH, 6000, 'qualified') },
+  H: { WO3: O(STD, 600, 'pending') },
+  I: { WO3: O(HP, 40, 'unknown') },
+  J: { APT: O(HP, 900, 'unknown') },
+  K: { APT: O(STD, null, 'unknown') },
+  L: { APT: O(BOTH, 2200, 'qualified'), WO3: O(STD, 1500, 'pending') },
+  M: { WO3: O(STD, 45, 'pending') },
+  N: { WO3: O(STD, null, 'unknown') },
+  O: { APT: O(BOTH, 650, 'qualified'), WO3: O(STD, 900, 'pending') },
+  P: { WO3: O(STD, 350, 'unknown') },
+  Q: { APT: O(HP, 120, 'not_qualified'), WO3: O(BOTH, 400, 'qualified') },
+  R: { APT: O(STD, 1800, 'qualified'), WO3: O(HP, 5200, 'pending'), FeW: O(BOTH, 3200, 'qualified') },
+  S: { FeW: O(HP, 60, 'qualified'), WO3: O(STD, null, 'unknown') },
+  T: { APT: O(HP, null, 'unknown'), FeW: O(STD, 40, 'pending') },
+}
+for (const s of SUPPLIERS) s.offers = OFFERS[s.id]
 export const SUPPLIER_BY_ID = Object.fromEntries(SUPPLIERS.map((s) => [s.id, s])) as Record<string, Supplier>
 
 export const ratingOf = (score: number | null): Rating =>
@@ -264,7 +341,7 @@ export interface Scenario { severity: number; durationMonths: number; destinatio
 export const DEFAULT_SCENARIO: Scenario = { severity: 50, durationMonths: 6, destination: 'Netherlands' }
 export const DESTINATIONS = ['Netherlands', 'Germany', 'United States', 'Japan', 'South Korea']
 // share of each supplier's feed or processing that depends on China (representative; exposure, not predicted interruption)
-export const CHINA_DEP: Record<string, number> = { A: 0.2, B: 0.7, C: 0, D: 0.3, E: 0, F: 0.1, G: 1, H: 0.1, I: 0.1, J: 0, K: 0, L: 0.6, M: 0, N: 0.2 }
+export const CHINA_DEP: Record<string, number> = { A: 0.2, B: 0.7, C: 0, D: 0.3, E: 0, F: 0.1, G: 1, H: 0.1, I: 0.1, J: 0, K: 0, L: 0.6, M: 0, N: 0.2, O: 0.1, P: 0.4, Q: 0, R: 0.5, S: 0.3, T: 0.1 }
 export function scenarioEffects(sc: Scenario) {
   const sev = sc.severity / 100
   const dur = 0.5 + Math.min(sc.durationMonths, 12) / 12
@@ -454,20 +531,25 @@ export interface Assessment {
   overall: number | null
 }
 
+/** The knock-out rule, in one place: why a supplier is excluded from a comparison for this requirement (empty = not excluded). The Requirement screen uses it too, so the two never disagree. */
+export function knockOutReasons(s: Supplier, req: Pick<Requirement, 'form' | 'grade'>): string[] {
+  const reasons: string[] = []
+  // The sanctions knock-out applies on every data basis: a flagged supplier is never ranked, whether or not the status is shown.
+  if (s.sanctions === 'match') reasons.push('Sanctions match (named entity)')
+  if (qualFor(s, req.form) === 'not_qualified') reasons.push(`Material not qualified for ${req.form}`)
+  if (offerCheck(s, req.form, req.grade) === 'no') reasons.push(notOfferedReason(s, req.form, req.grade))
+  if (s.rmi === 'not_conformant') reasons.push('Smelter is not on the RMI conformant list')
+  return reasons
+}
+
 export function assess(s: Supplier, weights: Record<Dim, number>, req: Requirement, sc?: Scenario, ref?: PriceReference): Assessment {
   const landed = landedCost(s, req.volumeT, sc, ref)
   const dims = Object.fromEntries(DIMS.map((d) => [d.id, dimensionScore(s, d.id, req.volumeT, sc, ref)])) as Record<Dim, number | null>
   const missing = usableMetrics().filter((m) => metricScore(s, m.id) == null).map((m) => m.label)
   const applicable = applicableCount()
   const coverage = (applicable - missing.length) / applicable
-  const reasons: string[] = []
+  const reasons: string[] = knockOutReasons(s, req)
   let status: Status = 'ranked'
-
-  // The sanctions knock-out applies on every data basis: a flagged supplier is never ranked, whether or not the status is shown.
-  if (s.sanctions === 'match') reasons.push('Sanctions match (named entity)')
-  if (qualFor(s, req.form) === 'not_qualified') reasons.push(`Material not qualified for ${req.form}`)
-  if (!s.forms.includes(req.form)) reasons.push(`Does not offer ${req.form}`)
-  if (s.rmi === 'not_conformant') reasons.push('Smelter is not on the RMI conformant list')
   if (reasons.length) status = 'excluded'
   else if (s.sanctions === 'review') { status = 'review'; reasons.push('Sanctions screening is not cleared: a possible match or a supplier not yet screened is awaiting analyst review') }
   else {
@@ -513,10 +595,16 @@ export const SITE: Record<string, SiteProfile> = {
   L: { site: 'Gyeonggi refinery', lat: 37.2, lon: 127.3, owner: 'Lee & Han Materials (listed)', timeline: 'In production' },
   M: { site: 'Seridó mine', lat: -6.0, lon: -36.5, owner: 'Mantaro Metals (private)', timeline: 'In production' },
   N: { site: 'Tanintharyi area', lat: NaN, lon: NaN, owner: 'Not disclosed', timeline: 'Unknown' },
+  O: { site: 'Extremadura works', lat: 38.9, lon: -6.3, owner: 'Meseta Holdings (private)', timeline: 'In production' },
+  P: { site: 'Eastern steppe deposit', lat: 47.0, lon: 113.0, owner: 'Not disclosed', timeline: 'Ramp-up; first shipments expected 2027' },
+  Q: { site: 'Cordillera mine', lat: -13.5, lon: -71.5, owner: 'Andean Peak Ltd (private)', timeline: 'In production' },
+  R: { site: 'Rayong works', lat: 12.7, lon: 101.3, owner: 'Siam Carbide Holding (private)', timeline: 'In production' },
+  S: { site: 'Ruhr refinery', lat: 51.5, lon: 7.4, owner: 'Not disclosed', timeline: 'In production' },
+  T: { site: 'Chubu prospect', lat: 36.2, lon: 137.6, owner: 'Not disclosed', timeline: 'Drilling and pilot study; timeline to be confirmed' },
 }
 
 // Mine life in years, for mines and projects only (a refinery has none). null = the registry does not give it.
-export const MINE_LIFE_YEARS: Record<string, number | null> = { C: 10, E: 12, F: null, H: 8, I: 6, J: 15, K: null, M: 7, N: null }
+export const MINE_LIFE_YEARS: Record<string, number | null> = { C: 10, E: 12, F: null, H: 8, I: 6, J: 15, K: null, M: 7, N: null, P: 9, Q: 11, T: null }
 
 // What the registry has for a supplier. These are the fields a buyer reads before trusting a row; a gap is listed, never filled with 0.
 export interface RegistryCompleteness { status: 'complete' | 'partial'; missing: string[]; capacity: Figure; location: Figure; mineLife: Figure | null; owner: Figure }

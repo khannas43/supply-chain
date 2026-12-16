@@ -8,7 +8,7 @@ await resetStores()
 const { ok, finish } = reporter()
 const browser = await launch()
 const A = 'u-admin'
-const ALL = 'ABCDEFGHIJKLMN'.split('')
+const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to T added in the Requirement slice)
 
 {
   const { ctx, page: p, errors } = await devPage(browser)
@@ -28,7 +28,7 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   await p.fill('#r-del', 'Rotterdam'); await p.waitForTimeout(200)
   ok('Requirement: completing it re-enables "Continue"', await p.getByRole('link', { name: /Continue to data/ }).isVisible())
 
-  // ---- Comparison at the limit: all 14 suppliers, timing, sorting, sticky header ----
+  // ---- Comparison at the limit: all 20 suppliers (the limit is raised to 25 here only, through the Configuration screen; the product default stays 10), timing, sorting, sticky header ----
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-limit')
   await p.fill('#cfg-limit', '25')
   await Promise.all([
@@ -41,7 +41,7 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   const t0 = Date.now()
   await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')
   const ms = Date.now() - t0
-  ok(`Comparison with all 14 suppliers loads in under 3 s`, ms < 3000, `${ms} ms (page load to ranked table, representative data, no live Credibl latency)`)
+  ok(`Comparison with all 20 suppliers loads in under 3 s`, ms < 3000, `${ms} ms (page load to ranked table, representative data, no live Credibl latency)`)
   const firstRows = await p.locator('table.rank tbody tr td:first-child').allInnerTexts()
   ok('Comparison ranks every eligible supplier', firstRows.length >= 5, `${firstRows.length} ranked`)
   ok('Comparison shows data completeness and confidence for each supplier', (await p.locator('table.rank').innerText()).match(/Confidence (Higher|Lower)/g)?.length === firstRows.length)
@@ -61,13 +61,13 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   const filterBy = async (label, value) => p.locator('.field', { hasText: label }).locator('select').selectOption(value)
   await filterBy('Qualification', 'qualified'); await p.waitForTimeout(200)
   const qualRows = await p.locator('tbody tr').count()
-  ok('Qualification filter narrows the list', qualRows > 0 && qualRows < 14, `${qualRows} of 14 qualified for APT`)
+  ok('Qualification filter narrows the list', qualRows > 0 && qualRows < 20, `${qualRows} of 20 qualified for APT`)
   await p.locator('.field', { hasText: 'Qualification' }).locator('select').selectOption('any')
   await filterBy('Data completeness', 'short'); await p.waitForTimeout(200)
   const shortRows = await p.locator('tbody tr').count()
   await filterBy('Data completeness', 'enough'); await p.waitForTimeout(200)
   const enoughRows = await p.locator('tbody tr').count()
-  ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 14, `${enoughRows} rankable, ${shortRows} short`)
+  ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 20, `${enoughRows} rankable, ${shortRows} short`)
   await p.locator('.field', { hasText: 'Data completeness' }).locator('select').selectOption('any')
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas')
   ok('The map says it is optional and not yet approved', /not yet approved for the MVP/.test(await p.locator('body').innerText()))
