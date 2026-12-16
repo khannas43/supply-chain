@@ -82,17 +82,17 @@ for (const [name, as] of [['Procurement Manager', 'u-manager'], ['Risk Analyst',
 }
 for (const [name, as] of DELIVERY) {
   const csv = await csvFor(as)
-  if (csv == null) { console.log(`note: ${name} has no CSV button on this pack`); continue }
+  if (csv == null) { ok(`${name}: CSV available`, false, 'no CSV button on this pack'); continue }
   const lines = c07Lines(csv)
   ok(`${name}: the CSV carries the C-07 numbers`, lines.length >= 3 && lines.every((l) => /^"[^"]*","[^"]*","(\d\.\d\d|Withheld|Not available[^"]*)"/.test(l)) && lines.some((l) => /"\d\.\d\d"/.test(l)), lines.map((l) => l.slice(0, 110)).join(' // '))
 }
 // the pack on screen
-await goto('/decision', 'u-manager'); await p.getByRole('button', { name: 'Open', exact: true }).first().click().catch(() => undefined); await p.waitForTimeout(300)
+await goto('/decision', 'u-manager'); await p.getByRole('button', { name: 'Open', exact: true }).first().click(); await p.waitForTimeout(300)
 {
   const t = await body(); const seg = (t.match(/Conflict intensity at origin.{0,60}/) ?? [''])[0]
   ok('Procurement Manager: the issued pack shows the C-07 metric as a rating only', seg !== '' && !HAS_NUMBER.test(seg), seg)
 }
-await goto('/decision', 'u-admin'); await p.getByRole('button', { name: 'Open', exact: true }).first().click().catch(() => undefined); await p.waitForTimeout(300)
+await goto('/decision', 'u-admin'); await p.getByRole('button', { name: 'Open', exact: true }).first().click(); await p.waitForTimeout(300)
 {
   const t = await body(); const seg = (t.match(/Conflict intensity at origin.{0,60}/) ?? [''])[0]
   if (seg) ok('Platform Admin: the issued pack shows the C-07 number', HAS_NUMBER.test(seg), seg)

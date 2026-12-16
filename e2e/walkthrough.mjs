@@ -102,7 +102,7 @@ ok('8 Decision: the Procurement Manager can confirm the review', await can(confi
 if (await can(confirm)) await confirm.click()
 const issue = p.getByRole('button', { name: /Issue pack version 1/ })
 ok('8 Decision: the Procurement Manager can issue the pack', await can(issue))
-if (await can(issue)) { await issue.click(); await p.getByRole('button', { name: 'Open', exact: true }).first().click().catch(() => undefined) }
+if (await can(issue)) { await issue.click(); await p.getByRole('button', { name: 'Open', exact: true }).first().click() }
 await p.waitForTimeout(300); t = await text()
 ok('8 Decision: the pack shows Rules in force and a withheld item', /Rules in force/i.test(t) && /withheld|not confirmed/i.test(t))
 await shot(9)
@@ -150,7 +150,7 @@ ok('14 With a feed lost, a pull fails for that feed and the rest carry on', /4 f
 ok('14 Feed loss: a banner appears on every screen', (await p.locator('.feed-banner').count()) >= 1)
 await open('/market')
 ok('14 Feed loss: Market overview shows last-known values with a Stale marker', /last-known/i.test(await text()))
-await open('/data'); await p.getByRole('button', { name: /C-07.*restore/ }).first().click().catch(() => undefined)
+await open('/data'); await p.getByRole('button', { name: /C-07.*restore/ }).first().click()
 
 // ---- Part C ----
 await open('/commodities'); await shot(15)

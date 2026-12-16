@@ -78,7 +78,7 @@ ok('and from the watchlist', (await p.locator('section.card').last().locator('tb
 ok('no notification yet', (await p.locator('.bell-count').count()) === 0)
 // a change to a watched supplier: record its qualification
 await go('/master?s=B'); await p.waitForSelector('#q-form')
-await p.selectOption('#q-form', 'WO3'); await p.selectOption('#q-status', 'qualified').catch(() => {})
+await p.selectOption('#q-form', 'WO3'); await p.selectOption('#q-status', 'qualified')
 await p.fill('#q-ev', 'Cert WQ-12'); await p.fill('#q-by', 'Engineering Lead'); await p.getByRole('button', { name: 'Record', exact: true }).click(); await p.waitForTimeout(250)
 await loadSampleQuotes()
 await go('/watchlist')
