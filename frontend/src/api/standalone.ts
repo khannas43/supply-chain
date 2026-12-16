@@ -1,3 +1,4 @@
+import { isDelivered } from '../data/products'
 import { FEEDS, lostCodes } from '../prototype/feedloss'
 import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, SourceHealth } from './types'
 
@@ -53,7 +54,7 @@ const KEY = 'proto.standalone.v1'
 const seedQuarantine = (): QuarantineData[] => [
   { id: 'Q-1041', sourceId: 'credibl-C-03', sourceName: 'Credibl C-03 Trade flows', runId: 'run-2041', receivedAt: ago(30), reason: 'Quantity is not a number', sourceRow: 'DEU,CHN,284180,"n/a",2026-09', objectKey: 'credibl/trade-flows/2026-09.json', field: 'qty_kg', badValue: 'n/a', status: 'quarantined' },
   { id: 'Q-1042', sourceId: 'credibl-C-05', sourceName: 'Credibl C-05 Producer and asset registry', runId: 'run-2038', receivedAt: ago(48), reason: 'Country code not recognised', sourceRow: 'P-0412,Site 3,VN,4800', objectKey: 'credibl/registry/2026-11-28.json', field: 'country', badValue: 'VN', status: 'quarantined' },
-  { id: 'Q-1043', sourceId: 'credibl-C-10', sourceName: 'Credibl C-10 Tariffs and trade measures', runId: 'run-2030', receivedAt: ago(70), reason: 'Duty rate above 100%', sourceRow: 'USA,284180,250', objectKey: 'credibl/tariffs/2026-11-27.json', field: 'rate_pct', badValue: '250', status: 'quarantined' },
+  { id: 'Q-1043', sourceId: 'credibl-C-05', sourceName: 'Credibl C-05 Producer and asset registry', runId: 'run-2030', receivedAt: ago(70), reason: 'Capacity is not a number', sourceRow: 'P-0377,Site 1,CN,"n/a"', objectKey: 'credibl/registry/2026-11-27.json', field: 'capacity_t', badValue: 'n/a', status: 'quarantined' },
 ]
 const load = (): Store => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v?.quarantine) return v } catch { /* seed */ } return { paused: [], quarantine: seedQuarantine(), replayed: [] } }
 let store = load()
@@ -74,11 +75,12 @@ function sources(): SourceHealth[] {
   const quote: SourceHealth = { id: 'client-quotes', name: 'Client quote files', mode: 'live', enabled: !qPaused, commodities: ['tungsten'], lastAttempt: ago(3), lastUsable: ago(3), policyHours: 720, lastError: null, state: qPaused ? 'paused' : 'fresh', hoursSinceUsable: 3 }
   return [quote, ...feeds]
 }
-const runs = (): RunData[] => FEEDS.flatMap((f, i) => [0, 1].map((k): RunData => {
+// a feed that was never delivered has no runs
+const runs = (): RunData[] => FEEDS.flatMap((f, i) => !f.delivered ? [] : [0, 1].map((k): RunData => {
   const quarantined = f.code === 'C-03' && k === 0 ? 12 : f.code === 'C-05' && k === 0 ? 4 : 0
   return { id: `run-${2050 - i * 2 - k}`, sourceId: `credibl-${f.code}`, startedAt: ago(FEED_AGE[f.code] + k * 24), status: quarantined ? 'partial' : 'ok', accepted: 40 + i * 9, duplicate: k * 2, quarantined, note: quarantined ? `${quarantined} records sent to the quarantine` : 'Collected and validated' }
 })).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-const dead = (): DeadData[] => [{ id: 'D-9001', sourceId: 'credibl-C-08', sourceName: 'Credibl C-08 Export controls', receivedAt: ago(90), reason: 'Payload could not be parsed after 5 attempts', objectKey: 'credibl/controls/2026-11-26.json', attempts: 5 }]
+const dead = (): DeadData[] => [{ id: 'D-9001', sourceId: 'credibl-C-03', sourceName: 'Credibl C-03 Trade flows', receivedAt: ago(90), reason: 'Payload could not be parsed after 5 attempts', objectKey: 'credibl/trade-flows/2026-11-26.json', attempts: 5 }]
 const queue = (): QueueData => ({ workerBacklog: 0, deadMessages: 1, oldestPendingSeconds: null, kafka: 'not_connected', nifi: 'not_connected' })
 
 const EXTERNAL: { code: string; indicator: string; country: string; value: number; headline: string; conf: number; staleness: 'fresh' | 'stale'; completeness: 'complete' | 'partial' | 'estimated'; origin: string }[] = [
@@ -97,14 +99,14 @@ const payloadOf = (id: string) => {
     ? { product: v.code, indicator: v.indicator, country: v.country, value: v.value, as_of: ago(FEED_AGE[v.code]).slice(0, 10), note: 'Sample payload for the demonstration, not Credibl data' }
     : { id, note: 'Sample payload for the demonstration, not Credibl data' })
 }
-const external = (): ExternalValue[] => EXTERNAL.map((v, i) => {
+// values for a product that was never delivered are not served: nothing in the sample data runs for a stand-in
+const external = (): ExternalValue[] => EXTERNAL.flatMap((v, i) => !isDelivered(v.code) ? [] : [(() => {
   const body = payloadOf(`ev-${i}`)
   return {
     id: `ev-${i}`, indicator: v.indicator, country: v.country, value: v.value, headline: v.headline, confidencePct: v.conf, mode: 'simulated',
     asOf: ago(FEED_AGE[v.code]), lastRefreshed: ago(FEED_AGE[v.code] % 7 + 0.2), originSource: v.origin, licenceClass: 'attribution_required', attribution: `${v.origin}, via Credibl (sample)`, staleness: v.staleness, completeness: v.completeness,
     evidence: { id: `ev-${i}`, source: `credibl-${v.code}`, objectKey: `credibl/${v.code.toLowerCase()}/sample-${i}.json`, sha256: sha256(body), publishedAt: ago(FEED_AGE[v.code] + 2), ingestedAt: ago(FEED_AGE[v.code]) },
-  }
-})
+  }})()])
 
 type Handler<T = unknown> = (path: string, body?: unknown) => T
 const routes: [RegExp, string, Handler][] = [

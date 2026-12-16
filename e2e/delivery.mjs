@@ -68,5 +68,18 @@ await p.getByRole('button', { name: /C-07/ }).first().click(); await p.waitForTi
 await p.evaluate(() => localStorage.setItem('proto.feedloss.v1', JSON.stringify({ 'C-08': { since: '2026-11-01T00:00:00.000Z', by: 'x' } })))
 await goto('/data'); t = await body()
 ok('A stale loss recorded for an undelivered product is ignored', !/A data feed is lost|data feeds are lost/.test(t))
+
+// ---- nothing seeded refers to an undelivered product as if it ran ----
+await p.evaluate(() => { localStorage.removeItem('proto.standalone.v1'); localStorage.removeItem('proto.feedloss.v1') })
+await goto('/sources'); await p.waitForSelector('table tbody tr')
+const tabText = async (name) => { await p.getByRole('tab', { name }).click().catch(async () => { await p.getByRole('button', { name }).first().click() }); await p.waitForTimeout(400); return body() }
+t = await tabText(/^Runs/)
+ok('Runs: only delivered products have runs', /run-20/.test(t) && UNDELIVERED.every((c) => !new RegExp(`Credibl ${c}\\b`).test(t)), t.slice(0, 120))
+t = await tabText(/^Quarantine/)
+ok('Quarantine: the seeded items are for delivered products (C-03, C-05), and none for an undelivered one', /Q-1041/.test(t) && /Q-1042/.test(t) && /Q-1043/.test(t) && /C-05 Producer and asset registry/.test(t) && UNDELIVERED.every((c) => !new RegExp(`Credibl ${c}\\b`).test(t)), t.slice(0, 200))
+t = await tabText(/^Dead letter/)
+ok('Dead letter: the seeded item is for a delivered product (C-03 trade flows)', /D-9001/.test(t) && /C-03 Trade flows/.test(t) && UNDELIVERED.every((c) => !new RegExp(`Credibl ${c}\\b`).test(t)), t.slice(0, 200))
+t = await tabText(/^External data/)
+ok('External data: no values from a product that was never delivered', UNDELIVERED.every((c) => !t.includes(c)) && !/Export licence required|Duty 25%|Delay 6 days|Flood hazard moderate/.test(t), t.slice(0, 200))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

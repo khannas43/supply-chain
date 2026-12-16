@@ -43,7 +43,7 @@ ok('a source can be paused and enabled again', (await p.getByRole('button', { na
 await p.getByRole('button', { name: 'Enable' }).click(); await p.waitForTimeout(200)
 await p.getByRole('tab', { name: 'External data' }).click().catch(async () => p.getByText('External data', { exact: true }).click())
 await p.waitForTimeout(300)
-ok('External data shows values with provenance', (await p.locator('table tbody tr').count()) >= 6)
+ok('External data shows values with provenance, for the delivered products only (4 values)', (await p.locator('table tbody tr').count()) === 4)
 await p.getByRole('button', { name: 'View' }).first().click()
 await p.getByRole('button', { name: 'View original payload' }).click()
 ok('the evidence drawer shows the original payload with its checksum', /Sample payload/.test(await p.locator('pre').first().innerText()) && /SHA-256/.test(await p.locator('body').innerText()))
