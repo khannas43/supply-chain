@@ -13,6 +13,10 @@ const readable = (v: string | null): string | number | null => {
   return m ? `${m[1]}${Number(m[2]).toLocaleString('en-GB')}.${m[3]}` : v
 }
 
+/** The one reading of a figure's number outside FigureLine (tiles, charts, sums): a never_show figure has none, whatever its value. A derived_only figure's
+ * value is already the supplier's derived figure, so it passes. Everything that needs a number goes through here, never through `.value`. */
+export const shownValue = (c: CFigure): string | null => (c.source?.display === 'never_show' ? null : c.value)
+
 /** A share or a relative change is read as a percentage ("0.299" is 29.9%); the supplier's own text stays in Details. */
 export function percentText(v: string, signed = false): string | null {
   if (!/^-?\d+(\.\d+)?$/.test(v)) return null

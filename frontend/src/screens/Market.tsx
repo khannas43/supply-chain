@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
+import { seriesCatalogue } from '../data/credibl/price'
 import { EvidenceStrip } from '../components/EvidenceStrip'
 import { SourceEditions } from '../components/SourceEditions'
 import { reserveYears } from '../data/credibl/supply'
@@ -16,7 +17,8 @@ import { PRICE_UNIT, SRC, SUPPLY, type Src } from '../prototype/market'
 import { RagBadge } from '../prototype/parts'
 import { isDelivered } from '../data/products'
 import { missingText } from '../data/credibl/envelope'
-import { percentText } from '../data/credibl/adapt'
+import { percentText, shownValue } from '../data/credibl/adapt'
+import type { CFigure } from '../data/credibl/envelope'
 import { priceSeries, PRICE_BENCHMARK_NOTE } from '../data/credibl/price'
 import { RISK_INDICATORS, countryRisks, riskFor } from '../data/credibl/risk'
 import { concentration } from '../data/credibl/supply'
@@ -60,14 +62,14 @@ const RISK_ROWS: { code: string | null; name: string }[] = [
 ]
 const monthEnd = (m: string) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)); return d.toISOString().slice(0, 10) }
 const changeText = (f: { value: string | null }) => percentText(f.value ?? '', true) ?? 'no change figure'
-const num = (f: { value: string | null }) => (f.value == null ? null : Number(f.value))
+const num = (f: CFigure) => { const v = shownValue(f); return v == null ? null : Number(v) }
 
 function TungstenMarket() {
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
   const world = num(CONC.worldTotal)
   const top = RY.rows.find((r) => !r.residual)
-  const lastApt = [...PRICES[0].months].reverse().find((m) => m.price.value != null)
-  const lastFerro = [...PRICES[1].months].reverse().find((m) => m.price.value != null)
+  const lastApt = [...PRICES[0].months].reverse().find((m) => shownValue(m.price) != null)
+  const lastFerro = [...PRICES[1].months].reverse().find((m) => shownValue(m.price) != null)
   const chartRows = SUPPLY.filter((s) => s.productionKt != null)
   const resRows = SUPPLY.filter((s) => s.reservesKt != null)
   const resMissing = SUPPLY.filter((s) => s.reservesKt == null).map((s) => s.country)
@@ -166,11 +168,11 @@ function TungstenMarket() {
 
       <section className="card" data-testid="price-proxy">
         <header><h2>Price proxy <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. The sample holds three months per series, so it shows direction only.</span></header>
-        <Chart height={240} label={`Monthly price proxy, euro per tonne of product: ${PRICES.map((s) => `${s.label}: ${s.months.map((m) => `${m.month} ${m.price.value ?? 'no price'}`).join(', ')}`).join('; ')}. Trend only, not a benchmark.`} build={(t) => ({
+        <Chart height={240} label={`Monthly price proxy, euro per tonne of product: ${PRICES.map((s) => `${s.label}: ${s.months.map((m) => `${m.month} ${shownValue(m.price) ?? 'no price'}`).join(', ')}`).join('; ')}. Trend only, not a benchmark.`} build={(t) => ({
           grid: { left: 64, right: 16, top: 28, bottom: 28 }, legend: { top: 0, textStyle: { color: t.muted } }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => (v == null ? 'No price' : `EUR ${Number(v).toLocaleString('en-GB')}/t`) },
           xAxis: { type: 'category', data: priceMonths.map(monthLabel), ...axisStyle(t) },
           yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, formatter: (v: number) => `${v / 1000}k` }, splitLine: { lineStyle: { color: t.grid } } },
-          series: PRICES.map((s, i) => ({ name: s.label, type: 'line', connectNulls: false, showSymbol: true, data: priceMonths.map((m) => { const x = s.months.find((r) => r.month === m); return x?.price.value == null ? null : Number(x.price.value) }), lineStyle: { width: 2.5, color: t.series[i] }, itemStyle: { color: t.series[i] } })),
+          series: PRICES.map((s, i) => ({ name: s.label, type: 'line', connectNulls: false, showSymbol: true, data: priceMonths.map((m) => { const x = s.months.find((r) => r.month === m); const v = x ? shownValue(x.price) : null; return v == null ? null : Number(v) }), lineStyle: { width: 2.5, color: t.series[i] }, itemStyle: { color: t.series[i] } })),
         })} />
         <div className="table-wrap">
           <DataTable>
@@ -189,6 +191,22 @@ function TungstenMarket() {
         </div>
         <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} />. <span className="muted">{PRICE_BENCHMARK_NOTE} A month with under 10 tonnes imported has no price (“thin trade”).</span></p>
         <SourceNote s={SRC.price} feeds="C-04" />
+        <h3 style={{ fontSize: 14, margin: '12px 0 4px' }}>Every price series the data supplier lists</h3>
+        <div className="table-wrap" data-testid="price-catalogue">
+          <DataTable>
+            <thead><tr><th>Series</th><th>Kind</th><th>Status</th><th>Latest price</th></tr></thead>
+            <tbody>
+              {seriesCatalogue().map((r) => (
+                <tr key={r.id} data-testid={`series-${r.id}`}>
+                  <td>{r.id.replace(/_/g, ' ')}<div className="muted small">{r.basis}</div></td>
+                  <td>{r.kind === 'proxy' ? 'Proxy' : 'Benchmark'}{r.fitFor.length > 0 && <div className="muted small">Fit for {r.fitFor.join(' and ')}</div>}</td>
+                  <td>{r.status === 'available' ? 'Available' : 'Not covered'}</td>
+                  <td><FigureLine f={r.latest} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
       </section>
 
       <div className="grid two">

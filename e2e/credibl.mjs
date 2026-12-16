@@ -233,5 +233,35 @@ ok('7 the dashboard capacity column is labelled Representative (client candidate
     ok('7 and its capacity row is credited to the firm (Credibl), from the record', /3,320/.test(capRow) && /Credibl/.test(capRow), capRow)
   }
 }
+
+// ---- item 8: every figure goes through FigureLine: null, "Not scaled", never_show, and the registry's text confidence scale ----
+await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="price-catalogue"]')
+{
+  const cat = p.locator('[data-testid="price-catalogue"]')
+  const bench = (await cat.locator('[data-testid="series-apt_cif_rotterdam_baltimore"]').innerText()).replace(/\s+/g, ' ')
+  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Not covered/.test(bench), bench)
+  ok('8 the benchmark rows say the licence is the reason in Details (benchmark licence, never show)', /Benchmark licence/.test(bench) && /Never show/.test(bench), bench)
+  const proxy = (await cat.locator('[data-testid="series-eu_import_uv_ferro_tungsten"]').innerText()).replace(/\s+/g, ' ')
+  ok('8 a proxy series in the same table shows its latest price through the same line (EUR, source, as-of, Not scaled)', /112,686/.test(proxy) && /Not scaled/.test(proxy) && /Eurostat/.test(proxy), proxy)
+  const nulls = (await p.locator('[data-testid="price-proxy"]').innerText()).replace(/\s+/g, ' ')
+  ok('8 a null figure is its own state, never 0: the thin-trade month says why', /Too little trade to price|Too few indicators/.test(nulls))
+}
+{
+  // every figure on the main screens is a FigureLine: none prints a raw number outside it (static check of the source) and every line carries a Details toggle
+  const fs = await import('node:fs'); const path = await import('node:path')
+  const root = path.resolve(new URL('../frontend/src', import.meta.url).pathname)
+  const files = [...['screens', 'components', 'prototype'].flatMap((d) => fs.readdirSync(path.join(root, d)).map((f) => path.join(root, d, f)))].filter((f) => /\.tsx$/.test(f))
+  const allow = new Set(['FigureLine.tsx', 'SourceEditions.tsx'])
+  const bad = files.filter((f) => !allow.has(path.basename(f))).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => [f, i + 1, l]).filter(([, , l]) => /Number\([^)]*\.value\)|\.value\)?\.toLocale|\.value\}/.test(l) && !/e\.target\.value|\{x\.value\}|\bvalue=\{|input\.value|\.value \?\? ''/.test(l)))
+  ok('8 no screen prints a supplier figure\'s .value directly (only FigureLine and shownValue read it)', bad.length === 0, bad.map(([f, n, l]) => `${path.basename(f)}:${n} ${String(l).trim().slice(0, 90)}`).join(' | '))
+}
+{
+  const all = await p.locator('.figure-line').count(); const withDetails = await p.locator('.figure-line details').count()
+  ok('8 every FigureLine on the Market overview has a Details toggle (keyboard reachable)', all > 20 && all === withDetails, `${all} lines, ${withDetails} details`)
+}
+await goto('/suppliers/A', 'u-analyst-a')
+{
+  const id = null
+}
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

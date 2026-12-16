@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { FigureLine, confidenceText } from './FigureLine'
 import { type Chain, type ChainParty, locationText, registryStats } from '../data/credibl/registry'
 import { missingText } from '../data/credibl/envelope'
+import { shownValue } from '../data/credibl/adapt'
 import { fmtDate } from '../prototype/data'
 
 const NOT_REPORTED = <span className="muted">Not reported</span>
@@ -12,7 +13,7 @@ function PartyLine({ role, p }: { role: string; p: ChainParty | null }) {
   return (
     <li data-testid={`chain-${role}`}>
       <strong>{role}:</strong> {p.name}
-      {sh && <span className="muted small"> · share {sh.value != null ? `${(Number(sh.value) * 100).toLocaleString('en-GB', { maximumFractionDigits: 2 })}%` : `not reported (${missingText(sh.missing_reason).toLowerCase()})`}</span>}
+      {sh && <span className="muted small"> · share {shownValue(sh) != null ? `${(Number(shownValue(sh)) * 100).toLocaleString('en-GB', { maximumFractionDigits: 2 })}%` : `not reported (${missingText(sh.missing_reason).toLowerCase()})`}</span>}
       <div className="muted small">
         {[p.evidence ? `${p.evidence.issuer}, ${p.evidence.title}${p.evidence.location ? `, ${p.evidence.location}` : ''}` : null, p.asOf ? `as of ${fmtDate(p.asOf)}` : 'no date', `Confidence: ${confidenceText(p.confidence)}`].filter(Boolean).join(' · ')}
         {p.note && <> · {p.note}</>}

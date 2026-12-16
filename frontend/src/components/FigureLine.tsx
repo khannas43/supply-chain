@@ -14,6 +14,8 @@ export const LICENCE_LABEL: Record<string, string> = {
   public_domain: 'Public domain', un_comtrade: 'UN Comtrade terms', cc_by_4_0: 'CC BY 4.0', ogl_3_0: 'OGL v3.0', cc0: 'CC0', company_disclosure: 'Company disclosure',
   credibl: 'Supplier licence', to_be_confirmed: 'Licence to be confirmed', benchmark_licence: 'Benchmark licence',
 }
+/** The supplier's value is printed in Details unless the licence says never show it. (A derived_only figure's value is already the supplier's derived figure; the raw source data is not in the answer.) */
+const rawAllowed = (f: CFigure) => f.source?.display !== 'never_show'
 const humanise = (s: string) => { const t = s.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
 
 /** What the confidence field shows: the scale is not agreed, so null reads "Not scaled" (a registry's own text is shown as the word, with no colour). */
@@ -31,7 +33,7 @@ export function figureDetailsText(f: CFigure): string {
     `Confidence: ${confidenceText(f.confidence)}`,
     f.formula ? `Formula: ${f.formula} (${f.formula_version})` : null,
     s?.attribution ? `Credit: ${s.attribution}` : null,
-    f.value != null ? `Supplier value: ${f.value}${f.unit ? ` ${f.unit}` : ''}` : f.missing_reason ? `Missing: ${missingText(f.missing_reason)}` : null,
+    f.value != null && rawAllowed(f) ? `Supplier value: ${f.value}${f.unit ? ` ${f.unit}` : ''}` : f.value != null ? 'Supplier value: not shown (licence)' : f.missing_reason ? `Missing: ${missingText(f.missing_reason)}` : null,
   ].filter(Boolean).join(' · ')
 }
 
@@ -51,14 +53,14 @@ export function FigureLine({ f, format, label }: { f: CFigure; format?: (n: numb
     ['Confidence', confidenceText(f.confidence)],
     ...(f.formula ? [['Formula', `${f.formula} (${f.formula_version})`] as [string, string]] : []),
     ...(s?.release ? [['Release', s.release] as [string, string]] : []),
-    ...(f.value != null ? [['Supplier value', `${f.value}${f.unit ? ` ${f.unit}` : ''}`] as [string, string]] : []),
+    ...(f.value != null ? [['Supplier value', rawAllowed(f) ? `${f.value}${f.unit ? ` ${f.unit}` : ''}` : 'Not shown (licence)'] as [string, string]] : []),
     ...(s?.attribution ? [['Credit', s.attribution] as [string, string]] : []),
   ]
   return (
     <span className="figure-line" data-testid={label ? `figure-${label}` : undefined}>
       {shown.hasValue
         ? <strong>{shown.text}</strong>
-        : <span className="muted">{missing ? missingText(f.missing_reason) : shown.text}</span>}
+        : <span className="muted">{missing && s?.display !== 'never_show' ? missingText(f.missing_reason) : shown.text}</span>}
       {shown.badge && <> <span className={`badge ${shown.badge.tone === 'warn' ? 'b-warn' : 'b-neutral'}`}>{shown.badge.label}</span></>}
       <span className="muted small figure-meta" style={{ display: 'block' }}>{[...line, ...labels].join(' · ')}</span>
       <details className="figure-details">

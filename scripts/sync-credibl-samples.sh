@@ -25,6 +25,7 @@ FILES=(
   c02/c02-06-editions.json
   c02/c02-01-countries-2021.json
   # C-04 price references: EU import unit-value proxies (the samples hold three months per series)
+  c04/c04-01-list-series.json
   c04/c04-02-months-ferro-tungsten.json
   c04/c04-02b-months-tungstates-thin-trade.json
   # C-05 producer and asset registry (real records)
