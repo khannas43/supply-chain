@@ -3,9 +3,10 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
-import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
+import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { useC07Numbers } from '../prototype/c07'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts, tidy } from '../data/text'
 import { useQuotes } from '../prototype/quotes'
@@ -16,7 +17,8 @@ import type { Rating } from '../prototype/data'
 
 const rating = (r: string) => r as Rating
 
-function csvOf(p: PackData, version?: number) {
+/** c07Numbers: may this viewer see World Monitor (C-07) numbers? If not, those cells carry the rating only. */
+function csvOf(p: PackData, version?: number, c07Numbers = true) {
   const q = (x: string | number) => `"${String(x).replace(/"/g, '""')}"`
   const row = (...c: (string | number)[]) => c.map(q).join(',')
   const L: string[] = []
@@ -57,7 +59,7 @@ function csvOf(p: PackData, version?: number) {
   L.push(row('Supplier', 'Metric', 'Score', 'Source', 'As of', 'Stale', 'Licence'))
   p.detail.forEach((d) => d.metrics.forEach((m) => {
     if (!m.exportable) L.push(row(d.name, m.label, 'Withheld', 'Withheld: licence to be confirmed', '', '', m.licence))
-    else L.push(row(d.name, m.label + (m.standIn ? ` (${m.standIn})` : ''), m.notAvailable ?? (m.score == null ? 'Unknown' : m.score.toFixed(2)), m.score == null ? '' : m.source, m.score == null ? '' : m.asOf, m.stale ? 'Yes' : 'No', m.licence))
+    else L.push(row(d.name, m.label + (m.standIn ? ` (${m.standIn})` : ''), m.notAvailable ?? (m.score == null ? 'Unknown' : m.c07 && !c07Numbers ? (RATING_LABEL[m.rating as Rating] ?? m.rating) : m.score.toFixed(2)), m.score == null ? '' : m.source, m.score == null ? '' : m.asOf, m.stale ? 'Yes' : 'No', m.licence))
   }))
   L.push('')
   L.push(row('8. Evidence, assumptions and known gaps'))
@@ -81,6 +83,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 
 // withhold: an issued pack is an export, so items whose licence is not confirmed are withheld. A preview shows them with a flag.
 export function PackView({ p, withhold = false }: { p: PackData; withhold?: boolean }) {
+  const c07Numbers = useC07Numbers()
   return (
     <div className="pack">
       <Section n={1} title="Summary and recommendation">
@@ -150,7 +153,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
               <thead><tr><th>Metric</th><th>Score</th><th>Source</th><th>As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
-                <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.score} />}</td>
+                <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.c07 && !c07Numbers ? undefined : m.score} />}</td>
                   <td className="small">{m.score == null ? '–' : m.source}{m.stale && ' (stale)'}<div className="muted">{m.score == null ? '' : m.licence}</div>{!m.exportable && <div><span className="badge b-warn">Rights to be confirmed: would be withheld from the issued pack</span></div>}</td><td className="small">{m.score == null ? '–' : fmtDate(m.asOf)}</td></tr>
               ) : (
                 <tr key={m.label}><td>{m.label}</td><td colSpan={3} className="small"><span className="badge b-bad">Withheld</span> Licence to be confirmed; the value is not included in the issued pack or its exports.</td></tr>
@@ -182,6 +185,7 @@ const clientRefText = (r: { usdPerT: number | null; asOf: string; source: string
 
 export function Decision() {
   const { user } = useAuth()
+  const c07Numbers = useC07Numbers()
   const commodity = useActiveCommodity()
   const [exportMsg, setExportMsg] = useState<string | null>(null)
   const { selected, requirement, weights, scenario, limit, priceBasis, dataBasis } = useSelection()
@@ -285,7 +289,7 @@ export function Decision() {
                   <tr key={k.version}>
                     <td><strong>v{k.version}</strong></td><td>{formatTime(k.issuedAt)}</td><td>{k.issuedBy}</td><td>{k.reviewedBy}</td><td>{k.data.recommendation.name}</td>
                     <td className="row"><button className="btn" onClick={() => setViewing(k)}>Open</button>
-                      <button className="btn" onClick={() => { const r = enforce(user, commodity, 'export'); if (r.allowed) { setExportMsg(null); download(`decision-pack-v${k.version}.csv`, csvOf(k.data, k.version)) } else setExportMsg(`Export refused: ${r.reason}`) }}>CSV</button></td>
+                      <button className="btn" onClick={() => { const r = enforce(user, commodity, 'export'); if (r.allowed) { setExportMsg(null); download(`decision-pack-v${k.version}.csv`, csvOf(k.data, k.version, c07Numbers)) } else setExportMsg(`Export refused: ${r.reason}`) }}>CSV</button></td>
                   </tr>
                 ))}
               </tbody>

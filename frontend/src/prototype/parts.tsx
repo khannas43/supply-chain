@@ -10,6 +10,7 @@ import {
 import { datesText, joinParts } from '../components/SourceLine'
 import { aptContentStatement } from './reference'
 import { SANCTIONS_PRODUCT, deliveryLabel, notAvailableLabel, standInLabel } from '../data/products'
+import { isC07Derived, useC07Numbers } from './c07'
 import { useSelection } from './selection'
 
 // Rating is always text as well as colour, so it does not rely on colour alone.
@@ -91,6 +92,7 @@ export const OriginBadge = ({ o }: { o: Origin }) => <span className={`badge ${O
 
 export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
   useFeedLoss() // redraw when a feed is lost or restored
+  const c07Numbers = useC07Numbers()
   const rows = METRICS.filter((m) => !dim || metricDim(m) === dim)
   return (
     <div className="table-wrap">
@@ -103,7 +105,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
             return (
               <tr key={m.id}>
                 <td>{m.label}<div className="muted small">{m.product} <StandInBadge product={m.product} /></div></td>
-                <td>{left ? <NotAvailable product={m.product} /> : v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={v} />}</td>
+                <td>{left ? <NotAvailable product={m.product} /> : v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={c07Numbers || !isC07Derived(m.product) ? v : undefined} />}</td>
                 <td>{v == null ? <span className="muted">–</span> : <OriginBadge o={originOfMetric(m)} />}</td>
                 <td className="small">
                   {left ? <span className="muted">Left out of the score on the delivered-data basis. {deliveryLabel(undeliveredIn(m.product)[0])}.</span> : v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : (

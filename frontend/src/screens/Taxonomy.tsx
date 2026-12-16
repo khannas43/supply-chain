@@ -4,8 +4,9 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { EditGrid } from '../components/EditGrid'
 import { PageHead, Tabs, formatTime } from '../components/ui'
-import { DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf } from '../prototype/data'
+import { METRICS, DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf } from '../prototype/data'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { isC07Derived, useC07Numbers } from '../prototype/c07'
 import { useSelection } from '../prototype/selection'
 import { useSettings } from '../prototype/settings'
 import {
@@ -33,6 +34,7 @@ export function Taxonomy() {
   const sameAuthor = tax.draft != null && tax.draftBy === user.name
   const live = tax.draft ? taxProblems(tax.draft) : []
 
+  const c07Numbers = useC07Numbers()
   const supplier = SUPPLIER_BY_ID[supplierId]
   const volume = requirement.volumeT
   const ref = priceReference(selected, volume, priceBasis, requirement.referencePrice)
@@ -135,7 +137,7 @@ export function Taxonomy() {
                 {roll.map(({ r, ind, l2, l1 }) => (
                   <tr key={r.code}>
                     <td>{r.level1}</td><td>{r.level2}</td><td className="small">{r.indicator}</td>
-                    <td>{ind == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(ind)} score={ind} />}</td>
+                    <td>{ind == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(ind)} score={c07Numbers || !isC07Derived(METRICS.find((m) => m.id === r.metric)?.product ?? '') ? ind : undefined} />}</td>
                     <td>{l2 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l2)} score={l2} />}</td>
                     <td>{l1 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l1)} score={l1} />}</td>
                   </tr>

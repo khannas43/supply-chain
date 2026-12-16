@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
-import { useSettings } from '../prototype/settings'
+import { useC07Numbers } from '../prototype/c07'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
 import { fmtDate, ratingOf } from '../prototype/data'
@@ -38,8 +38,7 @@ export function Market() {
 }
 
 function TungstenMarket() {
-  const { worldMonitorTier } = useSettings()
-  const showScores = worldMonitorTier === 'business'
+  const showScores = useC07Numbers() // the licence tier, or a delivery-team role
   const last = PRICES[PRICES.length - 1].eurPerT
   const yearAgo = PRICES[PRICES.length - 13].eurPerT
   const change = last / yearAgo - 1
@@ -113,7 +112,7 @@ function TungstenMarket() {
 
         <section className="card">
           <header><h2>Current risk by country</h2><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
-          {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld and only the ratings show. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
+          {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld for your role and only the ratings show. The delivery team (Data Steward, Platform Admin) sees the numbers. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
             <DataTable className="rank">
               <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}
