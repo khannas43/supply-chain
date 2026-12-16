@@ -278,12 +278,17 @@ export interface ViewState {
   country: string
   rating: string
   basis: string
+  colourBy: 'rating' | 'basis' | 'exposure'
+  sizeBy: 'share' | 'volume' | 'none'
+  /** A ready-made view: the highlight and the badges it adds. */
+  preset: '' | 'china' | 'single' | 'risk'
 }
 export const NODE_CAP = 100
 export const DEFAULT_LAYERS: Record<Layer, boolean> = { upstream: true, suppliers: true, plants: true, countries: true, corridors: false }
 export const defaultView = (): ViewState => ({
   supplier: 'B', layers: { ...DEFAULT_LAYERS }, depth: 2, whole: false, cap: NODE_CAP,
   tiers: { owner: true, site: true, country: true, supplier: true, plant: true, product: true }, country: '', rating: '', basis: '',
+  colourBy: 'rating', sizeBy: 'share', preset: '',
 })
 
 export interface Shown { nodes: GNode[]; links: GLink[]; totalNodes: number; capped: boolean; depthOf: Record<string, number>; hiddenNote: boolean }
@@ -321,7 +326,10 @@ export function shownView(g: Graph, v: ViewState): Shown {
   const depthOf = g.byId[start] ? within(g, start, v.whole ? 99 : v.depth, linkOn) : {}
   let nodes = g.nodes.filter((n) => nodeOn(n) && (v.whole || depthOf[n.id] != null || n.id === start))
   // filters remove what does not match (the chosen supplier always stays, so there is something to anchor on)
-  nodes = nodes.filter((n) => n.id === start || ((!v.country || n.country === v.country) && (!v.rating || nodeRating(n) === v.rating) && (!v.basis || n.basis === v.basis)))
+  // the basis filter reads a box's own basis (real or representative); "inferred" keeps the boxes at the ends of an inferred link
+  const inferredEnds = new Set(g.links.filter((l) => l.inferred).flatMap((l) => [l.from, l.to]))
+  const basisOk = (n: GNode) => !v.basis || (v.basis === 'inferred' ? inferredEnds.has(n.id) : n.basis === v.basis)
+  nodes = nodes.filter((n) => n.id === start || ((!v.country || n.country === v.country) && (!v.rating || nodeRating(n) === v.rating) && basisOk(n)))
   const total = nodes.length
   // the cap keeps the nearest nodes first; the page says how many it left out
   const rank = (n: GNode) => (n.id === start ? -1 : depthOf[n.id] ?? 50)
@@ -381,3 +389,59 @@ export function singleSourceProducts(g: Graph): { product: string; supplier: str
   }
   return out
 }
+
+// ---- the ready-made views ----
+export interface PresetResult { highlight: Set<string>; badges: Record<string, string>; title: string; explain: string; rows: { label: string; text: string }[] }
+
+/** Exposure to China, from the dependence values the Stress test uses (representative): a supplier is exposed by its share of feed that depends on China, a plant by the
+ *  suppliers feeding it, a product by the plants making it. A supplier whose volume is not supplied is flagged with its dependence only, never with a zero tonnage. */
+export function chinaView(g: Graph): PresetResult {
+  const highlight = new Set<string>(); const badges: Record<string, string> = {}; const rows: PresetResult['rows'] = []
+  const sups = g.nodes.filter((n) => n.kind === 'supplier' && n.ref != null && (chinaDependence(n.ref) ?? 0) > 0)
+  const viaPlant: Record<string, number | null> = {}
+  for (const sp of sups) {
+    const dep = chinaDependence(sp.ref!)!
+    highlight.add(sp.id)
+    badges[sp.id] = `China ${Math.round(dep * 100)}%`
+    for (const l of g.links.filter((x) => x.kind === 'supplies' && x.from === sp.id)) {
+      highlight.add(l.to)
+      const vol = VOLUME_T[`${sp.ref}>${g.byId[l.to].ref}`] ?? null
+      viaPlant[l.to] = vol == null ? (viaPlant[l.to] ?? null) : (viaPlant[l.to] ?? 0) + vol * dep
+      for (const m of g.links.filter((x) => x.kind === 'makes' && x.from === l.to)) highlight.add(m.to)
+    }
+  }
+  for (const [pid, t] of Object.entries(viaPlant)) badges[pid] = t == null ? 'China-fed, volume not supplied' : `${Math.round(t)} t a year via China`
+  const ranked = sups.map((sp) => ({ sp, dep: chinaDependence(sp.ref!)!, vol: sp.contractVolumeT })).sort((a, b) => b.dep - a.dep || a.sp.name.localeCompare(b.sp.name))
+  for (const x of ranked) rows.push({ label: x.sp.name, text: `${Math.round(x.dep * 100)}% dependent on China${x.vol == null ? ', contract volume not supplied' : `, ${x.vol.toLocaleString('en-GB')} t a year`}` })
+  return { highlight, badges, title: 'Exposure to China', rows, explain: 'Dependence on China is the representative share of each supplier\u2019s feed or processing that depends on China, the same values the Stress test uses. It is exposure, not a predicted interruption.' }
+}
+
+/** Products that depend on exactly one supplier over the links drawn, with that supplier and the plants between. */
+export function singleSourceView(g: Graph): PresetResult {
+  const highlight = new Set<string>(); const badges: Record<string, string> = {}; const rows: PresetResult['rows'] = []
+  for (const { product, supplier } of singleSourceProducts(g)) {
+    highlight.add(product); highlight.add(supplier); badges[product] = 'Single source'
+    for (const l of g.links.filter((x) => x.kind === 'makes' && x.to === product)) { highlight.add(l.from); for (const sl of g.links.filter((x) => x.kind === 'supplies' && x.to === l.from)) highlight.add(sl.from) }
+    rows.push({ label: g.byId[product].name, text: `only supplier: ${g.byId[supplier].name}` })
+  }
+  return { highlight, badges, title: 'Single-source products', rows, explain: 'A product is single-source when every plant that makes it is fed by the same one supplier, over the links drawn. Links that are not shown are not counted.' }
+}
+
+/** The country in the graph with the highest C-07 score, with the suppliers in it and everything downstream of them. Countries with no score are left out, not read as low. */
+export function riskView(g: Graph, numbers: boolean): PresetResult {
+  const highlight = new Set<string>(); const badges: Record<string, string> = {}; const rows: PresetResult['rows'] = []
+  const scored = g.nodes.filter((n) => n.kind === 'country' && n.ref).map((n) => ({ n, raw: riskFor(n.ref)?.raw ?? null })).filter((x): x is { n: GNode; raw: number } => x.raw != null)
+    .sort((a, b) => b.raw - a.raw || a.n.name.localeCompare(b.n.name))
+  const top = scored[0]
+  if (!top) return { highlight, badges, title: 'Highest-risk country', rows: [{ label: 'No country has a score', text: 'The C-07 sample gives no score for any country in this network.' }], explain: '' }
+  highlight.add(top.n.id); badges[top.n.id] = `Highest risk: ${RATING_TEXT[ratingOf(top.raw)]}`
+  for (const x of g.nodes.filter((n) => (n.kind === 'supplier' || n.kind === 'site') && n.country === top.n.ref)) {
+    highlight.add(x.id)
+    const p = pathOf(g, x.id); p.down.forEach((d) => highlight.add(d)); p.up.forEach((u) => highlight.add(u))
+  }
+  rows.push({ label: top.n.name, text: `${RATING_TEXT[ratingOf(top.raw)]}${numbers ? ` (${top.raw.toFixed(1)})` : ''}, highest of ${scored.length} scored countries in the network` })
+  const unscored = g.nodes.filter((n) => n.kind === 'country').length - scored.length
+  if (unscored > 0) rows.push({ label: 'Not scored', text: `${unscored} countr${unscored === 1 ? 'y has' : 'ies have'} no C-07 score in the sample and ${unscored === 1 ? 'is' : 'are'} not ranked` })
+  return { highlight, badges, title: 'Highest-risk country', rows, explain: 'Ranked by the supplier\u2019s C-07 country score (1 = most favourable). China\u2019s score is understated because its export controls are not in the score yet.' }
+}
+const RATING_TEXT: Record<Rating, string> = { green: 'Green', amber: 'Amber', red: 'Red', unknown: 'No rating', insufficient: 'Insufficient data' }

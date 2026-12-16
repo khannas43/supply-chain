@@ -12,8 +12,8 @@ import { useMaster } from '../prototype/master'
 import { NETWORK_LABEL } from '../prototype/network'
 import { RepresentativeBadge } from '../prototype/parts'
 import {
-  BASIS_LABEL, COL_W, LAYERS, LINK_LABEL, NODE_W, ROW_H, buildGraph, defaultView, layout, nodeRating, shownView,
-  type GLink, type Graph, type Layer, type ViewState,
+  BASIS_LABEL, COL_W, KIND_LABEL, LAYERS, LAYER_OF, LINK_LABEL, NODE_W, ROW_H, TIER_NAME, buildGraph, chinaView, defaultView, layout, nodeRating, pathOf, riskView, shownView, singleSourceView,
+  type GLink, type GNode, type Graph, type Layer, type NodeKind, type PresetResult, type ViewState,
 } from '../prototype/netgraph'
 
 // Supply network (screen 20), the explorer. Every role may view it (Annex E). Everything invented is labelled Representative; real producer sites, owners, countries and
@@ -54,11 +54,12 @@ function NetworkInner() {
     return { ...view, supplier: supplierOk ? view.supplier : SUPPLIERS[0]?.id ?? 'B', cap }
   }, [view, supplierOk])
   const shown = useMemo(() => shownView(graph, v), [graph, v])
-  const lay = useMemo(() => layout(shown.nodes, shown.links, () => 0), [shown])
   const [picked, setPicked] = useState<Pick | null>(null)
   const numbers = useC07Numbers()
   const panelRef = useRef<HTMLElement>(null)
   const opener = useRef<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [focus, setFocus] = useState<{ id: string; mode: 'path' | 'producer' } | null>(null)
   const rf = useReactFlow()
   const wrap = useRef<HTMLDivElement>(null)
 
@@ -71,6 +72,25 @@ function NetworkInner() {
     const id = opener.current
     if (id) setTimeout(() => (wrap.current?.querySelector(`[data-nid="${CSS.escape(id)}"]`) as HTMLElement | null)?.focus(), 30)
   }, [])
+
+  // the ready-made view in force, and the path in focus
+  const preset: PresetResult | null = useMemo(() => (v.preset === 'china' ? chinaView(graph) : v.preset === 'single' ? singleSourceView(graph) : v.preset === 'risk' ? riskView(graph, numbers) : null), [v.preset, graph, numbers])
+  const path = useMemo(() => {
+    if (!focus) return null
+    const p = pathOf(graph, focus.id)
+    const set = new Set<string>([focus.id, ...(focus.mode === 'producer' ? p.up : [...p.up, ...p.down])])
+    return { set, producers: [...p.up].filter((id) => graph.byId[id]?.kind === 'site' || graph.byId[id]?.kind === 'owner') }
+  }, [focus, graph])
+  const q = query.trim().toLowerCase()
+  const matches = useMemo(() => (q ? graph.nodes.filter((n) => n.name.toLowerCase().includes(q) || (n.country ?? '').toLowerCase() === q) : []), [q, graph])
+  const maxMetric = useMemo(() => {
+    const pick = (n: GNode) => (v.sizeBy === 'share' ? n.shareOfSupply : v.sizeBy === 'volume' ? n.contractVolumeT : null)
+    return Math.max(0, ...graph.nodes.map((n) => pick(n) ?? 0))
+  }, [graph, v.sizeBy])
+  const metricOf = useCallback((n: GNode): number | null => (v.sizeBy === 'share' ? n.shareOfSupply : v.sizeBy === 'volume' ? n.contractVolumeT : null), [v.sizeBy])
+  const hasMetric = (n: GNode) => (v.sizeBy === 'share' ? n.kind !== 'owner' && n.kind !== 'site' : v.sizeBy === 'volume' ? n.kind === 'supplier' || n.kind === 'plant' || n.kind === 'product' : false)
+  const stepOf = useCallback((n: GNode) => { const m = metricOf(n); return m == null || maxMetric <= 0 ? 0 : m / maxMetric > 0.5 ? 3 : m / maxMetric > 0.2 ? 2 : m / maxMetric > 0.05 ? 1 : 0 }, [metricOf, maxMetric])
+  const lay = useMemo(() => layout(shown.nodes, shown.links, stepOf), [shown, stepOf])
   const move = useCallback((id: string, key: string) => {
     // arrow keys: right and left follow the links to the next and previous tier; up and down step through the same tier
     const here = lay.placed[id]; if (!here) return
@@ -86,12 +106,20 @@ function NetworkInner() {
     }
     if (target) (wrap.current?.querySelector(`[data-nid="${CSS.escape(target)}"]`) as HTMLElement | null)?.focus()
   }, [lay, shown])
+  const dimming = !!(q || path || preset)
+  const lit = useCallback((id: string) => (q ? matches.some((m) => m.id === id) : true) && (path ? path.set.has(id) : true) && (preset ? preset.highlight.has(id) : true), [q, matches, path, preset])
 
+  const exposure: Record<string, { state: string; badge: string }> = useMemo(() => ({}), [])
   const { nodes, edges } = useMemo(() => {
     const ns: FlowNode[] = shown.nodes.map((g) => {
       const p = lay.placed[g.id]
+      const rating = nodeRating(g)
+      const m = metricOf(g)
+      const caption = !hasMetric(g) ? null : m == null ? 'Not supplied' : v.sizeBy === 'share' ? `share ${m < 10 ? m.toFixed(1) : Math.round(m)}%` : `${m.toLocaleString('en-GB')} t a year`
+      const colour = v.colourBy === 'rating' ? (g.country && g.kind !== 'owner' && g.kind !== 'product' ? rating : 'none') : v.colourBy === 'basis' ? g.basis : (exposure[g.id]?.state ?? 'none')
       const data: NodeData = {
-        g, rating: nodeRating(g), caption: null, badge: null, dim: false, match: false, selected: picked?.type === 'node' && picked.id === g.id, onPath: false, sizeStep: 0, colour: 'rating', open, move,
+        g, rating, caption, badge: exposure[g.id]?.badge ?? preset?.badges[g.id] ?? null, dim: dimming && !lit(g.id), match: !!q && matches.some((x) => x.id === g.id),
+        selected: picked?.type === 'node' && picked.id === g.id, onPath: !!path && path.set.has(g.id), sizeStep: stepOf(g), colour, open, move,
       }
       return { id: g.id, type: 'gnode', position: { x: p.x, y: p.y }, data, draggable: false, selectable: false, focusable: false, width: p.w, height: p.h }
     })
@@ -109,6 +137,7 @@ function NetworkInner() {
         style: l.inferred ? { strokeDasharray: '6 4' } : l.kind === 'located' ? { strokeDasharray: '2 4' } : l.kind === 'corridor' ? { strokeDasharray: '8 3 2 3' } : undefined,
         label: l.inferred ? 'Inferred' : l.kind === 'corridor' ? 'derived' : undefined,
       }
+      if (dimming && !(lit(l.from) && lit(l.to))) base.className += ' dim'
       if (l.kind === 'corridor') return { ...base, type: 'arc', sourceHandle: 'r', targetHandle: 'rt', source: l.from, target: l.to } as FlowEdge
       // a registry match crosses the country band: along the gaps between its rows
       const crosses = l.kind === 'registry' && boundaries.length > 0 && countryCol.some((c) => c.x > sp.x && c.x < dp.x)
@@ -121,14 +150,32 @@ function NetworkInner() {
       return base as FlowEdge
     })
     return { nodes: ns, edges: es }
-  }, [shown, lay, graph, picked, open, move])
+  }, [shown, lay, graph, picked, open, move, v.colourBy, v.sizeBy, preset, path, q, matches, dimming, lit, metricOf, stepOf, exposure]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // fit the view whenever the set of boxes changes
   const sig = shown.nodes.map((n) => n.id).join('|')
   useEffect(() => { const t = setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 60); return () => clearTimeout(t) }, [sig, rf])
 
+  // a ready-made view or a focus brings what it lights up into frame
+  const lightKey = `${v.preset}|${focus?.id ?? ''}|${focus?.mode ?? ''}`
+  useEffect(() => {
+    const ids = preset ? [...preset.highlight] : path ? [...path.set] : []
+    if (!ids.length) return
+    const t = setTimeout(() => { const on = ids.filter((id) => shown.nodes.some((n) => n.id === id)); if (on.length) void rf.fitView({ nodes: on.map((id) => ({ id })), padding: 0.15, maxZoom: 1, duration: reducedMotion() ? 0 : 250 }) }, 180)
+    return () => clearTimeout(t)
+  }, [lightKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const setLayer = (l: Layer, on: boolean) => setView((x) => ({ ...x, layers: { ...x.layers, [l]: on, ...(l === 'corridors' && on ? { countries: true } : {}), ...(l === 'countries' && !on ? { corridors: false } : {}) } }))
-  const reset = () => { setView(() => defaultView()); setPicked(null); setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 80) }
+  const choose = (id: string) => {
+    const n = graph.byId[id]; if (!n) return
+    // a box outside the bounded view brings the whole network in, with its layer and tier on and the filters off
+    if (!shown.nodes.some((x) => x.id === id)) setView((x) => ({ ...x, whole: true, layers: { ...x.layers, [LAYER_OF[n.kind]]: true }, tiers: { ...x.tiers, [n.kind]: true }, country: '', rating: '', basis: '' }))
+    opener.current = id; setPicked({ type: 'node', id }); setQuery('')
+    setTimeout(() => void rf.fitView({ nodes: [{ id }], padding: 0.7, maxZoom: 1, duration: reducedMotion() ? 0 : 250 }), 160)
+  }
+  const setPreset = (p: ViewState['preset']) => { setFocus(null); setView((x) => ({ ...x, preset: x.preset === p ? '' : p, whole: p && x.preset !== p ? true : x.whole })) }
+  const pickNode = picked?.type === 'node' ? graph.byId[picked.id] ?? null : null
+  const countries = useMemo(() => graph.nodes.filter((n) => n.kind === 'country').sort((a, b) => a.name.localeCompare(b.name)), [graph])
+  const reset = () => { setFocus(null); setQuery(''); setView(() => defaultView()); setPicked(null); setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 80) }
   const noRegistry = !shown.links.some((l) => l.kind === 'registry') && !graph.links.some((l) => l.kind === 'registry')
   const nameOf = (id: string) => graph.byId[id]?.name ?? id
   const picklink = picked?.type === 'link' ? graph.links.find((l) => l.id === picked.id) ?? null : null
@@ -158,6 +205,61 @@ function NetworkInner() {
             </label>
           ))}
         </fieldset>
+        <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
+          <div className="field"><label htmlFor="net-colour">Colour by</label>
+            <select id="net-colour" value={v.colourBy} onChange={(e) => setView((x) => ({ ...x, colourBy: e.target.value as ViewState['colourBy'] }))}>
+              <option value="rating">Country risk rating</option><option value="basis">Basis (real, representative)</option><option value="exposure">Exposure after an event</option></select></div>
+          <div className="field"><label htmlFor="net-size">Size by</label>
+            <select id="net-size" value={v.sizeBy} onChange={(e) => setView((x) => ({ ...x, sizeBy: e.target.value as ViewState['sizeBy'] }))}>
+              <option value="share">Share of supply</option><option value="volume">Contract volume</option><option value="none">Same size</option></select></div>
+          <div className="field" style={{ position: 'relative' }}><label htmlFor="net-search">Search</label>
+            <input id="net-search" type="search" value={query} placeholder="Supplier, plant, product or site" autoComplete="off" onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && matches[0]) choose(matches[0].id); if (e.key === 'Escape') setQuery('') }} style={{ width: 240 }} />
+          </div>
+          <div className="row" role="group" aria-label="Ready-made views" style={{ gap: 6 }}>
+            <button type="button" className="btn" data-testid="preset-china" aria-pressed={v.preset === 'china'} onClick={() => setPreset('china')}>Exposure to China</button>
+            <button type="button" className="btn" data-testid="preset-single" aria-pressed={v.preset === 'single'} onClick={() => setPreset('single')}>Single-source products</button>
+            <button type="button" className="btn" data-testid="preset-risk" aria-pressed={v.preset === 'risk'} onClick={() => setPreset('risk')}>Highest-risk country</button>
+          </div>
+        </div>
+        {q && (
+          <div className="small" data-testid="search-results" role="status" style={{ marginTop: 4 }}>
+            {matches.length === 0 ? <span className="muted">No supplier, plant, product, site, owner or country matches “{query}”.</span>
+              : <><span className="muted">{matches.length} match{matches.length === 1 ? '' : 'es'}: </span>{matches.slice(0, 8).map((m) => <button key={m.id} type="button" className="linklike" data-testid={`match-${m.id}`} onClick={() => choose(m.id)}>{m.name} <span className="muted">({KIND_LABEL[m.kind]})</span></button>)}{matches.length > 8 && <span className="muted"> and {matches.length - 8} more</span>}</>}
+          </div>
+        )}
+        <details className="net-filters" style={{ marginTop: 6 }}>
+          <summary>Filters{(v.country || v.rating || v.basis || Object.values(v.tiers).some((x) => !x)) ? ' (on)' : ''}</summary>
+          <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
+            <fieldset className="net-fs" aria-label="Tier"><legend className="small muted">Tier</legend>
+              {(Object.keys(TIER_NAME) as NodeKind[]).map((k) => <label key={k} className="row" style={{ gap: 4 }}><input type="checkbox" data-tier={k} checked={v.tiers[k]} onChange={(e) => setView((x) => ({ ...x, tiers: { ...x.tiers, [k]: e.target.checked } }))} /> {TIER_NAME[k]}</label>)}
+            </fieldset>
+            <div className="field"><label htmlFor="net-f-country">Country</label>
+              <select id="net-f-country" value={v.country} onChange={(e) => setView((x) => ({ ...x, country: e.target.value }))}><option value="">All</option>{countries.map((c) => <option key={c.id} value={c.ref!}>{c.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="net-f-rating">Rating</label>
+              <select id="net-f-rating" value={v.rating} onChange={(e) => setView((x) => ({ ...x, rating: e.target.value }))}><option value="">All</option><option value="green">Green</option><option value="amber">Amber</option><option value="red">Red</option><option value="insufficient">Insufficient data</option><option value="unknown">No rating</option></select></div>
+            <div className="field"><label htmlFor="net-f-basis">Basis</label>
+              <select id="net-f-basis" value={v.basis} onChange={(e) => setView((x) => ({ ...x, basis: e.target.value }))}><option value="">All</option><option value="real">Real sample</option><option value="representative">Representative</option><option value="inferred">Ends of an inferred link</option></select></div>
+          </div>
+        </details>
+        {preset && (
+          <div className="notice info" role="note" data-testid="preset-note" style={{ marginTop: 8 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}><strong>{preset.title}</strong><button type="button" className="btn" onClick={() => setPreset(v.preset)}>Clear view</button></div>
+            <p className="small" style={{ margin: '4px 0' }}>{preset.explain}</p>
+            {preset.rows.length === 0 ? <p className="small" style={{ margin: 0 }}>Nothing in this network matches.</p> : <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{preset.rows.slice(0, 5).map((r) => <li key={r.label}><strong>{r.label}</strong>: {r.text}</li>)}{preset.rows.length > 5 && <li className="muted">and {preset.rows.length - 5} more, lower down the same ranking</li>}</ul>}
+          </div>
+        )}
+        {focus && (
+          <div className="notice info" role="note" data-testid="focus-note" style={{ marginTop: 8 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span>{focus.mode === 'producer'
+                ? (path && path.producers.length ? `Path from ${path.producers.length} producer record${path.producers.length === 1 ? '' : 's'} to ${graph.byId[focus.id]?.name}, over registry matches and supply links.`
+                  : `No producer is linked to ${graph.byId[focus.id]?.name}: no supplier on its path has a genuine registry match. The real producer sites meet the suppliers only through a shared country, which is context and not a supply relationship.`)
+                : `Focus on ${graph.byId[focus.id]?.name}: everything upstream and downstream of it over supply relationships (owns, registry match, supplies, makes). Same-country links are not followed.`}</span>
+              <button type="button" className="btn" onClick={() => setFocus(null)}>Clear focus</button>
+            </div>
+          </div>
+        )}
         <p className="muted small" style={{ margin: '6px 0' }} data-testid="network-bounds">
           Showing {shown.nodes.length} of {graph.nodes.length} boxes{v.whole ? ' (whole network)' : ` within ${v.depth} step${v.depth === 1 ? '' : 's'} of the chosen supplier`}
           {shown.capped ? `, capped at ${v.cap}: ${shown.totalNodes - shown.nodes.length} nearest-last boxes left out` : ''}. The pilot has no network service: this page holds the whole pilot network in your browser and shows a bounded part of it. The build will fetch the network from the server in pages, with a limit on depth and size.
@@ -171,7 +273,14 @@ function NetworkInner() {
             <Background /><Controls showInteractive={false} /><MiniMap pannable zoomable ariaLabel="Overview of the network" nodeColor={(n) => ((n.data as NodeData)?.g.basis === 'real' ? '#1f5fbf' : '#8a8f98')} />
           </ReactFlow>
         </div>
-        {picked && graph.byId[picked.id] || picklink ? <NetworkPanel ref={panelRef} graph={graph} pick={picked!} numbers={numbers} onClose={close} onPick={(p) => { opener.current = p.type === 'node' ? p.id : null; setPicked(p) }} /> : null}
+        {picked && graph.byId[picked.id] || picklink ? <NetworkPanel ref={panelRef} graph={graph} pick={picked!} numbers={numbers} onClose={close} onPick={(p) => { opener.current = p.type === 'node' ? p.id : null; setPicked(p) }}
+          actions={pickNode ? (
+            <div className="np-sec" data-testid="panel-explore"><h3>Explore</h3>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <button type="button" className="btn" aria-pressed={focus?.id === pickNode.id && focus.mode === 'path'} onClick={() => setFocus(focus?.id === pickNode.id && focus.mode === 'path' ? null : { id: pickNode.id, mode: 'path' })}>Focus on this path</button>
+                {pickNode.kind === 'product' && <button type="button" className="btn" data-testid="show-producer-path" aria-pressed={focus?.id === pickNode.id && focus.mode === 'producer'} onClick={() => setFocus(focus?.id === pickNode.id && focus.mode === 'producer' ? null : { id: pickNode.id, mode: 'producer' })}>Show path from producer to product</button>}
+              </div>
+            </div>) : null} /> : null}
         </div>
         <ul className="net-legend small muted" aria-label="Legend">
           <li><span className="lg lg-solid" /> Supply or make link (Representative)</li>
@@ -179,6 +288,8 @@ function NetworkInner() {
           <li><span className="lg lg-dotted" /> Dotted: same country, context only. Not a supply relationship</li>
           <li><span className="lg lg-dashdot" /> Dash-dot, labelled “derived”: trade corridor (C-03, derived only)</li>
           <li>◇ owner · ◆ producer site · ● country · ■ supplier · ▲ plant · ▣ product</li>
+          <li data-testid="colour-key">Colour: {v.colourBy === 'rating' ? 'the rating of the country a box is in (green, amber, red, grey for no rating or insufficient data); it is also written on each chip' : v.colourBy === 'basis' ? 'basis: blue for a real sample record, grey for Representative; it is also written on each box' : 'exposure after a simulated event: red affected, amber incomplete, green not affected; run Simulate event here on a supplier or country'}</li>
+          <li data-testid="size-key">Size: {v.sizeBy === 'share' ? 'share of supply (countries: C-02 production share, real; suppliers, plants, products: share of the invented contract volume)' : v.sizeBy === 'volume' ? 'contract volume or demand, tonnes a year (Representative)' : 'all the same size'}. A box with no figure is drawn smallest and says Not supplied.</li>
         </ul>
         {shown.hiddenNote && <div className="notice info" role="note" data-testid="hidden-links">Some links are not shown: not licensed</div>}
         {noRegistry && (

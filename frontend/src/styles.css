@@ -439,3 +439,9 @@ td.mono { white-space: nowrap; }
 .net-panel .card { box-shadow: none; border: 0; padding: 0; margin: 8px 0 0; }
 button.linklike { background: none; border: 0; padding: 0 6px 0 0; color: var(--accent); cursor: pointer; text-decoration: underline; font: inherit; }
 @media (max-width: 1100px) { .net-stage { flex-direction: column; } .net-panel { flex-basis: auto; max-width: none; } }
+.gnode.col-green { background: var(--ok-soft); } .gnode.col-amber { background: var(--warn-soft); } .gnode.col-red { background: var(--bad-soft); }
+.gnode.col-unknown, .gnode.col-insufficient, .gnode.col-none { background: var(--surface); }
+.gnode.col-real { background: var(--accent-soft); } .gnode.col-representative { background: var(--surface-2); }
+.gnode.col-hit { background: var(--bad-soft); } .gnode.col-incomplete { background: var(--warn-soft); } .gnode.col-clear { background: var(--ok-soft); }
+.net-edge.dim { opacity: .12; }
+.net-filters summary { cursor: pointer; font-size: 13px; }
