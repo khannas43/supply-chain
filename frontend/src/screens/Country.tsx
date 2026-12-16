@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
+import { CorrectionNote } from '../components/SourceEditions'
 import { PageHead } from '../components/ui'
 import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
 import { COMTRADE_NOTE, countryName, dependencyFor, importDependency, partnersFor, productLabel } from '../data/credibl/trade'
@@ -44,6 +45,7 @@ export function Country() {
             {supply.note && <p className="small">USGS note (copied from the source, shown as plain text): {supply.note}</p>}
           </>
         ) : <div className="empty">No C-02 supply record for this country.</div>}
+        <CorrectionNote code={code} />
       </section>
 
       <section className="card" data-testid="country-dependency">

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { EvidenceStrip } from '../components/EvidenceStrip'
+import { SourceEditions } from '../components/SourceEditions'
 import { reserveYears } from '../data/credibl/supply'
 import { COMTRADE_NOTE, allPartners, countryName, importDependency, productLabel } from '../data/credibl/trade'
 import { useC07Numbers } from '../prototype/c07'
@@ -114,6 +115,8 @@ function TungstenMarket() {
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Years of reserves is the reserves divided by the {RY.year} mine production, worked out by the data supplier (formula c02.years_left). A missing figure is shown as missing, never as zero. Dataset {RY.meta.dataset_version}.</p>
       </section>
+
+      <SourceEditions />
 
       <section className="card" data-testid="import-dependency">
         <header><h2>Import dependency, {productLabel(DEP.product)}, {DEP.year}</h2><span className="badge b-ok" title="Real 2025 figures worked out by the data supplier from UN Comtrade">Real data: C-03</span></header>

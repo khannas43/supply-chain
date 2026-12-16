@@ -21,6 +21,8 @@ FILES=(
   c02/c02-03-production-2021-2025.json
   c02/c02-04-concentration-2021-2025.json
   c02/c02-05-reserves.json
+  c02/c02-06-editions.json
+  c02/c02-01-countries-2021.json
   # C-04 price references: EU import unit-value proxies (the samples hold three months per series)
   c04/c04-02-months-ferro-tungsten.json
   c04/c04-02b-months-tungstates-thin-trade.json

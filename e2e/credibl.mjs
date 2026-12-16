@@ -152,5 +152,26 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
 }
 await gotoClosed('/sources', 'u-steward'); await p.waitForSelector('[data-testid="dataset-versions"]')
 ok('5 with Details closed the full checksum is not on the page (only the short form)', !/sha256:984d145346dc05b62dc674c97aa6d072341173db49a5ea9d4c2a6d2f38e38af8/.test(await p.locator('[data-testid="dataset-versions"] code').first().innerText()) && /984d145346dc…/.test(await p.locator('[data-testid="dataset-versions"]').innerText()))
+
+// ---- item 6: source editions and corrections (C-02, real) ----
+await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="source-editions"]')
+{
+  const se = p.locator('[data-testid="source-editions"]')
+  const ed = async (e) => (await se.locator(`[data-testid="edition-${e}"]`).innerText()).replace(/\s+/g, ' ')
+  const cur = await ed('usgs-2026')
+  ok('6 five editions are listed, newest first', (await se.locator('[data-testid^="edition-"]').count()) === 5 && (await se.locator('[data-testid^="edition-"]').first().getAttribute('data-testid')) === 'edition-usgs-2026')
+  ok('6 usgs-2026 is marked "In use" (covers 2024 to 2025, released 6 Feb 2026, 8 corrections) and the older ones "Superseded"', /In use/.test(cur) && /2024 to 2025/.test(cur) && /6 Feb 2026/.test(cur) && /\b8\b/.test(cur) && /Superseded/.test(await ed('usgs-2025')) && !/In use/.test(await ed('usgs-2025')), cur)
+  ok('6 usgs-2022 has 0 corrections, shown as 0 (a real zero, not a blank)', /\b0\b/.test((await ed('usgs-2022')).replace(/usgs-2022|2020 to 2021/g, '')), await ed('usgs-2022'))
+  const cn = (await se.locator('[data-testid="correction-CN"]').innerText()).replace(/\s+/g, ' ')
+  ok('6 China 2021: the earlier edition said 66,000 t W (usgs-2022), now 71,000 t W from MCS2023', /66,000 t W \(usgs-2022\)/.test(cn) && /71,000 t W/.test(cn) && /Mine production\b|MCS2023|USGS Mineral Commodity Summaries 2023/.test(cn), cn)
+  const kp = (await se.locator('[data-testid="correction-KP"]').innerText()).replace(/\s+/g, ' ')
+  ok('6 North Korea 2021: an earlier 400 t W, now no figure: "Not reported" with its reason, never 0', /400 t W \(usgs-2022\)/.test(kp) && /Not reported|Not available/.test(kp) && !/\b0 t W\b/.test(kp), kp)
+  ok('6 the "Other countries" row is a correction too, labelled as a group', (await se.locator('[data-testid="correction-other"]').count()) === 1 && /1,200 t W/.test(await se.locator('[data-testid="correction-other"]').innerText()))
+  ok('6 a note says an edition lists how many figures it corrected, not which', /how many figures it corrected, not which ones/.test(await se.innerText()))
+}
+await goto('/market/country/CN', 'u-analyst-a'); await p.waitForSelector('[data-testid="country-reserve-years"]')
+ok('6 the country view carries a correction note for China (2021: 66,000 t W replaced by 71,000 t W)', /Corrected: for 2021, usgs-2022 said 66,000 t W mined; a newer edition replaced it with 71,000 t W/.test((await p.locator('[data-testid="correction-note"]').innerText()).replace(/\s+/g, ' ')), await p.locator('[data-testid="correction-note"]').innerText().catch(() => 'none'))
+await goto('/market/country/US', 'u-analyst-a'); await p.waitForSelector('[data-testid="country-reserve-years"]')
+ok('6 a country with no replaced figure has no correction note (United States)', (await p.locator('[data-testid="correction-note"]').count()) === 0)
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)
