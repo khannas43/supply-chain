@@ -13,6 +13,7 @@ FILES=(
   # C-01 commodity reference: versions, checksum and checks; the health check across products
   c01/c01-02-current-reference.json
   c01/c01-03-list-versions.json
+  c01/c01-06-get-form-apt.json
   c01/c01-09-version-checks.json
   health/health.json
   # C-02 country supply: production, reserves, editions

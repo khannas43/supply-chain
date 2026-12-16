@@ -1,3 +1,5 @@
+import { aptReferenceLayer } from '../data/credibl/convert'
+
 // The commodity reference layer (product C-01): product forms and their content. This is the stand-in for the C-01 call, shaped like
 // its forms response (a form_id, and a content block with a basis, what it is a share of, and a value held as text).
 //
@@ -7,13 +9,8 @@ export interface FormContent { basis: string; of: string; value: string; source:
 export interface ReferenceForm { form_id: string; name: string; commodity: string; codes: string[]; content: FormContent }
 export interface ReferenceLayer { product: string; dataset: string; forms: ReferenceForm[] }
 
-let layer: ReferenceLayer = {
-  product: 'C-01',
-  dataset: 'c01_reference (stand-in)',
-  forms: [
-    { form_id: 'apt', name: 'Ammonium paratungstate', commodity: 'tungsten', codes: ['2841.80'], content: { basis: 'spec_minimum', of: 'WO3', value: '0.885', source: 'Credibl' } },
-  ],
-}
+// The layer is the supplier's real APT form record (data/credibl/convert.ts reads the sample answer); a real call replaces it with setReferenceLayer.
+let layer: ReferenceLayer = aptReferenceLayer()
 /** Replace the layer with what a real C-01 call returned. */
 export const setReferenceLayer = (next: ReferenceLayer) => { layer = next }
 

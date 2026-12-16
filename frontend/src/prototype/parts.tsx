@@ -9,6 +9,7 @@ import {
 } from './data'
 import { datesText, joinParts } from '../components/SourceLine'
 import { aptContentStatement } from './reference'
+import { ConversionWorking } from '../components/ConversionWorking'
 import { SANCTIONS_PRODUCT, deliveryLabel, notAvailableLabel, standInLabel } from '../data/products'
 import { isC07Derived, useC07Numbers } from './c07'
 import { registryMatch } from '../data/credibl/registry'
@@ -161,6 +162,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
         <dt><strong>Total landed cost</strong></dt><dd><strong>{usd(lc.total)}</strong>{lc.unknown.length > 0 && <> <span className="badge b-warn">Incomplete</span></>}</dd>
         <dt>Per tonne contained WO₃</dt><dd>{lc.perTonneWo3 == null ? '–' : usd(lc.perTonneWo3)} <span className="muted small">at {aptContentStatement()}</span></dd>
       </dl>
+      <ConversionWorking volumeT={requirement.volumeT} totalUsd={lc.perTonneWo3 == null ? null : lc.total} excluded={lc.unknown} />
       {qt && (qt.paymentTerms || qt.fx) && (
         <p className="small" style={{ marginBottom: 4 }}>
           {qt.paymentTerms && <>Payment terms: {qt.paymentTerms}. </>}

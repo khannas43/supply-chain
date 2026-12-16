@@ -173,5 +173,17 @@ await goto('/market/country/CN', 'u-analyst-a'); await p.waitForSelector('[data-
 ok('6 the country view carries a correction note for China (2021: 66,000 t W replaced by 71,000 t W)', /Corrected: for 2021, usgs-2022 said 66,000 t W mined; a newer edition replaced it with 71,000 t W/.test((await p.locator('[data-testid="correction-note"]').innerText()).replace(/\s+/g, ' ')), await p.locator('[data-testid="correction-note"]').innerText().catch(() => 'none'))
 await goto('/market/country/US', 'u-analyst-a'); await p.waitForSelector('[data-testid="country-reserve-years"]')
 ok('6 a country with no replaced figure has no correction note (United States)', (await p.locator('[data-testid="correction-note"]').count()) === 0)
+
+// ---- item 9: conversion working (C-01 APT form, real) ----
+await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid="conversion-working"]')
+{
+  const cw = p.locator('[data-testid="conversion-working"]')
+  const g = async (id) => (await cw.locator(`[data-testid="${id}"]`).innerText()).replace(/\s+/g, ' ')
+  ok('9 the working starts from one tonne: "1 t APT × 0.885 = 0.885 t WO3"', (await g('conv-unit')) === '1 t APT × 0.885 = 0.885 t WO3', await g('conv-unit'))
+  ok('9 then the requirement volume: 50 t APT × 0.885 = 44.25 t WO3', (await g('conv-volume')) === '50 t APT × 0.885 = 44.25 t WO3', await g('conv-volume'))
+  ok('9 then landed cost per tonne WO3: USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3, the same figure as the build-up above it', (await g('conv-cost')) === 'USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3' && /46,554/.test(await p.locator('dt', { hasText: 'Per tonne contained WO₃' }).locator('xpath=following-sibling::dd[1]').innerText()), await g('conv-cost'))
+  ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: spec minimum \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
+  ok('9 it is marked real (C-01), not a stand-in', /Real: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
+}
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)
