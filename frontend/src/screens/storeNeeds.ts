@@ -4,5 +4,7 @@ import type { ScreenId } from '../auth/roles'
 // One list per store; a screen may appear in several.
 export const STORE_SCREENS: Record<string, readonly string[]> = {
   review: ['MS09'],
+  // the supplier list, qualifications and site profiles are overlaid on the base data by the master, so every screen that shows suppliers waits for it
+  master: ['MS11', 'MS16', 'MS12', 'MS04', 'MS01', 'MS02', 'MS03', 'MS17', 'MS19', 'MS20', 'MS21', 'MS05', 'MS06', 'MS10', 'MS09', 'MS15'],
 }
 export const storesFor = (screen: ScreenId | string): string[] => Object.entries(STORE_SCREENS).filter(([, ids]) => ids.includes(screen)).map(([store]) => store)
