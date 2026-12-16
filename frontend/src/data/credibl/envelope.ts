@@ -62,7 +62,7 @@ const files = import.meta.glob('./samples/*.json', { eager: true, import: 'defau
 /** The sample answer in samples/<name>.json. It stops with a message that says what to run when the copy is missing. */
 export function sample(name: string): unknown {
   const v = files[`./samples/${name}.json`]
-  if (v === undefined) throw new Error(`The Credibl sample file ${name}.json is missing. Run scripts/sync-credibl-samples.sh from the repository root.`)
+  if (v === undefined) throw new Error(`The sample file ${name}.json is missing. Run scripts/sync-credibl-samples.sh from the repository root.`)
   return v
 }
 

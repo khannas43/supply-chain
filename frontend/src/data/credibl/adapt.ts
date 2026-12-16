@@ -20,6 +20,6 @@ export function toFigure(c: CFigure): Figure {
   const state: FigureState = missing ? 'missing' : c.stale ? 'stale' : c.value === '0' && c.method === 'reported' ? 'zero' : 'current'
   const unit = c.currency ? `${c.currency}${c.per ? ` per ${unitText(c.per) || c.per}` : ''}` : unitText(c.unit)
   const base = { unit: unit || undefined, state, displayClass: display, attribution: c.source?.attribution?.replace(/^Source:\s*/i, '') || undefined, asOf: c.source?.as_of ?? null }
-  // derived_only: the figure is already Credibl's own working, so it is the derived value; there is no raw value to show
+  // derived_only: the figure is already the supplier's own working, so it is the derived value; there is no raw value to show
   return display === 'derived_only' ? { ...base, value: null, derived: readable(c.value) } : { ...base, value: readable(c.value) }
 }

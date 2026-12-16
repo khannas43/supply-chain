@@ -11,6 +11,7 @@ import { datesText, joinParts } from '../components/SourceLine'
 import { aptContentStatement } from './reference'
 import { SANCTIONS_PRODUCT, deliveryLabel, notAvailableLabel, standInLabel } from '../data/products'
 import { isC07Derived, useC07Numbers } from './c07'
+import { registryMatch } from '../data/credibl/registry'
 import { useSelection } from './selection'
 
 // Rating is always text as well as colour, so it does not rely on colour alone.
@@ -34,6 +35,14 @@ export function RegistryBadge({ s, list = true }: { s: Supplier; list?: boolean 
       {list && c.missing.length > 0 && <span className="muted small"> missing: {c.missing.join(', ')}</span>}
     </span>
   )
+}
+
+/** The C-05 registry record for a client supplier: a link only on a genuine match (same country and name), otherwise "No registry match". */
+export function RegistryMatch({ s }: { s: Supplier }) {
+  const m = registryMatch(s)
+  return m
+    ? <Link to={`/suppliers/${s.id}`} title={`Registry record ${m.site_id}: ${m.name}, ${m.country}`}>Registry record</Link>
+    : <span className="muted small" title="No registry record has this supplier's name in this supplier's country">No registry match</span>
 }
 
 export const RepresentativeBadge = () => <span className="badge b-sim" title="Invented data shaped like the Credibl and client inputs">Representative</span>

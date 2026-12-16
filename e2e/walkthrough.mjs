@@ -42,11 +42,12 @@ ok('1 Market overview: sources and dates under the cards, Annual baseline on Con
 {
   const rows = await p.locator('table.rank tbody tr').all()
   const cells = []; for (const r of rows) cells.push(await r.locator('td').allInnerTexts())
-  const want = [[2, 'C-08'], [4, 'C-10'], [5, 'C-11']] // Export, Tariff, Route (column 0 is the country)
-  ok('1 Market overview: Export, Tariff and Route say "Not available" with the product that will supply them, never 0 or blank',
-    rows.length > 0 && cells.every((c) => want.every(([i, code]) => new RegExp(`^Not available\\s*${code}$`).test(c[i].trim()))))
-  ok('1 Market overview: the overall rating says how many indicators it rests on, and a country with none is Insufficient data',
-    cells.every((c) => /\d of 5 indicators/.test(c[6])) && cells.some((c) => /Insufficient data/.test(c[6]) && /0 of 5/.test(c[6])))
+  const scored = cells.filter((c) => c.length === 7) // a country with a C-07 answer; the others are one cell reading "No C-07 sample"
+  ok('1 Market overview: Export controls says "Not available" with the product that will supply it (C-08), never 0 or blank',
+    scored.length >= 10 && scored.every((c) => /^Not available\s*C-08$/.test(c[4].trim())))
+  ok('1 Market overview: the overall rating says how many indicators it rests on; a country the supplier cannot score reads Insufficient data, as delivered',
+    scored.every((c) => /\d of \d indicators/.test(c[6])) && scored.some((c) => /Insufficient data/.test(c[6]) && /1 of 4 indicators/.test(c[6])))
+  ok('1 Market overview: a country the C-07 sample does not cover says "No C-07 sample" and is not scored', cells.some((c) => c.length === 2 && /No C-07 sample/.test(c[1])))
 }
 ok('1 Market overview: each tile shows its as-of date, how often it is published and how far behind it usually is', (t.match(/As of \d+ \w+ \d{4} · (Annual|Monthly)(, lagged)?, (no usual delay|usually \d+ months? behind)/g) ?? []).length >= 4)
 

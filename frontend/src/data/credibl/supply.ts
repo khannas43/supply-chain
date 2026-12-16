@@ -37,3 +37,14 @@ export function reserveYears(): ReserveYears {
   return (cached ??= reserveYearsFrom(sample('c02-01-countries-2025') as Envelope<CountryRow[]>, sample('c02-05-reserves') as Envelope<ReserveRow[]>))
 }
 export const reserveYearsFor = (code: string) => reserveYears().rows.find((r) => r.code === code) ?? null
+
+// ---- the world picture for the year: concentration (C-02) ----
+interface ConcentrationRow { year: number; edition: string; world_total: CFigure; sum_of_rows: CFigure; top1_share: CFigure; top3_share: CFigure; hhi: { low: CFigure; high: CFigure }; producing_countries: number }
+export interface Concentration { year: number; edition: string; worldTotal: CFigure; top1: CFigure; top3: CFigure; hhiLow: CFigure; hhiHigh: CFigure; producers: number; meta: Meta }
+
+export function concentration(year = 2025): Concentration {
+  const e = sample('c02-04-concentration-2021-2025') as Envelope<ConcentrationRow[]>
+  const r = e.data.find((x) => x.year === year)
+  if (!r) throw new Error(`The C-02 concentration sample has no row for ${year}`)
+  return { year, edition: r.edition, worldTotal: r.world_total, top1: r.top1_share, top3: r.top3_share, hhiLow: r.hhi.low, hhiHigh: r.hhi.high, producers: r.producing_countries, meta: e.meta }
+}

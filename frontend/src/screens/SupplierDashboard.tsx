@@ -8,7 +8,7 @@ import {
 import { DataValue } from '../components/DataValue'
 import { STAGE_LABELS } from '../data/stage'
 import { SANCTIONS_PRODUCT } from '../data/products'
-import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryBadge, RepresentativeBadge, SanctionsBadge, StandInBadge } from '../prototype/parts'
+import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 
@@ -154,7 +154,7 @@ export function SupplierDashboard() {
                     <td>
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
                       <div><Coverage {...coverageOf(s)} /></div>
-                      <div><span className="muted small">Registry </span><RegistryBadge s={s} /></div>
+                      <div><span className="muted small">Registry (C-05): </span><RegistryMatch s={s} /></div>
                     </td>
                   </tr>
                 )

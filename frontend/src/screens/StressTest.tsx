@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { ModeBadge, PageHead } from '../components/ui'
 import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, requirementIssues, scenarioEffects, usd } from '../prototype/data'
-import { SHARES, SPARE } from '../prototype/market'
+import { SHARES, SPARE, TOTAL_PRODUCTION } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
@@ -112,7 +112,7 @@ export function StressTest() {
               <tbody>{SPARE.map((s) => <tr key={s.country}><td>{s.country}</td><td>{s.kt}</td><td className="small">{s.note}</td></tr>)}</tbody>
             </DataTable>
           </div>
-          <p className="muted small" style={{ marginBottom: 0 }}>Together this covers {SPARE.reduce((a, s) => a + s.kt, 0).toFixed(2)} kt against {(china * fx.sev * 83).toFixed(1)} kt of world supply affected.</p>
+          <p className="muted small" style={{ marginBottom: 0 }}>Together this covers {SPARE.reduce((a, s) => a + s.kt, 0).toFixed(2)} kt against {(china * fx.sev * TOTAL_PRODUCTION).toFixed(1)} kt of world supply affected.</p>
         </section>
         <section className="card">
           <header><h2>Assumptions</h2></header>

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { reserveYears } from '../data/credibl/supply'
-import { COMTRADE_NOTE, countryName, importDependency, productLabel } from '../data/credibl/trade'
+import { COMTRADE_NOTE, allPartners, countryName, importDependency, productLabel } from '../data/credibl/trade'
 import { useC07Numbers } from '../prototype/c07'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
@@ -10,10 +10,13 @@ import { fmtDate, ratingOf } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { FreshnessNote } from '../components/FreshnessNote'
 import { SourceLine } from '../components/SourceLine'
-import {
-  COUNTRY_RISK, FLOWS, HHI, PRICES, PRICE_UNIT, RISK_COLS, RISK_COLUMN, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
-} from '../prototype/market'
-import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { PRICE_UNIT, SRC, SUPPLY, type Src } from '../prototype/market'
+import { RagBadge } from '../prototype/parts'
+import { isDelivered } from '../data/products'
+import { missingText } from '../data/credibl/envelope'
+import { priceSeries, PRICE_BENCHMARK_NOTE } from '../data/credibl/price'
+import { RISK_INDICATORS, countryRisks, riskFor } from '../data/credibl/risk'
+import { concentration } from '../data/credibl/supply'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
 import { useActiveCommodity } from '../prototype/commodity'
 import { usePacks } from '../prototype/packs'
@@ -42,26 +45,42 @@ export function Market() {
 
 const RY = reserveYears()
 const DEP = importDependency()
+const CONC = concentration(RY.year)
+const PRICES = priceSeries()
+const RISK = countryRisks()
+
+// the table's rows: the countries the supply product lists, then any other country the risk product scores. A country the risk sample does not
+// cover keeps its row and says so; it is never given a score.
+const RISK_ROWS: { code: string | null; name: string }[] = [
+  ...RY.rows.map((r) => ({ code: r.code, name: r.name })),
+  ...RISK.rows.filter((r) => !RY.rows.some((x) => x.code === r.code)).map((r) => ({ code: r.code, name: r.name })),
+]
+const num = (f: { value: string | null }) => (f.value == null ? null : Number(f.value))
 
 function TungstenMarket() {
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
-  const last = PRICES[PRICES.length - 1].eurPerT
-  const yearAgo = PRICES[PRICES.length - 13].eurPerT
-  const change = last / yearAgo - 1
-  const china = SHARES[0].share
+  const world = num(CONC.worldTotal)
+  const top = RY.rows.find((r) => !r.residual)
+  const ferro = PRICES[1]
+  const lastFerro = [...ferro.months].reverse().find((m) => m.price.value != null)
+  const chartRows = SUPPLY.filter((s) => s.productionKt != null)
+  const resRows = SUPPLY.filter((s) => s.reservesKt != null)
+  const resMissing = SUPPLY.filter((s) => s.reservesKt == null).map((s) => s.country)
+  const priceMonths = [...new Set(PRICES.flatMap((s) => s.months.map((m) => m.month)))].sort()
+  const asOf = (s: Src) => s.asOf
 
   return (
     <div className="page">
       <PageHead title="Market overview">
         Tungsten supply, trade, price and country risk behind the purchase. Read-only; every figure shows its source and date.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: invented figures shaped like the Credibl data products. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
+      <div className="row"><span className="badge b-ok">Real sample answers</span><span className="muted small">Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
 
       <div className="grid tiles">
-        <div className="tile"><h3>World mine supply</h3><div className="big">{TOTAL_PRODUCTION.toFixed(0)} kt</div><div className="sub">tungsten content, latest year</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
-        <div className="tile"><h3>Largest producer</h3><div className="big">{pct(china)}</div><div className="sub">China’s share of mine supply</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
-        <div className="tile"><h3>Top-three share</h3><div className="big">{pct(TOP3_SHARE)}</div><div className="sub">HHI {HHI.toLocaleString('en-GB')} (a lower bound; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
-        <div className="tile"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">EUR {last.toLocaleString('en-GB')}/t</div><div className="sub">{change >= 0 ? '+' : ''}{(change * 100).toFixed(0)}% over 12 months. EU import unit value, per tonne of product; not a benchmark price.</div><div><FreshnessNote product={SRC.price.product} asOf={SRC.price.asOf} /></div></div>
+        <div className="tile" data-testid="tile-world"><h3>World mine supply</h3><div className="big">{world == null ? 'Not reported' : `${(world / 1000).toFixed(0)} kt`}</div><div className="sub">tungsten content, {CONC.year}</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.worldTotal} compact /></div>
+        <div className="tile" data-testid="tile-top1"><h3>Largest producer</h3><div className="big">{num(CONC.top1) == null ? 'Not reported' : pct(num(CONC.top1)!)}</div><div className="sub">{top?.name}’s share of mine supply</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top1} compact /></div>
+        <div className="tile" data-testid="tile-top3"><h3>Top-three share</h3><div className="big">{pct(num(CONC.top3)!)}</div><div className="sub">HHI {num(CONC.hhiLow)?.toLocaleString('en-GB')} to {num(CONC.hhiHigh)?.toLocaleString('en-GB')} (low to high; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top3} compact /></div>
+        <div className="tile" data-testid="tile-price"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">{lastFerro ? `EUR ${num(lastFerro.price)!.toLocaleString('en-GB')}/t` : 'Not reported'}</div><div className="sub">ferro-tungsten, {lastFerro ? monthLabel(lastFerro.month) : ''}: {lastFerro && lastFerro.change.value != null ? `${num(lastFerro.change)! >= 0 ? '+' : ''}${(num(lastFerro.change)! * 100).toFixed(1)}% on the month` : 'no change figure'}. Three months only.</div><div><FreshnessNote product={SRC.price.product} asOf={asOf(SRC.price)} /></div>{lastFerro && <FigureLine f={lastFerro.price} compact />}</div>
       </div>
 
       <section className="card" data-testid="reserve-years">
@@ -108,53 +127,69 @@ function TungstenMarket() {
 
       <div className="grid two">
         <section className="card">
-          <header><h2>Mine production by country</h2><span className="muted small">kt tungsten content</span></header>
-          <Chart height={280} label={`Mine production by country in kilotonnes: ${SUPPLY.map((s) => `${s.country} ${s.productionKt}`).join(', ')}`} build={(t) => ({
+          <header><h2>Mine production by country</h2><span className="muted small">kt tungsten content, {RY.year}</span></header>
+          <Chart height={300} label={`Mine production by country in kilotonnes, ${RY.year}: ${chartRows.map((s) => `${s.country} ${s.productionKt}`).join(', ')}`} build={(t) => ({
             grid: { left: 110, right: 40, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
             xAxis: { type: 'value', axisLabel: { color: t.muted }, splitLine: { lineStyle: { color: t.grid } } },
-            yAxis: { type: 'category', inverse: true, data: SUPPLY.map((s) => s.country), ...axisStyle(t) },
-            series: [{ type: 'bar', data: SUPPLY.map((s) => s.productionKt), itemStyle: { color: t.series[0], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
+            yAxis: { type: 'category', inverse: true, data: chartRows.map((s) => s.country), ...axisStyle(t) },
+            series: [{ type: 'bar', data: chartRows.map((s) => s.productionKt), itemStyle: { color: t.series[0], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
           })} />
           <SourceNote s={SRC.supply} feeds="C-02" />
         </section>
         <section className="card">
-          <header><h2>Reserves by country</h2><span className="muted small">kt tungsten content, {TOTAL_RESERVES.toLocaleString('en-GB')} kt in total</span></header>
-          <Chart height={280} label={`Reserves by country in kilotonnes: ${SUPPLY.map((s) => `${s.country} ${s.reservesKt}`).join(', ')}`} build={(t) => ({
+          <header><h2>Reserves by country</h2><span className="muted small">kt tungsten content, {RY.year}</span></header>
+          <Chart height={300} label={`Reserves by country in kilotonnes: ${resRows.map((s) => `${s.country} ${s.reservesKt}`).join(', ')}`} build={(t) => ({
             grid: { left: 110, right: 50, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
             xAxis: { type: 'value', axisLabel: { color: t.muted }, splitLine: { lineStyle: { color: t.grid } } },
-            yAxis: { type: 'category', inverse: true, data: SUPPLY.map((s) => s.country), ...axisStyle(t) },
-            series: [{ type: 'bar', data: SUPPLY.map((s) => s.reservesKt), itemStyle: { color: t.series[2], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
+            yAxis: { type: 'category', inverse: true, data: resRows.map((s) => s.country), ...axisStyle(t) },
+            series: [{ type: 'bar', data: resRows.map((s) => s.reservesKt), itemStyle: { color: t.series[2], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
           })} />
+          {resMissing.length > 0 && <p className="muted small" style={{ margin: '4px 0' }}>No reserves figure from the source for {resMissing.join(', ')}: not shown, and not counted as zero.</p>}
           <SourceNote s={SRC.supply} feeds="C-02" />
         </section>
       </div>
 
-      <section className="card">
-        <header><h2>Price proxy, 24 months <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. Shows direction and volatility.</span></header>
-        <Chart height={260} label={`Monthly price proxy from ${monthLabel(PRICES[0].month)} to ${monthLabel(PRICES[23].month)}, ${PRICES[0].eurPerT} to ${last} euro per tonne of product. Trend only, not a benchmark.`} build={(t) => ({
-          grid: { left: 56, right: 16, top: 12, bottom: 28 }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => `EUR ${Number(v).toLocaleString('en-GB')}/t` },
-          xAxis: { type: 'category', data: PRICES.map((p) => monthLabel(p.month)), ...axisStyle(t) },
+      <section className="card" data-testid="price-proxy">
+        <header><h2>Price proxy <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. The sample holds three months per series, so it shows direction only.</span></header>
+        <Chart height={240} label={`Monthly price proxy, euro per tonne of product: ${PRICES.map((s) => `${s.label}: ${s.months.map((m) => `${m.month} ${m.price.value ?? 'no price'}`).join(', ')}`).join('; ')}. Trend only, not a benchmark.`} build={(t) => ({
+          grid: { left: 64, right: 16, top: 28, bottom: 28 }, legend: { top: 0, textStyle: { color: t.muted } }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => (v == null ? 'No price' : `EUR ${Number(v).toLocaleString('en-GB')}/t`) },
+          xAxis: { type: 'category', data: priceMonths.map(monthLabel), ...axisStyle(t) },
           yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, formatter: (v: number) => `${v / 1000}k` }, splitLine: { lineStyle: { color: t.grid } } },
-          series: [{ type: 'line', data: PRICES.map((p) => p.eurPerT), smooth: true, showSymbol: false, lineStyle: { width: 2.5, color: t.series[0] }, areaStyle: { color: t.series[0], opacity: 0.08 } }],
+          series: PRICES.map((s, i) => ({ name: s.label, type: 'line', connectNulls: false, showSymbol: true, data: priceMonths.map((m) => { const x = s.months.find((r) => r.month === m); return x?.price.value == null ? null : Number(x.price.value) }), lineStyle: { width: 2.5, color: t.series[i] }, itemStyle: { color: t.series[i] } })),
         })} />
-        <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} />. <span className="muted">The proxy is therefore not compared with any reference price.</span></p>
+        <div className="table-wrap">
+          <DataTable>
+            <thead><tr><th>Series</th><th>Month</th><th>Price (EUR per t)</th><th>Change on the month</th><th>Traded (t)</th></tr></thead>
+            <tbody>
+              {PRICES.flatMap((s) => s.months.map((m) => (
+                <tr key={`${s.id}-${m.month}`}>
+                  <td>{s.label}</td><td>{monthLabel(m.month)}</td>
+                  <td><FigureLine f={m.price} compact /></td>
+                  <td><FigureLine f={m.change} compact /></td>
+                  <td><FigureLine f={m.traded_tonnes} compact /></td>
+                </tr>
+              )))}
+            </tbody>
+          </DataTable>
+        </div>
+        <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} />. <span className="muted">{PRICE_BENCHMARK_NOTE} A month with under 10 tonnes imported has no price (“thin trade”).</span></p>
         <SourceNote s={SRC.price} feeds="C-04" />
       </section>
 
       <div className="grid two">
-        <section className="card">
-          <header><h2>Main trade flows</h2><span className="muted small">kt tungsten content, exporter to importer</span></header>
+        <section className="card" data-testid="trade-flows">
+          <header><h2>Main trade flows</h2><span className="badge b-ok" title="Real 2025 figures worked out by the data supplier from UN Comtrade">Real data: C-03</span></header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Exporter</th><th>Importer</th><th>Volume (kt)</th></tr></thead>
+              <thead><tr><th>Exporter</th><th>Importer</th><th>Product</th><th>Tonnes W</th></tr></thead>
               <tbody>
-                {FLOWS.map((f) => (
-                  <tr key={`${f.from}-${f.to}`}><td>{f.from}</td><td>{f.to}</td>
-                    <td><span className="bar"><i style={{ width: `${f.kt * 18}px` }} />{f.kt.toFixed(1)}</span></td></tr>
-                ))}
+                {allPartners().flatMap((l) => l.rows.filter((r) => r.partner != null).slice(0, 4).map((r) => (
+                  <tr key={`${l.country}-${l.product}-${r.partner}`}><td>{r.name}</td><td>{countryName(l.country)}</td><td>{productLabel(l.product)}</td><td><FigureLine f={r.tungsten_t} compact /></td></tr>
+                )))}
               </tbody>
             </DataTable>
           </div>
+          <p className="muted small">The sample covers two importers only: the United States (APT) and China (concentrate). The four largest named sources of each are shown; other flows are not in the sample. {COMTRADE_NOTE}</p>
           <SourceNote s={SRC.trade} feeds="C-03" />
         </section>
 
@@ -163,27 +198,36 @@ function TungstenMarket() {
           {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld for your role and only the ratings show. The delivery team (Data Steward, Platform Admin) sees the numbers. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
             <DataTable className="rank">
-              <thead><tr><th>Country</th>{RISK_COLS.map((c) => <th key={c}>{c}
-                {c === 'Conflict' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
-                {!RISK_COLUMN[c].available && <div><span className="badge b-neutral" title={`${RISK_COLUMN[c].note}: supplied by product ${RISK_COLUMN[c].product}, which is not delivered yet`}>Not available · {RISK_COLUMN[c].product}</span></div>}
+              <thead><tr><th>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id}>{c.label}
+                {c.id === 'organised_violence' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
+                {!isDelivered(c.product) && <div><span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}, which is not delivered yet`}>Not available · {c.product}</span></div>}
               </th>)}<th>Overall</th></tr></thead>
               <tbody>
-                {COUNTRY_RISK.map((c) => {
-                  const o = countryOverall(c.scores)
+                {RISK_ROWS.map((c) => {
+                  const risk = riskFor(c.code)
+                  if (!risk) {
+                    return (
+                      <tr key={c.code ?? c.name} data-testid={`risk-${c.code ?? 'other'}`}>
+                        <td>{c.name}</td>
+                        <td colSpan={RISK_INDICATORS.length + 1} className="na"><span className="muted">No C-07 sample</span>{c.code == null && <span className="muted small"> (a group of countries, not a country)</span>}</td>
+                      </tr>
+                    )
+                  }
+                  const rating = risk.raw == null ? 'insufficient' as const : ratingOf(risk.raw)
                   return (
-                    <tr key={c.country}>
-                      <td>{c.country}</td>
-                      {c.scores.map((v, i) => {
-                        const col = RISK_COLS[i], def = RISK_COLUMN[col]
+                    <tr key={c.code ?? c.name} data-testid={`risk-${risk.code}`}>
+                      <td>{c.name}</td>
+                      {risk.cells.map((cell, i) => {
+                        const def = RISK_INDICATORS[i]
                         // the product is not delivered: say so and say which one will supply it
-                        if (!def.available) return <td key={i} className="na" title={`${def.note}: not available until product ${def.product} is delivered`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not available</span><div className="muted small">{def.product}</div></div></td>
-                        if (v == null) return <td key={i} className="na" title={`${def.note}: the source has no figure for ${c.country}`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not reported</span></div></td>
-                        const r = ratingOf(v)
-                        return <td key={i} className={`heat heat-${r}`} title={`${col}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? v.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>
+                        if (!isDelivered(def.product)) return <td key={i} className="na" title={`${def.note}: not available until product ${def.product} is delivered`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not available</span><div className="muted small">{def.product}</div></div></td>
+                        if (cell.band == null) return <td key={i} className="na" title={`${def.note}: ${missingText(cell.missingReason ?? undefined)}`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not reported</span><div className="muted small">{missingText(cell.missingReason ?? undefined)}</div></div></td>
+                        const r = ratingOf(cell.band)
+                        return <td key={i} className={`heat heat-${r}`} title={`${def.label}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? cell.band.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>
                       })}
                       <td>
-                        <RagBadge rating={o.rating} score={showScores ? o.score : undefined} />
-                        <div className="muted small">{o.withData} of {o.applicable} indicators{o.partial && o.withData > 0 && ' · partial indicators'}</div>
+                        <RagBadge rating={rating} score={showScores ? risk.raw : undefined} />
+                        <div className="muted small">{risk.state === 'insufficient_data' ? 'Insufficient data, as delivered · ' : ''}{risk.withData} of {risk.applicable} indicators{risk.state !== 'insufficient_data' && risk.cells.some((_x, i) => !isDelivered(RISK_INDICATORS[i].product)) && ' · partial indicators'}</div>
                       </td>
                     </tr>
                   )
@@ -191,8 +235,8 @@ function TungstenMarket() {
               </tbody>
             </DataTable>
           </div>
-          <p className="muted small">Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Ownership exposure is not screened. Export, Tariff and Route show “not available” until their products (C-08, C-10, C-11) are delivered, and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score.</p>
-          <SourceNote s={SRC.risk} feeds="C-07 C-08 C-10 C-11" />
+          <p className="muted small"><strong>China’s score is understated:</strong> its export controls on tungsten are not in the score yet (C-08, due in Sprint 2). Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Export controls show “not available” until C-08 is delivered and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score. A country the sample does not cover shows “No C-07 sample”. Where the supplier says there is too little data (the United Kingdom and South Korea), the table shows “Insufficient data” as delivered. Methodology {RISK.meta.methodology_version}, dataset {RISK.meta.dataset_version}.</p>
+          <SourceNote s={SRC.risk} feeds="C-07 C-08" />
         </section>
       </div>
 

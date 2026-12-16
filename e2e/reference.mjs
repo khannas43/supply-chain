@@ -76,7 +76,7 @@ ok('an older save still reads "Placeholder reference" with its original statemen
 ok('and its "same inputs today" is worked out on that basis, with no error', /The same inputs today/.test(t) && errors.length === 0, errors.join(' | '))
 // ---- source and note lines read cleanly ----
 await goto('/market'); await p.waitForSelector('canvas'); t = await body()
-ok('the not-licensed line shows its label once, then the message', /APT benchmark price: Not licensed\. The proxy is therefore not compared with any reference price\./.test(t) && !/Not licensed Benchmark not licensed/i.test(t))
+ok('the not-licensed line shows its label once, then the message', /APT benchmark price: Not licensed\. No licensed APT benchmark: the data supplier lists benchmark series as not covered\. The proxy is therefore not compared with one\./.test(t) && !/Not licensed Benchmark not licensed/i.test(t))
 const sourceLines = (await p.locator('p', { hasText: /^Source:/ }).allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim())
 ok('every Market source line is Source, as-of, refreshed and licence, each ended with a full stop', sourceLines.length >= 4 && sourceLines.every((l) => /^Source: .+?\. As of .+?\. Refreshed \d+ \w+ \d{4}\. .+\.$/.test(l)), sourceLines.find((l) => !/^Source: .+?\. As of .+?\. Refreshed \d+ \w+ \d{4}\. .+\.$/.test(l)) ?? '')
 ok('no source line runs on without a stop or doubles one', !/(delay|behind|\d{4}) (Refreshed|Attribution|Shown|Derived|Credibl)/.test(t) && !/\.\./.test(sourceLines.join(' ')))
@@ -84,7 +84,7 @@ ok('the price panel does not say the proxy is not a benchmark three times', (t.m
 await goto('/data'); t = await body()
 ok('the connection panel does not say "Pulled" twice in a row', !/Pulled Pulled/.test(t) && /All records mapped/.test(t))
 await goto('/sources'); await p.getByRole('tab', { name: 'Licences' }).click(); await p.waitForTimeout(250); t = await body()
-ok('the price proxy source keeps a derived-values licence tier, not public', /EU import unit values for tungsten products \(proxy series\)[^|]*?(Credibl-derived|Derived)/.test(t))
+ok('the price proxy source keeps a derived-values licence tier, not public', /Eurostat EU import unit values \(DS-045409\)[^|]*?(calculated by Credibl|Credibl-derived|Derived)/.test(t))
 // ---- the APT conversion factor is one named, labelled assumption ----
 const WO3 = '88.5% WO3 in APT (spec minimum, Credibl C-01)'
 await goto('/suppliers/A'); t = await body()

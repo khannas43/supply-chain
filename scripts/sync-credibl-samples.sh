@@ -14,7 +14,13 @@ FILES=(
   c02/c02-01-countries-2025.json
   c02/c02-02-country-CN.json
   c02/c02-03-production-2021-2025.json
+  c02/c02-04-concentration-2021-2025.json
   c02/c02-05-reserves.json
+  # C-04 price references: EU import unit-value proxies (the samples hold three months per series)
+  c04/c04-02-months-ferro-tungsten.json
+  c04/c04-02b-months-tungstates-thin-trade.json
+  # C-05 producer and asset registry (real records)
+  c05/c05-01-list-assets.json
   # C-07 risk scores (shape only: not in the sandbox)
   # C-03 trade flows: partners and dependency (real 2025 data, derived from UN Comtrade; not in the sandbox)
   c03/c03-01-partners-US-imports-apt-2025.json

@@ -8,10 +8,10 @@ import { showFigure, type DisplayClass } from '../data/figure'
 export const DISPLAY_CLASS_LABEL: Record<DisplayClass, string> = {
   free: 'Free to show', with_credit: 'Show with credit', derived_only: 'Derived only: no raw value', never_show: 'Never show',
 }
-export const METHOD_LABEL: Record<string, string> = { reported: 'Reported', estimated: 'Estimated by the source', derived: 'Derived by Credibl', backfilled: 'Rebuilt from the edition of the time' }
+export const METHOD_LABEL: Record<string, string> = { reported: 'Reported', estimated: 'Estimated by the source', derived: 'Derived by the data supplier', backfilled: 'Rebuilt from the edition of the time' }
 export const LICENCE_LABEL: Record<string, string> = {
   public_domain: 'Public domain', un_comtrade: 'UN Comtrade terms', cc_by_4_0: 'CC BY 4.0', ogl_3_0: 'OGL v3.0', cc0: 'CC0', company_disclosure: 'Company disclosure',
-  credibl: 'Credibl', to_be_confirmed: 'Licence to be confirmed', benchmark_licence: 'Benchmark licence',
+  credibl: 'Supplier licence', to_be_confirmed: 'Licence to be confirmed', benchmark_licence: 'Benchmark licence',
 }
 const humanise = (s: string) => { const t = s.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1) }
 
