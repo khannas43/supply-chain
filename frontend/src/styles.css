@@ -447,3 +447,4 @@ button.linklike { background: none; border: 0; padding: 0 6px 0 0; color: var(--
 .net-filters summary { cursor: pointer; font-size: 13px; }
 .gnode .gn-badge-row { font-size: 10px; font-weight: 700; color: var(--bad); background: var(--bad-soft); border-radius: 4px; padding: 0 5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gnode .gn-badge-row.sim { color: var(--sim); background: var(--sim-soft); }
+a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; display: inline-block; margin: 4px 0; }

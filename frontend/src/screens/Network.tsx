@@ -10,13 +10,14 @@ import { NetworkWhatIf } from '../components/NetworkWhatIf'
 import { useAuth } from '../auth/AuthContext'
 import { badgeText, simulate, type Sim } from '../prototype/exposure'
 import { isWatchedBy, unwatch, useWatch, watch } from '../prototype/watch'
+import { ruleFor } from '../prototype/licence'
 import { useC07Numbers } from '../prototype/c07'
 import { SUPPLIERS, fmtDate } from '../prototype/data'
 import { useMaster } from '../prototype/master'
 import { NETWORK_LABEL } from '../prototype/network'
 import { RepresentativeBadge } from '../prototype/parts'
 import {
-  BASIS_LABEL, COL_W, KIND_LABEL, LAYERS, LAYER_OF, LINK_LABEL, NODE_W, ROW_H, TIER_NAME, buildGraph, chinaView, defaultView, layout, nodeRating, pathOf, riskView, shownView, singleSourceView,
+  BASIS_LABEL, COL_W, KIND_LABEL, LAYERS, LAYER_OF, LINK_LABEL, NODE_W, ROW_H, TIER_NAME, buildGraph, chinaView, defaultView, layout, linksCsv, nodeRating, pathOf, riskView, shownView, singleSourceView,
   type GLink, type GNode, type Graph, type Layer, type NodeKind, type PresetResult, type ViewState,
 } from '../prototype/netgraph'
 
@@ -135,7 +136,8 @@ function NetworkInner() {
   const lit = useCallback((id: string) => (q ? matches.some((m) => m.id === id) : true) && (path ? path.set.has(id) : true) && (preset ? preset.highlight.has(id) : true) && (sim ? !!exposure[id] : true), [q, matches, path, preset, sim, exposure])
 
   const { nodes, edges } = useMemo(() => {
-    const ns: FlowNode[] = shown.nodes.map((g) => {
+    const ordered = [...shown.nodes].sort((a, b) => lay.placed[a.id].col - lay.placed[b.id].col || lay.placed[a.id].y - lay.placed[b.id].y)
+    const ns: FlowNode[] = ordered.map((g) => {
       const p = lay.placed[g.id]
       const rating = nodeRating(g)
       const m = metricOf(g)
@@ -202,6 +204,13 @@ function NetworkInner() {
   const setPreset = (p: ViewState['preset']) => { setFocus(null); setView((x) => ({ ...x, preset: x.preset === p ? '' : p, whole: p && x.preset !== p ? true : x.whole })) }
   const pickNode = picked?.type === 'node' ? graph.byId[picked.id] ?? null : null
   const countries = useMemo(() => graph.nodes.filter((n) => n.kind === 'country').sort((a, b) => a.name.localeCompare(b.name)), [graph])
+  // the export goes through the same licence rule as every other export (prototype/licence.ts). A link of ours that is invented carries no third-party licence;
+  // a real one is checked against its licence text.
+  const csvOut = useMemo(() => linksCsv(graph, shown.links, (l) => l.representative || l.kind === 'located' || ruleFor(l.licence).exportable, (l) => !!exposure[l.from] && !!exposure[l.to]), [graph, shown.links, exposure])
+  const downloadCsv = () => {
+    const url = URL.createObjectURL(new Blob([csvOut.csv], { type: 'text/csv' }))
+    const a = document.createElement('a'); a.href = url; a.download = `supply-network-links${sim ? '-simulated-preview' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   const reset = () => { setFocus(null); setQuery(''); setSim(null); setView(() => defaultView()); setPicked(null); setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 80) }
   const noRegistry = !shown.links.some((l) => l.kind === 'registry') && !graph.links.some((l) => l.kind === 'registry')
   const nameOf = (id: string) => graph.byId[id]?.name ?? id
@@ -291,6 +300,7 @@ function NetworkInner() {
           Showing {shown.nodes.length} of {graph.nodes.length} boxes{v.whole ? ' (whole network)' : ` within ${v.depth} step${v.depth === 1 ? '' : 's'} of the chosen supplier`}
           {shown.capped ? `, capped at ${v.cap}: ${shown.totalNodes - shown.nodes.length} nearest-last boxes left out` : ''}. The pilot has no network service: this page holds the whole pilot network in your browser and shows a bounded part of it. The build will fetch the network from the server in pages, with a limit on depth and size.
         </p>
+        <a className="skip" href="#network-links" style={{ fontSize: 12 }}>Skip the picture and go to the table of links</a>
         <div className="net-stage">
         <div ref={wrap} className="net-canvas" data-testid="network-canvas" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
           <ReactFlow
@@ -343,8 +353,10 @@ function NetworkInner() {
         </p>
       </section>
 
-      <section className="card" data-testid="network-links">
-        <header><h2>Links shown</h2><span className="muted small" data-testid="link-count">{shown.links.length} link{shown.links.length === 1 ? '' : 's'}</span></header>
+      <section className="card" data-testid="network-links" id="network-links">
+        <header><h2 id="network-links-heading">Links shown</h2><span className="muted small" data-testid="link-count">{shown.links.length} link{shown.links.length === 1 ? '' : 's'}</span>
+          <button type="button" className="btn" data-testid="csv" onClick={downloadCsv} disabled={shown.links.length === 0}>Download CSV</button></header>
+        <p className="muted small" style={{ marginTop: 0 }}>The table is the accessible alternative to the picture. The CSV has these rows, with basis, source, as-of date, licence, confidence and a Representative and a Simulated flag on every row.{csvOut.withheld > 0 && <span data-testid="csv-withheld"> {csvOut.withheld} link{csvOut.withheld === 1 ? ' is' : 's are'} shown here but left out of the export: the licence does not allow export.</span>}</p>
         <div className="table-wrap"><DataTable>
           <thead><tr><th>From</th><th>To</th><th>Type</th><th>Basis</th><th>Source</th><th>As of</th><th>Licence</th><th>Confidence</th></tr></thead>
           <tbody>{shown.links.map((l) => (

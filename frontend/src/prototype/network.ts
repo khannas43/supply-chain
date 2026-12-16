@@ -42,7 +42,7 @@ const SRC_CLIENT = 'Client plant and product register (Representative)'
 const edge = (id: string, from: string, to: string, kind: Edge['kind'], basis: EdgeBasis, asOf = '2026-11-20'): Edge => ({
   id, from, to, kind, basis, asOf,
   source: basis === 'inferred' ? 'Inferred from shared shipping lanes (no licensed source)' : kind === 'makes' ? SRC_CLIENT : SRC_NET,
-  licence: basis === 'shown' ? (kind === 'makes' ? 'Representative: client data to be supplied, shown to the client' : 'Representative: no source licensed yet, licence to be confirmed') : basis === 'inferred' ? 'None: inferred, not licensed' : 'Not licensed for display',
+  licence: basis === 'shown' ? (kind === 'makes' ? 'Representative: client data to be supplied' : 'Representative: invented, no licence applies; a real source is yet to be agreed') : basis === 'inferred' ? 'None: inferred, not licensed' : 'Not licensed for display',
 })
 
 // supplier > plant links (which suppliers feed which plants), invented; some inferred, some not licensed
