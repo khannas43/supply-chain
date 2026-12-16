@@ -22,7 +22,7 @@ for (const c of UNDELIVERED) {
 ok('Source health: those rows say no data has been delivered', (await p.locator('tr', { hasText: 'Credibl C-08 ' }).first().innerText()).includes('None delivered'))
 for (const c of DELIVERED) {
   const r = await row(`Credibl ${c} `)
-  ok(`Source health: ${c} is judged by its own rule (Fresh or Stale), not "Not delivered"`, /(Fresh|Stale)/.test(r) && !/Not delivered/.test(r), r.slice(0, 160))
+  ok(`Source health: ${c} is loaded from a sample file: mode "Sample file", state "Sample loaded", no attempt time, not "Not delivered"`, /Sample file/.test(r) && /Sample loaded/.test(r) && /No pull: read from a sample file/.test(r) && !/Simulated|Fresh|Not delivered/.test(r) && !/\d{1,2} \w{3}, \d{2}:\d{2} UTC/.test(r), r.slice(0, 200))
 }
 ok('Source health: the client quote files are untouched', /Client quote files[^]*?Fresh/.test(await row('Client quote files')))
 

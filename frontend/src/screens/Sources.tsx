@@ -9,10 +9,15 @@ import { CompletenessBadge, ModeBadge, PageHead, STATE_BADGE, StalenessBadge, Ta
 import { fmtDate } from '../prototype/data'
 import { NotDelivered } from '../components/NotDelivered'
 import { DatasetVersions } from '../components/DatasetVersions'
-import { isStandIn } from '../data/products'
+import { isDelivered, isStandIn } from '../data/products'
+import { datasetRow } from '../data/credibl/versions'
 import { deliveryOverdue, freshnessOf, freshnessRuleFor } from '../data/freshness'
 import { TIER_LABEL, licenceRows } from '../prototype/licence'
 import { STATUS_LABEL, updateReadiness, useReadiness, type ReadyStatus } from '../prototype/readiness'
+
+/** The delivered products read from sample files in the build: not pulled live, so there is no attempt time and no live state. C-01 has no row here. */
+// A source the operator has paused, or one whose feed is lost, still shows its live state: the sample label is for the normal case only.
+const sampleOf = (s: { id: string; state: SourceState }) => { const m = s.id.match(/C-\d{2}/)?.[0]; return m && isDelivered(m) && s.state !== 'failing' && s.state !== 'paused' ? datasetRow(m) : null }
 
 type Tab = 'sources' | 'readiness' | 'licences' | 'external' | 'runs' | 'quarantine' | 'dead' | 'queue'
 
@@ -168,11 +173,11 @@ export function Sources() {
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
-                  <td><ModeBadge mode={s.mode} /></td>
-                  <td>{s.lastAttempt && !isStandIn(s.id) ? formatTime(s.lastAttempt) : '—'}</td>
-                  <td>{isStandIn(s.id) ? <span className="muted">None delivered</span> : <>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</>}</td>
+                  <td>{sampleOf(s) ? <span className="badge b-neutral" title="Loaded from a sample file in the build, not pulled from the supplier">Sample file</span> : <ModeBadge mode={s.mode} />}</td>
+                  <td>{sampleOf(s) ? <span className="muted">No pull: read from a sample file</span> : s.lastAttempt && !isStandIn(s.id) ? formatTime(s.lastAttempt) : '—'}</td>
+                  <td>{isStandIn(s.id) ? <span className="muted">None delivered</span> : sampleOf(s) ? <>{sampleOf(s)!.publishedOn ? `Published ${fmtDate(sampleOf(s)!.publishedOn!.slice(0, 10))}` : 'Sample answer'}<div className="muted small">{sampleOf(s)!.dataset}</div></> : <>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</>}</td>
                   <td>{rule(s) ? <>{freshnessOf(rule(s)!, new Date().toISOString()).cadence}<div className="muted small">{freshnessOf(rule(s)!, new Date().toISOString()).rule}</div></> : <>{s.policyHours} h</>}</td>
-                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} text="Not delivered, stand-in" /> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}</td>
+                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} text="Not delivered, stand-in" /> : sampleOf(s) ? <span className="badge b-neutral">Sample loaded</span> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}</td>
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>
