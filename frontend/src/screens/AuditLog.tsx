@@ -24,7 +24,8 @@ export function AuditLog() {
   const people = new Set(all.map((r) => r.by)).size
   // The heading waits until an event aborted by the previous navigation has been written, so the log the
   // test reads is the log the server has.
-  if (!ready) return null
+  // the log arrives from the server after the page opens; a blank page tells the person nothing
+  if (!ready) return <div className="page"><div className="card empty" role="status" data-testid="store-loading" data-store="audit">Loading the audit log…</div></div>
 
   return (
     <div className="page">
