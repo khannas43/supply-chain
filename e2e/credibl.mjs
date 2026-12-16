@@ -315,7 +315,8 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
 {
   const REAL = /USGS|UCDP|Geological Survey|Uppsala|Compiled by Credibl|company filings|Company filings|filings and technical|Mineral Commodity|\bMCS\b|licen[cs]e|Public domain|CC BY|as of|\d{1,2} \w{3} 20\d\d/i
   const rep = 'Representative value for a client candidate; no registry match'
-  for (const item of ['Capacity', 'Origin', 'Ownership']) // a refinery has no Mine life row; the metric table below covers it {
+  // a refinery has no Mine life row; the metric table below covers it
+  for (const item of ['Capacity', 'Origin', 'Ownership']) {
     const r = p.locator('tr', { has: p.locator('td', { hasText: new RegExp(`^${item}$`) }) }).first()
     if (!(await r.count())) { ok(`3b candidate A, ${item}: the row exists`, false, 'row not found'); continue }
     const t = (await r.innerText()).replace(/\s+/g, ' ')
