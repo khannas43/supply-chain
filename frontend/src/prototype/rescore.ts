@@ -1,6 +1,5 @@
 import { CONFIG, DIMS, DEFAULT_SCENARIO, compare, ratingOf, withDataBasis, type Dim } from './data'
-import { addScoreRuns, type MaterialRule, type ScoreRun, type SimEvent } from './pilot'
-import { pilotState } from './pilot'
+import { addNotifications, addScoreRuns, deliver, pilotState, watchersOf, type MaterialRule, type Notification, type ScoreRun, type SimEvent } from './pilot'
 import { auditRecord } from './audit'
 import { getSaved } from './saved'
 
@@ -44,7 +43,24 @@ export function rescoreEvent(ev: SimEvent): ScoreRun[] {
   if (runs.length) {
     addScoreRuns(runs)
     auditRecord('Risk event', `Re-score run for ${ev.supplier} (simulated event version ${ev.version})`, `${runs.length} decision snapshot${runs.length === 1 ? '' : 's'}; ${runs.filter((x) => x.material).length} material`, 'System')
+    notifyOf(ev, runs)
   }
   return runs
 }
 export const hasRuns = (eventId: string, version: number) => pilotState().scoreRuns.some((r) => r.event_id === eventId && r.event_version === version)
+
+/** Notify, for each material re-score, the owner of the original decision and every current watcher of the supplier. Entitlement is rechecked inside deliver(): a revoked or
+ *  unentitled person gets a "Suppressed: no current entitlement" record and nothing else. The notice says Simulated. One notice per person per decision. */
+function notifyOf(ev: SimEvent, runs: ScoreRun[]) {
+  const out: Notification[] = []
+  for (const r of runs.filter((x) => x.material)) {
+    const title = `SIMULATED: ${ev.supplier} re-scored under a simulated event (${r.original.rating} to ${r.rescored.rating}; ${r.crossed[0] ?? 'material change'})`
+    const people = new Map<string, Notification['reason']>([[r.decision_owner, 'decision_owner']])
+    for (const w of watchersOf(ev.supplier_id)) if (!people.has(w.user)) people.set(w.user, 'watcher')
+    for (const [who, why] of people) out.push(deliver(ev.event_id, who, why, r.decision_id, true, title))
+  }
+  if (out.length) {
+    addNotifications(out)
+    auditRecord('Risk event', `Notifications for ${ev.supplier} (simulated)`, `${out.filter((n) => n.delivery === 'Delivered in-app').length} delivered, ${out.filter((n) => n.delivery !== 'Delivered in-app').length} suppressed`, 'System')
+  }
+}

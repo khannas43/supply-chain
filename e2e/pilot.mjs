@@ -165,5 +165,34 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   ok('D the analyst sees the rule but not the controls, and the assumption about Annex E "A" is stated', (await p.locator('#rule-delta').count()) === 0 && (await p.locator('[data-testid="configure-assumption"]').count()) === 1)
 }
 
+// ---- E. Notification of the decision owner and entitled watchers (H-16, H-18) ----
+{
+  // a fresh browser context so earlier suites' events and watchers do not blur this path
+  const c2 = await browser.newContext({ viewport: { width: 1440, height: 1000 } }); const q = await c2.newPage()
+  const go2 = async (path, as) => { await q.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await q.waitForSelector('.page-head h1') }
+  const t2 = async (sel = 'body') => (await q.locator(sel).first().innerText()).replace(/\s+/g, ' ')
+  await go2('/watchlist', 'u-analyst-a'); await q.locator('#wl-add').selectOption('B'); await q.getByRole('button', { name: 'Watch', exact: true }).click()
+  await go2('/watchlist', 'u-analyst-b'); await (await must(q.getByRole('button', { name: 'Follow Bao Viet Tungsten' }), 'the Follow button for analyst B')).click()
+  // the second watcher's access is then revoked: account disabled in the access records, on the Users and entitlements screen
+  await go2('/access', 'u-admin'); await (await must(q.getByRole('button', { name: 'Disable risk.analyst.b' }), 'the Disable button for risk.analyst.b on the Users and entitlements screen')).click(); await q.waitForSelector('button[aria-label="Enable risk.analyst.b"]')
+  await go2('/risk-event', 'u-analyst-a'); await q.waitForSelector('#ev-sup')
+  await q.selectOption('#ev-sup', 'B'); await q.waitForTimeout(200); await q.fill('#ev-sev', '100'); await q.fill('#ev-dur', '12')
+  await q.getByRole('button', { name: 'Run simulated event' }).click(); await q.waitForSelector('[data-testid="rescore"]')
+  await go2('/watchlist', 'u-admin'); await q.waitForSelector('[data-testid="delivery-log"]')
+  const rows = (await q.locator('[data-testid="delivery-row"]').allInnerTexts()).map((r) => r.replace(/\s+/g, ' ')).filter((r) => /SIMULATED/.test(r))
+  const row = (who) => rows.find((r) => r.startsWith(who)) ?? ''
+  ok('E the owner of the original decision is notified: "Owner of the original decision", delivered, labelled Simulated', /Owner of the original decision/.test(row('Procurement Manager')) && /Delivered in-app/.test(row('Procurement Manager')) && /Simulated/.test(row('Procurement Manager')), rows.join(' || ').slice(0, 500))
+  ok('E an entitled watcher is notified: Risk Analyst A, delivered', /Watching the supplier/.test(row('Risk Analyst A')) && /Delivered in-app/.test(row('Risk Analyst A')), row('Risk Analyst A'))
+  ok('E the revoked watcher gets nothing delivered: "Suppressed: no current entitlement", with the reason', /Suppressed: no current entitlement/.test(row('Risk Analyst B')) && !/Delivered in-app/.test(row('Risk Analyst B')) && /account disabled/.test(row('Risk Analyst B')), row('Risk Analyst B'))
+  ok('E the notice names the supplier and the threshold crossed, and carries the event identity (H-16: source and date)', /Bao Viet Tungsten re-scored under a simulated event/.test(row('Procurement Manager')) && /rating band changed/.test(row('Procurement Manager')) && /\d{2}:\d{2} UTC/.test(row('Procurement Manager')))
+  ok('E each person is notified once for the decision (the owner is not also sent a watcher copy)', rows.filter((r) => r.startsWith('Procurement Manager')).length === 1)
+  // not material: no notice at all
+  const n0 = (await q.locator('[data-testid="delivery-row"]').count())
+  await go2('/risk-event', 'u-analyst-a'); await q.selectOption('#ev-sup', 'E'); await q.waitForTimeout(200); await q.getByRole('button', { name: 'Run simulated event' }).click(); await q.waitForSelector('[data-testid="rescore"]')
+  await go2('/watchlist', 'u-admin'); await q.waitForSelector('[data-testid="delivery-log"]')
+  ok('E an event that is not a material change sends no notification', (await q.locator('[data-testid="delivery-row"]').count()) === n0)
+  await c2.close()
+}
+
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)
