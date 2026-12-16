@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
+import { FigureLine } from '../components/FigureLine'
+import { reserveYears } from '../data/credibl/supply'
 import { useC07Numbers } from '../prototype/c07'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
@@ -37,6 +39,8 @@ export function Market() {
   return <TungstenMarket />
 }
 
+const RY = reserveYears()
+
 function TungstenMarket() {
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
   const last = PRICES[PRICES.length - 1].eurPerT
@@ -57,6 +61,26 @@ function TungstenMarket() {
         <div className="tile"><h3>Top-three share</h3><div className="big">{pct(TOP3_SHARE)}</div><div className="sub">HHI {HHI.toLocaleString('en-GB')} (a lower bound; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={SRC.supply.asOf} /></div></div>
         <div className="tile"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">EUR {last.toLocaleString('en-GB')}/t</div><div className="sub">{change >= 0 ? '+' : ''}{(change * 100).toFixed(0)}% over 12 months. EU import unit value, per tonne of product; not a benchmark price.</div><div><FreshnessNote product={SRC.price.product} asOf={SRC.price.asOf} /></div></div>
       </div>
+
+      <section className="card" data-testid="reserve-years">
+        <header><h2>Years of reserves by country, {RY.year}</h2><span className="badge b-ok" title="Real USGS figures served by the data supplier's country product (C-02)">Real data: C-02</span></header>
+        <div className="table-wrap">
+          <DataTable>
+            <thead><tr><th>Country</th><th>Reserves</th><th>Mine production, {RY.year}</th><th>Years of reserves</th></tr></thead>
+            <tbody>
+              {RY.rows.map((r) => (
+                <tr key={r.code ?? r.name}>
+                  <td>{r.code ? <Link to={`/market/country/${r.code}`}>{r.name}</Link> : r.name}</td>
+                  <td><FigureLine f={r.reserves} compact /></td>
+                  <td><FigureLine f={r.production} compact /></td>
+                  <td>{r.residual ? <span className="muted">Not applicable</span> : <FigureLine f={r.yearsLeft} compact />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>Years of reserves is the reserves divided by the {RY.year} mine production, worked out by the data supplier (formula c02.years_left). A missing figure is shown as missing, never as zero. Dataset {RY.meta.dataset_version}.</p>
+      </section>
 
       <div className="grid two">
         <section className="card">

@@ -384,3 +384,8 @@ td.mono { white-space: nowrap; }
 .persona-card:hover, .persona-card:focus-visible { border-color: #1f5fbf; box-shadow: 0 6px 18px rgba(31, 95, 191, .15); transform: translateY(-1px); outline: none; }
 .persona-role { font-size: 12px; font-weight: 600; color: #1f5fbf; text-transform: uppercase; letter-spacing: .04em; }
 .persona-blurb { font-size: 13px; color: #5b6b80; }
+
+/* a supplier figure with its source line (components/FigureLine.tsx) */
+.figure-line { display: inline-block; }
+.figure-line .figure-meta { line-height: 1.35; max-width: 34ch; }
+.figure-line .figure-meta.compact { font-size: 11px; }

@@ -1,0 +1,39 @@
+// C-02 country supply: production, reserves and years of reserves. REAL: the sample answers are the supplier's USGS-based figures
+// (MCS 2026, year 2025). Years of reserves is the supplier's own derived figure (formula c02.years_left), reserves over that year's mine production.
+import { type CFigure, type Envelope, type Meta, sample } from './envelope'
+
+interface CountryRow { commodity: string; country: string | null; name: string; residual: boolean; rank?: number; mined: CFigure; reserves: CFigure; share: CFigure; corrected_from: unknown }
+interface ReserveRow { commodity: string; country: string | null; name: string; residual: boolean; reserves: CFigure; years_left: CFigure; note_text: { text: string; untrusted: true } | null }
+
+export interface ReserveYearsRow {
+  code: string | null
+  name: string
+  /** The "Other countries" row: no code, no years of reserves. */
+  residual: boolean
+  year: number
+  reserves: CFigure
+  production: CFigure
+  yearsLeft: CFigure
+  /** USGS's footnote for the country, plain text only: it is copied from the source and is never acted on. */
+  note: string | null
+}
+export interface ReserveYears { year: number; meta: Meta; rows: ReserveYearsRow[] }
+
+/** Joins the year's country list (production) with the reserves list (reserves, years of reserves). Pure, so it can be tested on any answer. */
+export function reserveYearsFrom(countries: Envelope<CountryRow[]>, reserves: Envelope<ReserveRow[]>): ReserveYears {
+  const year = countries.meta.year ?? 0
+  const key = (r: { country: string | null; name: string }) => r.country ?? `~${r.name}`
+  const byKey = new Map(reserves.data.map((r) => [key(r), r]))
+  const rows = countries.data.map((c): ReserveYearsRow => {
+    const r = byKey.get(key(c))
+    // the reserves list is the answer for reserves; the country list carries the same figure and is the fallback
+    return { code: c.country, name: c.name, residual: c.residual, year, reserves: r?.reserves ?? c.reserves, production: c.mined, yearsLeft: r?.years_left ?? { value: null, method: null, confidence: null, source: null, stale: false, missing_reason: 'not_available' }, note: r?.note_text?.text ?? null }
+  })
+  return { year, meta: countries.meta, rows }
+}
+
+let cached: ReserveYears | null = null
+export function reserveYears(): ReserveYears {
+  return (cached ??= reserveYearsFrom(sample('c02-01-countries-2025') as Envelope<CountryRow[]>, sample('c02-05-reserves') as Envelope<ReserveRow[]>))
+}
+export const reserveYearsFor = (code: string) => reserveYears().rows.find((r) => r.code === code) ?? null

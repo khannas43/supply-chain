@@ -22,6 +22,7 @@ import { Portfolio, useEntitled } from './screens/Portfolio'
 import { SavedComparisons } from './screens/SavedComparisons'
 import { Watchlist } from './screens/Watchlist'
 import { Comparison } from './screens/Comparison'
+import { Country } from './screens/Country'
 
 const BUILT: Record<string, JSX.Element> = {
   MS11: <Market />,
@@ -62,6 +63,7 @@ export default function App() {
             element={<Guard screen={s.id}>{BUILT[s.id] ?? <Placeholder screen={s} />}</Guard>}
           />
         ))}
+        <Route path="/market/country/:code" element={<Guard screen="MS11"><Country /></Guard>} />
         <Route path="*" element={<Navigate to="/market" replace />} />
       </Route>
     </Routes>
