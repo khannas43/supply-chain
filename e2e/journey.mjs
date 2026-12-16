@@ -16,10 +16,13 @@ const A = 'u-admin'
   ok('the app opens on the market overview', new URL(p.url()).pathname === '/market')
   ok('market overview draws its charts', (await p.locator('canvas').count()) >= 3)
   ok('retired screens are not in the menu', !(await p.locator('nav').innerText()).match(/Risk inbox|Supplier network|Impact assessment|Response comparison|Risk exposure/))
-  for (const hidden of ['/risk', '/network', '/impact', '/response', '/reports/risk-exposure', '/overview']) {
+  for (const hidden of ['/risk', '/impact', '/response', '/reports/risk-exposure', '/overview']) {
     await p.goto(as(hidden, A)); await p.waitForTimeout(300)
     ok(`${hidden} is hidden and redirects to the market overview`, new URL(p.url()).pathname === '/market')
   }
+  // /network was a retired screen; it is back as Supply network (screen 20), so it must now open, not redirect
+  await p.goto(as('/network', A)); await p.waitForSelector('[data-testid="network-label"]')
+  ok('/network is the Supply network (screen 20) and opens', new URL(p.url()).pathname === '/network')
 
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   ok('the dashboard lists all 14 suppliers', (await p.locator('tbody tr').count()) === 14)

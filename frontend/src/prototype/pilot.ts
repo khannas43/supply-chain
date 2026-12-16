@@ -65,11 +65,24 @@ export interface ScoreRun {
   computed_at: string
 }
 
-interface State { watches: Watch[]; changes: ChangeEvent[]; notifications: Notification[]; events: SimEvent[]; impacts: EventImpact[]; rule: MaterialRule; scoreRuns: ScoreRun[] }
+/** MitigationAction: linked event > impact > action. Statuses are the prototype's (BR-28 is open): Open, In progress, Closed. Closure needs an evidence note and records who and when. */
+export const ACTION_STATUSES = ['Open', 'In progress', 'Closed'] as const
+export type ActionStatus = (typeof ACTION_STATUSES)[number]
+export interface MitigationAction {
+  action_id: string; event_id: string; event_version: number; impact_id: string; customer_id: string
+  decision_id: string | null; decision_name: string | null
+  plant: string; product: string
+  title: string; owner: string; due: string; status: ActionStatus; evidence: string
+  created_by: string; created_at: string
+  closed_by: string | null; closed_at: string | null
+  simulated: true
+}
+
+interface State { watches: Watch[]; changes: ChangeEvent[]; notifications: Notification[]; events: SimEvent[]; impacts: EventImpact[]; rule: MaterialRule; scoreRuns: ScoreRun[]; actions: MitigationAction[] }
 const KEY = 'proto.pilot.v1'
 const load = (): State => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && Array.isArray(v.watches)) return { watches: v.watches, changes: v.changes ?? [], notifications: v.notifications ?? [], events: v.events ?? [], impacts: v.impacts ?? [], rule: v.rule ?? DEFAULT_RULE, scoreRuns: v.scoreRuns ?? [] } } catch { /* none */ }
-  return { watches: [], changes: [], notifications: [], events: [], impacts: [], rule: DEFAULT_RULE, scoreRuns: [] }
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && Array.isArray(v.watches)) return { watches: v.watches, changes: v.changes ?? [], notifications: v.notifications ?? [], events: v.events ?? [], impacts: v.impacts ?? [], rule: v.rule ?? DEFAULT_RULE, scoreRuns: v.scoreRuns ?? [], actions: v.actions ?? [] } } catch { /* none */ }
+  return { watches: [], changes: [], notifications: [], events: [], impacts: [], rule: DEFAULT_RULE, scoreRuns: [], actions: [] }
 }
 let state = load()
 const listeners = new Set<() => void>()
@@ -177,3 +190,54 @@ export function setRule(rule: Pick<MaterialRule, 'bandChange' | 'minDelta'>, by:
 }
 export const addScoreRuns = (runs: ScoreRun[]) => emit({ ...state, scoreRuns: [...runs, ...state.scoreRuns] })
 export const scoreRunsOf = (eventId: string, version: number) => state.scoreRuns.filter((r) => r.event_id === eventId && r.event_version === version)
+
+// ---- mitigation ----
+export const actionsOf = (eventId: string, version: number) => state.actions.filter((a) => a.event_id === eventId && a.event_version === version)
+export function addAction(a: { impact: EventImpact; title: string; owner: string; due: string; by: string }): string | null {
+  if (!a.title.trim()) return 'Describe the action.'
+  if (!a.owner) return 'Choose an owner.'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.due) || Number.isNaN(Date.parse(a.due))) return 'Give a due date.'
+  const run = state.scoreRuns.find((r) => r.event_id === a.impact.event_id && r.event_version === a.impact.event_version)
+  const act: MitigationAction = {
+    action_id: `a-${uid()}`, event_id: a.impact.event_id, event_version: a.impact.event_version, impact_id: a.impact.impact_id, customer_id: CUSTOMER,
+    decision_id: run?.decision_id ?? null, decision_name: run?.decision_name ?? null, plant: a.impact.plant, product: a.impact.product,
+    title: a.title.trim(), owner: a.owner, due: a.due, status: 'Open', evidence: '', created_by: a.by, created_at: nowIso(), closed_by: null, closed_at: null, simulated: true,
+  }
+  emit({ ...state, actions: [act, ...state.actions] })
+  auditRecord('Risk event', `Mitigation action added (simulated): ${act.title}`, `${act.plant}, ${act.product}; owner ${act.owner}; due ${act.due}; event ${act.event_id} version ${act.event_version}`, a.by)
+  return null
+}
+export function updateAction(id: string, patch: { status?: ActionStatus; evidence?: string }, by: string): string | null {
+  const cur = state.actions.find((x) => x.action_id === id)
+  if (!cur) return 'No such action.'
+  if (cur.status === 'Closed') return 'A closed action is a record and is not changed.'
+  const status = patch.status ?? cur.status
+  const evidence = patch.evidence ?? cur.evidence
+  if (status === 'Closed') {
+    if (!evidence.trim()) return 'Closing an action needs an evidence note.'
+    emit({ ...state, actions: state.actions.map((x) => (x.action_id === id ? { ...x, status, evidence: evidence.trim(), closed_by: by, closed_at: nowIso() } : x)) })
+    auditRecord('Risk event', `Mitigation action closed (simulated): ${cur.title}`, `closed by ${by}; evidence: ${evidence.trim()}`, by)
+    return null
+  }
+  emit({ ...state, actions: state.actions.map((x) => (x.action_id === id ? { ...x, status, evidence } : x)) })
+  if (status !== cur.status) auditRecord('Risk event', `Mitigation action ${status.toLowerCase()} (simulated): ${cur.title}`, `owner ${cur.owner}`, by)
+  return null
+}
+
+/** What goes into an issued decision pack: each simulated event (latest version) with its impacts, re-score and actions, all marked Simulated. */
+export interface PackEvent {
+  event_id: string; version: number; supplier: string; simulated: true; occurred_at: string; severity_pct: number; duration_months: number; rule: string
+  impacts: { plant: string; product: string; exposure: string }[]
+  rescores: { decision: string; original: string; rescored: string; material: boolean; crossed: string }[]
+  actions: MitigationAction[]
+}
+export function packEvents(): PackEvent[] {
+  const latest = new Map<string, SimEvent>()
+  for (const e of state.events) { const c = latest.get(e.event_id); if (!c || e.version > c.version) latest.set(e.event_id, e) }
+  return [...latest.values()].map((e) => ({
+    event_id: e.event_id, version: e.version, supplier: e.supplier, simulated: true as const, occurred_at: e.occurred_at, severity_pct: e.severity_pct, duration_months: e.duration_months, rule: e.rule.label,
+    impacts: impactsOf(e.event_id, e.version).map((i) => ({ plant: i.plant, product: i.product, exposure: i.missing.length ? `Incomplete: missing ${i.missing.join(', ')}` : `${i.exposure_t} t affected, ${i.uncovered_t} t not covered by stock` })),
+    rescores: state.scoreRuns.filter((r) => r.event_id === e.event_id && r.event_version === e.version).map((r) => ({ decision: r.decision_name, original: r.original.rating, rescored: r.rescored.rating, material: r.material, crossed: r.crossed.join('; ') || 'none' })),
+    actions: actionsOf(e.event_id, e.version),
+  }))
+}

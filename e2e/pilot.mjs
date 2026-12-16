@@ -194,5 +194,62 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   await c2.close()
 }
 
+// ---- F. Mitigation to closure, saved with the decision pack (H-17, H-18) ----
+{
+  const c3 = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true }); const q = await c3.newPage()
+  const go3 = async (path, as) => { await q.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await q.waitForSelector('.page-head h1') }
+  const t3 = async (sel = 'body') => (await q.locator(sel).first().innerText()).replace(/\s+/g, ' ')
+  await go3('/risk-event', 'u-analyst-a'); await q.waitForSelector('#ev-sup')
+  await q.selectOption('#ev-sup', 'B'); await q.waitForTimeout(200); await q.fill('#ev-sev', '100'); await q.fill('#ev-dur', '12')
+  await q.getByRole('button', { name: 'Run simulated event' }).click(); await q.waitForSelector('[data-testid="mitigation"]')
+  // validation: nothing is added without an action, an owner and a due date
+  await q.getByRole('button', { name: 'Add action' }).click()
+  ok('F an action needs a description, an owner and a due date', /Describe the action/.test(await t3('[data-testid="ma-msg"]')))
+  await q.selectOption('#ma-impact', { label: 'Plant North, Carbide inserts' })
+  await q.fill('#ma-title', 'Qualify a second source for Plant North'); await q.selectOption('#ma-owner', 'Procurement Manager'); await q.fill('#ma-due', '2027-02-15')
+  await q.getByRole('button', { name: 'Add action' }).click(); await q.waitForSelector('[data-testid="action-row"]')
+  const row = await t3('[data-testid="action-row"]')
+  ok('F the action is linked to the event (identity and version), the impact (plant, product) and the decision, owned, dated, Open and labelled Simulated', /Simulated/.test(row) && /sim:B:P1:R1 v1/.test(row) && /Plant North, Carbide inserts/.test(row) && /APT renewal, first shortlist/.test(row) && /Procurement Manager/.test(row) && /2027-02-15/.test(row) && /Open/.test(row), row)
+  // closing without evidence is refused
+  await q.getByLabel('Status of Qualify a second source for Plant North').selectOption('Closed')
+  ok('F closing without an evidence note is refused', /needs an evidence note/.test(await t3('[data-testid="row-msg"]')) && (await q.locator('[data-testid="closure"]').count()) === 0)
+  await q.getByLabel('Status of Qualify a second source for Plant North').selectOption('In progress')
+  await q.getByLabel('Evidence note for Qualify a second source for Plant North').fill('Audit booked with the second source, report due Jan')
+  await q.getByLabel('Evidence note for Qualify a second source for Plant North').blur()
+  ok('F the action moves to In progress', /In progress/.test(await t3('[data-testid="action-row"]')) || (await q.getByLabel('Status of Qualify a second source for Plant North').inputValue()) === 'In progress')
+  await q.getByLabel('Status of Qualify a second source for Plant North').selectOption('Closed')
+  await q.waitForSelector('[data-testid="closure"]')
+  const closure = await t3('[data-testid="closure"]')
+  ok('F closure records who and when', /Closed by Risk Analyst A at /.test(closure) && /\d{2}:\d{2} UTC/.test(closure), closure)
+  ok('F a closed action is a record: no status or evidence controls remain', (await q.getByLabel('Status of Qualify a second source for Plant North').count()) === 0 && /Audit booked/.test(await t3('[data-testid="action-row"]')))
+  // viewer: sees the action, cannot change anything
+  await go3('/risk-event', 'u-viewer')
+  ok('F Annex E: the viewer sees the action but has no add or change controls', /Qualify a second source/.test(await t3('[data-testid="mitigation"]')) && (await q.getByRole('button', { name: 'Add action' }).count()) === 0 && /view mitigation actions but not change them/.test(await t3('[data-testid="mitigation"]')))
+  for (const [who, as] of [['analyst', 'u-analyst-a'], ['steward', 'u-steward'], ['manager', 'u-manager'], ['admin', 'u-admin']]) {
+    await go3('/risk-event', as); ok(`F Annex E: the ${who} can add a mitigation action`, (await q.getByRole('button', { name: 'Add action' }).count()) === 1)
+  }
+  // the decision pack carries the event, the impact, the re-score and the closed action, all marked Simulated
+  await go3('/decision', 'u-analyst-a'); await q.waitForSelector('#rec')
+  await q.selectOption('#rec', { index: 1 }); await q.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
+  await q.getByRole('button', { name: 'Submit for review' }).click()
+  await go3('/decision', 'u-manager'); await q.waitForSelector('#rec')
+  await q.getByRole('button', { name: 'Confirm the comparison and pack' }).click()
+  await q.getByRole('button', { name: /Issue pack version 1/ }).click()
+  await q.getByRole('button', { name: 'Open', exact: true }).first().click(); await q.waitForSelector('[data-testid="pack-event"]')
+  const pk = await t3('[data-testid="pack-event"]')
+  ok('F the issued pack carries the event, its impact, the re-score and the action closed with who, when and evidence, all marked Simulated', /Simulated: Bao Viet Tungsten/.test(pk) && /Impact: Plant North, Carbide inserts: 112\.5|Impact: Plant North, Carbide inserts: 900|Impact: Plant North, Carbide inserts: \d/.test(pk) && /Re-score against/.test(pk) && /Closed by Risk Analyst A at/.test(pk) && /evidence: Audit booked/.test(pk), pk)
+  ok('F the pack section says the events are simulated, not real incidents', /Simulated events and mitigation/i.test(await t3('.pack')) && /not real incidents/.test(await t3('.pack')), (await t3('.pack')).slice(-400))
+  await q.keyboard.press('Escape')
+  const dl = q.waitForEvent('download')
+  await q.getByRole('button', { name: 'CSV', exact: true }).first().click()
+  const csv = (await import('node:fs')).readFileSync(await (await dl).path(), 'utf8')
+  const sim = csv.split('\n').filter((l) => /^"Simulated",/.test(l))
+  ok('F the pack CSV has the simulated section: every event, impact, re-score and action row starts with Simulated, and the action row shows closure', csv.includes('SIMULATED') && sim.length >= 4 && sim.some((l) => /"Action"/.test(l) && /Closed by Risk Analyst A/.test(l) && /Audit booked/.test(l)), (sim.join(' | ') || csv).slice(0, 600))
+  await go3('/risk-event', 'u-admin')
+  const audit = await (async () => { await go3('/audit', 'u-admin'); return t3() })()
+  ok('F the audit trail records the event, the re-score, the action and its closure', /Simulated event recorded: Bao Viet Tungsten/.test(audit) && /Re-score run for Bao Viet Tungsten/.test(audit) && /Mitigation action added \(simulated\)/.test(audit) && /Mitigation action closed \(simulated\)/.test(audit), audit.slice(0, 300))
+  await c3.close()
+}
+
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

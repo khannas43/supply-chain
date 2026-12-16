@@ -5,7 +5,7 @@ import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
 import { DEMAND_T, INVENTORY_T, VOLUME_T, networkFor } from '../prototype/network'
 import { RepresentativeBadge } from '../prototype/parts'
-import { EXPOSURE_RULE_VERSION, eventCsv, exposureFor, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot, type EventImpact } from '../prototype/pilot'
+import { ACTION_STATUSES, EXPOSURE_RULE_VERSION, actionsOf, addAction, demoNames, updateAction, eventCsv, exposureFor, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot, type EventImpact } from '../prototype/pilot'
 import { rescoreEvent } from '../prototype/rescore'
 import { useC07Numbers, C07_RATINGS_ONLY_NOTE } from '../prototype/c07'
 import { DIMS, RATING_LABEL, ratingOf, type Rating } from '../prototype/data'
@@ -41,6 +41,15 @@ export function RiskEvent() {
   const runs = event ? scoreRunsOf(event.event_id, event.version) : []
   const numbers = useC07Numbers()
   const configure = can('event.configure')
+  const mitigate = can('mitigation.edit')
+  const actions = event ? actionsOf(event.event_id, event.version) : []
+  const [aImpact, setAImpact] = useState('')
+  const [aTitle, setATitle] = useState('')
+  const [aOwner, setAOwner] = useState('')
+  const [aDue, setADue] = useState('')
+  const [aMsg, setAMsg] = useState<string | null>(null)
+  const [ev8, setEv8] = useState<Record<string, string>>({})
+  const [rowMsg, setRowMsg] = useState<Record<string, string>>({})
   const [band, setBand] = useState<boolean | null>(null)
   const [delta, setDelta] = useState<string | null>(null)
 
@@ -144,6 +153,46 @@ export function RiskEvent() {
             </div>
           ))}
           {!numbers && <p className="muted small" style={{ marginBottom: 0 }}>{C07_RATINGS_ONLY_NOTE}</p>}
+        </section>
+      )}
+
+      {event && (
+        <section className="card" data-testid="mitigation">
+          <header><h2>Mitigation</h2><span className="badge b-sim">{SIMULATED}</span><span className="muted small">Event, impact and action stay linked. Statuses and closure evidence are a prototype policy to be confirmed with the client (BR-28).</span></header>
+          {mitigate ? (
+            <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="field"><label htmlFor="ma-impact">Impact</label>
+                <select id="ma-impact" value={aImpact || impacts[0]?.impact_id || ''} onChange={(e) => setAImpact(e.target.value)}>{impacts.map((i) => <option key={i.impact_id} value={i.impact_id}>{i.plant}, {i.product}</option>)}</select></div>
+              <div className="field"><label htmlFor="ma-title">Action</label><input id="ma-title" value={aTitle} onChange={(e) => setATitle(e.target.value)} style={{ width: 240 }} /></div>
+              <div className="field"><label htmlFor="ma-owner">Owner</label>
+                <select id="ma-owner" value={aOwner} onChange={(e) => setAOwner(e.target.value)}><option value="">Choose</option>{demoNames().map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+              <div className="field"><label htmlFor="ma-due">Due date</label><input id="ma-due" type="date" value={aDue} onChange={(e) => setADue(e.target.value)} /></div>
+              <button className="btn primary" onClick={() => {
+                const impact = impacts.find((i) => i.impact_id === (aImpact || impacts[0]?.impact_id))
+                const err = impact ? addAction({ impact, title: aTitle, owner: aOwner, due: aDue, by: user.name }) : 'Run an event first.'
+                setAMsg(err ?? 'Action added.'); if (!err) { setATitle(''); setAOwner(''); setADue('') }
+              }}>Add action</button>
+            </div>
+          ) : <p className="muted small">Your role can view mitigation actions but not change them.</p>}
+          {aMsg && <p role="status" className="small" data-testid="ma-msg">{aMsg}</p>}
+          {actions.length === 0 ? <div className="empty">No mitigation actions yet for this event.</div> : (
+            <div className="table-wrap"><DataTable>
+              <thead><tr><th>Action</th><th>Linked to</th><th>Owner</th><th>Due</th><th>Status</th><th>Evidence note</th><th>Closure</th></tr></thead>
+              <tbody>{actions.map((a) => (
+                <tr key={a.action_id} data-testid="action-row">
+                  <td><span className="badge b-sim">{SIMULATED}</span> {a.title}</td>
+                  <td className="small">{event.event_id} v{a.event_version}<div className="muted">{a.plant}, {a.product}{a.decision_name ? ` · ${a.decision_name}` : ''}</div></td>
+                  <td>{a.owner}</td><td>{a.due}</td>
+                  <td>{a.status === 'Closed' || !mitigate ? <span className={`badge ${a.status === 'Closed' ? 'b-ok' : 'b-neutral'}`}>{a.status}</span> : (
+                    <select aria-label={`Status of ${a.title}`} value={a.status} onChange={(e) => { const r = updateAction(a.action_id, { status: e.target.value as typeof a.status, evidence: ev8[a.action_id] ?? a.evidence }, user.name); setRowMsg({ ...rowMsg, [a.action_id]: r ?? '' }) }}>{ACTION_STATUSES.map((x) => <option key={x}>{x}</option>)}</select>)}
+                    {rowMsg[a.action_id] && <div className="small" role="alert" data-testid="row-msg">{rowMsg[a.action_id]}</div>}</td>
+                  <td>{a.status === 'Closed' || !mitigate ? (a.evidence || <span className="muted">None yet</span>) : <input aria-label={`Evidence note for ${a.title}`} value={ev8[a.action_id] ?? a.evidence} onChange={(e) => setEv8({ ...ev8, [a.action_id]: e.target.value })} onBlur={() => updateAction(a.action_id, { evidence: ev8[a.action_id] ?? a.evidence }, user.name)} style={{ width: 200 }} />}</td>
+                  <td className="small">{a.status === 'Closed' ? <span data-testid="closure">Closed by {a.closed_by} at {formatTime(a.closed_at!)}</span> : <span className="muted">Not closed</span>}</td>
+                </tr>
+              ))}</tbody>
+            </DataTable></div>
+          )}
+          <p className="muted small" style={{ marginBottom: 0 }}>Closing needs an evidence note and records who closed it and when. A closed action is kept as a record. Actions go into the next decision pack that is issued.</p>
         </section>
       )}
 

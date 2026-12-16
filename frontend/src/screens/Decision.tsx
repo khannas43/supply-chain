@@ -66,6 +66,17 @@ function csvOf(p: PackData, version?: number, c07Numbers = true) {
   L.push(row('Evidence', p.confidence))
   p.assumptions.forEach((a) => L.push(row('Assumption', a)))
   p.gaps.forEach((g) => L.push(row('Known gap', g)))
+  if (p.simulatedEvents?.length) {
+    L.push('')
+    L.push(row('9. Simulated events and mitigation (SIMULATED: not real incidents)'))
+    L.push(row('Simulated', 'Event', 'Version', 'Supplier', 'Severity (%)', 'Duration (months)', 'Material-change rule'))
+    p.simulatedEvents.forEach((e) => {
+      L.push(row('Simulated', e.event_id, e.version, e.supplier, e.severity_pct, e.duration_months, e.rule))
+      e.impacts.forEach((i) => L.push(row('Simulated', 'Impact', e.event_id, i.plant, i.product, i.exposure)))
+      e.rescores.forEach((r) => L.push(row('Simulated', 'Re-score', e.event_id, r.decision, `Original ${r.original}`, `Re-scored ${r.rescored}`, r.material ? 'Material' : 'Not material', r.crossed)))
+      e.actions.forEach((a) => L.push(row('Simulated', 'Action', e.event_id, `${a.plant}, ${a.product}`, a.title, `Owner ${a.owner}`, `Due ${a.due}`, a.status, a.status === 'Closed' ? `Closed by ${a.closed_by} at ${a.closed_at}` : '', a.evidence)))
+    })
+  }
   L.push(row('Rules in force', `Taxonomy ${p.rules.taxonomyVersion != null ? 'version ' + p.rules.taxonomyVersion : 'version not recorded'}`, `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
   return L.join('\n')
 }
@@ -176,6 +187,21 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           Last configuration change: {p.rules.lastChange.includes('T') ? formatTime(p.rules.lastChange) : p.rules.lastChange}.
         </p>
       </Section>
+      {p.simulatedEvents && p.simulatedEvents.length > 0 && (
+        <Section n={9} title="Simulated events and mitigation">
+          <p className="small" style={{ margin: '0 0 6px' }}><span className="badge b-sim">Simulated</span> These are simulated events on representative inputs, not real incidents. Each is linked to its impact and to the actions taken.</p>
+          {p.simulatedEvents.map((e) => (
+            <div key={e.event_id} className="small" data-testid="pack-event" style={{ marginBottom: 10 }}>
+              <strong>Simulated: {e.supplier}</strong> ({e.event_id}, version {e.version}; {e.severity_pct}% for {e.duration_months} months). Rule: {e.rule}.
+              <ul style={{ margin: '2px 0', paddingLeft: 18 }}>
+                {e.impacts.map((i) => <li key={i.plant + i.product}>Impact: {i.plant}, {i.product}: {i.exposure}</li>)}
+                {e.rescores.map((r) => <li key={r.decision}>Re-score against “{r.decision}”: {r.original} to {r.rescored}, {r.material ? 'material' : 'not material'} ({r.crossed})</li>)}
+                {e.actions.map((a) => <li key={a.action_id} data-testid="pack-action">Action: {a.title} ({a.plant}, {a.product}); owner {a.owner}; due {a.due}; <strong>{a.status}</strong>{a.status === 'Closed' && <> by {a.closed_by} at {formatTime(a.closed_at!)}; evidence: {a.evidence}</>}</li>)}
+              </ul>
+            </div>
+          ))}
+        </Section>
+      )}
     </div>
   )
 }

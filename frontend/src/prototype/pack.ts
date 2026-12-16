@@ -9,6 +9,7 @@ import { aptContentStatement } from './reference'
 import { joinParts } from '../data/text'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
+import { packEvents, type PackEvent } from './pilot'
 import {
   CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, type PriceUsed, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
   type Dim, type PriceBasis, type Requirement, type Scenario,
@@ -32,6 +33,8 @@ export interface PackData {
   detail: PackDetail[]
   gaps: string[]
   assumptions: string[]
+  /** Simulated events at issue time, with impacts, re-score and mitigation actions (closure included). Absent on packs issued before this existed. Every entry is Simulated. */
+  simulatedEvents?: PackEvent[]
   confidence: string
   // what the price score was measured against, so a reissued pack says which reference was used. Packs issued before this was recorded used the placeholder and have no entry.
   // which values could enter a score: stand-ins for products not yet delivered, or delivered data only. Packs issued before this was recorded included the stand-ins and have no entry.
@@ -120,7 +123,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     ranked, weights: { ...weights }, differsFromDefault: differs,
     defaultRanking: differs ? compare(ids, DEFAULT_WEIGHTS, req, undefined, priceBasis).ranked.map((a) => a.supplier.name) : [],
     robustness: robust.rows.map((r) => ({ label: r.label, leader: r.leader, same: r.same })), scenario: { ...scenario },
-    detail, gaps,
+    detail, gaps, simulatedEvents: packEvents(),
     assumptions: [
       `Scores run from 1 (most favourable) to 5; green below ${CONFIG.greenBelow}, red above ${CONFIG.redAbove}.`,
       `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.`,
