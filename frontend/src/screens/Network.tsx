@@ -29,7 +29,7 @@ const loadView = (scope: string): ViewState => {
   const d = defaultView()
   try {
     const v = JSON.parse(localStorage.getItem(STORE + scope) ?? 'null') as Partial<ViewState> | null
-    if (v && typeof v === 'object') return { ...d, ...v, layers: { ...d.layers, ...(v.layers ?? {}) }, tiers: { ...d.tiers, ...(v.tiers ?? {}) } }
+    if (v && typeof v === 'object') return { ...d, ...v, depth: d.depth, whole: d.whole, layers: { ...d.layers, ...(v.layers ?? {}) }, tiers: { ...d.tiers, ...(v.tiers ?? {}) } }
   } catch { /* none */ }
   return d
 }
@@ -164,6 +164,7 @@ function NetworkInner() {
         label: l.inferred ? 'Inferred' : l.kind === 'corridor' ? 'derived' : undefined,
       }
       if (dimming && !(lit(l.from) && lit(l.to))) base.className += ' dim'
+      if (picked?.type === 'link' && picked.id === l.id) base.className += ' picked'
       if (l.kind === 'corridor') return { ...base, type: 'arc', sourceHandle: 'r', targetHandle: 'rt', source: l.from, target: l.to } as FlowEdge
       // a registry match crosses the country band: along the gaps between its rows
       const crosses = l.kind === 'registry' && boundaries.length > 0 && countryCol.some((c) => c.x > sp.x && c.x < dp.x)
@@ -337,7 +338,7 @@ function NetworkInner() {
           <li><span className="lg lg-solid" /> Supply or make link (Representative)</li>
           <li><span className="lg lg-dashed" /> Dashed, labelled “Inferred”: worked out, not licensed</li>
           <li><span className="lg lg-dotted" /> Dotted: same country, context only. Not a supply relationship</li>
-          <li><span className="lg lg-dashdot" /> Dash-dot, labelled “derived”: trade corridor (C-03, derived only)</li>
+          <li><span className="lg lg-dashdot" /> Dash-dot, “derived”: trade corridor (C-03, derived only). The word shows on hover or when the line is picked.</li>
           <li>◇ owner · ◆ producer site · ● country · ■ supplier · ▲ plant · ▣ product</li>
           <li data-testid="colour-key">Colour: {v.colourBy === 'rating' ? 'the rating of the country a box is in (green, amber, red, grey for no rating or insufficient data); it is also written on each chip' : v.colourBy === 'basis' ? 'basis: blue for a real sample record, grey for Representative; it is also written on each box' : 'exposure after a simulated event: red affected, amber incomplete, plain not affected, each written on the box as tonnes or Incomplete; choose a supplier or country and press Simulate event here'}</li>
           <li data-testid="size-key">Size: {v.sizeBy === 'share' ? 'share of supply (countries: C-02 production share, real; suppliers, plants, products: share of the invented contract volume)' : v.sizeBy === 'volume' ? 'contract volume or demand, tonnes a year (Representative)' : 'all the same size'}. A box with no figure is drawn smallest and says Not supplied.</li>

@@ -72,7 +72,7 @@ export function ArcEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, sty
   return (
     <>
       <path id={id} className="react-flow__edge-path" d={path} style={style} markerEnd={markerEnd} fill="none" />
-      {label && <text x={Math.max(sourceX, targetX) + bow * 0.75 + 3} y={(sourceY + targetY) / 2} className="edge-label">{label}</text>}
+      {label && <text x={Math.max(sourceX, targetX) + bow * 0.75 + 3} y={(sourceY + targetY) / 2} className="edge-label edge-label-hover" data-testid="corridor-label">{label}</text>}
     </>
   )
 }

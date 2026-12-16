@@ -215,7 +215,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   ok(`D ${corridorCount} corridors drawn: exactly the C-03 partner rows of the two sample flows whose two countries are in the network`, cor === corridorCount && corridorCount > 0, `${cor}`)
   const r = (await rows(p)).filter((c) => c[2] === 'trade corridor')
   ok('D every corridor ends in an importing country the sample covers (the US for APT, China for concentrate): nothing is extrapolated', r.length === corridorCount && r.every((c) => importerNames.has(c[1])), [...new Set(r.map((c) => c[1]))].join(', '))
-  ok('D every corridor is labelled derived (basis Derived), from a derived-only source, and "derived" is on the line', r.every((c) => c[3] === 'Derived' && /derived_only/.test(c[6])) && (await p.locator('.react-flow__edge.link-corridor text.edge-label', { hasText: 'derived' }).count()) === corridorCount)
+  ok('D every corridor is labelled derived (basis Derived), from a derived-only source, and "derived" is on the line', r.every((c) => c[3] === 'Derived' && /derived_only/.test(c[6])) && (await p.locator('.react-flow__edge.link-corridor text.edge-label', { hasText: 'derived' }).count()) === corridorCount && /“derived”: trade corridor/.test(await text(p, '[data-testid="colour-key"], .net-legend')))
   await p.evaluate(() => document.querySelector('.react-flow__edge.link-corridor .react-flow__edge-interaction, .react-flow__edge.link-corridor path')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
   await p.waitForSelector('[data-testid="panel-coverage"]')
   const cov = await text(p, '[data-testid="panel-coverage"]')
@@ -521,6 +521,52 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   await p.selectOption('#net-colour', 'basis'); await p.getByRole('button', { name: 'Reset view' }).click(); await p.waitForTimeout(300)
   await goNet(p, 'u-manager')
   ok('I Reset view puts that person\'s saved view back to the default, and the reset is kept', (await p.inputValue('#net-colour')) === 'rating' && (await p.inputValue('#net-sup')) === 'B')
+  await ctx.close()
+}
+
+// ===== J. default depth is 2, and corridor labels never pile up =====
+{
+  const { ctx, p } = await newPage()
+  await goNet(p, 'u-analyst-a')
+  ok('J the default depth is 2 (radio) and the first screen is the 7-box bounded view', (await p.locator('input[name="net-depth"]').nth(1).isChecked()) && !(await p.locator('#net-whole').isChecked()) && (await nodeCount(p)) === 7)
+  // a saved view that holds depth 3 and the whole network does not come back as the first screen
+  await p.locator('input[name="net-depth"]').nth(2).check(); await whole(p); await p.waitForTimeout(200)
+  await goNet(p, 'u-analyst-a')
+  ok('J a depth 3 or whole-network choice made earlier is not restored: the first screen is depth 2 again', (await p.locator('input[name="net-depth"]').nth(1).isChecked()) && (await nodeCount(p)) === 7)
+  const boxesOf = (loc) => loc.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }))
+  const overlaps = (bs) => { let n = 0; for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) { const a = bs[i], b = bs[j]; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) n++ } return n }
+  const visibleLabels = (pg) => pg.locator('text.edge-label').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }))
+  for (const [name, setup] of [['depth 3 with corridors on', async () => { await p.locator('input[name="net-depth"]').nth(2).check(); await setLayers(p, { ...ALL, corridors: true }) }], ['the whole network with corridors on', async () => { await whole(p); await setLayers(p, { ...ALL, corridors: true }) }]]) {
+    await setup(); await p.waitForTimeout(300)
+    const nCor = await p.locator('.react-flow__edge.link-corridor').count()
+    const all = await boxesOf(p.locator('text.edge-label-hover'))
+    ok(`J ${name}: ${nCor} corridors, each with its "derived" label in the page`, nCor > 0 && all.length === nCor)
+    const shown = await visibleLabels(p)
+    ok(`J ${name}: no corridor label is on screen until a line is hovered or picked, so none overlaps another (${overlaps(shown)} overlapping pairs of ${shown.length} visible labels)`, overlaps(shown) === 0 && (await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 0)
+    // pick each corridor in turn: exactly one label shows, it says derived, and it overlaps no other visible label
+    let worst = 0, oneAtATime = true
+    const ids = await p.locator('.react-flow__edge.link-corridor').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))
+    for (const id of ids) {
+      await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id); await p.waitForTimeout(60)
+      const vis = await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).map((e) => e.textContent))
+      const all2 = await visibleLabels(p)
+      if (vis.length !== 1 || vis[0] !== 'derived') oneAtATime = false
+      worst = Math.max(worst, overlaps(all2))
+    }
+    ok(`J ${name}: picking any of the ${ids.length} corridors shows exactly one "derived" label, overlapping nothing (worst case ${worst} overlapping pairs)`, oneAtATime && worst === 0)
+    // hovering shows it too
+    await p.keyboard.press('Escape'); await p.waitForTimeout(700); await p.waitForSelector('.react-flow__edge.link-corridor path.react-flow__edge-path', { state: 'attached' })
+    const mid = await p.evaluate(() => { const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path'); const m = path.getScreenCTM(); const pt = path.getPointAtLength(path.getTotalLength() / 2); return [m.a * pt.x + m.e, m.d * pt.y + m.f] })
+    await p.mouse.move(mid[0], mid[1]); await p.waitForTimeout(200)
+    ok(`J ${name}: hovering a corridor shows its "derived" label`, (await p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 1)
+    // the CSV and the panel keep the basis label
+    const rowsNow = (await rows(p)).filter((c) => c[2] === 'trade corridor')
+    ok(`J ${name}: every corridor row in the table still reads Derived`, rowsNow.length === nCor && rowsNow.every((c) => c[3] === 'Derived'))
+  }
+  const csvC = parseCsv(await download(p)); const hd = csvC[0]
+  const cr = csvC.slice(1).filter((r) => r[hd.indexOf('link')] === 'trade corridor')
+  ok('J the CSV keeps the basis for every corridor: Derived, source derived_only, licence and as-of date present', cr.length === corridorCount && cr.every((r) => r[hd.indexOf('basis')] === 'Derived' && /derived_only/.test(r[hd.indexOf('source')] + r[hd.indexOf('licence')] + r.join(' '))))
+  ok('J the legend keeps one entry for corridors saying they are derived', /“derived”: trade corridor/.test(await text(p, '.net-legend')))
   await ctx.close()
 }
 

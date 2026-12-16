@@ -422,9 +422,13 @@ td.mono { white-space: nowrap; }
 .net-edge path.react-flow__edge-path { stroke: var(--muted); stroke-width: 1.6; }
 .net-edge-inferred path.react-flow__edge-path { stroke: var(--warn); }
 .net-edge-real path.react-flow__edge-path { stroke: var(--accent); }
-.net-edge-derived path.react-flow__edge-path { stroke: var(--sim); stroke-width: 2; }
+.net-edge-derived path.react-flow__edge-path { stroke: var(--sim); stroke-width: 1.25; opacity: .65; }
+.net-edge-derived:hover path.react-flow__edge-path, .net-edge-derived.picked path.react-flow__edge-path { stroke-width: 2.5; opacity: 1; }
 .net-edge-context path.react-flow__edge-path { stroke: var(--muted); stroke-width: 1; opacity: .7; }
 .edge-label { font-size: 10px; fill: var(--muted); }
+/* corridor labels sit in the DOM (so every corridor is still labelled derived) but show only on hover or when the line is picked; the legend carries the standing entry */
+.edge-label-hover { opacity: 0; pointer-events: none; }
+.net-edge-derived:hover .edge-label-hover, .net-edge-derived.picked .edge-label-hover { opacity: 1; font-weight: 600; fill: var(--sim); }
 .net-legend { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .net-legend .lg { display: inline-block; width: 28px; border-top: 2px solid var(--muted); vertical-align: middle; margin-right: 4px; }
 .lg-dashed { border-top-style: dashed !important; border-color: var(--warn) !important; } .lg-dotted { border-top-style: dotted !important; } .lg-dashdot { border-top-style: dashed !important; border-color: var(--sim) !important; }
