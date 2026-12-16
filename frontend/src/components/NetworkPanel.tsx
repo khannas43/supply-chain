@@ -34,13 +34,17 @@ function Common({ x }: { x: { basis: GNode['basis']; source: string; asOf: strin
 
 function CountryRating({ code, numbers }: { code: string | null; numbers: boolean }) {
   const r = code ? riskFor(code) : null
-  if (!code) return <span className="muted">Country not recorded</span>
-  if (!r) return <span className="muted">No C-07 sample for this country</span>
   return (
     <div data-testid="panel-rating">
-      <RagBadge rating={r.raw == null ? 'insufficient' : ratingOf(r.raw)} score={numbers ? r.raw : undefined} />
-      <RiskTrend code={code} numbers={numbers} />
-      <div className="muted small">{r.withData} of {r.applicable} indicators have data{r.state === 'insufficient_data' ? ' · insufficient data, as delivered' : ''}</div>
+      {!code ? <span className="muted">Country not recorded</span>
+        : !r ? <span className="muted">No C-07 sample for this country</span>
+          : (
+            <>
+              <RagBadge rating={r.raw == null ? 'insufficient' : ratingOf(r.raw)} score={numbers ? r.raw : undefined} />
+              <RiskTrend code={code} numbers={numbers} />
+              <div className="muted small">{r.withData} of {r.applicable} indicators have data{r.state === 'insufficient_data' ? ' · insufficient data, as delivered' : ''}</div>
+            </>
+          )}
     </div>
   )
 }

@@ -22,8 +22,11 @@ export function countryCode(name: string): string | null {
     const RETIRED = new Set(['AN', 'BU', 'CS', 'DD', 'FX', 'NT', 'SU', 'TP', 'VD', 'YD', 'YU', 'ZR'])
     for (const a of A) for (const b of A) { if (RETIRED.has(a + b)) continue; try { const n = regionNames.of(a + b); if (n && n !== a + b && !byName.has(n.toLowerCase())) byName.set(n.toLowerCase(), a + b) } catch { /* not a region */ } }
   }
-  return byName.get(name.toLowerCase()) ?? null
+  const n = name.toLowerCase().trim()
+  return byName.get(n) ?? ALIAS[n] ?? null
 }
+// names people use that the browser's region list spells another way (for example it writes Myanmar as "Myanmar (Burma)")
+const ALIAS: Record<string, string> = { myanmar: 'MM', burma: 'MM', 'czech republic': 'CZ', czechia: 'CZ', turkey: 'TR', turkiye: 'TR', 'ivory coast': 'CI', swaziland: 'SZ', 'republic of korea': 'KR', 'korea, south': 'KR', 'united states of america': 'US', usa: 'US', uk: 'GB' }
 
 /** The registry record that is the same company or site as a client supplier, or null. */
 export function registryMatch(supplier: { name: string; country: string }, assets: RegistryAsset[] = registryAssets()): RegistryAsset | null {
