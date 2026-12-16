@@ -5,6 +5,8 @@ import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import { useScopeKey } from '../components/ScopeSync'
 import { edgeTypes, nodeTypes, type NodeData } from '../components/netflow'
+import { NetworkPanel, type Pick } from '../components/NetworkPanel'
+import { useC07Numbers } from '../prototype/c07'
 import { SUPPLIERS, fmtDate } from '../prototype/data'
 import { useMaster } from '../prototype/master'
 import { NETWORK_LABEL } from '../prototype/network'
@@ -53,11 +55,22 @@ function NetworkInner() {
   }, [view, supplierOk])
   const shown = useMemo(() => shownView(graph, v), [graph, v])
   const lay = useMemo(() => layout(shown.nodes, shown.links, () => 0), [shown])
-  const [picked, setPicked] = useState<{ type: 'node' | 'link'; id: string } | null>(null)
+  const [picked, setPicked] = useState<Pick | null>(null)
+  const numbers = useC07Numbers()
+  const panelRef = useRef<HTMLElement>(null)
+  const opener = useRef<string | null>(null)
   const rf = useReactFlow()
   const wrap = useRef<HTMLDivElement>(null)
 
-  const open = useCallback((id: string) => setPicked({ type: 'node', id }), [])
+  const open = useCallback((id: string) => { opener.current = id; setPicked({ type: 'node', id }) }, [])
+  // the panel takes focus when it opens, and gives it back to the box that opened it when it closes (Esc)
+  const pickKey = picked ? `${picked.type}:${picked.id}` : ''
+  useEffect(() => { if (pickKey) panelRef.current?.focus() }, [pickKey])
+  const close = useCallback(() => {
+    setPicked(null)
+    const id = opener.current
+    if (id) setTimeout(() => (wrap.current?.querySelector(`[data-nid="${CSS.escape(id)}"]`) as HTMLElement | null)?.focus(), 30)
+  }, [])
   const move = useCallback((id: string, key: string) => {
     // arrow keys: right and left follow the links to the next and previous tier; up and down step through the same tier
     const here = lay.placed[id]; if (!here) return
@@ -118,8 +131,7 @@ function NetworkInner() {
   const reset = () => { setView(() => defaultView()); setPicked(null); setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 80) }
   const noRegistry = !shown.links.some((l) => l.kind === 'registry') && !graph.links.some((l) => l.kind === 'registry')
   const nameOf = (id: string) => graph.byId[id]?.name ?? id
-  const picklink = picked?.type === 'link' ? shown.links.find((l) => l.id === picked.id) ?? null : null
-  const pickNode = picked?.type === 'node' ? graph.byId[picked.id] ?? null : null
+  const picklink = picked?.type === 'link' ? graph.links.find((l) => l.id === picked.id) ?? null : null
 
   return (
     <div className="page">
@@ -150,13 +162,16 @@ function NetworkInner() {
           Showing {shown.nodes.length} of {graph.nodes.length} boxes{v.whole ? ' (whole network)' : ` within ${v.depth} step${v.depth === 1 ? '' : 's'} of the chosen supplier`}
           {shown.capped ? `, capped at ${v.cap}: ${shown.totalNodes - shown.nodes.length} nearest-last boxes left out` : ''}. The pilot has no network service: this page holds the whole pilot network in your browser and shows a bounded part of it. The build will fetch the network from the server in pages, with a limit on depth and size.
         </p>
-        <div ref={wrap} style={{ height: 560, marginTop: 6, border: '1px solid var(--border)', borderRadius: 8 }} data-testid="network-canvas" onKeyDown={(e) => { if (e.key === 'Escape') setPicked(null) }}>
+        <div className="net-stage">
+        <div ref={wrap} className="net-canvas" data-testid="network-canvas" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView minZoom={0.15} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
             elementsSelectable={false} onEdgeClick={(_, e) => setPicked({ type: 'link', id: e.id })} onPaneClick={() => setPicked(null)} proOptions={{ hideAttribution: true }}
           >
             <Background /><Controls showInteractive={false} /><MiniMap pannable zoomable ariaLabel="Overview of the network" nodeColor={(n) => ((n.data as NodeData)?.g.basis === 'real' ? '#1f5fbf' : '#8a8f98')} />
           </ReactFlow>
+        </div>
+        {picked && graph.byId[picked.id] || picklink ? <NetworkPanel ref={panelRef} graph={graph} pick={picked!} numbers={numbers} onClose={close} onPick={(p) => { opener.current = p.type === 'node' ? p.id : null; setPicked(p) }} /> : null}
         </div>
         <ul className="net-legend small muted" aria-label="Legend">
           <li><span className="lg lg-solid" /> Supply or make link (Representative)</li>
@@ -174,13 +189,6 @@ function NetworkInner() {
         <p className="muted small" style={{ marginBottom: 0 }} data-testid="licence-demo">
           Pilot demonstration of the licence mechanism: a few invented links are marked inferred (dashed) and a few are withheld as not licensed. Every invented link is Representative; none is a licensed source, and no real supply-link source is licensed yet.
         </p>
-      </section>
-
-      <section className="card" data-testid="network-detail">
-        <header><h2>Detail</h2><span className="muted small">{pickNode ? pickNode.name : picklink ? `${nameOf(picklink.from)} to ${nameOf(picklink.to)}` : 'Choose a box or a line above'}</span></header>
-        {pickNode ? <dl className="kv" style={{ gridTemplateColumns: '140px 1fr' }}><dt>Name</dt><dd>{pickNode.name}</dd><dt>Basis</dt><dd>{BASIS_LABEL[pickNode.basis]}</dd><dt>Source</dt><dd>{pickNode.source}</dd><dt>As of</dt><dd>{asOfText(pickNode.asOf)}</dd><dt>Licence</dt><dd>{pickNode.licence}</dd></dl>
-          : picklink ? <dl className="kv" style={{ gridTemplateColumns: '140px 1fr' }}><dt>Link</dt><dd>{nameOf(picklink.from)} {LINK_LABEL[picklink.kind]} {nameOf(picklink.to)}</dd><dt>Basis</dt><dd>{BASIS_LABEL[picklink.basis]}</dd><dt>Source</dt><dd>{picklink.source}</dd><dt>As of</dt><dd>{asOfText(picklink.asOf)}</dd><dt>Licence</dt><dd>{picklink.licence}</dd></dl>
-            : <div className="empty">Nothing chosen.</div>}
       </section>
 
       <section className="card" data-testid="network-links">

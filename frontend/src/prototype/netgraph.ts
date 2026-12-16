@@ -57,6 +57,8 @@ export interface GNode {
   owner?: { name: string; source: SourceBlock | null; asOf: string | null; confidence: string | null; share: CFigure | null }
   /** A candidate supplier that genuinely matches a registry site. */
   matchedSite?: string
+  /** A country's C-02 share of world mine production, as the supplier sent it. */
+  shareFigure?: CFigure | null
 }
 export interface GLink {
   id: string; kind: LinkKind; from: string; to: string; basis: BasisKey
@@ -150,7 +152,7 @@ export function buildGraph(): Graph {
     const own = (raw.owners ?? (raw.owner ? [raw.owner] : []))[0] ?? null
     const site = add({
       id: nid.site(a.site_id), kind: 'site', name: a.name, country: a.country, basis: 'real', ref: a.site_id, registry: a,
-      source: 'C-05 producer and asset registry (sample)', asOf: a.capacity?.source?.as_of ?? a.location?.source?.as_of ?? null,
+      source: 'C-05 producer and asset registry (sample)', asOf: own?.as_of ?? a.capacity?.source?.as_of ?? a.location?.source?.as_of ?? null,
       licence: a.capacity?.source ? `${a.capacity.source.licence} · display class ${a.capacity.source.display}` : 'Not given', confidence: a.capacity?.confidence ?? 'Not scaled',
       shareOfSupply: null, contractVolumeT: num(a.capacity?.value),
     })
@@ -194,7 +196,7 @@ export function buildGraph(): Graph {
     add({
       id: nid.country(code), kind: 'country', name: countryName(code), country: code, basis: 'real', ref: code,
       source: sh?.source?.name ?? 'C-02 country supply (sample)', asOf: sh?.source?.as_of ?? null, licence: sh?.source ? `${sh.source.licence} · display class ${sh.source.display}` : 'Not given',
-      confidence: sh?.confidence ?? 'Not scaled', shareOfSupply: sh ? (num(sh.value) == null ? null : num(sh.value)! * 100) : null, contractVolumeT: null,
+      shareFigure: sh ?? null, confidence: sh?.confidence ?? 'Not scaled', shareOfSupply: sh ? (num(sh.value) == null ? null : num(sh.value)! * 100) : null, contractVolumeT: null,
     })
   }
   for (const n of nodes) {
