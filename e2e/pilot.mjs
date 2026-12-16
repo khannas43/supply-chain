@@ -263,5 +263,11 @@ await goto('/saved', 'u-analyst-a')
   ok('the Saved comparisons screen no longer says "Phase 2 candidate" and names its place in the pilot path', !/Phase 2 candidate/.test(t) && /Pilot path: the decision snapshot/.test(t), t.slice(0, 200))
 }
 
+// ---- stale banners ----
+await goto('/comparison', 'u-analyst-a'); await p.waitForSelector('table.rank')
+ok('the Comparison banner no longer says the stress test and decision pack "come later"', !/come later/.test(await text()) && /stress test/.test(await text('.row .muted.small')))
+await goto('/decision', 'u-analyst-a'); await p.waitForSelector('#rec')
+ok('the Decision banner no longer says saved comparisons are Phase 2', !/saved comparisons are Phase 2/i.test(await text()) && /Saved comparisons are built/.test(await text()))
+
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

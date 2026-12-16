@@ -239,7 +239,7 @@ export function Decision() {
       <PageHead title="Decision & pack">
         Record the recommendation, have a second team member review it, then issue a versioned pack. An issued pack is never changed.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. Pack format (PDF, Excel or both) is still to be confirmed; this version prints to PDF and downloads a CSV summary. Formal client approval and saved comparisons are Phase 2.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. Pack format (PDF, Excel or both) is still to be confirmed; this version prints to PDF and downloads a CSV summary. Saved comparisons are built (they are the decision snapshot a simulated event is re-scored against); formal client approval is still to come.</span></div>
 
       <section className="card">
         <header><h2>Recommendation</h2><span className={`badge ${status[0]}`}>{status[1]}</span></header>

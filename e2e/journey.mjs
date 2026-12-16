@@ -159,7 +159,10 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   await p.fill('#n-country', 'Chile'); await p.getByRole('button', { name: 'Create supplier' }).click()
   await p.waitForSelector('h2:has-text("Unknown Metals Ltd")')
   await p.goto(as('/review', A))
-  { const opts = await item('Unknown supplier: Unknown Metals').locator('select:not([aria-label="Rows per page"]) option').allInnerTexts(); ok('the new supplier can be linked from the review item', opts.some((o) => o.includes('Unknown Metals Ltd')), `${opts.length} options: ${opts.slice(0, 40).join(' | ')} :: item ${await item('Unknown supplier: Unknown Metals').count()} :: ${(await item('Unknown supplier: Unknown Metals').first().innerText()).replace(/\s+/g, ' ').slice(0, 700)}`) }
+  // the review queue reaches this screen from the server after the page loads (the store starts from its seed): wait for the item itself, as every other screen here waits for its own content
+  const linkItem = item('Unknown supplier: Unknown Metals')
+  await linkItem.waitFor({ state: 'visible', timeout: 15000 })
+  { const opts = await linkItem.locator('select:not([aria-label="Rows per page"]) option').allInnerTexts(); ok('the new supplier can be linked from the review item', opts.some((o) => o.includes('Unknown Metals Ltd')), `${opts.length} options: ${opts.slice(0, 20).join(' | ')}`) }
 
   await p.goto(as('/master?s=A', A)); await p.waitForSelector('#m-lei')
   await p.fill('#m-lei', 'SHORT'); await p.getByRole('button', { name: 'Save changes' }).click()

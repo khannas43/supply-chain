@@ -72,7 +72,7 @@ export function Comparison() {
       <PageHead title="Comparison">
         Ranked comparison on total landed cost and three risk dimensions. Click any score for its source, date and calculation.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: scoring follows the proposed rules, but the numbers are invented. The stress test, robustness check and decision pack come later.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: scoring follows the proposed rules, but the numbers are invented. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> are built and follow this comparison.</span></div>
 
       <section className="card">
         <header>
