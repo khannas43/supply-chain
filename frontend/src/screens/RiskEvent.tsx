@@ -5,9 +5,15 @@ import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
 import { DEMAND_T, INVENTORY_T, VOLUME_T, networkFor } from '../prototype/network'
 import { RepresentativeBadge } from '../prototype/parts'
-import { EXPOSURE_RULE_VERSION, eventCsv, exposureFor, impactsOf, recordSimEvent, usePilot, type EventImpact } from '../prototype/pilot'
+import { EXPOSURE_RULE_VERSION, eventCsv, exposureFor, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot, type EventImpact } from '../prototype/pilot'
+import { rescoreEvent } from '../prototype/rescore'
+import { useC07Numbers, C07_RATINGS_ONLY_NOTE } from '../prototype/c07'
+import { DIMS, RATING_LABEL, ratingOf, type Rating } from '../prototype/data'
+import { RagBadge } from '../prototype/parts'
 
 export const SIMULATED = 'Simulated'
+// a dimension score shown as a rating: the same thresholds as everywhere else
+const ratingOfDim = (v: number, _d: string): Rating => ratingOf(v)
 const num = (n: number | null) => (n == null ? null : n.toLocaleString('en-GB'))
 
 // Risk event and mitigation (screen 21). C: a labelled SIMULATED event on a selected supplier, plant and product, with its exposure and the inputs used.
@@ -32,6 +38,11 @@ export function RiskEvent() {
   const shown = last ?? (pilot.events[0] ? { id: pilot.events[0].event_id, version: pilot.events[0].version } : null)
   const event = shown ? pilot.events.find((e) => e.event_id === shown.id && e.version === shown.version) ?? null : null
   const impacts = event ? impactsOf(event.event_id, event.version) : []
+  const runs = event ? scoreRunsOf(event.event_id, event.version) : []
+  const numbers = useC07Numbers()
+  const configure = can('event.configure')
+  const [band, setBand] = useState<boolean | null>(null)
+  const [delta, setDelta] = useState<string | null>(null)
 
   const start = () => {
     if (!plantId || !productId) { setMsg('This supplier has no licensed link to a plant and product to run the event on.'); return }
@@ -46,6 +57,7 @@ export function RiskEvent() {
       }
     }
     const r = recordSimEvent({ supplier_id: sid, supplier: supplier.name, plant_id: plantId, product_id: productId, severity_pct: severity, duration_months: months, by: user.name }, rows)
+    if (r.created) rescoreEvent(r.event)
     setLast({ id: r.event.event_id, version: r.event.version })
     setMsg(r.created ? `Simulated event recorded (version ${r.event.version}).` : 'The same simulated event is already recorded: nothing new was added.')
   }
@@ -111,6 +123,41 @@ export function RiskEvent() {
           <p className="muted small" style={{ marginBottom: 0 }}>Exposure = contract volume x severity x duration (months / 12), split equally across the product lines the plant makes; not covered = affected less the plant’s stock share. If any input is missing the row says so and shows no exposure: a missing input is never read as zero. Inputs are representative until the client supplies its own (BR-27).</p>
         </section>
       )}
+
+      {event && (
+        <section className="card" data-testid="rescore">
+          <header><h2>Re-score against the original decision</h2><span className="badge b-sim">{SIMULATED}</span></header>
+          {runs.length === 0 ? <div className="empty" data-testid="rescore-none">No saved decision ranked this supplier, so there is no original snapshot to compare with. Save a comparison that includes it, then run the event again.</div> : runs.map((r) => (
+            <div key={r.score_run_id} className="rescore-run" data-testid={`rescore-${r.decision_id}`} style={{ marginBottom: 14 }}>
+              <div className="row"><strong>{r.decision_name}</strong><span className="muted small">decision owner {r.decision_owner}</span>
+                {r.material ? <span className="badge b-bad" data-testid="material">Material change</span> : <span className="badge b-neutral" data-testid="material">Not material</span>}</div>
+              <div className="grid two" style={{ marginTop: 6 }}>
+                <div className="tile" data-testid="rescore-original"><h3>Original decision snapshot <span className="badge b-neutral">Frozen</span></h3>
+                  <div><RagBadge rating={r.original.rating as Rating} score={numbers ? r.original.overall : undefined} /></div>
+                  <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.original.dims[d.id], d.id)]}`).join(' · ')}</div></div>
+                <div className="tile" data-testid="rescore-new"><h3>New score under the simulated event</h3>
+                  <div><RagBadge rating={r.rescored.rating as Rating} score={numbers ? r.rescored.overall : undefined} /> {numbers && <span className="muted small">{r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}</span>}</div>
+                  <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.rescored.dims[d.id], d.id)]}`).join(' · ')}</div></div>
+              </div>
+              <p className="small" data-testid="crossed" style={{ marginBottom: 2 }}>{r.crossed.length ? `Threshold crossed: ${r.crossed.join('; ')}.` : 'No threshold crossed: the rating band is the same and the overall score moved by less than the minimum.'}</p>
+              <p className="muted small" style={{ marginTop: 0 }}>Rule: {r.rule.label}: a change of rating band{r.rule.bandChange ? '' : ' (switched off)'} or a move of {r.rule.minDelta} or more in the overall score. Saved with this event.</p>
+            </div>
+          ))}
+          {!numbers && <p className="muted small" style={{ marginBottom: 0 }}>{C07_RATINGS_ONLY_NOTE}</p>}
+        </section>
+      )}
+
+      <section className="card" data-testid="rule-card">
+        <header><h2>Material-change rule</h2><span className="badge b-neutral">Prototype rule, to be approved by the client</span></header>
+        <p className="small" style={{ marginTop: 0 }} data-testid="rule-text">A re-score is material when the rating band changes{pilot.rule.bandChange ? '' : ' (currently switched off)'} or the overall score moves by {pilot.rule.minDelta} or more. The rule in force when an event is recorded is saved with that event.</p>
+        {configure ? (
+          <div className="row" style={{ alignItems: 'flex-end' }}>
+            <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={band ?? pilot.rule.bandChange} onChange={(e) => setBand(e.target.checked)} /> A change of rating band is material</label>
+            <div className="field"><label htmlFor="rule-delta">Minimum move in the overall score</label><input id="rule-delta" type="number" step={0.1} min={0.1} max={4} value={delta ?? String(pilot.rule.minDelta)} onChange={(e) => setDelta(e.target.value)} style={{ width: 90 }} /></div>
+            <button className="btn" onClick={() => { const d = Number(delta ?? pilot.rule.minDelta); if (Number.isFinite(d) && d > 0) setRule({ bandChange: band ?? pilot.rule.bandChange, minDelta: d }, user.name) }}>Save rule</button>
+          </div>
+        ) : <p className="muted small" style={{ marginBottom: 0 }}>Only a Platform Admin can change the rule. <span data-testid="configure-assumption">(Assumption: Annex E gives the administrator “A” on this screen; the prototype reads it as configuring this rule and the mitigation policy.)</span></p>}
+      </section>
     </div>
   )
 }

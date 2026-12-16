@@ -123,5 +123,47 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   }
 }
 
+// ---- D. Re-score against the frozen original ----
+await goto('/risk-event', 'u-analyst-a'); await p.waitForSelector('#ev-sup')
+await p.selectOption('#ev-sup', 'B'); await p.waitForTimeout(200); await p.fill('#ev-sev', '100'); await p.fill('#ev-dur', '12')
+await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForSelector('[data-testid="rescore"]')
+{
+  const r = await text('[data-testid="rescore"]')
+  ok('D the re-score sits beside the ORIGINAL snapshot, marked Frozen, for the saved decision that ranked the supplier', /Original decision snapshot Frozen/i.test(r) && /New score under the simulated event/i.test(r) && /APT renewal, first shortlist/.test(r) && /Simulated/.test(r), r.slice(0, 400))
+  ok('D the new score is worse than the original and the crossed threshold is named', /Threshold crossed:/.test(r) && (/rating band changed from/.test(r) || /overall moved by at least/.test(r)) && (await text('[data-testid="material"]')) === 'Material change', await text('[data-testid="crossed"]'))
+  ok('D the rule is shown as "Prototype rule, to be approved by the client" and saved with the event', /Prototype rule, to be approved by the client/.test(r) && /Prototype rule, to be approved by the client/.test(await text('[data-testid="event-rule"]')))
+  ok('D the analyst is a client-facing role here: a rating, no C-07 number, and the ratings-only note is shown', !/\\d\\.\\d\\d/.test(await text('[data-testid="rescore-new"]')) && /ratings only/.test(r))
+}
+{
+  // the frozen snapshot is not touched by the re-score: the saved store is identical before and after, and the original shown for the delivery team does not change
+  const saved = () => p.evaluate(() => localStorage.getItem('proto.saved.v1'))
+  const before = await saved()
+  await goto('/risk-event', 'u-steward'); await p.waitForSelector('[data-testid="rescore-original"]')
+  const o1 = await text('[data-testid="rescore-original"]')
+  await p.selectOption('#ev-sup', 'B'); await p.waitForTimeout(200); await p.fill('#ev-sev', '30'); await p.fill('#ev-dur', '3')
+  await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForTimeout(300)
+  const o2 = await text('[data-testid="rescore-original"]')
+  ok('D the steward (delivery team) sees the numbers: original and new, side by side', /\d\.\d/.test(o2) && /\d\.\d/.test(await text('[data-testid="rescore-new"]')), o2)
+  ok('D the original snapshot is the same figure whatever event is run (frozen), and the saved store is untouched', (await saved()) === before && o1.replace(/\s+/g, ' ') !== '' && o2.match(/\d\.\d/)[0] === (await text('[data-testid="rescore-original"]')).match(/\d\.\d/)[0])
+}
+{
+  await goto('/risk-event', 'u-manager'); await p.waitForSelector('[data-testid="rescore-new"]')
+  ok('D the manager sees the re-score as ratings only (no C-07 number), still beside the frozen original', !/\d\.\d/.test(await text('[data-testid="rescore-new"]')) && !/\d\.\d/.test(await text('[data-testid="rescore-original"]')) && /ratings only/.test(await text('[data-testid="rescore"]')))
+}
+{
+  // a supplier with no China dependency does not move: no threshold crossed
+  await goto('/risk-event', 'u-analyst-a'); await p.selectOption('#ev-sup', 'E'); await p.waitForTimeout(200)
+  await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForSelector('[data-testid="rescore"]')
+  ok('D a supplier whose score does not move: "Not material", with "No threshold crossed"', (await text('[data-testid="material"]')) === 'Not material' && /No threshold crossed/.test(await text('[data-testid="crossed"]')), await text('[data-testid="rescore"]'))
+}
+{
+  // admin changes the rule; the event records the rule in force
+  await goto('/risk-event', 'u-admin'); await p.waitForSelector('#rule-delta')
+  await p.fill('#rule-delta', '3'); await p.getByRole('button', { name: 'Save rule' }).click(); await p.waitForTimeout(200)
+  ok('D only an admin sees the rule controls; the change shows in the rule text', /moves by 3 or more|moves by 3\b/.test(await text('[data-testid="rule-text"]')) || /3 or more/.test(await text('[data-testid="rule-text"]')))
+  await goto('/risk-event', 'u-analyst-a')
+  ok('D the analyst sees the rule but not the controls, and the assumption about Annex E "A" is stated', (await p.locator('#rule-delta').count()) === 0 && (await p.locator('[data-testid="configure-assumption"]').count()) === 1)
+}
+
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

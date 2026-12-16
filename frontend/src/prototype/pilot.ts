@@ -51,11 +51,25 @@ export interface EventImpact {
   rule_version: string; confidence: string
 }
 
-interface State { watches: Watch[]; changes: ChangeEvent[]; notifications: Notification[]; events: SimEvent[]; impacts: EventImpact[]; rule: MaterialRule }
+/** ScoreRun for an event: a new score for the selected supplier next to the ORIGINAL decision snapshot, which is read and never written. */
+export interface ScoreRun {
+  score_run_id: string; event_id: string; event_version: number; decision_id: string; decision_name: string; decision_owner: string
+  supplier_id: string; supplier: string; simulated: true
+  original: { overall: number; rating: string; dims: Record<string, number> }
+  rescored: { overall: number; rating: string; dims: Record<string, number> }
+  delta: number
+  material: boolean
+  /** Which threshold was crossed, in words: a change of rating band, a move of at least the minimum, both, or neither. */
+  crossed: string[]
+  rule: MaterialRule
+  computed_at: string
+}
+
+interface State { watches: Watch[]; changes: ChangeEvent[]; notifications: Notification[]; events: SimEvent[]; impacts: EventImpact[]; rule: MaterialRule; scoreRuns: ScoreRun[] }
 const KEY = 'proto.pilot.v1'
 const load = (): State => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && Array.isArray(v.watches)) return { watches: v.watches, changes: v.changes ?? [], notifications: v.notifications ?? [], events: v.events ?? [], impacts: v.impacts ?? [], rule: v.rule ?? DEFAULT_RULE } } catch { /* none */ }
-  return { watches: [], changes: [], notifications: [], events: [], impacts: [], rule: DEFAULT_RULE }
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && Array.isArray(v.watches)) return { watches: v.watches, changes: v.changes ?? [], notifications: v.notifications ?? [], events: v.events ?? [], impacts: v.impacts ?? [], rule: v.rule ?? DEFAULT_RULE, scoreRuns: v.scoreRuns ?? [] } } catch { /* none */ }
+  return { watches: [], changes: [], notifications: [], events: [], impacts: [], rule: DEFAULT_RULE, scoreRuns: [] }
 }
 let state = load()
 const listeners = new Set<() => void>()
@@ -156,3 +170,10 @@ export function eventCsv(e: SimEvent, impacts: EventImpact[]): string {
   for (const i of impacts) L.push(['Simulated', i.plant, i.product, i.inputs.volume_t ?? 'Not supplied', i.inputs.inventory_t ?? 'Not supplied', i.inputs.demand_t ?? 'Not supplied', i.exposure_t ?? '', i.uncovered_t ?? '', i.demand_share_pct ?? '', i.missing.length ? `Incomplete: missing ${i.missing.join(', ')}` : 'Complete', i.rule_version, i.confidence].map(q).join(','))
   return L.join('\n')
 }
+
+export function setRule(rule: Pick<MaterialRule, 'bandChange' | 'minDelta'>, by: string) {
+  emit({ ...state, rule: { ...state.rule, ...rule } })
+  auditRecord('Risk event', 'Material-change rule changed (prototype rule)', `band change ${rule.bandChange ? 'on' : 'off'}; minimum move ${rule.minDelta}`, by)
+}
+export const addScoreRuns = (runs: ScoreRun[]) => emit({ ...state, scoreRuns: [...runs, ...state.scoreRuns] })
+export const scoreRunsOf = (eventId: string, version: number) => state.scoreRuns.filter((r) => r.event_id === eventId && r.event_version === version)

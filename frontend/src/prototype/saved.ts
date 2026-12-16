@@ -69,6 +69,7 @@ const emit = (next: Saved[]) => {
   listeners.forEach((l) => l())
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+export const getSaved = () => state
 export const useSaved = () => useSyncExternalStore(subscribe, () => state)
 
 export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot', shared = false, basis: PriceBasis = 'client', dataBasis: DataBasis = 'demonstration'): string | null {
