@@ -178,6 +178,9 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   await go2('/risk-event', 'u-analyst-a'); await q.waitForSelector('#ev-sup')
   await q.selectOption('#ev-sup', 'B'); await q.waitForTimeout(200); await q.fill('#ev-sev', '100'); await q.fill('#ev-dur', '12')
   await q.getByRole('button', { name: 'Run simulated event' }).click(); await q.waitForSelector('[data-testid="rescore"]')
+  await go2('/risk-event', 'u-analyst-a'); await q.waitForSelector('#ma-owner')
+  const eOwners = await q.locator('#ma-owner option').allInnerTexts()
+  ok('E a revoked person (account disabled) is not offered as a mitigation owner, while an entitled one is', !eOwners.includes('Risk Analyst B') && eOwners.includes('Risk Analyst A'), eOwners.join(' | '))
   await go2('/watchlist', 'u-admin'); await q.waitForSelector('[data-testid="delivery-log"]')
   const rows = (await q.locator('[data-testid="delivery-row"]').allInnerTexts()).map((r) => r.replace(/\s+/g, ' ')).filter((r) => /SIMULATED/.test(r))
   const row = (who) => rows.find((r) => r.startsWith(who)) ?? ''
@@ -205,6 +208,8 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   // validation: nothing is added without an action, an owner and a due date
   await q.getByRole('button', { name: 'Add action' }).click()
   ok('F an action needs a description, an owner and a due date', /Describe the action/.test(await t3('[data-testid="ma-msg"]')))
+  const owners = await q.locator('#ma-owner option').allInnerTexts()
+  ok('F the owner list holds only people who are entitled now and whose role may edit mitigation (no viewer)', owners.includes('Procurement Manager') && owners.includes('Risk Analyst A') && !owners.includes('Executive Viewer'), owners.join(' | '))
   await q.selectOption('#ma-impact', { label: 'Plant North, Carbide inserts' })
   await q.fill('#ma-title', 'Qualify a second source for Plant North'); await q.selectOption('#ma-owner', 'Procurement Manager'); await q.fill('#ma-due', '2027-02-15')
   await q.getByRole('button', { name: 'Add action' }).click(); await q.waitForSelector('[data-testid="action-row"]')
@@ -249,6 +254,13 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   const audit = await (async () => { await go3('/audit', 'u-admin'); return t3() })()
   ok('F the audit trail records the event, the re-score, the action and its closure', /Simulated event recorded: Bao Viet Tungsten/.test(audit) && /Re-score run for Bao Viet Tungsten/.test(audit) && /Mitigation action added \(simulated\)/.test(audit) && /Mitigation action closed \(simulated\)/.test(audit), audit.slice(0, 300))
   await c3.close()
+}
+
+// ---- Saved comparisons: the decision snapshot is part of the pilot path, no longer a Phase 2 candidate ----
+await goto('/saved', 'u-analyst-a')
+{
+  const t = await text()
+  ok('the Saved comparisons screen no longer says "Phase 2 candidate" and names its place in the pilot path', !/Phase 2 candidate/.test(t) && /Pilot path: the decision snapshot/.test(t), t.slice(0, 200))
 }
 
 ok('no page errors', errors.length === 0, errors.join(' | '))

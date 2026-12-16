@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { DEMO_USERS } from '../auth/demoUsers'
-import { SCREEN_VIEW } from '../auth/roles'
+import { CAPABILITY, SCREEN_VIEW, type Role } from '../auth/roles'
 import { auditRecord } from './audit'
 import { getAccess } from './access'
 
@@ -141,6 +141,10 @@ export function deliver(eventId: string, recipient: string, reason: Notification
 }
 export const addNotifications = (list: Notification[]) => emit({ ...state, notifications: [...list, ...state.notifications] })
 export const demoNames = () => DEMO_USERS.map((u) => u.name)
+/** Who may own a mitigation action: a person with a current account, in the customer and commodity scope, whose role may edit mitigation (Annex E). Checked again when the action is added. */
+export function mitigationOwners(): string[] {
+  return getAccess().people.filter((p) => { const e = entitlementOf(p.name); return e.ok && !!e.role && CAPABILITY['mitigation.edit'].includes(e.role as Role) }).map((p) => p.name)
+}
 
 // ---- the simulated risk event: exposure from the client's own assumptions ----
 export const EXPOSURE_RULE_VERSION = 'pilot.exposure.0 (prototype)'
@@ -196,6 +200,7 @@ export const actionsOf = (eventId: string, version: number) => state.actions.fil
 export function addAction(a: { impact: EventImpact; title: string; owner: string; due: string; by: string }): string | null {
   if (!a.title.trim()) return 'Describe the action.'
   if (!a.owner) return 'Choose an owner.'
+  if (!mitigationOwners().includes(a.owner)) return 'That person cannot own a mitigation action now: no current entitlement, or a role that cannot edit mitigation.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.due) || Number.isNaN(Date.parse(a.due))) return 'Give a due date.'
   const run = state.scoreRuns.find((r) => r.event_id === a.impact.event_id && r.event_version === a.impact.event_version)
   const act: MitigationAction = {

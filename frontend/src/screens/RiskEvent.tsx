@@ -5,7 +5,8 @@ import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
 import { DEMAND_T, INVENTORY_T, VOLUME_T, networkFor } from '../prototype/network'
 import { RepresentativeBadge } from '../prototype/parts'
-import { ACTION_STATUSES, EXPOSURE_RULE_VERSION, actionsOf, addAction, demoNames, updateAction, eventCsv, exposureFor, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot, type EventImpact } from '../prototype/pilot'
+import { ACTION_STATUSES, EXPOSURE_RULE_VERSION, actionsOf, addAction, mitigationOwners, updateAction, eventCsv, exposureFor, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot, type EventImpact } from '../prototype/pilot'
+import { useAccess } from '../prototype/access'
 import { rescoreEvent } from '../prototype/rescore'
 import { useC07Numbers, C07_RATINGS_ONLY_NOTE } from '../prototype/c07'
 import { DIMS, RATING_LABEL, ratingOf, type Rating } from '../prototype/data'
@@ -22,6 +23,7 @@ export function RiskEvent() {
   const { user, can } = useAuth()
   const run = can('event.run')
   const pilot = usePilot()
+  useAccess() // the owner list follows the current access records
   const [sid, setSid] = useState('B')
   const view = useMemo(() => networkFor(sid), [sid])
   const [plant, setPlant] = useState('')
@@ -165,7 +167,7 @@ export function RiskEvent() {
                 <select id="ma-impact" value={aImpact || impacts[0]?.impact_id || ''} onChange={(e) => setAImpact(e.target.value)}>{impacts.map((i) => <option key={i.impact_id} value={i.impact_id}>{i.plant}, {i.product}</option>)}</select></div>
               <div className="field"><label htmlFor="ma-title">Action</label><input id="ma-title" value={aTitle} onChange={(e) => setATitle(e.target.value)} style={{ width: 240 }} /></div>
               <div className="field"><label htmlFor="ma-owner">Owner</label>
-                <select id="ma-owner" value={aOwner} onChange={(e) => setAOwner(e.target.value)}><option value="">Choose</option>{demoNames().map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
+                <select id="ma-owner" value={aOwner} onChange={(e) => setAOwner(e.target.value)}><option value="">Choose</option>{mitigationOwners().map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
               <div className="field"><label htmlFor="ma-due">Due date</label><input id="ma-due" type="date" value={aDue} onChange={(e) => setADue(e.target.value)} /></div>
               <button className="btn primary" onClick={() => {
                 const impact = impacts.find((i) => i.impact_id === (aImpact || impacts[0]?.impact_id))

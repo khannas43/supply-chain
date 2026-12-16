@@ -315,7 +315,7 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
 {
   const REAL = /USGS|UCDP|Geological Survey|Uppsala|Compiled by Credibl|company filings|Company filings|filings and technical|Mineral Commodity|\bMCS\b|licen[cs]e|Public domain|CC BY|as of|\d{1,2} \w{3} 20\d\d/i
   const rep = 'Representative value for a client candidate; no registry match'
-  // a refinery has no Mine life row; the metric table below covers it
+  // a refinery has no Mine life row (covered by the metric table below); a mine does, so Mine life is checked on a mine candidate, Costa Alta Mining (C), further down
   for (const item of ['Capacity', 'Origin', 'Ownership']) {
     const r = p.locator('tr', { has: p.locator('td', { hasText: new RegExp(`^${item}$`) }) }).first()
     if (!(await r.count())) { ok(`3b candidate A, ${item}: the row exists`, false, 'row not found'); continue }
@@ -327,6 +327,16 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
     if (!(await r.count())) { ok(`3b candidate A, ${label}: the metric row exists`, false, 'row not found'); continue }
     const t = (await r.innerText()).replace(/\s+/g, ' ')
     ok(`3b candidate A, ${label}: Representative (client candidate), the standard source line, no real source, date, licence or credit`, /Representative \(client candidate\)/.test(t) && t.includes(rep) && !REAL.test(t.replace(/Representative \(client candidate\)/g, '').replace(rep, '').replace(/C-0\d/g, '')), t)
+  }
+}
+{
+  await goto('/suppliers/C', 'u-analyst-a'); await p.waitForSelector('h1')
+  const REALM = /USGS|UCDP|Geological Survey|Uppsala|Compiled by Credibl|company filings|Company filings|Mineral Commodity|\bMCS\b|licen[cs]e|Public domain|CC BY|\d{1,2} \w{3} 20\d\d/i
+  const r = p.locator('tr', { has: p.locator('td', { hasText: /^Mine life$/ }) }).first()
+  if (!(await r.count())) ok('3b mine candidate C, Mine life: the row exists (a mine has a mine life)', false, 'row not found')
+  else {
+    const t = (await r.innerText()).replace(/\s+/g, ' ')
+    ok('3b mine candidate C, Mine life: Representative (client candidate), with no real source, date, licence or credit', /Representative \(client candidate\)/.test(t) && !REALM.test(t.replace('Representative value for a client candidate; no registry match', '')), t)
   }
 }
 {

@@ -9,7 +9,7 @@ import { useDecision } from './pack'
 
 // Saved comparisons: a past comparison kept with its inputs, results, rules and decision, so it can be reopened at a renewal and
 // compared with what the same inputs give today (SC-10). A saved result is a record of that day; it is never recalculated in place.
-// Phase 2 candidate. Prototype: kept in this browser.
+// Part of the pilot path: the saved snapshot is what a simulated event is re-scored against and never changes. Prototype: kept in this browser.
 export interface SavedRow { id: string; name: string; country: string; rank: number; overall: number; dims: Record<Dim, number>; total: number; indicative: boolean; confidence: string }
 export interface SavedOut { name: string; status: string; reasons: string[] }
 export interface SavedPack { version: number; issuedAt: string; reviewedBy: string; recommended: string }

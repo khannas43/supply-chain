@@ -36,7 +36,7 @@ export function SavedComparisons() {
       <PageHead title="Saved comparisons">
         Past comparisons kept with their inputs, results and decision, so you can reopen one at a renewal and see what has changed.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-neutral">Phase 2 candidate</span><span className="muted small">Save a comparison from the <Link to="/comparison">Comparison</Link> screen. In the prototype they are kept in this browser; in the build they belong to a customer and commodity.</span></div>
+      <div className="row"><RepresentativeBadge /><span className="badge b-neutral">Pilot path: the decision snapshot</span><span className="muted small">Save a comparison from the <Link to="/comparison">Comparison</Link> screen. In the prototype they are kept in this browser; in the build they belong to a customer and commodity.</span></div>
 
       <section className="card">
         <header><h2>Saved</h2><span className="muted small">{saved.length} {saved.length === 1 ? 'comparison' : 'comparisons'}</span></header>
