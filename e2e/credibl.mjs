@@ -129,5 +129,28 @@ await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr
 const regs = await p.locator('table tbody tr').filter({ hasText: 'Registry (C-05)' }).evaluateAll((rows) => rows.map((r) => /No registry match/.test(r.innerText)))
 const links = await p.locator('a', { hasText: 'Registry record' }).count()
 ok('10 supplier list: every candidate reads "No registry match" and none is linked (no name and country matches a C-05 record)', regs.length >= 9 && regs.every(Boolean) && links === 0, `${regs.length} rows, ${links} links`)
+
+// ---- item 5: dataset version, checksum and checks (Source health and the evidence strip) ----
+await goto('/sources', 'u-steward'); await p.waitForSelector('[data-testid="dataset-versions"]')
+{
+  const dv = p.locator('[data-testid="dataset-versions"]')
+  const rowT = async (id) => (await dv.locator('tr', { hasText: new RegExp(`^\\s*${id}`) }).first().innerText()).replace(/\s+/g, ' ')
+  const c1 = await rowT('C-01')
+  ok('5 C-01: dataset version c01_reference@1.0.0, published 9 Dec 2026, full checksum in Details', /c01_reference@1\.0\.0/.test(c1) && /9 Dec 2026/.test(c1) && /984d145346dc/.test(c1) && /sha256:984d145346dc05b62dc674c97aa6d072341173db49a5ea9d4c2a6d2f38e38af8/.test(c1), c1)
+  ok('5 C-01 checks: status "unknown" reads "Not yet checked", never run, 0 findings (not a pass)', /Not yet checked/.test(c1) && /Never run/.test(c1) && /0 findings/.test(c1) && !/no findings/i.test(c1), c1)
+  const c2 = await rowT('C-02')
+  ok('5 C-02: version from the answer, a null checksum reads "One per USGS edition" (not blank), source state from the health check, no checks endpoint', /c02_country_supply@1/.test(c2) && /One per USGS edition/.test(c2) && /usgs_mcs: OK/.test(c2) && /MCS2026/.test(c2) && /No checks endpoint in the draft/.test(c2), c2)
+  ok('5 a product that is not delivered says so, with no invented version (C-08)', /Not delivered/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
+  ok('5 C-07 and C-05 quote the dataset version of their sample answer', /c07_risk_scores@1/.test(await rowT('C-07')) && /c05_registry@12/.test(await rowT('C-05')))
+}
+await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
+{
+  const es = p.locator('[data-testid="evidence-strip"]')
+  const t0 = (await es.innerText()).replace(/\s+/g, ' ')
+  ok('5 the Market strip names the dataset versions its figures rest on, and shows the check state without opening Details', /C-02 c02_country_supply@1/.test(t0) && /C-03 c03_trade_flows@1/.test(t0) && /C-04 c04_price_references@1/.test(t0) && /C-07 c07_risk_scores@1/.test(t0), t0)
+  ok('5 the strip Details holds the publication date and source states in full', /published 2026-12-09/.test(await es.locator('.figure-details-body').innerText()) && /usgs_mcs OK MCS2026/.test(await es.locator('.figure-details-body').innerText()))
+}
+await gotoClosed('/sources', 'u-steward'); await p.waitForSelector('[data-testid="dataset-versions"]')
+ok('5 with Details closed the full checksum is not on the page (only the short form)', !/sha256:984d145346dc05b62dc674c97aa6d072341173db49a5ea9d4c2a6d2f38e38af8/.test(await p.locator('[data-testid="dataset-versions"] code').first().innerText()) && /984d145346dc…/.test(await p.locator('[data-testid="dataset-versions"]').innerText()))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

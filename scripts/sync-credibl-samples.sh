@@ -10,6 +10,11 @@ DEST="$ROOT/frontend/src/data/credibl/samples"
 
 # One line per file, kept in step with the loaders in frontend/src/data/credibl/. Add a line when a loader starts using a new file.
 FILES=(
+  # C-01 commodity reference: versions, checksum and checks; the health check across products
+  c01/c01-02-current-reference.json
+  c01/c01-03-list-versions.json
+  c01/c01-09-version-checks.json
+  health/health.json
   # C-02 country supply: production, reserves, editions
   c02/c02-01-countries-2025.json
   c02/c02-02-country-CN.json

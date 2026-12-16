@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
+import { EvidenceStrip } from '../components/EvidenceStrip'
 import { reserveYears } from '../data/credibl/supply'
 import { COMTRADE_NOTE, allPartners, countryName, importDependency, productLabel } from '../data/credibl/trade'
 import { useC07Numbers } from '../prototype/c07'
@@ -78,6 +79,8 @@ function TungstenMarket() {
         Tungsten supply, trade, price and country risk behind the purchase. Read-only; every figure shows its source and date.
       </PageHead>
       <div className="row"><span className="badge b-ok">Real sample answers</span><span className="muted small">Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
+
+      <EvidenceStrip products={['C-02', 'C-03', 'C-04', 'C-07']} />
 
       <div className="grid tiles">
         <div className="tile" data-testid="tile-world"><h3>World mine supply</h3><div className="big">{world == null ? 'Not reported' : `${(world / 1000).toFixed(0)} kt`}</div><div className="sub">tungsten content, {CONC.year}</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.worldTotal} compact /></div>

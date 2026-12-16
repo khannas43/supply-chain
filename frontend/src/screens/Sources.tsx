@@ -8,6 +8,7 @@ import { useApp } from '../components/AppContext'
 import { CompletenessBadge, ModeBadge, PageHead, STATE_BADGE, StalenessBadge, Tabs, formatTime } from '../components/ui'
 import { fmtDate } from '../prototype/data'
 import { NotDelivered } from '../components/NotDelivered'
+import { DatasetVersions } from '../components/DatasetVersions'
 import { isStandIn } from '../data/products'
 import { deliveryOverdue, freshnessOf, freshnessRuleFor } from '../data/freshness'
 import { TIER_LABEL, licenceRows } from '../prototype/licence'
@@ -179,6 +180,8 @@ export function Sources() {
           )}
         </section>
       )}
+
+      {tab === 'sources' && <DatasetVersions />}
 
       {tab === 'readiness' && <Readiness />}
       {tab === 'licences' && <Licences />}

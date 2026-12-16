@@ -1,0 +1,78 @@
+// Which dataset version each product answered with, its checksum and its check results. REAL for C-01 (versions and checks, in the sandbox) and for
+// C-02 (the health check). The other products give a dataset version in every answer but have no checks endpoint in the draft, and say so.
+import { PRODUCTS, isDelivered } from '../products'
+import { type Envelope, sample } from './envelope'
+import { reserveYears } from './supply'
+import { allPartners } from './trade'
+import { priceSeries } from './price'
+import { countryRisks } from './risk'
+
+interface VersionRow { version: string; status: string; checksum: string; published_on: string; change_note: string | null }
+interface ChecksData { version: string; status: 'unknown' | 'ok' | 'needs_review'; last_checked: string | null; findings: { [k: string]: unknown }[] }
+interface HealthProduct { product: string; current: { dataset_version: string; number: number; published_on: string } | null; waiting_candidate: { dataset_version?: string; [k: string]: unknown } | null; sources: { id: string; latest_release: string | null; latest_release_date: string | null; stale: boolean; state: string }[] }
+
+/** What a check says, in words. "unknown" means the check has not run: that is not a pass. */
+export const CHECK_LABEL: Record<ChecksData['status'], string> = { unknown: 'Not yet checked', ok: 'Checked: no findings', needs_review: 'Needs review' }
+export const SOURCE_STATE_LABEL: Record<string, string> = { ok: 'OK', stale: 'Stale', failed: 'Failed', rejected: 'Newer release rejected', awaiting_approval: 'Newer release being checked', unknown: 'Unknown' }
+
+export interface CheckResult { status: ChecksData['status']; label: string; lastChecked: string | null; findings: number }
+export interface DatasetRow {
+  product: string
+  name: string
+  /** The dataset version the supplier's answers quote, or null when the product is not delivered. */
+  dataset: string | null
+  version: string | null
+  publishedOn: string | null
+  checksum: string | null
+  /** C-01 only: the draft has a checks endpoint for it and for no other product. */
+  checks: CheckResult | null
+  sources: { id: string; release: string | null; releaseDate: string | null; stale: boolean; state: string }[]
+  waitingCandidate: string | null
+  delivered: boolean
+  /** Why a field is empty, in words: never a blank, never 0. */
+  note: string | null
+}
+
+export const shortChecksum = (c: string | null) => (c ? c.replace(/^sha256:/, '').slice(0, 12) + '…' : null)
+
+let cached: DatasetRow[] | null = null
+export function datasetRows(): DatasetRow[] {
+  if (cached) return cached
+  const c01 = (sample('c01-03-list-versions') as Envelope<VersionRow[]>)
+  const cur = c01.data.find((v) => v.status === 'current') ?? c01.data[0]
+  const chk = (sample('c01-09-version-checks') as Envelope<ChecksData>).data
+  const health = (sample('health') as { data: { products: HealthProduct[] } }).data.products
+  const hp = (id: string) => health.find((h) => h.product.startsWith(id))
+  const fromHealth = (id: string) => { const h = hp(id); return h ? { sources: h.sources.map((s) => ({ id: s.id, release: s.latest_release, releaseDate: s.latest_release_date, stale: s.stale, state: s.state })), waiting: h.waiting_candidate ? String(h.waiting_candidate.dataset_version ?? 'a newer version') : null } : null }
+  const meta: Record<string, { dataset: string; releaseDate?: string }> = {
+    'C-02': { dataset: reserveYears().meta.dataset_version, releaseDate: hp('c02')?.current?.published_on },
+    'C-03': { dataset: allPartners()[0].meta.dataset_version },
+    'C-04': { dataset: priceSeries()[0].meta.dataset_version },
+    'C-05': { dataset: (sample('c05-01-list-assets') as Envelope<unknown>).meta.dataset_version },
+    'C-07': { dataset: countryRisks().meta.dataset_version },
+  }
+  cached = PRODUCTS.map((p): DatasetRow => {
+    const base = { product: p.id, name: p.name, delivered: isDelivered(p.id), checks: null, sources: [], waitingCandidate: null }
+    if (!isDelivered(p.id)) return { ...base, dataset: null, version: null, publishedOn: null, checksum: null, note: 'Not delivered' }
+    if (p.id === 'C-01') {
+      return { ...base, dataset: c01.meta.dataset_version, version: cur.version, publishedOn: cur.published_on, checksum: cur.checksum, note: null,
+        checks: { status: chk.status, label: CHECK_LABEL[chk.status], lastChecked: chk.last_checked, findings: chk.findings.length } }
+    }
+    const m = meta[p.id]
+    const h = fromHealth(p.id.replace('-', '').toLowerCase())
+    return { ...base, dataset: m?.dataset ?? null, version: m?.dataset.split('@')[1] ?? null, publishedOn: m?.releaseDate ?? null, checksum: null,
+      sources: h?.sources ?? [], waitingCandidate: h?.waiting ?? null,
+      note: m ? (h ? null : 'Not in the health sample') : 'No sample answer for this product' }
+  })
+  return cached
+}
+export const datasetRow = (product: string) => datasetRows().find((r) => r.product === product) ?? null
+
+/** The one line a screen or pack states about the data it rests on. Full text: no abbreviation. */
+export function evidenceText(products: string[]): string {
+  return products.map((id) => {
+    const r = datasetRow(id)
+    if (!r || !r.dataset) return `${id}: not delivered`
+    return [`${id} ${r.dataset}`, r.checksum ? `checksum ${r.checksum}` : null, r.checks ? `checks: ${r.checks.label.toLowerCase()}${r.checks.lastChecked ? `, last checked ${r.checks.lastChecked}` : ', never run'}` : null].filter(Boolean).join(', ')
+  }).join('; ')
+}

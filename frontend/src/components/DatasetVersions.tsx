@@ -1,0 +1,43 @@
+import { DataTable } from './DataTable'
+import { NotDelivered } from './NotDelivered'
+import { CHECK_LABEL, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
+import { fmtDate } from '../prototype/data'
+
+const dateText = (d: string | null) => (d ? fmtDate(d.slice(0, 10)) : '–')
+
+// Source health: the dataset version each data product answered with, its checksum and its check results. Real for C-01 (versions and checks) and
+// C-02 (health check); the other products quote their version in every answer but have no checks endpoint in the draft, and say so.
+export function DatasetVersions() {
+  const rows = datasetRows()
+  return (
+    <section className="card" data-testid="dataset-versions">
+      <header><h2>Dataset versions and checks</h2><span className="badge b-ok" title="C-01 versions and checks and the health check are real sample answers from the sandbox">Real: C-01, C-02</span></header>
+      <div className="table-wrap">
+        <DataTable>
+          <thead><tr><th>Product</th><th>Dataset version</th><th>Published</th><th>Checksum</th><th>Checks</th><th>Sources behind it</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.product}>
+                <td><strong>{r.product}</strong><div className="muted small">{r.name}</div></td>
+                {!r.delivered ? <td colSpan={5}><NotDelivered product={r.product} text="Not delivered" /></td> : (
+                  <>
+                    <td>{r.dataset}{r.waitingCandidate && <div><span className="badge b-warn">A newer version is waiting: {r.waitingCandidate}</span></div>}</td>
+                    <td>{dateText(r.publishedOn)}</td>
+                    <td>{r.checksum ? <><code title={r.checksum}>{shortChecksum(r.checksum)}</code><details className="figure-details"><summary>Details</summary><span className="muted small figure-details-body">SHA-256 of the version file: {r.checksum}</span></details></> : <span className="muted">{r.product === 'C-02' ? 'One per USGS edition' : 'Not given'}</span>}</td>
+                    <td>{r.checks
+                      ? <><span className={`badge ${r.checks.status === 'ok' ? 'b-ok' : r.checks.status === 'needs_review' ? 'b-warn' : 'b-neutral'}`}>{CHECK_LABEL[r.checks.status]}</span><div className="muted small">{r.checks.lastChecked ? `Last checked ${dateText(r.checks.lastChecked)}` : 'Never run'} · {r.checks.findings} finding{r.checks.findings === 1 ? '' : 's'}</div></>
+                      : <span className="muted small">No checks endpoint in the draft</span>}</td>
+                    <td>{r.sources.length
+                      ? r.sources.map((s) => <div key={s.id} className="small">{s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
+                      : <span className="muted small">{r.note ?? 'No source detail'}</span>}</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      </div>
+      <p className="muted small" style={{ marginBottom: 0 }}>“Not yet checked” means the scheduled check has not run: it is not a pass. {evidenceText(['C-01'])}.</p>
+    </section>
+  )
+}
