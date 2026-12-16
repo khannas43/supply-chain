@@ -31,9 +31,6 @@ export const CONFIG = {
   greenBelow: 2.5,
   redAbove: 3.5,
   minCoverage: 0.7,
-  // A placeholder, not a market price: there is no licensed APT benchmark. It only gives the price score a level to be measured against.
-  referencePriceUsdPerT: 41000,
-  referencePriceAsOf: '2026-11-15', // the day the placeholder was set, not a market date
   indicativeFreightPct: 0.03,
   priceGoodPct: 0.95, // landed cost per tonne at or below this share of the reference price scores 1
   priceBadPct: 1.15, // at or above this share scores 5
@@ -50,7 +47,11 @@ export interface Requirement {
   timeframe: string
   delivery: string
   decision: 'new' | 'renewal' // a new sourcing decision, or a like-for-like contract renewal
+  referencePrice?: ClientReference // the client's own price for APT, if it gave one: the first thing the price score is measured against
 }
+/** A price the client supplied, with the day it applies to and where it came from. usdPerT null means none is entered. */
+export interface ClientReference { usdPerT: number | null; asOf: string; source: string }
+export const SAMPLE_CLIENT_REFERENCE: ClientReference = { usdPerT: 41000, asOf: '2026-11-15', source: 'Representative sample client reference' }
 export const DECISION_LABEL = { new: 'New sourcing decision', renewal: 'Like-for-like contract renewal' } as const
 
 // What stops a comparison from running: an incomplete requirement is never shown as a complete comparison (SC-01).
@@ -61,6 +62,11 @@ export function requirementIssues(r: Requirement): string[] {
   if (!Number.isFinite(r.volumeT) || r.volumeT <= 0) out.push('Volume must be above zero.')
   if (!r.timeframe?.trim()) out.push('Timeframe is missing.')
   if (!r.delivery?.trim()) out.push('Delivery point is missing.')
+  const ref = r.referencePrice
+  if (ref && ref.usdPerT != null) {
+    if (!Number.isFinite(ref.usdPerT) || ref.usdPerT <= 0) out.push('Reference price must be above zero. Leave it empty if the client gave none.')
+    else if (!ref.asOf?.trim()) out.push('Reference price needs the date it applies to.')
+  }
   return out
 }
 
@@ -72,6 +78,7 @@ export const DEFAULT_REQUIREMENT: Requirement = {
   timeframe: '12 months',
   delivery: 'Rotterdam (representative)',
   decision: 'new',
+  referencePrice: SAMPLE_CLIENT_REFERENCE,
 }
 export const FORMS = ['APT', 'WO3', 'FeW']
 export const GRADES = ['Standard', 'High purity']
@@ -263,42 +270,89 @@ export function scenarioEffects(sc: Scenario) {
 }
 
 // ---- the price reference the price score is measured against ----
-// There is no licensed APT benchmark. The reference is either a fixed placeholder or the middle of the quoted landed costs in the comparison.
-// The 95% and 115% band that turns the ratio into a score is the same for both.
-export type PriceBasis = 'placeholder' | 'median_quoted'
-export const PRICE_BASIS_LABEL: Record<PriceBasis, string> = { placeholder: 'Placeholder reference', median_quoted: 'Median of quoted landed costs in this comparison' }
-export const PRICE_REFERENCE_NOTICE = 'Reference price is a placeholder, not a market benchmark. An APT benchmark is not licensed.'
-// the same plain statement for the basis actually in use
-export const referenceNotice = (used: PriceBasis) => used === 'placeholder' ? PRICE_REFERENCE_NOTICE : 'Reference price is the median of quoted landed costs, not a market benchmark. An APT benchmark is not licensed.'
+// There is no licensed APT benchmark. The order of use is: the client's own reference price, then the firm's benchmark once one is licensed,
+// then the median of the quoted landed costs in the comparison, which is a labelled fallback. The 95% and 115% band that turns the ratio
+// into a score is the same whichever reference is used.
+//   'client'            the price the client entered with the requirement
+//   'median_quoted'     the median landed cost per tonne of the suppliers with a complete quote
+//   'credibl_benchmark' not licensed: it can be named but never used
+//   'placeholder'       a fixed value that earlier versions used; kept so older packs and saves still read and recompute correctly
+export type PriceBasis = 'client' | 'median_quoted' | 'credibl_benchmark' | 'placeholder'
+/** What was actually used. 'none' means there was nothing to measure against. */
+export type PriceUsed = 'client' | 'median_quoted' | 'placeholder' | 'none'
+export const PRICE_BASIS_LABEL: Record<PriceBasis, string> = { client: 'Client reference', median_quoted: 'Median of quoted landed costs', credibl_benchmark: 'Credibl benchmark', placeholder: 'Placeholder reference' }
+/** The bases a person can choose now; the placeholder is only for reading older records. */
+export const PRICE_BASIS_CHOICES: PriceBasis[] = ['client', 'median_quoted', 'credibl_benchmark']
+export const BENCHMARK_NOT_LICENSED = 'Not licensed'
+const LEGACY_PLACEHOLDER_USD_PER_T = 41000 // the fixed value older packs and saves were scored against
+const usdText = (n: number) => `USD ${Math.round(n).toLocaleString('en-GB')}`
+export const clientNotice = (c: { usdPerT: number; asOf: string }) => `Reference price supplied by the client, ${fmtDate(c.asOf)}: ${usdText(c.usdPerT)} per tonne APT. Not a market benchmark.`
+export const MEDIAN_NOTICE = 'Reference price is the median of quoted landed costs. Not a market benchmark.'
+export const NO_REFERENCE_NOTICE = 'There is no price reference: enter the client’s reference price on the Requirement screen, or load at least two complete quotes.'
+// the wording older records carry; they keep it
+const LEGACY_PLACEHOLDER_NOTICE = 'Reference price is a placeholder, not a market benchmark. An APT benchmark is not licensed.'
+const LEGACY_MEDIAN_NOTICE = 'Reference price is the median of quoted landed costs, not a market benchmark. An APT benchmark is not licensed.'
+/** The statement for an older record that did not keep its own notice. */
+export const legacyNotice = (used: PriceUsed) => (used === 'median_quoted' ? LEGACY_MEDIAN_NOTICE : LEGACY_PLACEHOLDER_NOTICE)
 // shown for a pack or saved comparison made before the reference was recorded: the placeholder was the only one then
-export const PRICE_UNRECORDED = joinParts(['Price reference not recorded: this was made before the reference was kept', `The placeholder reference (USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne) was used`, PRICE_REFERENCE_NOTICE])
+export const PRICE_UNRECORDED = joinParts(['Price reference not recorded: this was made before the reference was kept', `The placeholder reference (${usdText(LEGACY_PLACEHOLDER_USD_PER_T)} per tonne) was used`, LEGACY_PLACEHOLDER_NOTICE])
 export const PRICE_UNITS_NOTE = 'Landed cost is in USD (per tonne of WO₃ in the build-up). The market price proxy is in EUR per tonne of product. They are different units and currencies, so they are not compared and no exchange rate is applied.'
 
 export interface PriceReference {
   /** What the person chose. */
   basis: PriceBasis
-  /** What was used: the placeholder when the median could not be worked out. */
-  used: PriceBasis
+  /** What was used. It differs from the choice when the chosen reference was not available. */
+  used: PriceUsed
+  /** False when there was nothing to measure against: no price score can be worked out. */
+  available: boolean
   usdPerT: number
   label: string
   /** One sentence on how the number was got, including a fall back. */
   detail: string
-  /** Quotes the median was taken from; 0 for the placeholder. */
+  /** The plain statement that goes wherever the reference is shown. */
+  notice: string
+  /** Quotes the median was taken from; 0 otherwise. */
   quotes: number
+  /** For a client reference: the day it applies to and the source note. */
+  asOf?: string
+  source?: string
 }
 
-/** Median landed cost per tonne of the suppliers in `ids` that have a complete quote. Two are needed; fewer falls back to the placeholder. */
-export function priceReference(ids: string[], volumeT: number, basis: PriceBasis = 'placeholder'): PriceReference {
-  const placeholder = (detail: string): PriceReference => ({ basis, used: 'placeholder', usdPerT: CONFIG.referencePriceUsdPerT, label: PRICE_BASIS_LABEL.placeholder, detail, quotes: 0 })
-  if (basis === 'placeholder') return placeholder(`A fixed value set ${CONFIG.referencePriceAsOf}, with no market data behind it.`)
+const clientOf = (c?: ClientReference) => (c && c.usdPerT != null && Number.isFinite(c.usdPerT) && c.usdPerT > 0 && c.asOf?.trim() ? { usdPerT: c.usdPerT, asOf: c.asOf, source: c.source?.trim() ?? '' } : null)
+
+/** Median landed cost per tonne of the suppliers in `ids` that have a complete quote. Null with fewer than two. */
+function medianQuoted(ids: string[], volumeT: number): { usdPerT: number; quotes: number } | { quotes: number } {
   const perT = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean)
     .filter((s) => quoteOf(s) && !(quoteOf(s)!.missing?.length))
     .map((s) => landedCost(s, volumeT).total / volumeT)
     .sort((a, b) => a - b)
-  if (perT.length < 2) return placeholder(`Only ${perT.length} complete ${perT.length === 1 ? 'quote' : 'quotes'} in this comparison and two are needed for a median, so the placeholder is used.`)
+  if (perT.length < 2) return { quotes: perT.length }
   const mid = Math.floor(perT.length / 2)
-  const usdPerT = perT.length % 2 ? perT[mid] : (perT[mid - 1] + perT[mid]) / 2
-  return { basis, used: 'median_quoted', usdPerT, label: PRICE_BASIS_LABEL.median_quoted, quotes: perT.length, detail: `Taken from the ${perT.length} complete quotes in this comparison.` }
+  return { usdPerT: perT.length % 2 ? perT[mid] : (perT[mid - 1] + perT[mid]) / 2, quotes: perT.length }
+}
+
+/** The reference the price score is measured against, in the order: client reference, the firm's benchmark (not licensed), median of quotes. */
+export function priceReference(ids: string[], volumeT: number, basis: PriceBasis = 'client', clientRef?: ClientReference): PriceReference {
+  const base = { basis, quotes: 0 }
+  if (basis === 'placeholder') {
+    return { ...base, used: 'placeholder', available: true, usdPerT: LEGACY_PLACEHOLDER_USD_PER_T, label: PRICE_BASIS_LABEL.placeholder, detail: 'A fixed value, with no market data behind it.', notice: LEGACY_PLACEHOLDER_NOTICE }
+  }
+  const client = clientOf(clientRef)
+  const asClient = (detail: string): PriceReference => ({ ...base, used: 'client', available: true, usdPerT: client!.usdPerT, label: PRICE_BASIS_LABEL.client, detail, notice: clientNotice(client!), asOf: client!.asOf, source: client!.source })
+  const med = medianQuoted(ids, volumeT)
+  const asMedian = (detail: string): PriceReference => ({ ...base, used: 'median_quoted', available: true, usdPerT: (med as { usdPerT: number }).usdPerT, label: PRICE_BASIS_LABEL.median_quoted, detail, notice: MEDIAN_NOTICE, quotes: med.quotes })
+  const few = `Only ${med.quotes} complete ${med.quotes === 1 ? 'quote' : 'quotes'} in this comparison and two are needed for a median`
+  const none = (detail: string): PriceReference => ({ ...base, used: 'none', available: false, usdPerT: 0, label: 'No price reference', detail, notice: NO_REFERENCE_NOTICE })
+  const haveMedian = 'usdPerT' in med
+  if (basis === 'median_quoted') {
+    if (haveMedian) return asMedian(`Taken from the ${med.quotes} complete quotes in this comparison.`)
+    return client ? asClient(`${few}, so the client reference is used.`) : none(`${few}, and no client reference is entered.`)
+  }
+  // 'client', and 'credibl_benchmark', which is not licensed and so never used: the client reference comes first
+  const lead = basis === 'credibl_benchmark' ? `The Credibl benchmark is ${BENCHMARK_NOT_LICENSED.toLowerCase()}. ` : ''
+  if (client) return asClient(`${lead}${client.source || 'Entered with the requirement'}.`)
+  if (haveMedian) return asMedian(`${lead}No client reference is entered, so the median of the ${med.quotes} complete quotes in this comparison is used.`)
+  return none(`${lead}No client reference is entered, and ${few.charAt(0).toLowerCase()}${few.slice(1)}.`)
 }
 
 export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
@@ -315,16 +369,17 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: Pr
     const gaps = unknown.length ? ` Not supplied in the quote: ${unknown.join(' and ')}. Treated as unknown, not zero: the total excludes it, confidence is lower and the price score cannot be better than ${CONFIG.unknownCostFloor}.` : ''
     return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: wo3 ? total / wo3 : null, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
   }
-  const refUsd = ref?.usdPerT ?? CONFIG.referencePriceUsdPerT
+  const refUsd = ref?.available ? ref.usdPerT : 0 // with no reference an unquoted supplier cannot be priced: the comparison says so and ranks no one
   const goods = volumeT * refUsd * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, note: joinParts(['No quote, so the price is indicative', `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${(ref?.label ?? 'placeholder reference').toLowerCase()}`, `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, note: joinParts(['No quote, so the price is indicative', ref?.available ? `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${ref.label.toLowerCase()}` : 'There is no price reference, so no price is estimated', `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
 }
 
 // Prototype price score: landed cost per tonne against the price reference, 1 at 95% or less, 5 at 115% or more.
-export function priceScore(lc: LandedCost, volumeT: number, ref?: PriceReference): number {
-  const r = lc.total / volumeT / (ref?.usdPerT ?? CONFIG.referencePriceUsdPerT)
+export function priceScore(lc: LandedCost, volumeT: number, ref?: PriceReference): number | null {
+  if (!ref?.available) return null // nothing to measure against
+  const r = lc.total / volumeT / ref.usdPerT
   const score = clamp(1 + (4 * (r - CONFIG.priceGoodPct)) / (CONFIG.priceBadPct - CONFIG.priceGoodPct), 1, 5)
   // a total that leaves out an unknown cost looks cheaper than it is, so it must not score as favourable
   return lc.unknown.length ? Math.max(score, CONFIG.unknownCostFloor) : score
@@ -419,6 +474,7 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
       status = 'insufficient'
       reasons.push(`${Math.round(coverage * 100)}% of applicable metrics have data; at least ${Math.round(CONFIG.minCoverage * 100)}% and one per dimension are needed`)
       if (dimMissing.length) reasons.push(`No data for: ${dimMissing.join(', ')}`)
+      if (ref && !ref.available) reasons.push(ref.notice)
     }
   }
   const overall = status === 'ranked' ? DIMS.reduce((acc, d) => acc + (weights[d.id] / 100) * (dims[d.id] as number), 0) : null
@@ -427,9 +483,9 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
 
 export const weightsTotal = (w: Record<Dim, number>) => DIMS.reduce((a, d) => a + (Number.isFinite(w[d.id]) ? w[d.id] : 0), 0)
 
-export function compare(ids: string[], weights: Record<Dim, number>, req: Requirement, sc?: Scenario, basis: PriceBasis = 'placeholder') {
+export function compare(ids: string[], weights: Record<Dim, number>, req: Requirement, sc?: Scenario, basis: PriceBasis = 'client') {
   // the reference comes from the baseline quotes, so a scenario moves costs against the same level and not against itself
-  const reference = priceReference(ids, req.volumeT, basis)
+  const reference = priceReference(ids, req.volumeT, basis, req.referencePrice)
   const all = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean).map((s) => assess(s, weights, req, sc, reference))
   const ranked = all.filter((a) => a.status === 'ranked').sort((a, b) => (a.overall! - b.overall!) || (a.landed.total - b.landed.total))
   return { reference, ranked, excluded: all.filter((a) => a.status === 'excluded'), insufficient: all.filter((a) => a.status === 'insufficient'), review: all.filter((a) => a.status === 'review') }
@@ -486,7 +542,7 @@ export type Comparison = ReturnType<typeof compare>
 
 export interface RobustnessRow { label: string; leader: string | null; same: boolean }
 // Does the leading supplier change under the default weightings, each profile and the export-licence scenario?
-export function robustness(ids: string[], req: Requirement, current: Record<Dim, number>, sc: Scenario, basis: PriceBasis = 'placeholder'): { rows: RobustnessRow[]; currentLeader: string | null } {
+export function robustness(ids: string[], req: Requirement, current: Record<Dim, number>, sc: Scenario, basis: PriceBasis = 'client'): { rows: RobustnessRow[]; currentLeader: string | null } {
   const lead = (w: Record<Dim, number>, scenario?: Scenario) => compare(ids, w, req, scenario, basis).ranked[0]?.supplier.name ?? null
   const currentLeader = lead(current)
   const mk = (label: string, leader: string | null): RobustnessRow => ({ label, leader, same: leader === currentLeader })
@@ -521,10 +577,10 @@ export function tradeoffSummary(result: Comparison, req: Requirement): string[] 
   const incomplete = ranked.filter((a) => a.landed.unknown.length)
   if (incomplete.length) out.push(`${incomplete.map((a) => `${a.supplier.name} (${a.landed.unknown.join(' and ')} unknown)`).join(', ')} ${incomplete.length > 1 ? 'have' : 'has'} an incomplete landed cost: the missing items are excluded from the total, not counted as zero, and the price score is held at ${CONFIG.unknownCostFloor} or worse. Confidence is lower until the quote is completed.`)
   const emerging = ranked.filter((a) => isEmerging(a.supplier))
-  if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ` and priced from the ${result.reference.used === 'placeholder' ? 'placeholder reference, which is not a market benchmark' : 'median of quoted costs, which is not a market benchmark'}, so confidence is lower` : ''}.`)
+  if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ` and priced from the ${result.reference.used === 'median_quoted' ? 'median of quoted costs' : result.reference.used === 'client' ? 'client reference price' : 'placeholder reference'}, which is not a market benchmark, so confidence is lower` : ''}.`)
   const out2 = result.excluded.length + result.insufficient.length + result.review.length
   if (out2) out.push(`${out2} selected supplier${out2 > 1 ? 's are' : ' is'} not ranked (excluded, held for review or short of data); the reasons are listed below the ranking.`)
-  out.push(joinParts([`Price is scored against the ${result.reference.label.toLowerCase()} of ${usd(result.reference.usdPerT)} per tonne`, referenceNotice(result.reference.used), result.reference.basis !== result.reference.used && result.reference.detail]))
+  out.push(joinParts([`Price is scored against the ${result.reference.label.toLowerCase()} of ${usd(result.reference.usdPerT)} per tonne`, result.reference.notice, result.reference.basis !== result.reference.used && result.reference.detail]))
   out.push(`Based on ${req.volumeT} t of ${req.form} over ${req.timeframe}. Scores support the decision; they do not predict supply loss.`)
   return out
 }

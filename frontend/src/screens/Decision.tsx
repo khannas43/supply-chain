@@ -25,6 +25,7 @@ function csvOf(p: PackData, version?: number) {
   L.push(row('1. Summary and recommendation'))
   L.push(row('Decision type', p.requirement.decision ? DECISION_LABEL[p.requirement.decision] : 'not recorded'))
   L.push(row('Requirement', `${p.requirement.volumeT} t ${p.requirement.form} ${p.requirement.grade}`, p.requirement.timeframe, p.requirement.delivery))
+  if (p.requirement.referencePrice?.usdPerT != null) L.push(row('Client reference price', Math.round(p.requirement.referencePrice.usdPerT), 'USD per tonne APT', p.requirement.referencePrice.asOf, p.requirement.referencePrice.source))
   L.push(row('Recommended', p.recommendation.name))
   p.recommendation.reasons.forEach((r) => L.push(row('Reason', r)))
   L.push(row('Rationale', p.recommendation.rationale))
@@ -84,6 +85,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
     <div className="pack">
       <Section n={1} title="Summary and recommendation">
         <p style={{ margin: '0 0 6px' }}>{p.requirement.decision && <><strong>{DECISION_LABEL[p.requirement.decision]}.</strong> </>}Requirement: <strong>{p.requirement.volumeT} t of {p.requirement.form}</strong> ({p.requirement.grade}) over {p.requirement.timeframe}, delivered to {p.requirement.delivery}.</p>
+        {p.requirement.referencePrice?.usdPerT != null && <p className="small" style={{ margin: '0 0 6px' }}><strong>Client reference price:</strong> {clientRefText(p.requirement.referencePrice)}</p>}
         <p style={{ margin: '0 0 6px' }}>Recommended supplier: <strong>{p.recommendation.name}</strong>.</p>
         <ul style={{ margin: '0 0 6px', paddingLeft: 18 }}>{p.recommendation.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         <p style={{ margin: 0 }}><em>Rationale recorded: </em>{p.recommendation.rationale}</p>
@@ -174,6 +176,9 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
     </div>
   )
 }
+
+/** "USD 41,000 per tonne APT, 15 Nov 2026. Representative sample client reference." */
+const clientRefText = (r: { usdPerT: number | null; asOf: string; source: string }) => joinParts([`USD ${Math.round(r.usdPerT ?? 0).toLocaleString('en-GB')} per tonne APT, ${fmtDate(r.asOf)}`, r.source])
 
 export function Decision() {
   const { user } = useAuth()

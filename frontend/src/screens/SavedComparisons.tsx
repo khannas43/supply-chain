@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
 import { joinParts } from '../data/text'
-import { DATA_BASIS_LABEL, DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, STAND_IN_NOTE, SUPPLIER_BY_ID, referenceNotice, usd } from '../prototype/data'
+import { DATA_BASIS_LABEL, DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, fmtDate, STAND_IN_NOTE, SUPPLIER_BY_ID, legacyNotice, usd } from '../prototype/data'
 import { RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { setShared, snapshot, useSaved, visibleTo } from '../prototype/saved'
@@ -75,10 +75,10 @@ export function SavedComparisons() {
                 )}
                 {shareMsg && <span className="bad-text small" role="alert"> {shareMsg}</span>}
               </dd>
-              <dt>Requirement</dt><dd>{cur.requirement.volumeT} t of {cur.requirement.form}, grade {cur.requirement.grade}, {cur.requirement.timeframe}, delivered to {cur.requirement.delivery} <span className="badge b-neutral">{DECISION_LABEL[cur.requirement.decision]}</span></dd>
+              <dt>Requirement</dt><dd>{cur.requirement.volumeT} t of {cur.requirement.form}, grade {cur.requirement.grade}, {cur.requirement.timeframe}, delivered to {cur.requirement.delivery}{cur.requirement.referencePrice?.usdPerT != null && <>, client reference price USD {cur.requirement.referencePrice.usdPerT.toLocaleString('en-GB')} per tonne APT ({fmtDate(cur.requirement.referencePrice.asOf)}{cur.requirement.referencePrice.source ? `, ${cur.requirement.referencePrice.source}` : ''})</>} <span className="badge b-neutral">{DECISION_LABEL[cur.requirement.decision]}</span></dd>
               <dt>Suppliers</dt><dd>{cur.selected.map((id) => SUPPLIER_BY_ID[id]?.name ?? id).join(', ')}</dd>
               <dt>Weightings</dt><dd>{DIMS.map((d) => `${d.short} ${cur.weights[d.id]}%`).join(' · ')}</dd>
-              <dt>Price reference</dt><dd>{cur.priceReference ? joinParts([`${cur.priceReference.label}, ${usd(cur.priceReference.usdPerT)} per tonne`, cur.priceReference.detail, referenceNotice(cur.priceReference.used)]) : PRICE_UNRECORDED}</dd>
+              <dt>Price reference</dt><dd>{cur.priceReference ? joinParts([`${cur.priceReference.label}, ${usd(cur.priceReference.usdPerT)} per tonne`, cur.priceReference.detail, cur.priceReference.notice ?? legacyNotice(cur.priceReference.used)]) : PRICE_UNRECORDED}</dd>
               <dt>Data basis</dt><dd>{cur.dataBasis ? joinParts([DATA_BASIS_LABEL[cur.dataBasis], STAND_IN_NOTE]) : DATA_BASIS_UNRECORDED}</dd>
               <dt>Rules in force</dt><dd>Taxonomy {cur.rules.taxonomyVersion != null ? `version ${cur.rules.taxonomyVersion}` : 'version not recorded'}; green below {cur.rules.greenBelow}, red above {cur.rules.redAbove}; minimum data {cur.rules.minCoveragePct}%; price scale {cur.rules.priceGoodPct}% to {cur.rules.priceBadPct}% of the price reference</dd>
               <dt>Decision</dt><dd>{cur.pack ? `Pack v${cur.pack.version} issued ${formatTime(cur.pack.issuedAt)}, recommending ${cur.pack.recommended}, reviewed by ${cur.pack.reviewedBy}` : <span className="muted">No decision pack had been issued when this was saved.</span>}</dd>

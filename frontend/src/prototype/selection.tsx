@@ -34,10 +34,10 @@ function load(): Stored {
     const raw = sessionStorage.getItem(KEY)
     if (raw) {
       const v = JSON.parse(raw)
-      if (Array.isArray(v.selected)) return { selected: v.selected, requirement: { ...DEFAULT_REQUIREMENT, ...v.requirement }, weights: { ...DEFAULT_WEIGHTS, ...v.weights }, scenario: { ...DEFAULT_SCENARIO, ...v.scenario }, priceBasis: v.priceBasis === 'median_quoted' ? 'median_quoted' : 'placeholder', dataBasis: v.dataBasis === 'delivered_only' ? 'delivered_only' : 'demonstration' }
+      if (Array.isArray(v.selected)) return { selected: v.selected, requirement: { ...DEFAULT_REQUIREMENT, ...v.requirement }, weights: { ...DEFAULT_WEIGHTS, ...v.weights }, scenario: { ...DEFAULT_SCENARIO, ...v.scenario }, priceBasis: v.priceBasis === 'median_quoted' ? 'median_quoted' : 'client', dataBasis: v.dataBasis === 'delivered_only' ? 'delivered_only' : 'demonstration' }
     }
   } catch { /* storage unavailable: use defaults */ }
-  return { selected: DEFAULT, requirement: DEFAULT_REQUIREMENT, weights: DEFAULT_WEIGHTS, scenario: DEFAULT_SCENARIO, priceBasis: 'placeholder', dataBasis: 'demonstration' }
+  return { selected: DEFAULT, requirement: DEFAULT_REQUIREMENT, weights: DEFAULT_WEIGHTS, scenario: DEFAULT_SCENARIO, priceBasis: 'client', dataBasis: 'demonstration' }
 }
 
 export function SelectionProvider({ children }: { children: ReactNode }) {

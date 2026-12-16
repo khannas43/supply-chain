@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
-import { DECISION_LABEL, FORMS, GRADES, qualFor, requirementIssues, SUPPLIERS, SUPPLIER_BY_ID, TIMEFRAMES, isEmerging, type Requirement as Req } from '../prototype/data'
+import { DECISION_LABEL, FORMS, GRADES, qualFor, requirementIssues, SUPPLIERS, SUPPLIER_BY_ID, TIMEFRAMES, isEmerging, type ClientReference, type Requirement as Req } from '../prototype/data'
 import { QualBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 
@@ -14,6 +14,11 @@ export function Requirement() {
   const notSelected = SUPPLIERS.filter((s) => !selected.includes(s.id))
   const overLimit = selected.length > limit
   const issues = requirementIssues(requirement)
+  // the client's own reference price for APT: the first thing the price score is measured against. It may be left empty.
+  const ref = requirement.referencePrice ?? { usdPerT: null, asOf: '', source: '' }
+  const setRef = (patch: Partial<ClientReference>) => setRequirement({ ...requirement, referencePrice: { ...ref, ...patch } })
+  const priceBad = ref.usdPerT != null && !(Number.isFinite(ref.usdPerT) && ref.usdPerT > 0)
+  const dateBad = ref.usdPerT != null && !priceBad && !ref.asOf.trim()
   const canCompare = issues.length === 0 && selected.length >= 2 && !overLimit
 
   return (
@@ -55,6 +60,25 @@ export function Requirement() {
             <label htmlFor="r-del">Delivery point</label>
             <input id="r-del" value={requirement.delivery} aria-invalid={!deliveryOk} onChange={(e) => set('delivery', e.target.value)} />
             {!deliveryOk && <span className="bad-text small" role="alert">Enter a delivery point.</span>}
+          </div>
+        </div>
+        <h3 style={{ margin: '16px 0 6px' }}>Reference price</h3>
+        <p className="muted small" style={{ marginTop: 0 }}>The client’s own price for APT, if it gave one. The price score measures each supplier’s landed cost against it. It is not a market benchmark. With none entered, the median of the quoted landed costs is used instead.</p>
+        <div className="filters">
+          <div className="field">
+            <label htmlFor="r-ref-price">Reference price (USD per tonne APT)</label>
+            <input id="r-ref-price" type="number" min={1} value={ref.usdPerT ?? ''} aria-invalid={priceBad}
+              onChange={(e) => setRef({ usdPerT: e.target.value === '' ? null : Number(e.target.value) })} />
+            {priceBad && <span className="bad-text small" role="alert">Enter a price above zero, or leave it empty.</span>}
+          </div>
+          <div className="field">
+            <label htmlFor="r-ref-date">As of</label>
+            <input id="r-ref-date" type="date" value={ref.asOf} aria-invalid={dateBad} onChange={(e) => setRef({ asOf: e.target.value })} />
+            {dateBad && <span className="bad-text small" role="alert">Enter the date the price applies to.</span>}
+          </div>
+          <div className="field" style={{ minWidth: 280 }}>
+            <label htmlFor="r-ref-source">Source note</label>
+            <input id="r-ref-source" value={ref.source} placeholder="Where the client got it" onChange={(e) => setRef({ source: e.target.value })} />
           </div>
         </div>
         {issues.length > 0 && <div className="notice" role="alert" style={{ marginTop: 10 }}>The requirement is incomplete, so no comparison is shown: {issues.join(' ')}</div>}

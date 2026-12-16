@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, PROFILES, RATING_LABEL, coverageOf, referenceNotice, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
+  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, BENCHMARK_NOT_LICENSED, PRICE_BASIS_CHOICES, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, fmtDate, PROFILES, RATING_LABEL, coverageOf, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
   type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
 import { aptContentStatement } from '../prototype/reference'
@@ -146,10 +146,14 @@ export function Comparison() {
         <div className="row small" style={{ marginBottom: 8, alignItems: 'center' }} data-testid="price-reference">
           <label htmlFor="price-basis"><strong>Price reference</strong></label>
           <select id="price-basis" value={priceBasis} onChange={(e) => setPriceBasis(e.target.value as PriceBasis)}>
-            {(Object.keys(PRICE_BASIS_LABEL) as PriceBasis[]).map((b) => <option key={b} value={b}>{PRICE_BASIS_LABEL[b]}</option>)}
+            {PRICE_BASIS_CHOICES.map((b) => b === 'credibl_benchmark'
+              ? <option key={b} value={b} disabled>{PRICE_BASIS_LABEL[b]} ({BENCHMARK_NOT_LICENSED})</option>
+              : <option key={b} value={b}>{PRICE_BASIS_LABEL[b]}</option>)}
           </select>
-          <span>In use: <strong>{result.reference.label}</strong>, {usd(result.reference.usdPerT)} per tonne.</span>
-          {result.reference.basis !== result.reference.used && <span className="badge b-warn" title={result.reference.detail}>Fell back to the placeholder</span>}
+          {result.reference.available
+            ? <span>In use: <strong>{result.reference.label}</strong>, {usd(result.reference.usdPerT)} per tonne{result.reference.used === 'client' && result.reference.asOf ? ` (${fmtDate(result.reference.asOf)})` : ''}.</span>
+            : <span>In use: <strong>{result.reference.label}</strong>.</span>}
+          {result.reference.basis !== result.reference.used && <span className="badge b-warn" title={result.reference.detail}>{result.reference.used === 'median_quoted' ? 'Fell back to the median' : result.reference.used === 'client' ? 'Fell back to the client reference' : 'No price reference'}</span>}
         </div>
         <div className="row small" style={{ marginBottom: 8, alignItems: 'center' }} data-testid="data-basis">
           <label htmlFor="data-basis"><strong>Data basis</strong></label>
@@ -204,7 +208,7 @@ export function Comparison() {
           {joinParts([
             'Overall is the weighted average of the four dimension scores',
             `Price score (prototype rule): landed cost per tonne against the price reference shown above, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more`,
-            referenceNotice(result.reference.used), result.reference.detail, PRICE_UNITS_NOTE, `Per-tonne WO₃ figures use ${aptContentStatement()}`,
+            result.reference.notice, result.reference.detail, PRICE_UNITS_NOTE, `Per-tonne WO₃ figures use ${aptContentStatement()}`,
             `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one`,
           ])}
         </p>

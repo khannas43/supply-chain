@@ -8,7 +8,7 @@ import { FreshnessNote } from '../components/FreshnessNote'
 import { NotDelivered } from '../components/NotDelivered'
 import { isStandIn } from '../data/products'
 import { freshnessOf, freshnessRuleFor, type FreshnessRule } from '../data/freshness'
-import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, quoteOf, usd } from '../prototype/data'
+import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, priceReference, quoteOf, usd } from '../prototype/data'
 import { SRC } from '../prototype/market'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
 import { RepresentativeBadge } from '../prototype/parts'
@@ -34,7 +34,8 @@ const isStale = (product: string, asOf: string, own?: FreshnessRule) => { const 
 
 export function DataQuotes() {
   const { user, can } = useAuth()
-  const { selected, requirement } = useSelection()
+  const { selected, requirement, priceBasis } = useSelection()
+  const priceRef = priceReference(selected, requirement.volumeT, priceBasis, requirement.referencePrice)
   const { meta, log, version } = useQuotes()
   const { items: reviewItems } = useReview()
   const openReview = reviewItems.filter((i) => i.state === 'open' && i.kind === 'quote_row').length
@@ -181,7 +182,7 @@ export function DataQuotes() {
                 {selected.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
                   const q = quoteOf(s)
-                  const lc = landedCost(s, requirement.volumeT)
+                  const lc = landedCost(s, requirement.volumeT, undefined, priceRef)
                   const m = meta[id]
                   return (
                     <tr key={id}>

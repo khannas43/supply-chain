@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
 import { joinParts } from '../data/text'
-import { CONFIG, DIMS, PRICE_REFERENCE_NOTICE, fmtDate, type Dim } from '../prototype/data'
+import { CONFIG, DIMS, type Dim } from '../prototype/data'
 import {
   LIMIT_MAX, LIMIT_MIN, TIER_OPTIONS, proposedDefaults, setBands, setComparisonLimit, setDefaultWeights, setMinCoverage, setPriceScale, setProfiles, setWeightRange, setWorldMonitorTier,
   useSettings, validateBands, validateCoverage, validateLimit, validatePriceScale, validateProfiles, validateWeightRange, validateWeights,
@@ -129,7 +129,7 @@ export function Configuration() {
         error={validatePriceScale(nGood, nBad)} dirty={nGood !== Math.round(s.priceGoodPct * 100) || nBad !== Math.round(s.priceBadPct * 100)}
         onSave={() => setPriceScale(nGood, nBad, by)} onProposed={() => { setGood(String(Math.round(P.priceGoodPct * 100))); setBad(String(Math.round(P.priceBadPct * 100))) }}
         atProposed={good === String(Math.round(P.priceGoodPct * 100)) && bad === String(Math.round(P.priceBadPct * 100))}
-        note="Landed cost per tonne is compared with the price reference (a placeholder, not a market benchmark); scores run linearly between the two levels. Placeholder rule until the specialists approve thresholds (SC-04).">
+        note="Landed cost per tonne is compared with the price reference (the client’s own price, or the median of quoted landed costs; not a market benchmark); scores run linearly between the two levels. Placeholder rule until the specialists approve thresholds (SC-04).">
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div className="field"><label htmlFor="cfg-good">Score 1 at or below (% of reference)</label><input id="cfg-good" type="number" value={good} disabled={!editable} onChange={(e) => setGood(e.target.value)} style={{ width: 100 }} /></div>
           <div className="field"><label htmlFor="cfg-bad">Score 5 at or above (% of reference)</label><input id="cfg-bad" type="number" value={bad} disabled={!editable} onChange={(e) => setBad(e.target.value)} style={{ width: 100 }} /></div>
@@ -190,7 +190,7 @@ export function Configuration() {
           <DataTable>
             <thead><tr><th>Setting</th><th>Value</th></tr></thead>
             <tbody>
-              <tr><td>Placeholder price reference, used for indicative cost</td><td>{joinParts([`USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne APT, set ${fmtDate(CONFIG.referencePriceAsOf)}`, PRICE_REFERENCE_NOTICE, 'The Comparison screen can use the median of quoted landed costs instead'])}</td></tr>
+              <tr><td>Price reference, used for the price score and for indicative cost</td><td>{joinParts(['Taken from the client\u2019s reference price on the Requirement screen. With none entered, or none usable, the median of quoted landed costs is used', 'Not a market benchmark', 'A benchmark is not licensed'])}</td></tr>
               <tr><td>Indicative freight, insurance and handling</td><td>{Math.round(CONFIG.indicativeFreightPct * 1000) / 10}% of goods value</td></tr>
             </tbody>
           </DataTable>

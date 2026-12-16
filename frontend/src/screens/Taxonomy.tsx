@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { EditGrid } from '../components/EditGrid'
 import { PageHead, Tabs, formatTime } from '../components/ui'
-import { DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, ratingOf } from '../prototype/data'
+import { DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf } from '../prototype/data'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { useSettings } from '../prototype/settings'
@@ -20,7 +20,7 @@ export function Taxonomy() {
   const { user, can } = useAuth()
   const tax = useTaxonomy()
   const settings = useSettings()
-  const { requirement } = useSelection()
+  const { requirement, selected, priceBasis } = useSelection()
   const [tab, setTab] = useState<Tab>('taxonomy')
   const [note, setNote] = useState(tax.draftNote)
   const [problems, setProblems] = useState<string[]>([])
@@ -35,8 +35,9 @@ export function Taxonomy() {
 
   const supplier = SUPPLIER_BY_ID[supplierId]
   const volume = requirement.volumeT
+  const ref = priceReference(selected, volume, priceBasis, requirement.referencePrice)
   // indicator -> Level 2 -> Level 1: each level is the average of the one beneath it
-  const indicatorScore = (r: TaxRow): number | null => (r.metric === 'price' ? dimensionScore(supplier, 'price', volume) : r.metric ? metricScore(supplier, r.metric) : null)
+  const indicatorScore = (r: TaxRow): number | null => (r.metric === 'price' ? dimensionScore(supplier, 'price', volume, undefined, ref) : r.metric ? metricScore(supplier, r.metric) : null)
   const roll = current.rows.map((r) => {
     const l2 = mean(current.rows.filter((x) => x.level1 === r.level1 && x.level2 === r.level2).map(indicatorScore).filter((x): x is number => x != null))
     const l1 = mean([...new Set(current.rows.filter((x) => x.level1 === r.level1).map((x) => x.level2))]
@@ -46,7 +47,7 @@ export function Taxonomy() {
   })
   const matches = LEVEL1.every((l1) => {
     const a = roll.find((x) => x.r.level1 === l1)?.l1 ?? null
-    const b = dimensionScore(supplier, L1_DIMENSION[l1], volume)
+    const b = dimensionScore(supplier, L1_DIMENSION[l1], volume, undefined, ref)
     return (a == null && b == null) || (a != null && b != null && Math.abs(a - b) < 1e-9)
   })
 

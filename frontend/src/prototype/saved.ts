@@ -12,7 +12,7 @@ import { useDecision } from './pack'
 export interface SavedRow { id: string; name: string; country: string; rank: number; overall: number; dims: Record<Dim, number>; total: number; indicative: boolean; confidence: string }
 export interface SavedOut { name: string; status: string; reasons: string[] }
 export interface SavedPack { version: number; issuedAt: string; reviewedBy: string; recommended: string }
-export type SavedReference = Pick<PriceReference, 'basis' | 'used' | 'usdPerT' | 'label' | 'detail' | 'quotes'>
+export type SavedReference = Pick<PriceReference, 'basis' | 'used' | 'usdPerT' | 'label' | 'detail' | 'quotes'> & { notice?: string; asOf?: string; source?: string } // notice, asOf and source are absent on older saves
 export interface Saved {
   id: string; name: string; savedAt: string; savedBy: string
   requirement: Requirement; weights: Record<Dim, number>; selected: string[]
@@ -27,7 +27,7 @@ export interface Saved {
 }
 
 /** Work out a comparison as it stands now, in the shape that is saved. */
-export const snapshot = (ids: string[], weights: Record<Dim, number>, requirement: Requirement, basis: PriceBasis = 'placeholder', dataBasis: DataBasis = 'demonstration') =>
+export const snapshot = (ids: string[], weights: Record<Dim, number>, requirement: Requirement, basis: PriceBasis = 'client', dataBasis: DataBasis = 'demonstration') =>
   withDataBasis(dataBasis, () => snapshotNow(ids, weights, requirement, basis))
 
 function snapshotNow(ids: string[], weights: Record<Dim, number>, requirement: Requirement, basis: PriceBasis) {
@@ -38,8 +38,8 @@ function snapshotNow(ids: string[], weights: Record<Dim, number>, requirement: R
     total: a.landed.total, indicative: a.landed.indicative, confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx),
   }))
   const notRanked: SavedOut[] = [...r.excluded, ...r.review, ...r.insufficient].map((a) => ({ name: a.supplier.name, status: a.status, reasons: a.reasons }))
-  const { basis: b, used, usdPerT, label, detail, quotes } = r.reference
-  return { ranked, notRanked, priceReference: { basis: b, used, usdPerT, label, detail, quotes } as SavedReference }
+  const { basis: b, used, usdPerT, label, detail, quotes, notice, asOf, source } = r.reference
+  return { ranked, notRanked, priceReference: { basis: b, used, usdPerT, label, detail, quotes, notice, asOf, source } as SavedReference }
 }
 
 const seed = (): Saved[] => {
@@ -69,7 +69,7 @@ const emit = (next: Saved[]) => {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useSaved = () => useSyncExternalStore(subscribe, () => state)
 
-export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot', shared = false, basis: PriceBasis = 'placeholder', dataBasis: DataBasis = 'demonstration'): string | null {
+export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot', shared = false, basis: PriceBasis = 'client', dataBasis: DataBasis = 'demonstration'): string | null {
   const n = name.trim()
   if (!n) return 'Give the comparison a name.'
   if (ids.length < 1) return 'There is nothing to save yet.'

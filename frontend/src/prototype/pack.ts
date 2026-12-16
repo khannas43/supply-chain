@@ -8,7 +8,7 @@ import { joinParts } from '../data/text'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
-  CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, referenceNotice, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
+  CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, type PriceUsed, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
   type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
 
@@ -34,7 +34,7 @@ export interface PackData {
   // what the price score was measured against, so a reissued pack says which reference was used. Packs issued before this was recorded used the placeholder and have no entry.
   // which values could enter a score: stand-ins for products not yet delivered, or delivered data only. Packs issued before this was recorded included the stand-ins and have no entry.
   dataBasis?: { basis: DataBasis; label: string; notice: string; standIns: string[]; leftOut: string[] }
-  priceReference?: { basis: PriceBasis; used: PriceBasis; usdPerT: number; label: string; detail: string; quotes: number; notice: string }
+  priceReference?: { basis: PriceBasis; used: PriceUsed; usdPerT: number; label: string; detail: string; quotes: number; notice: string; asOf?: string; source?: string }
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
   rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
 }
@@ -47,13 +47,13 @@ type PackArgs = { ids: string[]; req: Requirement; weights: Record<Dim, number>;
 export const buildPack = (args: PackArgs): PackData => withDataBasis(args.dataBasis, () => buildPackOnBasis(args))
 
 function buildPackOnBasis(args: PackArgs): PackData {
-  const { ids, req, weights, scenario, recommendId, rationale, priceBasis = 'placeholder' } = args
+  const { ids, req, weights, scenario, recommendId, rationale, priceBasis = 'client' } = args
   const basis = activeDataBasis()
   const standIns = METRICS.filter((m) => isStandIn(m.product)).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`)
   const leftOut = METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`)
   const res = compare(ids, weights, req, undefined, priceBasis)
   const ref = res.reference
-  const refName = ref.used === 'placeholder' ? 'Placeholder reference price' : 'Median of quoted landed costs'
+  const refName = ref.used === 'client' ? 'Client reference price' : ref.used === 'median_quoted' ? 'Median of quoted landed costs' : ref.used === 'placeholder' ? 'Placeholder reference price' : 'No price reference'
   const rec = SUPPLIER_BY_ID[recommendId]
   const differs = DIMS.some((d) => weights[d.id] !== DEFAULT_WEIGHTS[d.id])
   const all = [...res.ranked, ...res.excluded, ...res.review, ...res.insufficient]
@@ -124,7 +124,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
       `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.`,
       `A freight or tariff value missing from a quote is treated as unknown, not zero: it is excluded from the total and the price score cannot be better than ${CONFIG.unknownCostFloor}.`,
       'Landed cost covers only costs documented in quotes and terms; financing and storage are not estimated.',
-      joinParts([`Price score reference: ${ref.label}, USD ${Math.round(ref.usdPerT).toLocaleString('en-GB')} per tonne`, ref.detail, referenceNotice(ref.used)]),
+      joinParts([`Price score reference: ${ref.label}, USD ${Math.round(ref.usdPerT).toLocaleString('en-GB')} per tonne`, ref.detail, ref.notice]),
       `Indicative prices (no quote) use that reference. The price score is landed cost per tonne against it, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more.`,
       joinParts([`Per-tonne WO₃ figures use ${aptContentStatement()}`, 'They do not enter any score']),
       'Landed cost is in USD. The market price proxy shown on the Market overview is in EUR per tonne of product; the two are not compared and no exchange rate is applied.',
@@ -134,7 +134,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     ],
     confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
     dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: STAND_IN_NOTE, standIns, leftOut },
-    priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: referenceNotice(ref.used) },
+    priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
   }
 }
