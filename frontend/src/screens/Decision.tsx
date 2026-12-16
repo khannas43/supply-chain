@@ -6,7 +6,7 @@ import { PageHead, formatTime } from '../components/ui'
 import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
-import { aptWo3Statement } from '../data/conversion'
+import { aptContentStatement } from '../prototype/reference'
 import { joinParts, tidy } from '../data/text'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
@@ -35,7 +35,7 @@ function csvOf(p: PackData, version?: number) {
   L.push('')
   L.push(row('3. Scores and ratings'))
   L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
-  L.push(row('Per tonne WO3 conversion', aptWo3Statement()))
+  L.push(row('Per tonne WO3 conversion', aptContentStatement()))
   L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, tidy(p.priceReference.detail), p.priceReference.notice] : [PRICE_UNRECORDED])))
   L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
   p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
@@ -50,7 +50,7 @@ function csvOf(p: PackData, version?: number) {
   L.push('')
   L.push(row('6. Landed-cost build-up'))
   L.push(row('Supplier', 'Goods (USD)', 'Freight, insurance, handling (USD)', 'Duties and tariffs (USD)', 'Total (USD)', 'Per t WO3 (USD)', 'Price basis', 'Note'))
-  p.ranked.forEach((r) => L.push(row(r.name, Math.round(r.goods), r.unknownCosts?.some((k) => k !== 'tariff') ? `Partly unknown (${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}): ${Math.round(r.freight)} known` : Math.round(r.freight), r.unknownCosts?.includes('tariff') ? 'Unknown' : Math.round(r.tariff), Math.round(r.total), Math.round(r.perTonneWo3), r.priceBasis, r.costNote)))
+  p.ranked.forEach((r) => L.push(row(r.name, Math.round(r.goods), r.unknownCosts?.some((k) => k !== 'tariff') ? `Partly unknown (${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}): ${Math.round(r.freight)} known` : Math.round(r.freight), r.unknownCosts?.includes('tariff') ? 'Unknown' : Math.round(r.tariff), Math.round(r.total), (r.perTonneWo3 == null ? '' : Math.round(r.perTonneWo3)), r.priceBasis, r.costNote)))
   L.push('')
   L.push(row('7. Detailed assessment of the three highest-ranked suppliers'))
   L.push(row('Supplier', 'Metric', 'Score', 'Source', 'As of', 'Stale', 'Licence'))
@@ -131,11 +131,11 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       </Section>
 
       <Section n={6} title="Landed-cost build-up">
-        <p className="muted small" style={{ margin: '0 0 6px' }}>Per t WO₃ uses {aptWo3Statement()}</p>
+        <p className="muted small" style={{ margin: '0 0 6px' }}>Per t WO₃ uses {aptContentStatement()}</p>
         <div className="table-wrap"><DataTable>
           <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>Basis</th><th>Source and date</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
-            <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{usd(r.perTonneWo3)}</td>
+            <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{(r.perTonneWo3 == null ? '–' : usd(r.perTonneWo3))}</td>
               <td className="small">{r.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>} {r.costNote}</td><td className="small">{r.priceBasis}</td></tr>
           ))}</tbody></DataTable></div>
       </Section>

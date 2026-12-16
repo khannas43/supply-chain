@@ -52,13 +52,13 @@ ok('the connection panel does not say "Pulled" twice in a row', !/Pulled Pulled/
 await goto('/sources'); await p.getByRole('tab', { name: 'Licences' }).click(); await p.waitForTimeout(250); t = await body()
 ok('the price proxy source keeps a derived-values licence tier, not public', /EU import unit values for tungsten products \(proxy series\)[^|]*?(Credibl-derived|Derived)/.test(t))
 // ---- the APT conversion factor is one named, labelled assumption ----
-const WO3 = '88% WO₃ in APT. Prototype assumption. C-01 spec minimum is 0.885.'
+const WO3 = '88.5% WO3 in APT (spec minimum, Credibl C-01)'
 await goto('/suppliers/A'); t = await body()
-ok('the build-up states the factor and that it is a prototype assumption', t.includes(`at ${WO3}`))
+ok('the build-up states where the APT content comes from: 88.5%, spec minimum, from C-01', t.includes(`at ${WO3}`) && !/88% WO/.test(t))
 await goto('/comparison'); await p.waitForSelector('table.rank'); t = await body()
-ok('the Comparison footnote states the factor and says it enters no score', t.includes(`Per-tonne WO₃ figures use ${WO3}`))
+ok('the Comparison footnote states the same content, and not the old 88%', t.includes(`Per-tonne WO₃ figures use ${WO3}`) && !/88% WO/.test(t))
 await goto('/decision'); await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
 await p.waitForTimeout(300); t = await body()
-ok('the decision pack states the factor in the build-up and in its assumptions', t.includes(`Per t WO₃ uses ${WO3}`) && t.includes(`Per-tonne WO₃ figures use ${WO3} They do not enter any score.`))
+ok('the decision pack states the factor in the build-up and in its assumptions', t.includes(`Per t WO₃ uses ${WO3}`) && t.includes(`Per-tonne WO₃ figures use ${WO3}. They do not enter any score.`) && !/88% WO/.test(t))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { auditRecord } from './audit'
-import { APT_WO3_FACTOR } from '../data/conversion'
+import { formShare } from './reference'
 import { CONFIG, DEFAULT_WEIGHTS, METRICS, type Dim } from './data'
 
 // Commodity packs: what the platform needs to serve a commodity, held as configuration so a new commodity needs no code change (PF-01, NFR-09).
@@ -33,7 +33,8 @@ const tungsten = (): PackContent => ({
   ],
   units: [
     { from: 'kg', to: 't', factor: 0.001 },
-    { from: 'APT (t)', to: 'WO3 (t)', factor: APT_WO3_FACTOR },
+    // the content of APT comes from the C-01 reference layer; with no value there, the row is left out
+    ...(formShare('apt') ? [{ from: 'APT (t)', to: 'WO3 (t)', factor: formShare('apt')!.fraction }] : []),
   ],
   sources: [
     { name: 'Credibl producer and asset registry', product: 'C-05', role: 'Registry' },

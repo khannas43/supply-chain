@@ -7,7 +7,7 @@
 import type { Figure } from '../data/figure'
 import { isEmergingStage, type Stage } from '../data/stage'
 import { joinParts } from '../data/text'
-import { APT_WO3_FACTOR } from '../data/conversion'
+import { formShare } from './reference'
 import { isStandIn, notAvailableLabel, undeliveredIn } from '../data/products'
 import { ANNUAL_BASELINE, freshnessOf, freshnessRuleFor, type Freshness, type FreshnessRule } from '../data/freshness'
 
@@ -244,7 +244,7 @@ export interface LandedCost {
   freight: number
   tariff: number
   total: number
-  perTonneWo3: number
+  perTonneWo3: number | null // null when the C-01 reference layer holds no APT content
   note: string
 }
 
@@ -302,7 +302,8 @@ export function priceReference(ids: string[], volumeT: number, basis: PriceBasis
 }
 
 export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
-  const wo3 = volumeT * APT_WO3_FACTOR
+  const share = formShare('apt')?.fraction
+  const wo3 = share ? volumeT * share : null
   const quote = quoteOf(s)
   const uplift = sc ? 1 + (CHINA_DEP[s.id] ?? 0) * scenarioEffects(sc).priceMid : 1
   if (quote) {
@@ -312,13 +313,13 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: Pr
     const freight = quote.freightUsd // sum of the freight, insurance and handling values the quote supplied; unknown items are not included
     const total = goods + freight + tariff
     const gaps = unknown.length ? ` Not supplied in the quote: ${unknown.join(' and ')}. Treated as unknown, not zero: the total excludes it, confidence is lower and the price score cannot be better than ${CONFIG.unknownCostFloor}.` : ''
-    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: total / wo3, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
+    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: wo3 ? total / wo3 : null, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
   }
   const refUsd = ref?.usdPerT ?? CONFIG.referencePriceUsdPerT
   const goods = volumeT * refUsd * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: joinParts(['No quote, so the price is indicative', `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${(ref?.label ?? 'placeholder reference').toLowerCase()}`, `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, note: joinParts(['No quote, so the price is indicative', `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${(ref?.label ?? 'placeholder reference').toLowerCase()}`, `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
 }
 
 // Prototype price score: landed cost per tonne against the price reference, 1 at 95% or less, 5 at 115% or more.

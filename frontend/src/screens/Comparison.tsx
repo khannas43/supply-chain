@@ -6,7 +6,7 @@ import {
   CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, PROFILES, RATING_LABEL, coverageOf, referenceNotice, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
   type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
-import { aptWo3Statement } from '../data/conversion'
+import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, METRICS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
@@ -190,7 +190,7 @@ export function Comparison() {
                       <button className="linkbtn" onClick={() => setOpen({ s: a.supplier, dim: 'price' })}>{usd(a.landed.total)}</button>
                       {a.landed.indicative && <> <span className="badge b-warn">Indicative</span></>}
                       {a.landed.unknown.length > 0 && <> <span className="badge b-warn" title={`Excludes ${a.landed.unknown.join(' and ')}, which the quote did not supply`}>Incomplete</span></>}
-                      <div className="muted small">{usd(a.landed.perTonneWo3)} per t WO₃</div>
+                      <div className="muted small">{a.landed.perTonneWo3 == null ? '–' : usd(a.landed.perTonneWo3)} per t WO₃</div>
                     </td>
                     <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
@@ -204,7 +204,7 @@ export function Comparison() {
           {joinParts([
             'Overall is the weighted average of the four dimension scores',
             `Price score (prototype rule): landed cost per tonne against the price reference shown above, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more`,
-            referenceNotice(result.reference.used), result.reference.detail, PRICE_UNITS_NOTE, `Per-tonne WO₃ figures use ${aptWo3Statement()}`,
+            referenceNotice(result.reference.used), result.reference.detail, PRICE_UNITS_NOTE, `Per-tonne WO₃ figures use ${aptContentStatement()}`,
             `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one`,
           ])}
         </p>
