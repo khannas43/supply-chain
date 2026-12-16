@@ -22,6 +22,7 @@ import { Portfolio, useEntitled } from './screens/Portfolio'
 import { SavedComparisons } from './screens/SavedComparisons'
 import { Watchlist } from './screens/Watchlist'
 import { Network } from './screens/Network'
+import { RiskEvent } from './screens/RiskEvent'
 import { Comparison } from './screens/Comparison'
 import { Country } from './screens/Country'
 
@@ -33,6 +34,7 @@ const BUILT: Record<string, JSX.Element> = {
   MS17: <SavedComparisons />,
   MS19: <Watchlist />,
   MS20: <Network />,
+  MS21: <RiskEvent />,
   MS14: <Access />,
   MS15: <Taxonomy />,
   MS18: <AuditLog />,

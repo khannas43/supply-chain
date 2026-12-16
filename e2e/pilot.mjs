@@ -86,5 +86,42 @@ await p.selectOption('#net-sup', 'A')
   ok('B choosing a link shows its source, as-of and licence', /Source/.test(d) && /As of/.test(d) && /Licence/.test(d) && /Representative/.test(d), d)
 }
 
+// ---- C. Risk event (simulated) ----
+await goto('/risk-event', 'u-analyst-a'); await p.waitForSelector('#ev-sup')
+ok('C the screen says "Simulated" and "Representative"', (await text('[data-testid="sim-label"]')) === 'Simulated' && /Representative/.test(await text()))
+await p.selectOption('#ev-sup', 'B'); await p.waitForTimeout(200)
+await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForSelector('[data-testid="event-record"]')
+{
+  const rec = await text('[data-testid="event-record"]')
+  ok('C the event record is labelled Simulated, with identity, version, source, licence, quality and the material-change rule', /Simulated/.test(rec) && /sim:B:P1:R1/.test(rec) && /version 1/.test(rec) && /Simulator \(labelled, pilot\)/.test(rec) && /None: simulated, not source data/.test(rec) && /Prototype rule, to be approved by the client: a change of rating band or a move of 0\.5 or more in the overall score/.test(rec), rec)
+  const imp = await text('[data-testid="impact-P1-R1"]')
+  ok('C Bao Viet at Plant North, Carbide inserts: inputs shown (900 t contract, 120 t stock, 900 t demand) and exposure 112.5 t affected, 52.5 t not covered, 12.5% of demand', /900/.test(imp) && /120/.test(imp) && /112\.5 t affected/.test(imp) && /52\.5 t not covered/.test(imp) && /12\.5% of product demand/.test(imp) && /pilot\.exposure\.0/.test(imp) && /Low: representative inputs/.test(imp), imp)
+  ok('C the affected products of the plant are listed too (Tungsten rod at Plant North)', (await p.locator('[data-testid="impact-P1-R2"]').count()) === 1)
+  ok('C "Simulated" is on the impact list itself', /Simulated/.test(await text('[data-testid="impacts"] header')))
+  await p.getByRole('button', { name: 'Run simulated event' }).click()
+  ok('C running the same event again records nothing new (idempotent)', /nothing new was added/.test(await text('[data-testid="ev-msg"]')))
+  await p.fill('#ev-sev', '70'); await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForTimeout(200)
+  ok('C changing the inputs records a corrected version 2 of the same event', /version 2/.test(await text('[data-testid="event-record"]')) && /70% of supply lost for 6 months/.test(await text('[data-testid="event-record"]')))
+}
+await p.selectOption('#ev-sup', 'E'); await p.waitForTimeout(200)
+await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForSelector('[data-testid="impact-P3-R2"]')
+{
+  const inc = await text('[data-testid="impact-P3-R2"]'); const inc3 = await text('[data-testid="impact-P3-R3"]')
+  ok('C Eastern plant has no stock figure: the row says "Incomplete: missing plant inventory" and shows no exposure (never zero)', /Incomplete: missing plant inventory/.test(inc) && !/ t affected/.test(inc) && !/\b0 t\b/.test(inc) && /Not supplied/.test(inc), inc)
+  ok('C Mill products also lacks demand: "Incomplete: missing plant inventory, product demand"', /Incomplete: missing plant inventory, product demand/.test(inc3), inc3)
+  const dl = p.waitForEvent('download')
+  await p.getByRole('button', { name: 'Download CSV' }).click()
+  const d = await dl; const fs = await import('node:fs'); const csv = fs.readFileSync(await d.path(), 'utf8')
+  ok('C the CSV says Simulated on its first line and on every row, and an incomplete row has no exposure figure', /^"?SIMULATED EVENT/.test(csv) && csv.split('\n').filter((l, i) => i >= 3).every((l) => l.startsWith('Simulated,')) && /Incomplete: missing plant inventory/.test(csv) && !/Incomplete[^\n]*,0,/.test(csv), csv.slice(0, 300))
+}
+{
+  await goto('/risk-event', 'u-viewer')
+  ok('C Annex E: the viewer sees the event screen but has no controls to run an event', (await p.getByRole('button', { name: 'Run simulated event' }).count()) === 0 && /view this screen but not run an event/.test(await text()) && (await p.locator('#ev-sup').isDisabled()))
+  for (const [who, as] of [['analyst', 'u-analyst-a'], ['steward', 'u-steward'], ['manager', 'u-manager'], ['admin', 'u-admin']]) {
+    await goto('/risk-event', as)
+    ok(`C Annex E: the ${who} can run a simulated event`, (await p.getByRole('button', { name: 'Run simulated event' }).count()) === 1)
+  }
+}
+
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

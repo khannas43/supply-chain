@@ -26,11 +26,36 @@ export interface Notification {
   delivery: DeliveryState; checked_at: string; check: string
 }
 
-interface State { watches: Watch[]; changes: ChangeEvent[]; notifications: Notification[] }
+/** The prototype's material-change rule (BR-26 is open): a re-score matters when the rating band changes or the overall score moves by at least `minDelta`.
+ *  A setting, shown on the screen as "Prototype rule, to be approved by the client", and copied into every saved event record. */
+export interface MaterialRule { bandChange: boolean; minDelta: number; label: string }
+export const DEFAULT_RULE: MaterialRule = { bandChange: true, minDelta: 0.5, label: 'Prototype rule, to be approved by the client' }
+
+/** RiskEvent for a simulated event. Always `simulated: true`: the label travels with it into every screen, alert, pack and export. */
+export interface SimEvent {
+  event_id: string; version: number; kind: 'simulated_disruption'; simulated: true
+  supplier_id: string; supplier: string; plant_id: string; product_id: string
+  severity_pct: number; duration_months: number
+  occurred_at: string; source: string; licence: string; quality: string
+  /** The material-change rule in force when the event was recorded. */
+  rule: MaterialRule
+  by: string
+}
+/** EventImpact: one affected plant and product, the inputs it used and the result. A missing input gives `exposure_t: null` with the inputs listed in `missing`: never zero. */
+export interface EventImpact {
+  impact_id: string; event_id: string; event_version: number; customer_id: string
+  plant_id: string; plant: string; product_id: string; product: string
+  inputs: { volume_t: number | null; inventory_t: number | null; demand_t: number | null; lines_at_plant: number }
+  missing: string[]
+  exposure_t: number | null; uncovered_t: number | null; demand_share_pct: number | null
+  rule_version: string; confidence: string
+}
+
+interface State { watches: Watch[]; changes: ChangeEvent[]; notifications: Notification[]; events: SimEvent[]; impacts: EventImpact[]; rule: MaterialRule }
 const KEY = 'proto.pilot.v1'
 const load = (): State => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && Array.isArray(v.watches)) return { watches: v.watches, changes: v.changes ?? [], notifications: v.notifications ?? [] } } catch { /* none */ }
-  return { watches: [], changes: [], notifications: [] }
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && Array.isArray(v.watches)) return { watches: v.watches, changes: v.changes ?? [], notifications: v.notifications ?? [], events: v.events ?? [], impacts: v.impacts ?? [], rule: v.rule ?? DEFAULT_RULE } } catch { /* none */ }
+  return { watches: [], changes: [], notifications: [], events: [], impacts: [], rule: DEFAULT_RULE }
 }
 let state = load()
 const listeners = new Set<() => void>()
@@ -89,3 +114,45 @@ export function deliver(eventId: string, recipient: string, reason: Notification
 }
 export const addNotifications = (list: Notification[]) => emit({ ...state, notifications: [...list, ...state.notifications] })
 export const demoNames = () => DEMO_USERS.map((u) => u.name)
+
+// ---- the simulated risk event: exposure from the client's own assumptions ----
+export const EXPOSURE_RULE_VERSION = 'pilot.exposure.0 (prototype)'
+export const SIM_SOURCE = 'Simulator (labelled, pilot)'
+
+/** Exposure for one plant and product. Affected tonnes = contract volume to the plant x severity x duration (months / 12), split equally across the product lines the plant
+ *  makes. Uncovered = affected less the stock held at the plant. Any missing input gives "Incomplete: missing <inputs>" and no number: never zero. */
+export function exposureFor(inputs: EventImpact['inputs'], severityPct: number, durationMonths: number) {
+  const missing: string[] = []
+  if (inputs.volume_t == null) missing.push('contract volume')
+  if (inputs.inventory_t == null) missing.push('plant inventory')
+  if (inputs.demand_t == null) missing.push('product demand')
+  if (missing.length) return { missing, exposure_t: null, uncovered_t: null, demand_share_pct: null, confidence: 'Not rated: inputs missing' }
+  const affected = (inputs.volume_t! * (severityPct / 100) * (durationMonths / 12)) / Math.max(1, inputs.lines_at_plant)
+  const uncovered = Math.max(0, affected - inputs.inventory_t! / Math.max(1, inputs.lines_at_plant))
+  const round1 = (n: number) => Math.round(n * 10) / 10
+  return { missing, exposure_t: round1(affected), uncovered_t: round1(uncovered), demand_share_pct: round1((affected / inputs.demand_t!) * 100), confidence: 'Low: representative inputs' }
+}
+
+/** Record (or correct) a simulated event. The same identity with the same inputs is the same event (idempotent); the same identity with changed inputs is a new version. */
+export function recordSimEvent(e: Omit<SimEvent, 'event_id' | 'version' | 'kind' | 'simulated' | 'occurred_at' | 'source' | 'licence' | 'quality' | 'rule'>, impacts: Omit<EventImpact, 'impact_id' | 'event_id' | 'event_version' | 'customer_id'>[]): { event: SimEvent; created: boolean } {
+  const id = `sim:${e.supplier_id}:${e.plant_id}:${e.product_id}`
+  const prev = state.events.filter((x) => x.event_id === id).sort((a, b) => b.version - a.version)[0]
+  if (prev && prev.severity_pct === e.severity_pct && prev.duration_months === e.duration_months) return { event: prev, created: false }
+  const ev: SimEvent = { ...e, event_id: id, version: (prev?.version ?? 0) + 1, kind: 'simulated_disruption', simulated: true, occurred_at: nowIso(), source: SIM_SOURCE, licence: 'None: simulated, not source data', quality: 'Simulated', rule: { ...state.rule } }
+  const imp: EventImpact[] = impacts.map((i) => ({ ...i, impact_id: `i-${uid()}`, event_id: id, event_version: ev.version, customer_id: CUSTOMER }))
+  emit({ ...state, events: [ev, ...state.events], impacts: [...imp, ...state.impacts] })
+  auditRecord('Risk event', `Simulated event recorded: ${e.supplier} (version ${ev.version})`, `Simulated; severity ${e.severity_pct}%, ${e.duration_months} months; ${imp.length} impact${imp.length === 1 ? '' : 's'}; ${imp.filter((i) => i.missing.length).length} incomplete`, e.by)
+  return { event: ev, created: true }
+}
+export const impactsOf = (eventId: string, version: number) => state.impacts.filter((i) => i.event_id === eventId && i.event_version === version)
+
+const q = (v: string | number | null) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
+/** The event and its impacts as CSV. The first line and a column on every row say it is simulated. An incomplete row has no exposure figure, never 0. */
+export function eventCsv(e: SimEvent, impacts: EventImpact[]): string {
+  const L: string[] = []
+  L.push(q('SIMULATED EVENT: not a real incident. Representative inputs.'))
+  L.push([q('Event'), q(e.event_id), q(`version ${e.version}`), q(`Supplier: ${e.supplier}`), q(`Recorded ${e.occurred_at}`), q(`Rule: ${e.rule.label}; band change ${e.rule.bandChange ? 'yes' : 'no'}; minimum move ${e.rule.minDelta}`)].join(','))
+  L.push(['Simulated', 'Plant', 'Product', 'Contract volume (t/yr)', 'Plant inventory (t)', 'Product demand (t/yr)', 'Exposure (t)', 'Not covered by stock (t)', 'Share of product demand (%)', 'Status', 'Rule version', 'Confidence'].map(q).join(','))
+  for (const i of impacts) L.push(['Simulated', i.plant, i.product, i.inputs.volume_t ?? 'Not supplied', i.inputs.inventory_t ?? 'Not supplied', i.inputs.demand_t ?? 'Not supplied', i.exposure_t ?? '', i.uncovered_t ?? '', i.demand_share_pct ?? '', i.missing.length ? `Incomplete: missing ${i.missing.join(', ')}` : 'Complete', i.rule_version, i.confidence].map(q).join(','))
+  return L.join('\n')
+}
