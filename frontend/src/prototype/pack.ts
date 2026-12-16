@@ -133,7 +133,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
       'Scores support the decision; they do not predict supply loss. The pack supports, and does not replace, the client’s own procurement and due-diligence processes.',
     ],
     confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
-    dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: STAND_IN_NOTE, standIns, leftOut },
+    dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: joinParts([STAND_IN_NOTE, basis === 'delivered_only' && SANCTIONS_STAND_IN_NOTE]), standIns, leftOut },
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
   }

@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DIMS, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, registryCompleteness, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
+  CONFIG, DIMS, SANCTIONS_KNOCKOUT_NOTE, sanctionsShownAsUnavailable, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, registryCompleteness, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
 } from '../prototype/data'
 import { type Origin } from '../prototype/provenance'
 import { DataValue } from '../components/DataValue'
@@ -46,7 +46,7 @@ export function SupplierProfile() {
     { item: 'Ownership', value: <>{reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('owner') },
     { item: 'Product forms', value: s.forms.join(', '), source: REGISTRY.source, asOf: REGISTRY.asOf , origin: 'credibl' },
     { item: `Qualification (${requirement.form})`, value: <><QualBadge value={qualFor(s, requirement.form)} />{qualEdited(s, requirement.form) && <span className="muted small"> recorded in the Supplier Master</span>}</>, source: 'Client Engineering/Quality Lead, recorded in the Supplier Master', asOf: qualFor(s, requirement.form) === 'unknown' ? null : '2026-11-12' , origin: 'client' },
-    { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} /></>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' },
+    { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} />{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' },
     { item: 'RMI smelter status', value: rmiLabel(s.rmi), source: 'RMI conformant smelter list (owner and licence to be confirmed)', asOf: s.rmi === 'unknown' ? null : '2026-10-31' , origin: 'third_party' },
   ]
 

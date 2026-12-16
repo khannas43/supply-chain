@@ -4,7 +4,7 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  DATA_BASIS_LABEL, DIMS, METRICS, STAND_IN_NOTE, sanctionsIgnored, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
+  DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { datesText, joinParts } from '../components/SourceLine'
@@ -59,8 +59,8 @@ export function DataBasisNote() {
 }
 /** What a screen shows where the data basis leaves a value out. */
 export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only">{notAvailableLabel(product)}</span>
-/** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is not used, so it is not shown as a status. */
-export const SanctionsBadge = ({ value }: { value: Sanctions }) => sanctionsIgnored()
+/** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is shown as not available; the knock-out still applies. */
+export const SanctionsBadge = ({ value }: { value: Sanctions }) => sanctionsShownAsUnavailable()
   ? <NotAvailable product={SANCTIONS_PRODUCT} />
   : <span className={`badge ${SANC[value][0]}`} title="Named-entity screening only; ownership is not screened">{SANC[value][1]}</span>
 
@@ -192,7 +192,7 @@ export function SupplierDrawer({ s, dim, onClose }: { s: Supplier; dim?: Dim; on
             <dt>Capacity</dt><dd>{s.capacityT != null ? `${s.capacityT.toLocaleString('en-GB')} t APT-equivalent per year` : 'Not disclosed'}</dd>
             <dt>Product forms</dt><dd>{s.forms.join(', ')}</dd>
             <dt>Qualification ({requirement.form})</dt><dd><QualBadge value={qualFor(s, requirement.form)} /> <span className="muted small">to be confirmed by the client’s Engineering/Quality Lead</span></dd>
-            <dt>Sanctions screening</dt><dd><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} /> <span className="muted small">ownership: not screened</span></dd>
+            <dt>Sanctions screening</dt><dd><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} /> <span className="muted small">ownership: not screened</span>{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</dd>
             <dt>RMI status</dt><dd>{rmiLabel(s.rmi)}</dd>
             {s.note && <><dt>Note</dt><dd>{s.note}</dd></>}
           </dl>

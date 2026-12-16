@@ -8,7 +8,7 @@ import type { Figure } from '../data/figure'
 import { isEmergingStage, type Stage } from '../data/stage'
 import { joinParts } from '../data/text'
 import { formShare } from './reference'
-import { isStandIn, notAvailableLabel, undeliveredIn } from '../data/products'
+import { SANCTIONS_PRODUCT, isStandIn, notAvailableLabel, undeliveredIn } from '../data/products'
 import { ANNUAL_BASELINE, freshnessOf, freshnessRuleFor, type Freshness, type FreshnessRule } from '../data/freshness'
 
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
@@ -126,7 +126,10 @@ export const DATA_BASIS_LABEL: Record<DataBasis, string> = { demonstration: 'Dem
 export const STAND_IN_NOTE = 'Stand-in values are invented and shown for layout only.'
 /** For packs and saved comparisons made before the basis was kept. */
 export const DATA_BASIS_UNRECORDED = 'Data basis not recorded; stand-ins were included.'
-export const SANCTIONS_STAND_IN_NOTE = 'Sanctions screening is not delivered, so on this basis no supplier is screened. A supplier that the stand-in screening would hold back can appear in the ranking.'
+/** Said wherever the screening status is shown as not available: the knock-out still applies. */
+export const SANCTIONS_KNOCKOUT_NOTE = 'A known sanctions match still excludes the supplier.'
+/** The whole statement for the delivered-data basis. */
+export const SANCTIONS_STAND_IN_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not delivered, so its status shows as not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
 let dataBasis: DataBasis = 'demonstration'
 export const setDataBasis = (b: DataBasis) => { dataBasis = b }
 export const activeDataBasis = (): DataBasis => dataBasis
@@ -142,8 +145,8 @@ export const excludedByBasis = (m: MetricDef) => dataBasis === 'delivered_only' 
 export const usableMetrics = () => METRICS.filter((m) => !excludedByBasis(m))
 /** Applicable metrics on the active basis: the usable ones plus landed cost. Completeness counts only these. */
 export const applicableCount = () => usableMetrics().length + 1
-/** Is sanctions screening (a stand-in) ignored on the active basis? */
-export const sanctionsIgnored = () => dataBasis === 'delivered_only'
+/** On the delivered-data basis the screening status is shown as not available (it is a stand-in). The knock-out does not depend on the basis. */
+export const sanctionsShownAsUnavailable = () => dataBasis === 'delivered_only'
 export { undeliveredIn, notAvailableLabel, isStandIn }
 
 export type { Stage }
@@ -460,14 +463,13 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
   const reasons: string[] = []
   let status: Status = 'ranked'
 
-  // sanctions screening is a stand-in; on the delivered-only basis it is not used at all, so it can neither exclude nor hold back a supplier
-  const sanctions = sanctionsIgnored() ? 'clear' : s.sanctions
-  if (sanctions === 'match') reasons.push('Sanctions match (named entity)')
+  // The sanctions knock-out applies on every data basis: a flagged supplier is never ranked, whether or not the status is shown.
+  if (s.sanctions === 'match') reasons.push('Sanctions match (named entity)')
   if (qualFor(s, req.form) === 'not_qualified') reasons.push(`Material not qualified for ${req.form}`)
   if (!s.forms.includes(req.form)) reasons.push(`Does not offer ${req.form}`)
   if (s.rmi === 'not_conformant') reasons.push('Smelter is not on the RMI conformant list')
   if (reasons.length) status = 'excluded'
-  else if (sanctions === 'review') { status = 'review'; reasons.push('Sanctions screening is not cleared: a possible match or a supplier not yet screened is awaiting analyst review') }
+  else if (s.sanctions === 'review') { status = 'review'; reasons.push('Sanctions screening is not cleared: a possible match or a supplier not yet screened is awaiting analyst review') }
   else {
     const dimMissing = DIMS.filter((d) => dims[d.id] == null).map((d) => d.short)
     if (coverage < CONFIG.minCoverage || dimMissing.length) {
