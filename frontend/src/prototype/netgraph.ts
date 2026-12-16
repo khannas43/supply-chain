@@ -342,11 +342,11 @@ export function shownView(g: Graph, v: ViewState): Shown {
 }
 
 // ---- layout: fixed tiers, left to right; nodes ordered by their neighbours so links stay short and do not tangle ----
-export const COL_W = 270; export const NODE_W = 200; export const ROW_H = 72
+export const COL_W = 270; export const NODE_W = 200; export const ROW_H = 84
 export interface Placed { id: string; x: number; y: number; w: number; h: number; col: number }
 export function heightOf(step: number) { return 54 + step * 4 }
 
-export function layout(nodes: GNode[], links: GLink[], sizeStep: (n: GNode) => number): { placed: Record<string, Placed>; columns: NodeKind[]; rows: Record<string, number> } {
+export function layout(nodes: GNode[], links: GLink[], sizeStep: (n: GNode) => number, extra: (n: GNode) => number = () => 0): { placed: Record<string, Placed>; columns: NodeKind[]; rows: Record<string, number> } {
   const kinds = (Object.keys(TIER) as NodeKind[]).sort((a, b) => TIER[a] - TIER[b]).filter((k) => nodes.some((n) => n.kind === k))
   const col: Record<string, GNode[]> = Object.fromEntries(kinds.map((k) => [k, nodes.filter((n) => n.kind === k).sort((a, b) => a.name.localeCompare(b.name))]))
   const pos: Record<string, number> = {}
@@ -367,7 +367,7 @@ export function layout(nodes: GNode[], links: GLink[], sizeStep: (n: GNode) => n
   kinds.forEach((k, ci) => {
     const off = ((maxRows - col[k].length) * ROW_H) / 2
     col[k].forEach((n, i) => {
-      const h = heightOf(sizeStep(n)); const cy = off + i * ROW_H + ROW_H / 2
+      const h = heightOf(sizeStep(n)) + extra(n); const cy = off + i * ROW_H + ROW_H / 2
       placed[n.id] = { id: n.id, x: ci * COL_W, y: cy - h / 2, w: NODE_W, h, col: ci }
       rows[n.id] = i
     })

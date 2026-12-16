@@ -3,9 +3,10 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
-import { DEMAND_T, INVENTORY_T, VOLUME_T, networkFor } from '../prototype/network'
+import { networkFor } from '../prototype/network'
+import { impactRowsFor } from '../prototype/exposure'
 import { RepresentativeBadge } from '../prototype/parts'
-import { ACTION_STATUSES, EXPOSURE_RULE_VERSION, actionsOf, addAction, mitigationOwners, updateAction, eventCsv, exposureFor, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot, type EventImpact } from '../prototype/pilot'
+import { ACTION_STATUSES, actionsOf, addAction, mitigationOwners, updateAction, eventCsv, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot } from '../prototype/pilot'
 import { useAccess } from '../prototype/access'
 import { rescoreEvent } from '../prototype/rescore'
 import { useC07Numbers, C07_RATINGS_ONLY_NOTE } from '../prototype/c07'
@@ -24,15 +25,18 @@ export function RiskEvent() {
   const run = can('event.run')
   const pilot = usePilot()
   useAccess() // the owner list follows the current access records
-  const [sid, setSid] = useState('B')
+  // a deep link from the supply network opens this screen with the supplier, plant, product, severity and duration already chosen (nothing is recorded by the link)
+  const pre = useMemo(() => new URLSearchParams(window.location.search), [])
+  const [sid, setSid] = useState(() => (SUPPLIERS.some((x) => x.id === pre.get('supplier')) ? pre.get('supplier')! : 'B'))
   const view = useMemo(() => networkFor(sid), [sid])
-  const [plant, setPlant] = useState('')
+  const [plant, setPlant] = useState(() => pre.get('plant') ?? '')
   const plantId = view.plants.some((p) => p.id === plant) ? plant : view.plants[0]?.id ?? ''
   const products = useMemo(() => view.products.filter((r) => view.edges.some((e) => e.kind === 'makes' && e.from === plantId && e.to === r.id)), [view, plantId])
-  const [product, setProduct] = useState('')
+  const [product, setProduct] = useState(() => pre.get('product') ?? '')
   const productId = products.some((r) => r.id === product) ? product : products[0]?.id ?? ''
-  const [severity, setSeverity] = useState(50)
-  const [months, setMonths] = useState(6)
+  const clampTo = (raw: string | null, lo: number, hi: number, d: number) => { const n = Number(raw); return raw != null && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d }
+  const [severity, setSeverity] = useState(() => clampTo(pre.get('severity'), 5, 100, 50))
+  const [months, setMonths] = useState(() => clampTo(pre.get('months'), 1, 12, 6))
   const [last, setLast] = useState<{ id: string; version: number } | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const supplier = SUPPLIER_BY_ID[sid]
@@ -58,15 +62,7 @@ export function RiskEvent() {
   const start = () => {
     if (!plantId || !productId) { setMsg('This supplier has no licensed link to a plant and product to run the event on.'); return }
     // every plant the supplier is linked to, and every product those plants make, is affected; the chosen plant and product are the focus
-    const rows: Omit<EventImpact, 'impact_id' | 'event_id' | 'event_version' | 'customer_id'>[] = []
-    for (const p of view.plants) {
-      const lines = view.edges.filter((e) => e.kind === 'makes' && e.from === p.id)
-      for (const l of lines) {
-        const inputs = { volume_t: VOLUME_T[`${sid}>${p.id}`] ?? null, inventory_t: INVENTORY_T[p.id] ?? null, demand_t: DEMAND_T[l.to] ?? null, lines_at_plant: lines.length }
-        const x = exposureFor(inputs, severity, months)
-        rows.push({ plant_id: p.id, plant: `${p.name}`, product_id: l.to, product: view.products.find((r) => r.id === l.to)?.name ?? l.to, inputs, missing: x.missing, exposure_t: x.exposure_t, uncovered_t: x.uncovered_t, demand_share_pct: x.demand_share_pct, rule_version: EXPOSURE_RULE_VERSION, confidence: x.confidence })
-      }
-    }
+    const rows = impactRowsFor(sid, severity, months)
     const r = recordSimEvent({ supplier_id: sid, supplier: supplier.name, plant_id: plantId, product_id: productId, severity_pct: severity, duration_months: months, by: user.name }, rows)
     if (r.created) rescoreEvent(r.event)
     setLast({ id: r.event.event_id, version: r.event.version })

@@ -13,6 +13,8 @@ export interface NodeData extends Record<string, unknown> {
   /** The text shown on the box under the name (a figure or a state), never a bare colour. */
   caption: string | null
   badge: string | null
+  /** The badge belongs to a simulated event preview. */
+  simulated: boolean
   dim: boolean
   match: boolean
   selected: boolean
@@ -41,12 +43,12 @@ export function GNodeView({ data }: NodeProps) {
       <Handle type="source" position={Position.Right} id="r" isConnectable={false} />
       <Handle type="target" position={Position.Right} id="rt" isConnectable={false} style={{ top: '50%' }} />
       <div className="gn-top"><span className="gn-glyph" aria-hidden="true">{GLYPH[g.kind]}</span><span className="gn-name">{g.name}</span></div>
-      <div className="gn-sub"><span>{KIND_LABEL[g.kind]} · {BASIS_LABEL[g.basis]}</span></div>
+      <div className="gn-sub"><span>{KIND_LABEL[g.kind]} · {BASIS_LABEL[g.basis]}{d.simulated ? ' · Simulated' : ''}</span></div>
       <div className="gn-cap">
         {chip && <span className={`gn-chip chip-${d.rating}`} data-testid="country-chip">{chip}</span>}
-        {d.badge && <span className="gn-badge" data-testid="node-badge">{d.badge}</span>}
         {d.caption && <span className="gn-text">{d.caption}</span>}
       </div>
+      {d.badge && <div className={`gn-badge-row${d.simulated ? ' sim' : ''}`} data-testid="node-badge" title={d.badge}>{d.badge}</div>}
     </div>
   )
 }

@@ -6,6 +6,10 @@ import { PageHead } from '../components/ui'
 import { useScopeKey } from '../components/ScopeSync'
 import { edgeTypes, nodeTypes, type NodeData } from '../components/netflow'
 import { NetworkPanel, type Pick } from '../components/NetworkPanel'
+import { NetworkWhatIf } from '../components/NetworkWhatIf'
+import { useAuth } from '../auth/AuthContext'
+import { badgeText, simulate, type Sim } from '../prototype/exposure'
+import { isWatchedBy, unwatch, useWatch, watch } from '../prototype/watch'
 import { useC07Numbers } from '../prototype/c07'
 import { SUPPLIERS, fmtDate } from '../prototype/data'
 import { useMaster } from '../prototype/master'
@@ -59,6 +63,9 @@ function NetworkInner() {
   const panelRef = useRef<HTMLElement>(null)
   const opener = useRef<string | null>(null)
   const [query, setQuery] = useState('')
+  const [sim, setSim] = useState<Sim | null>(null)
+  const { user, can } = useAuth()
+  useWatch() // the Watch button follows the watchlist
   const [focus, setFocus] = useState<{ id: string; mode: 'path' | 'producer' } | null>(null)
   const rf = useReactFlow()
   const wrap = useRef<HTMLDivElement>(null)
@@ -66,7 +73,10 @@ function NetworkInner() {
   const open = useCallback((id: string) => { opener.current = id; setPicked({ type: 'node', id }) }, [])
   // the panel takes focus when it opens, and gives it back to the box that opened it when it closes (Esc)
   const pickKey = picked ? `${picked.type}:${picked.id}` : ''
-  useEffect(() => { if (pickKey) panelRef.current?.focus() }, [pickKey])
+  useEffect(() => { if (pickKey) panelRef.current?.focus({ preventScroll: true }) }, [pickKey])
+  // the canvas gets narrower when the panel is open: bring the picture back into frame
+  const panelOpen = !!picked
+  useEffect(() => { const t = setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 200 }) }, 120); return () => clearTimeout(t) }, [panelOpen, rf])
   const close = useCallback(() => {
     setPicked(null)
     const id = opener.current
@@ -81,6 +91,21 @@ function NetworkInner() {
     const set = new Set<string>([focus.id, ...(focus.mode === 'producer' ? p.up : [...p.up, ...p.down])])
     return { set, producers: [...p.up].filter((id) => graph.byId[id]?.kind === 'site' || graph.byId[id]?.kind === 'owner') }
   }, [focus, graph])
+  // the simulated event preview: the same rows Risk event records (prototype/exposure.ts), never saved
+  const suppliersFor = useCallback((n: GNode): GNode[] => (n.kind === 'supplier' ? [n] : n.kind === 'country' ? graph.nodes.filter((x) => x.kind === 'supplier' && x.country === n.ref) : []), [graph])
+  const simResult = useMemo(() => {
+    const n = sim ? graph.byId[sim.id] : null
+    return sim && n ? simulate(suppliersFor(n).map((x) => x.ref!), sim.severity, sim.months) : null
+  }, [sim, graph, suppliersFor])
+  const exposure: Record<string, { state: string; badge: string }> = useMemo(() => {
+    const m: Record<string, { state: string; badge: string }> = {}
+    if (!sim || !simResult) return m
+    for (const [id, t] of Object.entries(simResult.plants)) m[`plant:${id}`] = { state: t.exposureT == null ? 'incomplete' : 'hit', badge: badgeText(t) }
+    for (const [id, t] of Object.entries(simResult.products)) m[`prod:${id}`] = { state: t.exposureT == null ? 'incomplete' : 'hit', badge: badgeText(t) }
+    const here = graph.byId[sim.id]
+    if (here) for (const x of [here, ...suppliersFor(here)]) m[x.id] = { state: 'hit', badge: `Event here: ${sim.severity}% for ${sim.months} month${sim.months === 1 ? '' : 's'}` }
+    return m
+  }, [sim, simResult, graph, suppliersFor])
   const q = query.trim().toLowerCase()
   const matches = useMemo(() => (q ? graph.nodes.filter((n) => n.name.toLowerCase().includes(q) || (n.country ?? '').toLowerCase() === q) : []), [q, graph])
   const maxMetric = useMemo(() => {
@@ -90,7 +115,7 @@ function NetworkInner() {
   const metricOf = useCallback((n: GNode): number | null => (v.sizeBy === 'share' ? n.shareOfSupply : v.sizeBy === 'volume' ? n.contractVolumeT : null), [v.sizeBy])
   const hasMetric = (n: GNode) => (v.sizeBy === 'share' ? n.kind !== 'owner' && n.kind !== 'site' : v.sizeBy === 'volume' ? n.kind === 'supplier' || n.kind === 'plant' || n.kind === 'product' : false)
   const stepOf = useCallback((n: GNode) => { const m = metricOf(n); return m == null || maxMetric <= 0 ? 0 : m / maxMetric > 0.5 ? 3 : m / maxMetric > 0.2 ? 2 : m / maxMetric > 0.05 ? 1 : 0 }, [metricOf, maxMetric])
-  const lay = useMemo(() => layout(shown.nodes, shown.links, stepOf), [shown, stepOf])
+  const lay = useMemo(() => layout(shown.nodes, shown.links, stepOf, (n) => (exposure[n.id] || preset?.badges[n.id] ? 16 : 0)), [shown, stepOf, exposure, preset])
   const move = useCallback((id: string, key: string) => {
     // arrow keys: right and left follow the links to the next and previous tier; up and down step through the same tier
     const here = lay.placed[id]; if (!here) return
@@ -106,10 +131,9 @@ function NetworkInner() {
     }
     if (target) (wrap.current?.querySelector(`[data-nid="${CSS.escape(target)}"]`) as HTMLElement | null)?.focus()
   }, [lay, shown])
-  const dimming = !!(q || path || preset)
-  const lit = useCallback((id: string) => (q ? matches.some((m) => m.id === id) : true) && (path ? path.set.has(id) : true) && (preset ? preset.highlight.has(id) : true), [q, matches, path, preset])
+  const dimming = !!(q || path || preset || sim)
+  const lit = useCallback((id: string) => (q ? matches.some((m) => m.id === id) : true) && (path ? path.set.has(id) : true) && (preset ? preset.highlight.has(id) : true) && (sim ? !!exposure[id] : true), [q, matches, path, preset, sim, exposure])
 
-  const exposure: Record<string, { state: string; badge: string }> = useMemo(() => ({}), [])
   const { nodes, edges } = useMemo(() => {
     const ns: FlowNode[] = shown.nodes.map((g) => {
       const p = lay.placed[g.id]
@@ -118,7 +142,7 @@ function NetworkInner() {
       const caption = !hasMetric(g) ? null : m == null ? 'Not supplied' : v.sizeBy === 'share' ? `share ${m < 10 ? m.toFixed(1) : Math.round(m)}%` : `${m.toLocaleString('en-GB')} t a year`
       const colour = v.colourBy === 'rating' ? (g.country && g.kind !== 'owner' && g.kind !== 'product' ? rating : 'none') : v.colourBy === 'basis' ? g.basis : (exposure[g.id]?.state ?? 'none')
       const data: NodeData = {
-        g, rating, caption, badge: exposure[g.id]?.badge ?? preset?.badges[g.id] ?? null, dim: dimming && !lit(g.id), match: !!q && matches.some((x) => x.id === g.id),
+        g, rating, caption, badge: exposure[g.id]?.badge ?? preset?.badges[g.id] ?? null, simulated: !!exposure[g.id], dim: dimming && !lit(g.id), match: !!q && matches.some((x) => x.id === g.id),
         selected: picked?.type === 'node' && picked.id === g.id, onPath: !!path && path.set.has(g.id), sizeStep: stepOf(g), colour, open, move,
       }
       return { id: g.id, type: 'gnode', position: { x: p.x, y: p.y }, data, draggable: false, selectable: false, focusable: false, width: p.w, height: p.h }
@@ -164,6 +188,9 @@ function NetworkInner() {
     const t = setTimeout(() => { const on = ids.filter((id) => shown.nodes.some((n) => n.id === id)); if (on.length) void rf.fitView({ nodes: on.map((id) => ({ id })), padding: 0.15, maxZoom: 1, duration: reducedMotion() ? 0 : 250 }) }, 180)
     return () => clearTimeout(t)
   }, [lightKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a preview that reaches boxes outside the bounded view brings the whole network in
+  const reaches = Object.keys(exposure).some((id) => !shown.nodes.some((n) => n.id === id))
+  useEffect(() => { if (sim && reaches && !v.whole) setView((x) => ({ ...x, whole: true, layers: { ...x.layers, suppliers: true, plants: true } })) }, [sim, reaches]) // eslint-disable-line react-hooks/exhaustive-deps
   const setLayer = (l: Layer, on: boolean) => setView((x) => ({ ...x, layers: { ...x.layers, [l]: on, ...(l === 'corridors' && on ? { countries: true } : {}), ...(l === 'countries' && !on ? { corridors: false } : {}) } }))
   const choose = (id: string) => {
     const n = graph.byId[id]; if (!n) return
@@ -175,7 +202,7 @@ function NetworkInner() {
   const setPreset = (p: ViewState['preset']) => { setFocus(null); setView((x) => ({ ...x, preset: x.preset === p ? '' : p, whole: p && x.preset !== p ? true : x.whole })) }
   const pickNode = picked?.type === 'node' ? graph.byId[picked.id] ?? null : null
   const countries = useMemo(() => graph.nodes.filter((n) => n.kind === 'country').sort((a, b) => a.name.localeCompare(b.name)), [graph])
-  const reset = () => { setFocus(null); setQuery(''); setView(() => defaultView()); setPicked(null); setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 80) }
+  const reset = () => { setFocus(null); setQuery(''); setSim(null); setView(() => defaultView()); setPicked(null); setTimeout(() => { void rf.fitView({ padding: 0.12, duration: reducedMotion() ? 0 : 250 }) }, 80) }
   const noRegistry = !shown.links.some((l) => l.kind === 'registry') && !graph.links.some((l) => l.kind === 'registry')
   const nameOf = (id: string) => graph.byId[id]?.name ?? id
   const picklink = picked?.type === 'link' ? graph.links.find((l) => l.id === picked.id) ?? null : null
@@ -275,12 +302,26 @@ function NetworkInner() {
         </div>
         {picked && graph.byId[picked.id] || picklink ? <NetworkPanel ref={panelRef} graph={graph} pick={picked!} numbers={numbers} onClose={close} onPick={(p) => { opener.current = p.type === 'node' ? p.id : null; setPicked(p) }}
           actions={pickNode ? (
+            <>
+            {pickNode.kind === 'supplier' && can('watch.edit') && pickNode.ref && (
+              <div className="np-sec" data-testid="panel-watch"><h3>Watch</h3>
+                {isWatchedBy(pickNode.ref, user.name)
+                  ? <button type="button" className="btn" onClick={() => unwatch(pickNode.ref!, user.name)}>Stop watching this supplier</button>
+                  : <button type="button" className="btn primary" onClick={() => watch(pickNode.ref!, user.name)}>Watch this supplier</button>}
+                <p className="muted small" style={{ marginBottom: 0 }}>Watching follows changes to this supplier on the Watchlist. It is available to the Platform Admin, Risk Analyst and Procurement Manager.</p>
+              </div>
+            )}
+            {(pickNode.kind === 'supplier' || pickNode.kind === 'country') && (
+              <NetworkWhatIf node={pickNode} suppliers={suppliersFor(pickNode)} sim={sim} result={simResult} canRecord={can('event.run')}
+                onStart={(x) => setSim({ id: pickNode.id, ...x })} onChange={(x) => setSim({ id: pickNode.id, ...x })} onClear={() => setSim(null)} />
+            )}
             <div className="np-sec" data-testid="panel-explore"><h3>Explore</h3>
               <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
                 <button type="button" className="btn" aria-pressed={focus?.id === pickNode.id && focus.mode === 'path'} onClick={() => setFocus(focus?.id === pickNode.id && focus.mode === 'path' ? null : { id: pickNode.id, mode: 'path' })}>Focus on this path</button>
                 {pickNode.kind === 'product' && <button type="button" className="btn" data-testid="show-producer-path" aria-pressed={focus?.id === pickNode.id && focus.mode === 'producer'} onClick={() => setFocus(focus?.id === pickNode.id && focus.mode === 'producer' ? null : { id: pickNode.id, mode: 'producer' })}>Show path from producer to product</button>}
               </div>
-            </div>) : null} /> : null}
+            </div>
+            </>) : null} /> : null}
         </div>
         <ul className="net-legend small muted" aria-label="Legend">
           <li><span className="lg lg-solid" /> Supply or make link (Representative)</li>
@@ -288,7 +329,7 @@ function NetworkInner() {
           <li><span className="lg lg-dotted" /> Dotted: same country, context only. Not a supply relationship</li>
           <li><span className="lg lg-dashdot" /> Dash-dot, labelled “derived”: trade corridor (C-03, derived only)</li>
           <li>◇ owner · ◆ producer site · ● country · ■ supplier · ▲ plant · ▣ product</li>
-          <li data-testid="colour-key">Colour: {v.colourBy === 'rating' ? 'the rating of the country a box is in (green, amber, red, grey for no rating or insufficient data); it is also written on each chip' : v.colourBy === 'basis' ? 'basis: blue for a real sample record, grey for Representative; it is also written on each box' : 'exposure after a simulated event: red affected, amber incomplete, green not affected; run Simulate event here on a supplier or country'}</li>
+          <li data-testid="colour-key">Colour: {v.colourBy === 'rating' ? 'the rating of the country a box is in (green, amber, red, grey for no rating or insufficient data); it is also written on each chip' : v.colourBy === 'basis' ? 'basis: blue for a real sample record, grey for Representative; it is also written on each box' : 'exposure after a simulated event: red affected, amber incomplete, plain not affected, each written on the box as tonnes or Incomplete; choose a supplier or country and press Simulate event here'}</li>
           <li data-testid="size-key">Size: {v.sizeBy === 'share' ? 'share of supply (countries: C-02 production share, real; suppliers, plants, products: share of the invented contract volume)' : v.sizeBy === 'volume' ? 'contract volume or demand, tonnes a year (Representative)' : 'all the same size'}. A box with no figure is drawn smallest and says Not supplied.</li>
         </ul>
         {shown.hiddenNote && <div className="notice info" role="note" data-testid="hidden-links">Some links are not shown: not licensed</div>}

@@ -445,3 +445,5 @@ button.linklike { background: none; border: 0; padding: 0 6px 0 0; color: var(--
 .gnode.col-hit { background: var(--bad-soft); } .gnode.col-incomplete { background: var(--warn-soft); } .gnode.col-clear { background: var(--ok-soft); }
 .net-edge.dim { opacity: .12; }
 .net-filters summary { cursor: pointer; font-size: 13px; }
+.gnode .gn-badge-row { font-size: 10px; font-weight: 700; color: var(--bad); background: var(--bad-soft); border-radius: 4px; padding: 0 5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gnode .gn-badge-row.sim { color: var(--sim); background: var(--sim-soft); }
