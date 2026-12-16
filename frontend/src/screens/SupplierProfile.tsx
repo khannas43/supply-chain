@@ -4,7 +4,7 @@ import { PageHead } from '../components/ui'
 import {
   CONFIG, DIMS, SANCTIONS_KNOCKOUT_NOTE, sanctionsShownAsUnavailable, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, registryCompleteness, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
 } from '../prototype/data'
-import { type Origin } from '../prototype/provenance'
+import { type Origin, REPRESENTATIVE_SOURCE } from '../prototype/provenance'
 import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
 import { FigureLine } from '../components/FigureLine'
 import { chainOf, locationText, registryMatch } from '../data/credibl/registry'
@@ -98,15 +98,15 @@ export function SupplierProfile() {
             <tbody>
               {rows.map((x) => (
                 <tr key={x.item}>
-                  <td>{x.item}</td><td>{x.value}</td><td><OriginBadge o={x.origin} /></td><td className="small">{x.source}</td>
-                  <td className="small">{x.asOf ? fmtDate(x.asOf) : <span className="badge b-neutral">No date: unknown</span>}</td>
+                  <td>{x.item}</td><td>{x.value}</td><td><OriginBadge o={x.origin} /></td><td className="small">{x.origin === 'representative' ? REPRESENTATIVE_SOURCE : x.source}</td>
+                  <td className="small">{x.origin === 'representative' ? <span className="muted">Not applicable</span> : x.asOf ? fmtDate(x.asOf) : <span className="badge b-neutral">No date: unknown</span>}</td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
         </div>
         <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values for products not yet delivered, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
-        <p className="muted small" style={{ marginBottom: 0 }}>Capacity and mine life come from filings and are refreshed annually; most Chinese producers do not disclose them. Supplier-specific commercial fields come from the client or labelled representative data.</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
       </section>
 
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}

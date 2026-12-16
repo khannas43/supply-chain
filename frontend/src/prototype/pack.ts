@@ -1,3 +1,4 @@
+import { REPRESENTATIVE_SOURCE, isRepresentativeMetric } from './provenance'
 import { isC07Derived } from './c07'
 import { useSyncExternalStore } from 'react'
 import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
@@ -16,7 +17,7 @@ import {
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
 export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
 export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number | null; indicative: boolean; goods: number; freight: number; tariff: number; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[]; staleMetrics: number; costNote: string }
-export interface PackDetail { name: string; country: string; metrics: { c07?: boolean; label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean; standIn?: string; notAvailable?: string }[] }
+export interface PackDetail { name: string; country: string; metrics: { c07?: boolean; representative?: boolean; label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean; standIn?: string; notAvailable?: string }[] }
 export interface PackData {
   generatedAt: string
   requirement: Requirement
@@ -84,7 +85,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
       metrics: METRICS.map((m) => {
         const v = metricScore(s, m.id)
         const rule = ruleFor(m.licence)
-        return { c07: isC07Derived(m.product) || undefined, label: m.label, standIn: standInLabel(m.product) ?? undefined, notAvailable: excludedByBasis(m) ? notAvailableLabel(m.product) : undefined, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, tier: rule.tier, exportable: rule.exportable, stale: metricStale(m) || !!lossOf(m.product) }
+        return { c07: isC07Derived(m.product) || undefined, label: m.label, standIn: standInLabel(m.product) ?? undefined, notAvailable: excludedByBasis(m) ? notAvailableLabel(m.product) : undefined, score: v, rating: ratingOf(v), representative: isRepresentativeMetric(m) || undefined, source: isRepresentativeMetric(m) ? REPRESENTATIVE_SOURCE : m.source, asOf: isRepresentativeMetric(m) ? '' : m.asOf, licence: isRepresentativeMetric(m) ? '' : m.licence, tier: rule.tier, exportable: rule.exportable, stale: !isRepresentativeMetric(m) && (metricStale(m) || !!lossOf(m.product)) }
       }),
     }
   })

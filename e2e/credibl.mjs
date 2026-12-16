@@ -200,7 +200,7 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
 const addSupplier = async (name, country) => {
   await p.goto(`${APP}/master?new=1&as=u-steward`); await p.waitForSelector('#n-name')
   await p.fill('#n-name', name); await p.fill('#n-country', country)
-  await p.getByRole('button', { name: /^(Add supplier|Create|Save)/ }).last().click(); await p.waitForTimeout(500)
+  await p.getByRole('button', { name: 'Create supplier' }).click(); await p.waitForTimeout(500)
   return p.url()
 }
 await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid="ownership-chain-none"]')
@@ -217,8 +217,9 @@ await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr
 ok('7 the dashboard capacity column is labelled Representative (client candidate)', /Capacity \(t\/yr\)[\s\S]*Representative \(client candidate\)/.test(await p.locator('thead').first().innerText()))
 {
   const url = await addSupplier('Hemerdon', 'United Kingdom')
-  const id = (await p.evaluate(() => location.href)).match(/suppliers\/([^/?#]+)/)?.[1]
-  ok('7 a supplier added as Hemerdon in the United Kingdom is created', !!id || /master/.test(url), url)
+  const id = url.match(/[?&]s=([^&]+)/)?.[1]
+  ok('7 a supplier added as Hemerdon in the United Kingdom is created (an id comes back)', !!id, url)
+  globalThis.hemId = id
   if (id) {
     await goto(`/suppliers/${id}`, 'u-analyst-a'); await p.waitForSelector('[data-testid="ownership-chain"]')
     const c = p.locator('[data-testid="ownership-chain"]')
@@ -307,5 +308,41 @@ await p.waitForSelector('[data-testid="saved-risk"]')
 }
 await p.locator('tr', { hasText: 'APT renewal, first shortlist (example)' }).first().getByText('Open').click(); await p.waitForTimeout(300)
 ok('4 an older save (the example) says the version was not recorded, never "unchanged"', /Not recorded: this comparison was saved before the risk score version was kept/.test(await p.locator('[data-testid="saved-risk"]').innerText()) && !/Unchanged/.test(await p.locator('[data-testid="saved-risk"]').innerText()))
+
+// ---- 3b: representative rows carry no real source text, dates, licence or credit; real records keep theirs ----
+await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid="ownership-chain-none"]')
+{
+  const REAL = /USGS|UCDP|Geological Survey|Uppsala|Compiled by Credibl|company filings|Company filings|filings and technical|Mineral Commodity|\bMCS\b|licen[cs]e|Public domain|CC BY|as of|\d{1,2} \w{3} 20\d\d/i
+  const rep = 'Representative value for a client candidate; no registry match'
+  for (const item of ['Capacity', 'Mine life', 'Origin', 'Ownership']) {
+    const r = p.locator('tr', { has: p.locator('td', { hasText: new RegExp(`^${item}$`) }) }).first()
+    if (!(await r.count())) continue
+    const t = (await r.innerText()).replace(/\s+/g, ' ')
+    ok(`3b candidate A, ${item}: the source is "${rep}", with no real source, date, licence or credit`, t.includes(rep) && !REAL.test(t.replace(rep, '')), t)
+  }
+  for (const label of ['Producer capacity and mine life', 'Origin concentration', 'Conflict intensity at origin']) {
+    const r = p.locator('tr', { has: p.locator('td', { hasText: label }) }).first()
+    if (!(await r.count())) { ok(`3b candidate A, ${label}: the metric row exists`, false, 'row not found'); continue }
+    const t = (await r.innerText()).replace(/\s+/g, ' ')
+    ok(`3b candidate A, ${label}: Representative (client candidate), the standard source line, no real source, date, licence or credit`, /Representative \(client candidate\)/.test(t) && t.includes(rep) && !REAL.test(t.replace(/Representative \(client candidate\)/g, '').replace(rep, '').replace(/C-0\d/g, '')), t)
+  }
+}
+{
+  const link = globalThis.hemId ? { count: async () => 1, click: async () => { await goto(`/suppliers/${globalThis.hemId}`, 'u-analyst-a') } } : { count: async () => 0 }
+  if (await link.count()) {
+    await link.click(); await p.waitForSelector('[data-testid="ownership-chain"]')
+    const cap = (await p.locator('tr', { has: p.locator('td', { hasText: /^Capacity$/ }) }).first().innerText()).replace(/\s+/g, ' ')
+    ok('3b Hemerdon (a real C-05 match): the capacity row keeps its real source text (company disclosure) and is credited to the firm', /3,320/.test(cap) && /Company disclosure|Company filings|filings/.test(cap) && /Credibl/.test(cap) && !/Representative/.test(cap), cap)
+    const own = (await p.locator('tr', { has: p.locator('td', { hasText: /^Ownership$/ }) }).first().innerText()).replace(/\s+/g, ' ')
+    ok('3b Hemerdon: ownership is the real owner and is not marked representative', /Tungsten West plc/.test(own) && !/Representative/.test(own), own)
+  } else ok('3b Hemerdon supplier exists to check the real-match rows', false, 'not found')
+}
+// the pack: representative metric rows carry no real source, date or licence either
+await goto('/decision', 'u-analyst-a'); await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.'); await p.waitForTimeout(500)
+{
+  const rows = await p.locator('tr', { has: p.locator('td', { hasText: /^(Origin concentration|Conflict intensity at origin|Producer capacity and mine life)/ }) }).evaluateAll((r) => r.map((x) => x.innerText.replace(/\s+/g, ' ')))
+  const rep = 'Representative value for a client candidate; no registry match'
+  ok('3b the decision page lists those metrics with the representative source line and no real source or licence text', rows.length >= 3 && rows.every((t) => t.includes(rep) && !/USGS|UCDP|Compiled by Credibl|Geological|licen[cs]e|Public domain/i.test(t.replace(rep, ''))), rows.slice(0, 2).join(' | ').slice(0, 400))
+}
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

@@ -154,7 +154,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
                 <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.c07 && !c07Numbers ? undefined : m.score} />}</td>
-                  <td className="small">{m.score == null ? '–' : m.source}{m.stale && ' (stale)'}<div className="muted">{m.score == null ? '' : m.licence}</div>{!m.exportable && <div><span className="badge b-warn">Rights to be confirmed: would be withheld from the issued pack</span></div>}</td><td className="small">{m.score == null ? '–' : fmtDate(m.asOf)}</td></tr>
+                  <td className="small">{m.score == null ? '–' : m.source}{m.stale && ' (stale)'}<div className="muted">{m.score == null ? '' : m.licence}</div>{!m.exportable && <div><span className="badge b-warn">Rights to be confirmed: would be withheld from the issued pack</span></div>}</td><td className="small">{m.score == null || !m.asOf ? '–' : fmtDate(m.asOf)}</td></tr>
               ) : (
                 <tr key={m.label}><td>{m.label}</td><td colSpan={3} className="small"><span className="badge b-bad">Withheld</span> Licence to be confirmed; the value is not included in the issued pack or its exports.</td></tr>
               )

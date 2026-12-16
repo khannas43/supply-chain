@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
-import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
+import { ORIGIN_BADGE, ORIGIN_LABEL, REPRESENTATIVE_SOURCE, isRepresentativeMetric, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
   DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
@@ -118,7 +118,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
                 <td>{left ? <NotAvailable product={m.product} /> : v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={c07Numbers || !isC07Derived(m.product) ? v : undefined} />}</td>
                 <td>{v == null ? <span className="muted">–</span> : <OriginBadge o={originOfMetric(m)} />}</td>
                 <td className="small">
-                  {left ? <span className="muted">Left out of the score on the delivered-data basis. {deliveryLabel(undeliveredIn(m.product)[0])}.</span> : v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : (
+                  {left ? <span className="muted">Left out of the score on the delivered-data basis. {deliveryLabel(undeliveredIn(m.product)[0])}.</span> : v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : isRepresentativeMetric(m) ? <span className="muted" data-testid="rep-source">{REPRESENTATIVE_SOURCE}</span> : (
                     <>
                       {m.source}<br />
                       <span className="muted">{datesText({ product: m.product, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })}</span>

@@ -10,5 +10,9 @@ export const ORIGIN_BADGE: Record<Origin, string> = { credibl: 'b-live', client:
 
 // A supplier's metric values for a client candidate are not a record from the supplier's data (no registry, supply or risk record matches the candidate),
 // so they read 'Representative (client candidate)', never Credibl. Only a real C-05, C-02 or C-07 record is credited to the firm.
+/** Shown instead of a source line wherever a row is a representative value: no real source, date, licence or credit is printed for it. */
+export const REPRESENTATIVE_SOURCE = 'Representative value for a client candidate; no registry match'
+export const isRepresentativeMetric = (m: MetricDef) => originOfMetric(m) === 'representative'
+
 // a value for a product that has not been delivered is invented, so it is not credited to the firm
 export const originOfMetric = (m: MetricDef): Origin => (m.product.includes('Client quote') ? 'client' : isStandIn(m.product) ? 'stand_in' : 'representative')
