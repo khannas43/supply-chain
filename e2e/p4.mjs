@@ -92,12 +92,12 @@ ok('and taking it back hides it again', !/Team view/.test(await p.locator('tbody
 // ---- PF-02: Credibl pull and mapping ----
 await go('/data')
 await p.getByRole('button', { name: 'Run a pull now' }).click()
-ok('a pull runs and reports every feed', /9 feeds pulled, 0 failed/.test(await p.locator('#sync-result').innerText()))
+ok('a pull runs and reports every delivered feed (a product not yet delivered is not pulled)', /5 feeds pulled, 0 failed/.test(await p.locator('#sync-result').innerText()))
 await p.locator('#cc-feed').selectOption('C-03')
 ok('the field mapping and an illustrative payload are shown per product', (await p.getByRole('table', { name: 'Field mapping for C-03' }).locator('tbody tr').count()) >= 4 && /\/v1\/trade\/flows/i.test(await text()))
 await p.getByRole('button', { name: 'Lose C-04' }).click().catch(async () => { await p.getByRole('button', { name: /C-04/ }).first().click() })
 await p.getByRole('button', { name: 'Run a pull now' }).click()
-ok('a feed that is down fails its pull, keeps last-known values and the rest carry on', /8 feeds pulled, 1 failed/.test(await p.locator('#sync-result').innerText()))
+ok('a feed that is down fails its pull, keeps last-known values and the rest carry on', /4 feeds pulled, 1 failed/.test(await p.locator('#sync-result').innerText()))
 await go('/data', 'u-analyst-a')
 ok('a role that cannot import can read the connection but not run a pull', await p.getByRole('button', { name: 'Run a pull now' }).count() === 1 && await p.getByRole('button', { name: 'Run a pull now' }).isDisabled())
 
