@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricFreshness, metricScore, metricStale, quoteOf, ratingOf, registryCompleteness, usd,
+  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { useSelection } from './selection'
@@ -103,8 +103,9 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
 }
 
 export function CostBuildUp({ s }: { s: Supplier }) {
-  const { requirement } = useSelection()
-  const lc = landedCost(s, requirement.volumeT)
+  const { requirement, selected, priceBasis } = useSelection()
+  const ref = priceReference(selected, requirement.volumeT, priceBasis)
+  const lc = landedCost(s, requirement.volumeT, undefined, ref)
   const qt = quoteOf(s)
   const unk = (k: 'freight' | 'insurance' | 'handling') => lc.unknown.includes(k)
   const Unknown = () => <span className="badge b-warn">Unknown: excluded from the total</span>
@@ -139,16 +140,17 @@ export function CostBuildUp({ s }: { s: Supplier }) {
 
 // Supplier profile (S04) when no dimension is given; evidence for one dimension when it is (S03 drill-down).
 export function SupplierDrawer({ s, dim, onClose }: { s: Supplier; dim?: Dim; onClose: () => void }) {
-  const { requirement } = useSelection()
+  const { requirement, selected, priceBasis } = useSelection()
+  const ref = priceReference(selected, requirement.volumeT, priceBasis)
   const d = dim ? DIMS.find((x) => x.id === dim)! : null
-  const score = dim ? dimensionScore(s, dim, requirement.volumeT) : null
+  const score = dim ? dimensionScore(s, dim, requirement.volumeT, undefined, ref) : null
   return (
     <Drawer title={d ? `${s.name}: ${d.label}` : s.name} onClose={onClose}>
       <div className="row"><RepresentativeBadge />{isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}</div>
       {d && (
         <div className="row">
           <RagBadge rating={ratingOf(score)} score={score} />
-          <span className="muted small">{dim === 'price' ? 'Landed cost against the reference price' : 'Average of the metrics below'}; 1 is most favourable.</span>
+          <span className="muted small">{dim === 'price' ? `Landed cost against the price reference (${ref.label.toLowerCase()}, ${usd(ref.usdPerT)} per tonne). ${referenceNotice(ref.used)}` : 'Average of the metrics below.'} 1 is most favourable.</span>
         </div>
       )}
       {(!dim || dim === 'price') && <CostBuildUp s={s} />}

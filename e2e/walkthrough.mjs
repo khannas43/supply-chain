@@ -105,6 +105,17 @@ if (await can(issue)) { await issue.click(); await p.getByRole('button', { name:
 await p.waitForTimeout(300); t = await text()
 ok('8 Decision: the pack shows Rules in force and a withheld item', /Rules in force/i.test(t) && /withheld|not confirmed/i.test(t))
 await shot(9)
+ok('8 Decision: the issued pack names the price reference and says it is not a market benchmark', /Price reference: Placeholder reference, USD 41,000 per tonne/.test(t) && /Reference price is a placeholder, not a market benchmark\. An APT benchmark is not licensed\./.test(t))
+{
+  const csvBtn = p.getByRole('button', { name: 'CSV', exact: true }).first()
+  if (await can(csvBtn)) {
+    const [dl] = await Promise.all([p.waitForEvent('download'), csvBtn.click()])
+    const chunks = []; for await (const c of await dl.createReadStream()) chunks.push(c)
+    const csv = Buffer.concat(chunks).toString('utf8')
+    const line = csv.split('\n').find((l) => l.includes('Price reference')) ?? ''
+    ok('8 Decision: the CSV summary carries the price reference and the plain statement', /Placeholder reference/.test(line) && /41000 USD per tonne/.test(line) && /not a market benchmark\. An APT benchmark is not licensed\./.test(line) && !/APT reference price/.test(csv), line.slice(0, 120))
+  } else ok('8 Decision: the CSV summary carries the price reference and the plain statement', false, 'no CSV button')
+}
 
 await open('/saved'); await shot(9)
 ok('9 Saved: the example comparison is there', /example/i.test(await p.locator('tbody').first().innerText()))

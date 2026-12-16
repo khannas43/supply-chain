@@ -5,8 +5,8 @@ import { isEmergingStage } from '../data/stage'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
-  CONFIG, DEFAULT_WEIGHTS, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
-  type Dim, type Requirement, type Scenario,
+  CONFIG, DEFAULT_WEIGHTS, referenceNotice, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
+  type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
 
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
@@ -28,16 +28,20 @@ export interface PackData {
   gaps: string[]
   assumptions: string[]
   confidence: string
+  // what the price score was measured against, so a reissued pack says which reference was used. Packs issued before this was recorded used the placeholder and have no entry.
+  priceReference?: { basis: PriceBasis; used: PriceBasis; usdPerT: number; label: string; detail: string; quotes: number; notice: string }
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
   rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
 }
 
-const priceBasisOf = (indicative: boolean, quotedOn: string | undefined) =>
-  indicative ? `Reference price, ${CONFIG.referencePriceAsOf}` : `Client quote, ${quotedOn ?? 'date not supplied'}`
+const priceBasisOf = (indicative: boolean, quotedOn: string | undefined, reference: string) =>
+  indicative ? `${reference} (not a market benchmark)` : `Client quote, ${quotedOn ?? 'date not supplied'}`
 
-export function buildPack(args: { ids: string[]; req: Requirement; weights: Record<Dim, number>; scenario: Scenario; recommendId: string; rationale: string }): PackData {
-  const { ids, req, weights, scenario, recommendId, rationale } = args
-  const res = compare(ids, weights, req)
+export function buildPack(args: { ids: string[]; req: Requirement; weights: Record<Dim, number>; scenario: Scenario; recommendId: string; rationale: string; priceBasis?: PriceBasis }): PackData {
+  const { ids, req, weights, scenario, recommendId, rationale, priceBasis = 'placeholder' } = args
+  const res = compare(ids, weights, req, undefined, priceBasis)
+  const ref = res.reference
+  const refName = ref.used === 'placeholder' ? 'Placeholder reference price' : 'Median of quoted landed costs'
   const rec = SUPPLIER_BY_ID[recommendId]
   const differs = DIMS.some((d) => weights[d.id] !== DEFAULT_WEIGHTS[d.id])
   const all = [...res.ranked, ...res.excluded, ...res.review, ...res.insufficient]
@@ -47,7 +51,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     dims: a.dims as Record<Dim, number>,
     ratings: Object.fromEntries(DIMS.map((d) => [d.id, ratingOf(a.dims[d.id])])) as Record<Dim, string>,
     total: a.landed.total, perTonneWo3: a.landed.perTonneWo3, indicative: a.landed.indicative, goods: a.landed.goods, freight: a.landed.freight, tariff: a.landed.tariff,
-    coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn),
+    coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn, refName),
     staleMetrics: METRICS.filter((m) => (metricStale(m) || lossOf(m.product)) && metricScore(a.supplier, m.id) != null).length, costNote: a.landed.note,
   }))
   const top = ranked.find((r) => r.id === recommendId)
@@ -58,7 +62,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     const best = DIMS.filter((d) => ratingOf(top.dims[d.id]) === 'green').map((d) => d.short)
     if (best.length) reasons.push(`Green on ${best.join(', ')}.`)
   }
-  const robust = robustness(ids, req, weights, scenario)
+  const robust = robustness(ids, req, weights, scenario, priceBasis)
 
   const detail: PackDetail[] = ranked.slice(0, 3).map((r) => {
     const s = SUPPLIER_BY_ID[r.id]
@@ -94,10 +98,10 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, emerging: isEmergingStage(a.supplier.stage),
       status: a.status === 'ranked' ? 'Ranked' : a.status === 'excluded' ? 'Excluded' : a.status === 'review' ? 'Review required' : 'Insufficient data',
       reasons: a.reasons, missing: a.status === 'insufficient' ? a.missing : [], total: a.landed.total, indicative: a.landed.indicative,
-      coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn),
+      coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn, refName),
     })),
     ranked, weights: { ...weights }, differsFromDefault: differs,
-    defaultRanking: differs ? compare(ids, DEFAULT_WEIGHTS, req).ranked.map((a) => a.supplier.name) : [],
+    defaultRanking: differs ? compare(ids, DEFAULT_WEIGHTS, req, undefined, priceBasis).ranked.map((a) => a.supplier.name) : [],
     robustness: robust.rows.map((r) => ({ label: r.label, leader: r.leader, same: r.same })), scenario: { ...scenario },
     detail, gaps,
     assumptions: [
@@ -105,12 +109,15 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.`,
       `A freight or tariff value missing from a quote is treated as unknown, not zero: it is excluded from the total and the price score cannot be better than ${CONFIG.unknownCostFloor}.`,
       'Landed cost covers only costs documented in quotes and terms; financing and storage are not estimated.',
-      `Indicative prices use the APT reference price of USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne (${CONFIG.referencePriceAsOf}).`,
+      `Price score reference: ${ref.label}, USD ${Math.round(ref.usdPerT).toLocaleString('en-GB')} per tonne. ${ref.detail} ${referenceNotice(ref.used)}`,
+      `Indicative prices (no quote) use that reference. The price score is landed cost per tonne against it, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more.`,
+      'Landed cost is in USD. The market price proxy shown on the Market overview is in EUR per tonne of product; the two are not compared and no exchange rate is applied.',
       'Items whose licence is not confirmed are withheld from the issued pack and its exports (proposed rule, pending Credibl confirmation).',
       'All data in this prototype is representative; Credibl values come from an API-shaped stand-in.',
       'Scores support the decision; they do not predict supply loss. The pack supports, and does not replace, the client’s own procurement and due-diligence processes.',
     ],
     confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
+    priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: referenceNotice(ref.used) },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
   }
 }

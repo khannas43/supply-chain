@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
-import { DECISION_LABEL, DIMS, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
+import { DECISION_LABEL, DIMS, PRICE_UNRECORDED, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -32,6 +32,7 @@ function csvOf(p: PackData, version?: number) {
   p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
+  L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, p.priceReference.detail, p.priceReference.notice] : [PRICE_UNRECORDED])))
   L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
   p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
   L.push('')
@@ -97,6 +98,9 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       </Section>
 
       <Section n={3} title="Scores and ratings">
+        <p className="small" style={{ margin: '0 0 6px' }}>
+          <strong>Price reference:</strong> {p.priceReference ? <>{p.priceReference.label}, {usd(p.priceReference.usdPerT)} per tonne. {p.priceReference.detail} {p.priceReference.notice}</> : PRICE_UNRECORDED}
+        </p>
         <div className="table-wrap"><DataTable>
           <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
@@ -154,7 +158,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         <ul className="small" style={{ margin: '2px 0 8px', paddingLeft: 18 }}>{p.gaps.map((a) => <li key={a}>{a}</li>)}</ul>
         <strong className="small">Rules in force when this pack was built</strong>
         <p className="small" style={{ margin: '2px 0 0' }}>
-          Green below {p.rules.greenBelow}, red above {p.rules.redAbove}; minimum data {p.rules.minCoveragePct}%; price score 1 at {p.rules.priceGoodPct}% of the reference price or less, 5 at {p.rules.priceBadPct}% or more;
+          Green below {p.rules.greenBelow}, red above {p.rules.redAbove}; minimum data {p.rules.minCoveragePct}%; price score 1 at {p.rules.priceGoodPct}% of the price reference or less, 5 at {p.rules.priceBadPct}% or more;
           taxonomy {p.rules.taxonomyVersion != null ? `version ${p.rules.taxonomyVersion}` : 'version not recorded'}; default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison limit {p.rules.limit}.
           Last configuration change: {p.rules.lastChange.includes('T') ? formatTime(p.rules.lastChange) : p.rules.lastChange}.
         </p>
@@ -167,7 +171,7 @@ export function Decision() {
   const { user } = useAuth()
   const commodity = useActiveCommodity()
   const [exportMsg, setExportMsg] = useState<string | null>(null)
-  const { selected, requirement, weights, scenario, limit } = useSelection()
+  const { selected, requirement, weights, scenario, limit, priceBasis } = useSelection()
   const { version: qv } = useQuotes()
   const { draft, packs } = useDecision()
   const [viewing, setViewing] = useState<IssuedPack | null>(null)
@@ -175,11 +179,11 @@ export function Decision() {
   const reqIssues = requirementIssues(requirement)
   const overLimit = selected.length > limit || reqIssues.length > 0 // an incomplete requirement pauses the comparison, so nothing can be recommended
 
-  const res = useMemo(() => compare(overLimit ? [] : selected, weights, requirement), [selected, weights, requirement, overLimit, qv])
+  const res = useMemo(() => compare(overLimit ? [] : selected, weights, requirement, undefined, priceBasis), [selected, weights, requirement, overLimit, qv, priceBasis])
   const rankedIds = res.ranked.map((a) => a.supplier.id)
   const recId = draft.recommendId && rankedIds.includes(draft.recommendId) ? draft.recommendId : null
   const rationaleOk = draft.rationale.trim().length >= 10
-  const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv])
+  const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale, priceBasis }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv, priceBasis])
   const confirmed = draft.review?.outcome === 'confirmed'
   const awaiting = draft.submitted && !draft.review
   const sameUser = draft.recordedBy === user.name

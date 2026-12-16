@@ -3,8 +3,8 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
-  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PROFILES, RATING_LABEL, coverageOf, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
-  type Assessment, type Dim, type Supplier,
+  CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, PROFILES, RATING_LABEL, coverageOf, referenceNotice, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
+  type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
 import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -27,7 +27,7 @@ function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplie
 }
 
 export function Comparison() {
-  const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario } = useSelection()
+  const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario, priceBasis, setPriceBasis } = useSelection()
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
   const [open, setOpen] = useState<{ s: Supplier; dim?: Dim } | null>(null)
@@ -54,9 +54,9 @@ export function Comparison() {
   const reqIssues = requirementIssues(requirement)
   // an incomplete requirement or a selection over the limit never produces a result
   const paused = overLimit || reqIssues.length > 0
-  const result = useMemo(() => compare(paused ? [] : selected, applied, requirement), [selected, applied, requirement, paused, qv])
-  const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv])
-  const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario)), [selected, requirement, applied, scenario, overLimit, qv])
+  const result = useMemo(() => compare(paused ? [] : selected, applied, requirement, undefined, priceBasis), [selected, applied, requirement, paused, qv, priceBasis])
+  const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement, undefined, priceBasis).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv, priceBasis])
+  const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario, priceBasis)), [selected, requirement, applied, scenario, overLimit, qv, priceBasis])
   // rank is the position in the default order; the table sorts any column and the rank numbers stay as they are
   const rows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
   const summary = useMemo(() => tradeoffSummary(result, requirement), [result, requirement])
@@ -105,7 +105,7 @@ export function Comparison() {
               <input type="checkbox" checked={shareSave} onChange={(e) => setShareSave(e.target.checked)} /> Share with my customer's team
             </label>
             <button className="btn" disabled={paused || !enough}
-              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId, shareSave); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
+              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId, shareSave, priceBasis); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
             {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
           </div>
         )}
@@ -140,6 +140,15 @@ export function Comparison() {
 
       <section className="card">
         <header><h2>Ranking</h2><span className="muted small">1 = most favourable · green below {CONFIG.greenBelow} · red above {CONFIG.redAbove}</span></header>
+        <div className="row small" style={{ marginBottom: 8, alignItems: 'center' }} data-testid="price-reference">
+          <label htmlFor="price-basis"><strong>Price reference</strong></label>
+          <select id="price-basis" value={priceBasis} onChange={(e) => setPriceBasis(e.target.value as PriceBasis)}>
+            {(Object.keys(PRICE_BASIS_LABEL) as PriceBasis[]).map((b) => <option key={b} value={b}>{PRICE_BASIS_LABEL[b]}</option>)}
+          </select>
+          <span>In use: <strong>{result.reference.label}</strong>, {usd(result.reference.usdPerT)} per tonne.</span>
+          {result.reference.basis !== result.reference.used && <span className="badge b-warn" title={result.reference.detail}>Fell back to the placeholder</span>}
+        </div>
+        <p className="muted small" style={{ margin: '0 0 8px' }}>{referenceNotice(result.reference.used)}</p>
         {!enough ? (
           <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>
         ) : (
@@ -177,7 +186,8 @@ export function Comparison() {
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Overall is the weighted average of the four dimension scores. Price score (prototype rule): landed cost per tonne against the {usd(CONFIG.referencePriceUsdPerT)}/t APT reference price, 1 at {Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at {Math.round(CONFIG.priceBadPct * 100)}% or more.
+          Overall is the weighted average of the four dimension scores. Price score (prototype rule): landed cost per tonne against the price reference shown above, 1 at {Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at {Math.round(CONFIG.priceBadPct * 100)}% or more. {referenceNotice(result.reference.used)}{' '}
+          {result.reference.detail} {PRICE_UNITS_NOTE}{' '}
           A supplier is ranked only if at least {Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.
         </p>
       </section>

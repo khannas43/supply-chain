@@ -28,8 +28,9 @@ export const CONFIG = {
   greenBelow: 2.5,
   redAbove: 3.5,
   minCoverage: 0.7,
-  referencePriceUsdPerT: 41000, // APT reference price, indicative (C-04)
-  referencePriceAsOf: '2026-11-15',
+  // A placeholder, not a market price: there is no licensed APT benchmark. It only gives the price score a level to be measured against.
+  referencePriceUsdPerT: 41000,
+  referencePriceAsOf: '2026-11-15', // the day the placeholder was set, not a market date
   contentWo3: 0.88, // WO3 content of APT, used for the per-tonne WO3 view
   indicativeFreightPct: 0.03,
   priceGoodPct: 0.95, // landed cost per tonne at or below this share of the reference price scores 1
@@ -230,7 +231,46 @@ export function scenarioEffects(sc: Scenario) {
   return { ...e, priceMid: (e.priceLow + e.priceHigh) / 2, leadMid: (e.leadLow + e.leadHigh) / 2, sev }
 }
 
-export function landedCost(s: Supplier, volumeT: number, sc?: Scenario): LandedCost {
+// ---- the price reference the price score is measured against ----
+// There is no licensed APT benchmark. The reference is either a fixed placeholder or the middle of the quoted landed costs in the comparison.
+// The 95% and 115% band that turns the ratio into a score is the same for both.
+export type PriceBasis = 'placeholder' | 'median_quoted'
+export const PRICE_BASIS_LABEL: Record<PriceBasis, string> = { placeholder: 'Placeholder reference', median_quoted: 'Median of quoted landed costs in this comparison' }
+export const PRICE_REFERENCE_NOTICE = 'Reference price is a placeholder, not a market benchmark. An APT benchmark is not licensed.'
+// the same plain statement for the basis actually in use
+export const referenceNotice = (used: PriceBasis) => used === 'placeholder' ? PRICE_REFERENCE_NOTICE : 'Reference price is the median of quoted landed costs, not a market benchmark. An APT benchmark is not licensed.'
+// shown for a pack or saved comparison made before the reference was recorded: the placeholder was the only one then
+export const PRICE_UNRECORDED = `Price reference not recorded: this was made before the reference was kept. The placeholder reference (USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne) was used. ${PRICE_REFERENCE_NOTICE}`
+export const PRICE_UNITS_NOTE = 'Landed cost is in USD (per tonne of WO₃ in the build-up). The market price proxy is in EUR per tonne of product. They are different units and currencies, so they are not compared and no exchange rate is applied.'
+
+export interface PriceReference {
+  /** What the person chose. */
+  basis: PriceBasis
+  /** What was used: the placeholder when the median could not be worked out. */
+  used: PriceBasis
+  usdPerT: number
+  label: string
+  /** One sentence on how the number was got, including a fall back. */
+  detail: string
+  /** Quotes the median was taken from; 0 for the placeholder. */
+  quotes: number
+}
+
+/** Median landed cost per tonne of the suppliers in `ids` that have a complete quote. Two are needed; fewer falls back to the placeholder. */
+export function priceReference(ids: string[], volumeT: number, basis: PriceBasis = 'placeholder'): PriceReference {
+  const placeholder = (detail: string): PriceReference => ({ basis, used: 'placeholder', usdPerT: CONFIG.referencePriceUsdPerT, label: PRICE_BASIS_LABEL.placeholder, detail, quotes: 0 })
+  if (basis === 'placeholder') return placeholder(`Fixed placeholder of ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD per tonne, set ${CONFIG.referencePriceAsOf}.`)
+  const perT = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean)
+    .filter((s) => quoteOf(s) && !(quoteOf(s)!.missing?.length))
+    .map((s) => landedCost(s, volumeT).total / volumeT)
+    .sort((a, b) => a - b)
+  if (perT.length < 2) return placeholder(`Fewer than two complete quotes in this comparison (${perT.length}), so the placeholder of ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD per tonne is used.`)
+  const mid = Math.floor(perT.length / 2)
+  const usdPerT = perT.length % 2 ? perT[mid] : (perT[mid - 1] + perT[mid]) / 2
+  return { basis, used: 'median_quoted', usdPerT, label: PRICE_BASIS_LABEL.median_quoted, quotes: perT.length, detail: `Median of ${perT.length} complete quotes in this comparison: ${Math.round(usdPerT).toLocaleString('en-GB')} USD per tonne.` }
+}
+
+export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
   const wo3 = volumeT * CONFIG.contentWo3
   const quote = quoteOf(s)
   const uplift = sc ? 1 + (CHINA_DEP[s.id] ?? 0) * scenarioEffects(sc).priceMid : 1
@@ -243,15 +283,16 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario): LandedC
     const gaps = unknown.length ? ` Not supplied in the quote: ${unknown.join(' and ')}. Treated as unknown, not zero: the total excludes it, confidence is lower and the price score cannot be better than ${CONFIG.unknownCostFloor}.` : ''
     return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: total / wo3, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
   }
-  const goods = volumeT * CONFIG.referencePriceUsdPerT * uplift
+  const refUsd = ref?.usdPerT ?? CONFIG.referencePriceUsdPerT
+  const goods = volumeT * refUsd * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: `No quote. APT reference price ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD/t (${CONFIG.referencePriceAsOf}); freight, insurance and handling assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value; duties not estimated.` }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: `No quote, so the price is indicative. ${ref ? ref.detail : `Placeholder reference of ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD per tonne.`} Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value; duties are not estimated. ${referenceNotice(ref?.used ?? 'placeholder')}` }
 }
 
-// Prototype price score: landed cost per tonne against the reference price, 1 at 95% or less, 5 at 115% or more.
-export function priceScore(lc: LandedCost, volumeT: number): number {
-  const r = lc.total / volumeT / CONFIG.referencePriceUsdPerT
+// Prototype price score: landed cost per tonne against the price reference, 1 at 95% or less, 5 at 115% or more.
+export function priceScore(lc: LandedCost, volumeT: number, ref?: PriceReference): number {
+  const r = lc.total / volumeT / (ref?.usdPerT ?? CONFIG.referencePriceUsdPerT)
   const score = clamp(1 + (4 * (r - CONFIG.priceGoodPct)) / (CONFIG.priceBadPct - CONFIG.priceGoodPct), 1, 5)
   // a total that leaves out an unknown cost looks cheaper than it is, so it must not score as favourable
   return lc.unknown.length ? Math.max(score, CONFIG.unknownCostFloor) : score
@@ -280,8 +321,8 @@ export const setTaxonomyMap = (m: Record<string, { dim: Dim; l2: string }> | nul
 export const taxonomyVersionInForce = () => taxVersion
 export const metricDim = (m: MetricDef): Dim => taxMap?.[m.id]?.dim ?? m.dim
 
-export function dimensionScore(s: Supplier, dim: Dim, volumeT: number, sc?: Scenario): number | null {
-  if (dim === 'price') return priceScore(landedCost(s, volumeT, sc), volumeT)
+export function dimensionScore(s: Supplier, dim: Dim, volumeT: number, sc?: Scenario, ref?: PriceReference): number | null {
+  if (dim === 'price') return priceScore(landedCost(s, volumeT, sc, ref), volumeT, ref)
   const metrics = METRICS.filter((m) => metricDim(m) === dim)
   if (!taxMap) return mean(metrics.map((m) => metricScore(s, m.id, sc)).filter((x): x is number => x != null))
   // indicator, then Level 2 risk, then Level 1: each level is the average of the one beneath it
@@ -322,9 +363,9 @@ export interface Assessment {
   overall: number | null
 }
 
-export function assess(s: Supplier, weights: Record<Dim, number>, req: Requirement, sc?: Scenario): Assessment {
-  const landed = landedCost(s, req.volumeT, sc)
-  const dims = Object.fromEntries(DIMS.map((d) => [d.id, dimensionScore(s, d.id, req.volumeT, sc)])) as Record<Dim, number | null>
+export function assess(s: Supplier, weights: Record<Dim, number>, req: Requirement, sc?: Scenario, ref?: PriceReference): Assessment {
+  const landed = landedCost(s, req.volumeT, sc, ref)
+  const dims = Object.fromEntries(DIMS.map((d) => [d.id, dimensionScore(s, d.id, req.volumeT, sc, ref)])) as Record<Dim, number | null>
   const missing = METRICS.filter((m) => metricScore(s, m.id) == null).map((m) => m.label)
   const have = APPLICABLE_METRICS - missing.length
   const coverage = have / APPLICABLE_METRICS
@@ -351,10 +392,12 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
 
 export const weightsTotal = (w: Record<Dim, number>) => DIMS.reduce((a, d) => a + (Number.isFinite(w[d.id]) ? w[d.id] : 0), 0)
 
-export function compare(ids: string[], weights: Record<Dim, number>, req: Requirement, sc?: Scenario) {
-  const all = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean).map((s) => assess(s, weights, req, sc))
+export function compare(ids: string[], weights: Record<Dim, number>, req: Requirement, sc?: Scenario, basis: PriceBasis = 'placeholder') {
+  // the reference comes from the baseline quotes, so a scenario moves costs against the same level and not against itself
+  const reference = priceReference(ids, req.volumeT, basis)
+  const all = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean).map((s) => assess(s, weights, req, sc, reference))
   const ranked = all.filter((a) => a.status === 'ranked').sort((a, b) => (a.overall! - b.overall!) || (a.landed.total - b.landed.total))
-  return { ranked, excluded: all.filter((a) => a.status === 'excluded'), insufficient: all.filter((a) => a.status === 'insufficient'), review: all.filter((a) => a.status === 'review') }
+  return { reference, ranked, excluded: all.filter((a) => a.status === 'excluded'), insufficient: all.filter((a) => a.status === 'insufficient'), review: all.filter((a) => a.status === 'review') }
 }
 
 export const usd = (n: number) => `USD ${Math.round(n).toLocaleString('en-GB')}`
@@ -408,8 +451,8 @@ export type Comparison = ReturnType<typeof compare>
 
 export interface RobustnessRow { label: string; leader: string | null; same: boolean }
 // Does the leading supplier change under the default weightings, each profile and the export-licence scenario?
-export function robustness(ids: string[], req: Requirement, current: Record<Dim, number>, sc: Scenario): { rows: RobustnessRow[]; currentLeader: string | null } {
-  const lead = (w: Record<Dim, number>, scenario?: Scenario) => compare(ids, w, req, scenario).ranked[0]?.supplier.name ?? null
+export function robustness(ids: string[], req: Requirement, current: Record<Dim, number>, sc: Scenario, basis: PriceBasis = 'placeholder'): { rows: RobustnessRow[]; currentLeader: string | null } {
+  const lead = (w: Record<Dim, number>, scenario?: Scenario) => compare(ids, w, req, scenario, basis).ranked[0]?.supplier.name ?? null
   const currentLeader = lead(current)
   const mk = (label: string, leader: string | null): RobustnessRow => ({ label, leader, same: leader === currentLeader })
   return {
@@ -443,9 +486,10 @@ export function tradeoffSummary(result: Comparison, req: Requirement): string[] 
   const incomplete = ranked.filter((a) => a.landed.unknown.length)
   if (incomplete.length) out.push(`${incomplete.map((a) => `${a.supplier.name} (${a.landed.unknown.join(' and ')} unknown)`).join(', ')} ${incomplete.length > 1 ? 'have' : 'has'} an incomplete landed cost: the missing items are excluded from the total, not counted as zero, and the price score is held at ${CONFIG.unknownCostFloor} or worse. Confidence is lower until the quote is completed.`)
   const emerging = ranked.filter((a) => isEmerging(a.supplier))
-  if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ' and priced from the reference price, so confidence is lower' : ''}.`)
+  if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ` and priced from the ${result.reference.used === 'placeholder' ? 'placeholder reference, which is not a market benchmark' : 'median of quoted costs, which is not a market benchmark'}, so confidence is lower` : ''}.`)
   const out2 = result.excluded.length + result.insufficient.length + result.review.length
   if (out2) out.push(`${out2} selected supplier${out2 > 1 ? 's are' : ' is'} not ranked (excluded, held for review or short of data); the reasons are listed below the ranking.`)
+  out.push(`Price is scored against the ${result.reference.label.toLowerCase()} of ${usd(result.reference.usdPerT)} per tonne. ${referenceNotice(result.reference.used)}${result.reference.basis !== result.reference.used ? ` ${result.reference.detail}` : ''}`)
   out.push(`Based on ${req.volumeT} t of ${req.form} over ${req.timeframe}. Scores support the decision; they do not predict supply loss.`)
   return out
 }
