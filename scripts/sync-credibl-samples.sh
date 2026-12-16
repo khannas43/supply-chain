@@ -36,6 +36,9 @@ FILES=(
   c03/c03-01b-partners-CN-imports-concentrate-2025.json
   c03/c03-03-dependency-apt-2025-source-CN.json
   c07/c07-01-country-scores.json
+  c07/c07-05-history-country-CN.json
+  c07/c07-05-history-country-RU.json
+  c07/c07-06-methodology.json
 )
 
 if [ ! -d "$SRC" ]; then

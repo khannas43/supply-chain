@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { seriesCatalogue } from '../data/credibl/price'
+import { RiskTrend } from '../components/RiskTrend'
 import { EvidenceStrip } from '../components/EvidenceStrip'
 import { SourceEditions } from '../components/SourceEditions'
 import { reserveYears } from '../data/credibl/supply'
@@ -20,7 +21,8 @@ import { missingText } from '../data/credibl/envelope'
 import { percentText, shownValue } from '../data/credibl/adapt'
 import type { CFigure } from '../data/credibl/envelope'
 import { priceSeries, PRICE_BENCHMARK_NOTE } from '../data/credibl/price'
-import { RISK_INDICATORS, countryRisks, riskFor } from '../data/credibl/risk'
+import { RISK_INDICATORS, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
+import { formatTime } from '../components/ui'
 import { concentration } from '../data/credibl/supply'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
 import { useActiveCommodity } from '../prototype/commodity'
@@ -62,6 +64,7 @@ const RISK_ROWS: { code: string | null; name: string }[] = [
 ]
 const monthEnd = (m: string) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)); return d.toISOString().slice(0, 10) }
 const changeText = (f: { value: string | null }) => percentText(f.value ?? '', true) ?? 'no change figure'
+const METHOD = methodologyRecord()
 const num = (f: CFigure) => { const v = shownValue(f); return v == null ? null : Number(v) }
 
 function TungstenMarket() {
@@ -262,6 +265,7 @@ function TungstenMarket() {
                       })}
                       <td>
                         <RagBadge rating={rating} score={showScores ? risk.raw : undefined} />
+                        <RiskTrend code={risk.code} numbers={showScores} />
                         <div className="muted small">{risk.state === 'insufficient_data' ? 'Insufficient data, as delivered · ' : ''}{risk.withData} of {risk.applicable} indicators{risk.state !== 'insufficient_data' && risk.cells.some((_x, i) => !isDelivered(RISK_INDICATORS[i].product)) && ' · partial indicators'}</div>
                       </td>
                     </tr>
@@ -270,7 +274,8 @@ function TungstenMarket() {
               </tbody>
             </DataTable>
           </div>
-          <p className="muted small"><strong>China’s score is understated:</strong> its export controls on tungsten are not in the score yet (C-08, due in Sprint 2). Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Export controls show “not available” until C-08 is delivered and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score. A country the sample does not cover shows “No C-07 sample”. Where the supplier says there is too little data (the United Kingdom and South Korea), the table shows “Insufficient data” as delivered. Methodology {RISK.meta.methodology_version}, dataset {RISK.meta.dataset_version}.</p>
+          <p className="muted small"><strong>China’s score is understated:</strong> its export controls on tungsten are not in the score yet (C-08, due in Sprint 2). Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Export controls show “not available” until C-08 is delivered and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score. A country the sample does not cover shows “No C-07 sample”. Where the supplier says there is too little data (the United Kingdom and South Korea), the table shows “Insufficient data” as delivered.</p>
+          <p className="muted small" data-testid="risk-method">Methodology {METHOD.version} ({METHOD.status}) · computed {METHOD.computedAt ? formatTime(METHOD.computedAt) : 'not stated'} · release {METHOD.release ?? 'not stated'} · dataset {METHOD.datasetVersion}. Trend lines are a 12-month history for China and Russia only in the sample answer; the other countries read “No history sample”.</p>
           <SourceNote s={SRC.risk} feeds="C-07 C-08" />
         </section>
       </div>

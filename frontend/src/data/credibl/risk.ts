@@ -23,6 +23,7 @@ interface ScoreRow {
   trend: string | null
   methodology_version: string
   oldest_fact_as_of?: string
+  computed_at?: string
   licence?: { display: string; attributions: string[] }
   ingredients: Ingredient[]
 }
@@ -40,6 +41,8 @@ export interface CountryRisk {
   month: string
   methodologyVersion: string
   oldestFactAsOf: string | null
+  /** When the supplier worked the score out (ISO time), or null when the answer does not say. */
+  computedAt: string | null
 }
 export interface RiskSet { meta: Meta; rows: CountryRisk[] }
 
@@ -55,10 +58,59 @@ export function countryRisks(): RiskSet {
           const i = r.ingredients.find((x) => x.indicator === ind.id)
           return { id: ind.id, band: i?.band ?? null, missingReason: i && i.band == null ? i.value?.missing_reason ?? 'not_available' : null }
         }),
-        month: r.month, methodologyVersion: r.methodology_version, oldestFactAsOf: r.oldest_fact_as_of ?? null,
+        month: r.month, methodologyVersion: r.methodology_version, oldestFactAsOf: r.oldest_fact_as_of ?? null, computedAt: r.computed_at ?? null,
       })),
     }
   }
   return cached
 }
 export const riskFor = (code: string | null) => (code ? countryRisks().rows.find((r) => r.code === code) ?? null : null)
+
+// ---- history (item 3) and the methodology record (item 4): the same C-07 source ----
+interface HistMonth { month: string; band: number | null; raw: string | null; state: string; confidence: string | null; trend: string | null; method: string; revision: number }
+interface HistRow { id: string; subject: { id: string; name: string }; methodology_version: string; months: HistMonth[] }
+export interface HistoryMonth { month: string; raw: number | null; band: number | null; backfilled: boolean; revision: number; trend: string | null }
+export interface RiskHistory { code: string; methodologyVersion: string; months: HistoryMonth[] /* oldest first */; trend: string | null; revisedFrom: { month: string; revision: number } | null }
+
+// only the countries the supplier gave a history for in the sample: China and Russia. Every other country reads "No history sample".
+const HISTORY: Record<string, () => Envelope<HistRow>> = {
+  CN: () => sample('c07-05-history-country-CN') as Envelope<HistRow>,
+  RU: () => sample('c07-05-history-country-RU') as Envelope<HistRow>,
+}
+export const historyCountries = () => Object.keys(HISTORY)
+export function riskHistory(code: string | null): RiskHistory | null {
+  const load = code ? HISTORY[code] : undefined
+  if (!load) return null
+  const d = load().data
+  const months = [...d.months].reverse().map((m): HistoryMonth => ({ month: m.month, raw: m.raw == null ? null : Number(m.raw), band: m.band, backfilled: m.method === 'backfilled', revision: m.revision, trend: m.trend }))
+  // the month the method revision last changed, if it did within the twelve months
+  let revisedFrom: RiskHistory['revisedFrom'] = null
+  for (let i = 1; i < months.length; i++) if (months[i].revision !== months[i - 1].revision) revisedFrom = { month: months[i].month, revision: months[i].revision }
+  return { code: code!, methodologyVersion: d.methodology_version, months, trend: months[months.length - 1]?.trend ?? null, revisedFrom }
+}
+
+interface MethodologyData { version: string; status: string }
+export interface MethodologyRecord { version: string; status: string; release: string | null; datasetVersion: string; computedAt: string | null; month: string }
+export function methodologyRecord(): MethodologyRecord {
+  const m = sample('c07-06-methodology') as Envelope<MethodologyData>
+  const set = countryRisks()
+  return { version: set.rows[0]?.methodologyVersion ?? m.data.version, status: m.data.status, release: set.meta.release ?? null, datasetVersion: set.meta.dataset_version, computedAt: set.rows[0]?.computedAt ?? null, month: set.rows[0]?.month ?? '' }
+}
+
+/** What a saved comparison recorded of the risk scores it used, and whether they have been revised since. */
+export interface RiskStamp { methodologyVersion: string; release: string | null; month: string; computedAt: string | null; revisions: Record<string, number> }
+export function riskStamp(): RiskStamp {
+  const m = methodologyRecord()
+  const revisions: Record<string, number> = {}
+  for (const c of historyCountries()) { const h = riskHistory(c); const last = h?.months[h.months.length - 1]; if (last) revisions[c] = last.revision }
+  return { methodologyVersion: m.version, release: m.release, month: m.month, computedAt: m.computedAt, revisions }
+}
+export function revisedSince(saved: RiskStamp | undefined): { recorded: boolean; revised: boolean; reasons: string[] } {
+  if (!saved) return { recorded: false, revised: false, reasons: [] }
+  const now = riskStamp()
+  const reasons: string[] = []
+  if (saved.methodologyVersion !== now.methodologyVersion) reasons.push(`the method changed from ${saved.methodologyVersion} to ${now.methodologyVersion}`)
+  for (const [c, rev] of Object.entries(now.revisions)) if (saved.revisions[c] != null && saved.revisions[c] !== rev) reasons.push(`the ${c} score moved from revision ${saved.revisions[c]} to ${rev}`)
+  if (!reasons.length && saved.release && now.release && saved.release !== now.release) reasons.push(`a newer release (${now.release}) replaced ${saved.release}`)
+  return { recorded: true, revised: reasons.length > 0, reasons }
+}

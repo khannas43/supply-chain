@@ -1,3 +1,4 @@
+import { revisedSince } from '../data/credibl/risk'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
@@ -79,6 +80,11 @@ export function SavedComparisons() {
               <dt>Suppliers</dt><dd>{cur.selected.map((id) => SUPPLIER_BY_ID[id]?.name ?? id).join(', ')}</dd>
               <dt>Weightings</dt><dd>{DIMS.map((d) => `${d.short} ${cur.weights[d.id]}%`).join(' · ')}</dd>
               <dt>Price reference</dt><dd>{cur.priceReference ? joinParts([`${cur.priceReference.label}, ${usd(cur.priceReference.usdPerT)} per tonne`, cur.priceReference.detail, cur.priceReference.notice ?? legacyNotice(cur.priceReference.used)]) : PRICE_UNRECORDED}</dd>
+              <dt>Risk scores (C-07)</dt><dd data-testid="saved-risk">{(() => {
+                const rv = revisedSince(cur.riskScores)
+                if (!rv.recorded) return 'Not recorded: this comparison was saved before the risk score version was kept.'
+                return <>Method {cur.riskScores!.methodologyVersion}, release {cur.riskScores!.release ?? 'not stated'}, computed {cur.riskScores!.computedAt ? formatTime(cur.riskScores!.computedAt) : 'not stated'}. {rv.revised ? <span className="badge b-warn" title={rv.reasons.join('; ')}>Revised since saved: {rv.reasons.join('; ')}</span> : <span className="muted">Unchanged since saved.</span>}</>
+              })()}</dd>
               <dt>Data basis</dt><dd>{cur.dataBasis ? joinParts([DATA_BASIS_LABEL[cur.dataBasis], STAND_IN_NOTE]) : DATA_BASIS_UNRECORDED}</dd>
               <dt>Rules in force</dt><dd>Taxonomy {cur.rules.taxonomyVersion != null ? `version ${cur.rules.taxonomyVersion}` : 'version not recorded'}; green below {cur.rules.greenBelow}, red above {cur.rules.redAbove}; minimum data {cur.rules.minCoveragePct}%; price scale {cur.rules.priceGoodPct}% to {cur.rules.priceBadPct}% of the price reference</dd>
               <dt>Decision</dt><dd>{cur.pack ? `Pack v${cur.pack.version} issued ${formatTime(cur.pack.issuedAt)}, recommending ${cur.pack.recommended}, reviewed by ${cur.pack.reviewedBy}` : <span className="muted">No decision pack had been issued when this was saved.</span>}</dd>

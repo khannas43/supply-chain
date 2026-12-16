@@ -4,6 +4,7 @@ import {
   DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, DIMS, compare, confidenceOf, quoteOf, taxonomyVersionInForce, withDataBasis, type DataBasis, type Dim, type PriceBasis, type PriceReference, type Requirement,
 } from './data'
 import { getSettingsSnapshot } from './settings'
+import { riskStamp, type RiskStamp } from '../data/credibl/risk'
 import { useDecision } from './pack'
 
 // Saved comparisons: a past comparison kept with its inputs, results, rules and decision, so it can be reopened at a renewal and
@@ -19,6 +20,7 @@ export interface Saved {
   ranked: SavedRow[]; notRanked: SavedOut[]
   priceReference?: SavedReference // what the price score was measured against; older saves used the placeholder and did not record it
   dataBasis?: DataBasis // whether stand-in values were allowed into the scores; older saves included them and did not record it
+  riskScores?: RiskStamp // the C-07 method, release and score revisions in force when it was saved; older saves did not record them
   rules: ReturnType<typeof getSettingsSnapshot> & { taxonomyVersion?: number | null }
   commodity?: string // the commodity it was about; older saves are tungsten
   customerId?: string // who owns it; older saves belong to the first customer
@@ -77,7 +79,7 @@ export function saveComparison(name: string, ids: string[], weights: Record<Dim,
   const { ranked, notRanked, priceReference } = snapshot(ids, weights, requirement, basis, dataBasis)
   if (!ranked.length) return 'No supplier is ranked, so there is no result to save.'
   const at = new Date().toISOString()
-  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, priceReference, dataBasis, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared }, ...state])
+  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, priceReference, dataBasis, riskScores: riskStamp(), rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared }, ...state])
   auditRecord('Saved comparisons', `Comparison saved: ${n}`, `${ranked.length} ranked, leader ${ranked[0].name}`, by)
   return null
 }

@@ -51,6 +51,8 @@ export interface Meta {
   degraded: boolean
   sources: MetaSource[]
   year?: number
+  release?: string
+  month?: string
   edition?: string
   unit?: string
 }

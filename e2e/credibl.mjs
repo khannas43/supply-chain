@@ -263,5 +263,49 @@ await goto('/suppliers/A', 'u-analyst-a')
 {
   const id = null
 }
+
+// ---- item 3: score history and trend (C-07 sample), ratings only for client-facing roles ----
+await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
+{
+  const tr = async (c) => (await p.locator(`[data-testid="risk-${c}"] [data-testid="trend"]`).first().innerText()).replace(/\s+/g, ' ')
+  const cnText = await tr('CN')
+  ok('3 China: a 12-month trend with the supplier\'s trend word, and hollow months marked as rebuilt', /12 months, Dec 2025 to Nov 2026/.test(cnText) && /trend steady/.test(cnText) && /hollow: rebuilt from the edition of the time/.test(cnText), cnText)
+  const cnLabel = await p.locator('[data-testid="risk-CN"] [data-testid="trend"] svg').getAttribute('aria-label')
+  ok('3 a client-facing role sees ratings in the trend (amber by month), never a number', /^Rating by month/.test(cnLabel) && /2026-11 amber/.test(cnLabel) && !/\d\.\d/.test(cnLabel + cnText), cnLabel)
+  const ruText = await tr('RU')
+  ok('3 Russia: shows the method revision (revision 2 from Apr 2026) next to its trend', /Revised from Apr 2026 \(revision 2\)/.test(ruText), ruText)
+  ok('3 a country with no history in the sample says "No history sample", not an empty line (Kazakhstan)', /No history sample/.test(await p.locator('[data-testid="risk-KZ"] [data-testid="trend-none"]').innerText()) && (await p.locator('[data-testid="risk-KZ"] [data-testid="trend"]').count()) === 0)
+  ok('3 a country with no C-07 record at all has no trend line (United States)', (await p.locator('[data-testid="risk-US"] [data-testid="trend"], [data-testid="risk-US"] [data-testid="trend-none"]').count()) === 0)
+}
+await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
+{
+  const lab = await p.locator('[data-testid="risk-RU"] [data-testid="trend"] svg').getAttribute('aria-label')
+  ok('3 the delivery team sees the numbers: Russia 2.33 until March 2026, 2.0 after the revision', /^Score by month/.test(lab) && /2026-03 2\.33/.test(lab) && /2026-04 2/.test(lab), lab)
+}
+// ---- item 4: methodology version, computed_at, and "revised since saved" ----
+await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="risk-method"]')
+{
+  const m = (await p.locator('[data-testid="risk-method"]').innerText()).replace(/\s+/g, ' ')
+  ok('4 the risk table states the methodology version and its status, when it was computed, the release and the dataset', /Methodology c07\.country\.1 \(proposed\)/.test(m) && /computed 09 Dec, 06:00 UTC/.test(m) && /release rs-2026-11/.test(m) && /dataset c07_risk_scores@1/.test(m), m)
+}
+await goto('/comparison', 'u-analyst-a'); await p.waitForSelector('#cmp-save')
+await p.fill('#cmp-save', 'Risk version check'); await p.getByRole('button', { name: /^Save/ }).first().click(); await p.waitForTimeout(400)
+await gotoClosed('/saved', 'u-analyst-a'); await p.waitForSelector('table')
+await p.locator('tr', { hasText: 'Risk version check' }).first().getByRole('button', { name: /Open/ }).click().catch(async () => { await p.locator('tr', { hasText: 'Risk version check' }).first().getByText('Open').click() })
+await p.waitForSelector('[data-testid="saved-risk"]')
+{
+  const t1 = (await p.locator('[data-testid="saved-risk"]').innerText()).replace(/\s+/g, ' ')
+  ok('4 a new save records the method, release and computed time, and reads "Unchanged since saved"', /Method c07\.country\.1, release rs-2026-11, computed 09 Dec, 06:00 UTC/.test(t1) && /Unchanged since saved/.test(t1) && !/Revised since saved/.test(t1), t1)
+  // the supplier later revises Russia's score: the saved record is older than what is served now
+  await p.evaluate(() => { const k = 'proto.saved.v1'; const v = JSON.parse(localStorage.getItem(k)); const s = v.find((x) => x.name === 'Risk version check'); s.riskScores.revisions.RU = 1; localStorage.setItem(k, JSON.stringify(v)) })
+  await p.reload(); await p.waitForSelector('table'); await p.locator('tr', { hasText: 'Risk version check' }).first().getByText('Open').click(); await p.waitForSelector('[data-testid="saved-risk"]')
+  const t2 = (await p.locator('[data-testid="saved-risk"]').innerText()).replace(/\s+/g, ' ')
+  ok('4 when the supplier has revised a score since the save, the saved comparison says "Revised since saved" and why', /Revised since saved: the RU score moved from revision 1 to 2/.test(t2), t2)
+  await p.evaluate(() => { const k = 'proto.saved.v1'; const v = JSON.parse(localStorage.getItem(k)); const s = v.find((x) => x.name === 'Risk version check'); s.riskScores.methodologyVersion = 'c07.country.0'; localStorage.setItem(k, JSON.stringify(v)) })
+  await p.reload(); await p.waitForSelector('table'); await p.locator('tr', { hasText: 'Risk version check' }).first().getByText('Open').click(); await p.waitForSelector('[data-testid="saved-risk"]')
+  ok('4 a saved comparison made on an older method version says so', /the method changed from c07\.country\.0 to c07\.country\.1/.test(await p.locator('[data-testid="saved-risk"]').innerText()))
+}
+await p.locator('tr', { hasText: 'APT renewal, first shortlist (example)' }).first().getByText('Open').click(); await p.waitForTimeout(300)
+ok('4 an older save (the example) says the version was not recorded, never "unchanged"', /Not recorded: this comparison was saved before the risk score version was kept/.test(await p.locator('[data-testid="saved-risk"]').innerText()) && !/Unchanged/.test(await p.locator('[data-testid="saved-risk"]').innerText()))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)
