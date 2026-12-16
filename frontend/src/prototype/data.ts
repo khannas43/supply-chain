@@ -7,6 +7,7 @@
 import type { Figure } from '../data/figure'
 import { isEmergingStage, type Stage } from '../data/stage'
 import { joinParts } from '../data/text'
+import { isStandIn, notAvailableLabel, undeliveredIn } from '../data/products'
 import { ANNUAL_BASELINE, freshnessOf, freshnessRuleFor, type Freshness, type FreshnessRule } from '../data/freshness'
 
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
@@ -108,6 +109,35 @@ export const metricStale = (m: MetricDef) => metricFreshness(m)?.stale ?? false
 export const METRIC_BY_ID = Object.fromEntries(METRICS.map((m) => [m.id, m])) as Record<MetricId, MetricDef>
 // applicable metrics = the eight above plus the landed-cost metric under Price
 export const APPLICABLE_METRICS = METRICS.length + 1
+
+// ---- data basis: which values may enter a score ----
+// 'demonstration' (the default) scores every metric, including the invented stand-in values for products the firm has not delivered, as before.
+// 'delivered_only' leaves out any metric that rests on a product that is not delivered: it is not scored and not counted as missing, it is
+// "not available". The basis is set once, from the selection, so the profile, the dashboard, the portfolio and the comparison all agree.
+export type DataBasis = 'demonstration' | 'delivered_only'
+export const DATA_BASIS_LABEL: Record<DataBasis, string> = { demonstration: 'Demonstration (stand-ins included)', delivered_only: 'Delivered Credibl data only' }
+export const STAND_IN_NOTE = 'Stand-in values are invented and shown for layout only.'
+/** For packs and saved comparisons made before the basis was kept. */
+export const DATA_BASIS_UNRECORDED = 'Data basis not recorded; stand-ins were included.'
+export const SANCTIONS_STAND_IN_NOTE = 'Sanctions screening is not delivered, so on this basis no supplier is screened. A supplier that the stand-in screening would hold back can appear in the ranking.'
+let dataBasis: DataBasis = 'demonstration'
+export const setDataBasis = (b: DataBasis) => { dataBasis = b }
+export const activeDataBasis = (): DataBasis => dataBasis
+/** Runs work on a given basis and puts the previous one back, for a saved comparison or a pack that must be computed on the basis it records. */
+export function withDataBasis<T>(b: DataBasis | undefined, work: () => T): T {
+  const before = dataBasis
+  dataBasis = b ?? 'demonstration'
+  try { return work() } finally { dataBasis = before }
+}
+/** A metric the active basis leaves out because its product is not delivered. */
+export const excludedByBasis = (m: MetricDef) => dataBasis === 'delivered_only' && isStandIn(m.product)
+/** The metrics that can have data on the active basis. */
+export const usableMetrics = () => METRICS.filter((m) => !excludedByBasis(m))
+/** Applicable metrics on the active basis: the usable ones plus landed cost. Completeness counts only these. */
+export const applicableCount = () => usableMetrics().length + 1
+/** Is sanctions screening (a stand-in) ignored on the active basis? */
+export const sanctionsIgnored = () => dataBasis === 'delivered_only'
+export { undeliveredIn, notAvailableLabel, isStandIn }
 
 export type { Stage }
 export type AssetType = 'Mine' | 'Refinery' | 'Project'
@@ -300,6 +330,7 @@ export function priceScore(lc: LandedCost, volumeT: number, ref?: PriceReference
 }
 
 export function metricScore(s: Supplier, id: MetricId, sc?: Scenario): number | null {
+  if (excludedByBasis(METRIC_BY_ID[id])) return null
   const dep = sc ? CHINA_DEP[s.id] ?? 0 : 0
   const fx = sc ? scenarioEffects(sc) : null
   if (id === 'log_lead') {
@@ -342,7 +373,7 @@ export function dashboardRatings(s: Supplier): Record<Exclude<Dim, 'price'>, Rat
 export const headline = (s: Supplier): Rating => (completeness(s) < CONFIG.minCoverage ? 'insufficient' : worst(Object.values(dashboardRatings(s))))
 
 // share of applicable metrics with data; price always has a cost, quoted or indicative (same basis as the 70% rule)
-export const coverageOf = (s: Supplier) => ({ withData: APPLICABLE_METRICS - METRICS.filter((m) => metricScore(s, m.id) == null).length, applicable: APPLICABLE_METRICS })
+export const coverageOf = (s: Supplier) => { const applicable = applicableCount(); return { withData: applicable - usableMetrics().filter((m) => metricScore(s, m.id) == null).length, applicable } }
 export const completeness = (s: Supplier) => { const c = coverageOf(s); return c.withData / c.applicable }
 
 // Confidence in a supplier's result. Lower when the price is indicative, a cost input is unknown, the quote used a
@@ -367,18 +398,20 @@ export interface Assessment {
 export function assess(s: Supplier, weights: Record<Dim, number>, req: Requirement, sc?: Scenario, ref?: PriceReference): Assessment {
   const landed = landedCost(s, req.volumeT, sc, ref)
   const dims = Object.fromEntries(DIMS.map((d) => [d.id, dimensionScore(s, d.id, req.volumeT, sc, ref)])) as Record<Dim, number | null>
-  const missing = METRICS.filter((m) => metricScore(s, m.id) == null).map((m) => m.label)
-  const have = APPLICABLE_METRICS - missing.length
-  const coverage = have / APPLICABLE_METRICS
+  const missing = usableMetrics().filter((m) => metricScore(s, m.id) == null).map((m) => m.label)
+  const applicable = applicableCount()
+  const coverage = (applicable - missing.length) / applicable
   const reasons: string[] = []
   let status: Status = 'ranked'
 
-  if (s.sanctions === 'match') reasons.push('Sanctions match (named entity)')
+  // sanctions screening is a stand-in; on the delivered-only basis it is not used at all, so it can neither exclude nor hold back a supplier
+  const sanctions = sanctionsIgnored() ? 'clear' : s.sanctions
+  if (sanctions === 'match') reasons.push('Sanctions match (named entity)')
   if (qualFor(s, req.form) === 'not_qualified') reasons.push(`Material not qualified for ${req.form}`)
   if (!s.forms.includes(req.form)) reasons.push(`Does not offer ${req.form}`)
   if (s.rmi === 'not_conformant') reasons.push('Smelter is not on the RMI conformant list')
   if (reasons.length) status = 'excluded'
-  else if (s.sanctions === 'review') { status = 'review'; reasons.push('Sanctions screening is not cleared: a possible match or a supplier not yet screened is awaiting analyst review') }
+  else if (sanctions === 'review') { status = 'review'; reasons.push('Sanctions screening is not cleared: a possible match or a supplier not yet screened is awaiting analyst review') }
   else {
     const dimMissing = DIMS.filter((d) => dims[d.id] == null).map((d) => d.short)
     if (coverage < CONFIG.minCoverage || dimMissing.length) {

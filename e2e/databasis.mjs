@@ -1,0 +1,89 @@
+// The data basis on Comparison: stand-in values for products the firm has not delivered are marked everywhere, can be left out of every
+// score, and the basis is kept with a saved comparison and the decision pack. Runs on the standalone demo (no server).
+//   APP_URL=http://127.0.0.1:5190 node databasis.mjs
+import { APP, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const browser = await launch()
+const p = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage()
+const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
+const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+const goto = async (path) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=u-analyst-a`); await p.waitForSelector('.page-head h1') }
+const names = async () => (await p.locator('table.rank tbody tr td:nth-child(2) a').allInnerTexts()).map((s) => s.trim())
+const openSaved = async (name) => { await p.locator('tr', { hasText: name }).getByRole('button', { name: 'Open' }).click(); await p.locator('h2', { hasText: name }).waitFor() }
+const WORDING = 'Stand-in values are invented and shown for layout only.'
+
+// ---- the default is today's behaviour ----
+await goto('/comparison'); await p.waitForSelector('table.rank')
+let t = await body()
+ok('the Data basis selector is there, next to the ranking, and defaults to demonstration', (await p.locator('#data-basis').inputValue()) === 'demonstration' && /In use: Demonstration \(stand-ins included\)\. Stand-in values are invented and shown for layout only\./.test(t))
+ok('the selector offers exactly the two bases', (await p.locator('#data-basis option').allInnerTexts()).join('|') === 'Demonstration (stand-ins included)|Delivered Credibl data only')
+const ranking0 = await names()
+const rows0 = await p.locator('table.rank tbody tr').allInnerTexts()
+ok('default basis: the ranking is the one before this change', JSON.stringify(ranking0) === JSON.stringify(['Ardenne Tungsten Refining', 'Costa Alta Mining', 'Eyre Basin Tungsten', 'Bao Viet Tungsten']), ranking0.join(' > '))
+ok('default basis: Fergana Minerals is still not ranked for too little data', /Fergana Minerals[^]*?(6\d|5\d)% of applicable metrics have data|Insufficient data/.test(t))
+ok('default basis: no metric is left out, so no "Left out of every score" note', !/Left out of every score/.test(t))
+
+// ---- every screen marks the stand-ins, always ----
+await goto('/suppliers/A'); t = await body()
+const rowText = async (label) => (await p.locator('tr', { hasText: label }).first().innerText()).replace(/\s+/g, ' ')
+ok('profile: the export-control row says "Stand-in until C-08"', /Stand-in until C-08/.test(await rowText('Export-control exposure')))
+ok('profile: the tariff row says "Stand-in until C-10"', /Stand-in until C-10/.test(await rowText('Tariff exposure')))
+ok('profile: the site-hazard row says "Stand-in until C-12"', /Stand-in until C-12/.test(await rowText('Site hazard exposure')))
+ok('profile: the route row says "Stand-in until C-11" (its C-07 half is delivered)', /Stand-in until C-11/.test(await rowText('Route and chokepoint risk')) && !/Stand-in until C-11 and C-07|C-07 and/.test(await rowText('Route and chokepoint risk')))
+ok('profile: a delivered metric carries no stand-in badge', !/Stand-in/.test(await rowText('Conflict intensity at origin')) && !/Stand-in/.test(await rowText('Producer capacity and mine life')))
+ok('profile: sanctions is marked "Stand-in until C-09"', /Stand-in until C-09/.test(await rowText('Sanctions screening')))
+const supplied = (await p.locator('tr', { hasText: 'Export-control exposure' }).first().locator('td:nth-child(3)').innerText()).trim()
+ok('profile: a stand-in value is not credited to the firm ("Supplied by" reads Stand-in (invented))', supplied === 'Stand-in (invented)', supplied)
+ok('profile: a delivered value is still credited to the firm', (await p.locator('tr', { hasText: 'Conflict intensity at origin' }).first().locator('td:nth-child(3)').innerText()).trim() === 'Credibl')
+const tile = async () => (await p.locator('.tile', { hasText: 'Data completeness' }).innerText()).replace(/\s+/g, ' ')
+ok('profile: completeness reads 9 of 9 by default, with the basis named', /9 of 9 metrics have data/.test(await tile()) && /Data basis in use: Demonstration \(stand-ins included\)/.test(t))
+await goto('/suppliers'); t = await body()
+ok('dashboard: names the basis in use and marks the sanctions column as a stand-in', /Data basis in use: Demonstration/.test(t) && /Sanctions Stand-in until C-09/.test(t))
+
+// ---- delivered data only ----
+await goto('/comparison'); await p.waitForSelector('#data-basis'); await p.selectOption('#data-basis', 'delivered_only'); await p.waitForTimeout(300)
+t = await body()
+ok('delivered only: shows the basis in use with the plain wording', /In use: Delivered Credibl data only\. Stand-in values are invented and shown for layout only\./.test(t))
+ok('delivered only: names what is left out of every score, by product', /Left out of every score:/.test(t) && /Route and chokepoint risk \(C-11\)/.test(t) && /Export-control exposure \(C-08\)/.test(t) && /Tariff exposure \(C-10\)/.test(t) && /Site hazard exposure \(C-12\)/.test(t))
+ok('delivered only: says that nobody is screened for sanctions on this basis', /Sanctions screening is not delivered, so on this basis no supplier is screened/.test(t))
+const ranking1 = await names()
+ok('delivered only: the ranking is worked out without the stand-ins (and so can differ)', ranking1.length >= 1 && JSON.stringify(ranking1) !== JSON.stringify(ranking0), ranking1.join(' > '))
+ok('delivered only: a supplier with no logistics data is not ranked, with the existing reasons text', /Eyre Basin Tungsten[^]*?\d+% of applicable metrics have data; at least 70% and one per dimension are needed/.test(t) && /No data for: Logistics/.test(t))
+ok('delivered only: ranked rows count completeness out of the metrics that can have data (5)', /\(5 of 5\)/.test(t) && !/\(9 of 9\)/.test(t))
+ok('delivered only: the 70% rule and thresholds are the same', /at least 70% of applicable metrics/.test(t) && /green below 2\.5 · red above 3\.5/.test(t))
+await goto('/suppliers/A'); t = await body()
+for (const [label, id] of [['Export-control exposure', 'C-08'], ['Tariff exposure', 'C-10'], ['Site hazard exposure', 'C-12'], ['Route and chokepoint risk', 'C-11']])
+  ok(`profile follows: ${label} shows "Not available · ${id}"`, new RegExp(`Not available · ${id}`).test(await rowText(label)))
+ok('profile follows: sanctions shows "Not available · C-09"', /Not available · C-09/.test(await rowText('Sanctions screening')))
+ok('profile follows: completeness counts only metrics that can have data (5 of 5), not 9 of 9', /5 of 5 metrics have data/.test(await tile()) && !/9 of 9 metrics/.test(await tile()) && /Data basis in use: Delivered Credibl data only/.test(t))
+ok('profile follows: a delivered metric still has its score', !/Not available/.test(await rowText('Conflict intensity at origin')))
+await goto('/suppliers'); t = await body()
+ok('dashboard follows: shows the delivered-only basis and a supplier that now lacks data (3 of 5)', /Data basis in use: Delivered Credibl data only/.test(t) && /3 of 5/.test(t))
+await goto('/portfolio'); t = await body()
+ok('portfolio follows the same basis (no error, data share changes)', !/9 of 9/.test(t))
+
+// ---- the basis is saved and goes into the pack ----
+await goto('/comparison'); await p.waitForSelector('#cmp-save'); await p.locator('#cmp-save').fill('Delivered only rehearsal'); await p.getByRole('button', { name: 'Save comparison' }).click(); await p.waitForTimeout(250)
+await goto('/saved'); await openSaved('Delivered only rehearsal'); await p.waitForTimeout(250); t = await body()
+ok('a saved comparison keeps the basis it was scored on', /Data basis Delivered Credibl data only\. Stand-in values are invented and shown for layout only\./.test(t))
+await openSaved('APT renewal, first shortlist (example)'); t = await body()
+ok('the example save records the demonstration basis', /Data basis Demonstration \(stand-ins included\)/.test(t))
+// an older save, made before the basis was kept, has no entry
+await p.evaluate(() => { const k = 'proto.saved.v1'; const v = JSON.parse(localStorage.getItem(k)); for (const s of v) delete s.dataBasis; localStorage.setItem(k, JSON.stringify(v)) })
+await goto('/saved'); await openSaved('Delivered only rehearsal'); await p.waitForTimeout(250); t = await body()
+ok('an old save reads "Data basis not recorded; stand-ins were included."', /Data basis not recorded; stand-ins were included\./.test(t))
+await goto('/decision'); await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
+await p.waitForTimeout(300); t = await body()
+ok('the decision pack names the delivered-only basis and what was left out', /Data basis: Delivered Credibl data only\. Stand-in values are invented and shown for layout only\./.test(t) && /Data basis: delivered data only\. Left out of every score: Route and chokepoint risk \(C-11\)/.test(t))
+ok('the pack marks the metrics that are not available', /Not available · C-08/.test(t))
+
+// ---- switching back restores today's numbers exactly ----
+await goto('/comparison'); await p.waitForSelector('#data-basis'); await p.selectOption('#data-basis', 'demonstration'); await p.waitForTimeout(300)
+const rowsBack = await p.locator('table.rank tbody tr').allInnerTexts()
+ok('switching back to demonstration restores the original ranking and scores exactly', JSON.stringify(rowsBack) === JSON.stringify(rows0))
+await goto('/decision'); await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
+await p.waitForTimeout(300); t = await body()
+ok('the demonstration pack lists the stand-ins it includes', /These scores include stand-in values for products not yet delivered: .*Export-control exposure \(C-08\)/.test(t))
+ok('no page errors', errors.length === 0, errors.join(' | '))
+await finish(browser)

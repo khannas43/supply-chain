@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
+  CONFIG, DATA_BASIS_LABEL, DIMS, METRICS, STAND_IN_NOTE, sanctionsIgnored, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
 import { datesText, joinParts } from '../components/SourceLine'
+import { SANCTIONS_PRODUCT, deliveryLabel, notAvailableLabel, standInLabel } from '../data/products'
 import { useSelection } from './selection'
 
 // Rating is always text as well as colour, so it does not rely on colour alone.
@@ -40,7 +42,26 @@ const QUAL: Record<Qualification, [string, string]> = {
 export const QualBadge = ({ value }: { value: Qualification }) => <span className={`badge ${QUAL[value][0]}`}>{QUAL[value][1]}</span>
 
 const SANC: Record<Sanctions, [string, string]> = { clear: ['b-ok', 'Clear'], review: ['b-warn', 'Review'], match: ['b-bad', 'Match'] }
-export const SanctionsBadge = ({ value }: { value: Sanctions }) => <span className={`badge ${SANC[value][0]}`} title="Named-entity screening only; ownership is not screened">{SANC[value][1]}</span>
+/** Marks a value whose product the firm has not delivered. Always shown, on either data basis. Renders nothing for a delivered product. */
+export function StandInBadge({ product }: { product: string }) {
+  const label = standInLabel(product)
+  return label ? <span className="badge b-sim" title="The firm has not delivered this product. The value shown is invented, for layout only.">{label}</span> : null
+}
+/** One line saying which data basis the scores on this screen use. The basis is chosen on Comparison and every screen follows it. */
+export function DataBasisNote() {
+  const { dataBasis } = useSelection()
+  return (
+    <p className="muted small" data-testid="data-basis-note" style={{ margin: '6px 0' }}>
+      Data basis in use: <strong>{DATA_BASIS_LABEL[dataBasis]}</strong>. {STAND_IN_NOTE} Choose the basis on <Link to="/comparison">Comparison</Link>.
+    </p>
+  )
+}
+/** What a screen shows where the data basis leaves a value out. */
+export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only">{notAvailableLabel(product)}</span>
+/** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is not used, so it is not shown as a status. */
+export const SanctionsBadge = ({ value }: { value: Sanctions }) => sanctionsIgnored()
+  ? <NotAvailable product={SANCTIONS_PRODUCT} />
+  : <span className={`badge ${SANC[value][0]}`} title="Named-entity screening only; ownership is not screened">{SANC[value][1]}</span>
 
 const RMI: Record<Rmi, string> = { conformant: 'RMI conformant', not_conformant: 'Not on RMI list', unknown: 'RMI unknown', na: 'Not a smelter' }
 export const rmiLabel = (r: Rmi) => RMI[r]
@@ -77,13 +98,14 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
         <tbody>
           {rows.map((m) => {
             const v = metricScore(s, m.id)
+            const left = excludedByBasis(m)
             return (
               <tr key={m.id}>
-                <td>{m.label}<div className="muted small">{m.product}</div></td>
-                <td>{v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={v} />}</td>
+                <td>{m.label}<div className="muted small">{m.product} <StandInBadge product={m.product} /></div></td>
+                <td>{left ? <NotAvailable product={m.product} /> : v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={v} />}</td>
                 <td>{v == null ? <span className="muted">–</span> : <OriginBadge o={originOfMetric(m)} />}</td>
                 <td className="small">
-                  {v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : (
+                  {left ? <span className="muted">Left out of the score on the delivered-data basis. {deliveryLabel(undeliveredIn(m.product)[0])}.</span> : v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : (
                     <>
                       {m.source}<br />
                       <span className="muted">{datesText({ product: m.product, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })}</span>
@@ -169,7 +191,7 @@ export function SupplierDrawer({ s, dim, onClose }: { s: Supplier; dim?: Dim; on
             <dt>Capacity</dt><dd>{s.capacityT != null ? `${s.capacityT.toLocaleString('en-GB')} t APT-equivalent per year` : 'Not disclosed'}</dd>
             <dt>Product forms</dt><dd>{s.forms.join(', ')}</dd>
             <dt>Qualification ({requirement.form})</dt><dd><QualBadge value={qualFor(s, requirement.form)} /> <span className="muted small">to be confirmed by the client’s Engineering/Quality Lead</span></dd>
-            <dt>Sanctions screening</dt><dd><SanctionsBadge value={s.sanctions} /> <span className="muted small">ownership: not screened</span></dd>
+            <dt>Sanctions screening</dt><dd><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} /> <span className="muted small">ownership: not screened</span></dd>
             <dt>RMI status</dt><dd>{rmiLabel(s.rmi)}</dd>
             {s.note && <><dt>Note</dt><dd>{s.note}</dd></>}
           </dl>

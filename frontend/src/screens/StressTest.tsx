@@ -11,7 +11,7 @@ import { useSelection } from '../prototype/selection'
 const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 
 export function StressTest() {
-  const { selected, requirement, weights, scenario, setScenario, limit, priceBasis } = useSelection()
+  const { selected, requirement, weights, scenario, setScenario, limit, priceBasis, dataBasis } = useSelection()
   const { version: qv } = useQuotes()
   const fx = scenarioEffects(scenario)
   const china = SHARES.find((s) => s.country === 'China')!.share
@@ -20,7 +20,7 @@ export function StressTest() {
   const { base, stress } = useMemo(() => ({
     base: compare(overLimit || requirementIssues(requirement).length ? [] : selected, weights, requirement, undefined, priceBasis),
     stress: compare(overLimit || requirementIssues(requirement).length ? [] : selected, weights, requirement, scenario, priceBasis),
-  }), [selected, weights, requirement, scenario, overLimit, qv, priceBasis])
+  }), [selected, weights, requirement, scenario, overLimit, qv, priceBasis, dataBasis])
 
   const baseRank = new Map(base.ranked.map((a, i) => [a.supplier.id, i + 1]))
   const stressRank = new Map(stress.ranked.map((a, i) => [a.supplier.id, i + 1]))

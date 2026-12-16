@@ -7,7 +7,8 @@ import {
 } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { STAGE_LABELS } from '../data/stage'
-import { Coverage, QualBadge, RagBadge, RegistryBadge, RepresentativeBadge, SanctionsBadge } from '../prototype/parts'
+import { SANCTIONS_PRODUCT } from '../data/products'
+import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryBadge, RepresentativeBadge, SanctionsBadge, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 
@@ -65,6 +66,7 @@ export function SupplierDashboard() {
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review. Logistics rating, qualification and the sanctions filter arrive in Sprint 2 and are shown so the layout can be judged; ratings are indicative until quotes are loaded. Switch between the list and the map below.</span></div>
 
+      <DataBasisNote />
       <div className="grid tiles">
         <div className="tile"><h3>Suppliers in registry</h3><div className="big">{SUPPLIERS.length}</div><div className="sub">{rows.length} match the filters</div></div>
         <div className="tile"><h3>Emerging suppliers</h3><div className="big">{emerging.length}</div><div className="sub">Asset at exploration, development or ramp-up stage (definition to be confirmed with Credibl)</div></div>
@@ -120,7 +122,7 @@ export function SupplierDashboard() {
                 <th>Supplier</th><th>Country</th>
                 <th>Asset and stage</th>
                 <th>Capacity (t/yr)</th>
-                <th>Qualification ({requirement.form})</th><th>Sanctions</th>
+                <th>Qualification ({requirement.form})</th><th>Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
                 <th>Supply security</th><th>Logistics</th><th>Geo & regulatory</th>
                 <th>Headline</th><th>Data</th>
               </tr>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { DEFAULT_REQUIREMENT, DEFAULT_SCENARIO, DEFAULT_WEIGHTS, type Dim, type PriceBasis, type Requirement, type Scenario } from './data'
+import { DEFAULT_REQUIREMENT, DEFAULT_SCENARIO, DEFAULT_WEIGHTS, type DataBasis, type Dim, type PriceBasis, type Requirement, type Scenario, setDataBasis } from './data'
 import { getLimit, useSettings } from './settings'
 
 // Suppliers selected for comparison. Kept while moving between the dashboard and the comparison.
@@ -14,6 +14,8 @@ interface SelectionState {
   setScenario: (s: Scenario) => void
   priceBasis: PriceBasis // what the price score is measured against: kept with the comparison, not a shared setting
   setPriceBasis: (b: PriceBasis) => void
+  dataBasis: DataBasis // whether stand-in values for products not yet delivered may enter a score: one choice for the profile, dashboard and comparison
+  setDataBasis: (b: DataBasis) => void
   toggle: (id: string) => void
   add: (id: string) => void
   remove: (id: string) => void
@@ -26,21 +28,23 @@ const KEY = 'proto.selection.v4'
 // The prototype opens on the worked example: A to E plus F, which has incomplete data.
 const DEFAULT = ['A', 'B', 'C', 'D', 'E', 'F']
 
-interface Stored { selected: string[]; requirement: Requirement; weights: Record<Dim, number>; scenario: Scenario; priceBasis: PriceBasis }
+interface Stored { selected: string[]; requirement: Requirement; weights: Record<Dim, number>; scenario: Scenario; priceBasis: PriceBasis; dataBasis: DataBasis }
 function load(): Stored {
   try {
     const raw = sessionStorage.getItem(KEY)
     if (raw) {
       const v = JSON.parse(raw)
-      if (Array.isArray(v.selected)) return { selected: v.selected, requirement: { ...DEFAULT_REQUIREMENT, ...v.requirement }, weights: { ...DEFAULT_WEIGHTS, ...v.weights }, scenario: { ...DEFAULT_SCENARIO, ...v.scenario }, priceBasis: v.priceBasis === 'median_quoted' ? 'median_quoted' : 'placeholder' }
+      if (Array.isArray(v.selected)) return { selected: v.selected, requirement: { ...DEFAULT_REQUIREMENT, ...v.requirement }, weights: { ...DEFAULT_WEIGHTS, ...v.weights }, scenario: { ...DEFAULT_SCENARIO, ...v.scenario }, priceBasis: v.priceBasis === 'median_quoted' ? 'median_quoted' : 'placeholder', dataBasis: v.dataBasis === 'delivered_only' ? 'delivered_only' : 'demonstration' }
     }
   } catch { /* storage unavailable: use defaults */ }
-  return { selected: DEFAULT, requirement: DEFAULT_REQUIREMENT, weights: DEFAULT_WEIGHTS, scenario: DEFAULT_SCENARIO, priceBasis: 'placeholder' }
+  return { selected: DEFAULT, requirement: DEFAULT_REQUIREMENT, weights: DEFAULT_WEIGHTS, scenario: DEFAULT_SCENARIO, priceBasis: 'placeholder', dataBasis: 'demonstration' }
 }
 
 export function SelectionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(load)
   const { comparisonLimit: limit } = useSettings()
+  // set before any screen below draws, so every score on every screen is worked out on the same basis
+  setDataBasis(state.dataBasis)
   useEffect(() => {
     try { sessionStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
@@ -52,10 +56,11 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const setWeights = useCallback((weights: Record<Dim, number>) => setState((s) => ({ ...s, weights })), [])
   const setScenario = useCallback((scenario: Scenario) => setState((s) => ({ ...s, scenario })), [])
   const setPriceBasis = useCallback((priceBasis: PriceBasis) => setState((s) => ({ ...s, priceBasis })), [])
+  const setDataBasisChoice = useCallback((dataBasis: DataBasis) => setState((s) => ({ ...s, dataBasis })), [])
   const setRequirement = useCallback((requirement: Requirement) => setState((s) => ({ ...s, requirement })), [])
 
   return (
-    <Ctx.Provider value={{ selected: state.selected, limit, requirement: state.requirement, setRequirement, weights: state.weights, setWeights, scenario: state.scenario, setScenario, priceBasis: state.priceBasis, setPriceBasis, toggle, add, remove, clear, atLimit: state.selected.length >= limit }}>
+    <Ctx.Provider value={{ selected: state.selected, limit, requirement: state.requirement, setRequirement, weights: state.weights, setWeights, scenario: state.scenario, setScenario, priceBasis: state.priceBasis, setPriceBasis, dataBasis: state.dataBasis, setDataBasis: setDataBasisChoice, toggle, add, remove, clear, atLimit: state.selected.length >= limit }}>
       {children}
     </Ctx.Provider>
   )

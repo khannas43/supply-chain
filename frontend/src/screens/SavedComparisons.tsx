@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
 import { joinParts } from '../data/text'
-import { DECISION_LABEL, DIMS, PRICE_UNRECORDED, SUPPLIER_BY_ID, referenceNotice, usd } from '../prototype/data'
+import { DATA_BASIS_LABEL, DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, STAND_IN_NOTE, SUPPLIER_BY_ID, referenceNotice, usd } from '../prototype/data'
 import { RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { setShared, snapshot, useSaved, visibleTo } from '../prototype/saved'
@@ -24,7 +24,7 @@ export function SavedComparisons() {
   const cur = saved.find((s) => s.id === openId) ?? saved[0]
 
   // the same inputs, worked out with today's data and rules
-  const today = useMemo(() => (cur ? snapshot(cur.selected, cur.weights, cur.requirement, cur.priceReference?.basis ?? 'placeholder') : null), [cur, saved]) // eslint-disable-line react-hooks/exhaustive-deps
+  const today = useMemo(() => (cur ? snapshot(cur.selected, cur.weights, cur.requirement, cur.priceReference?.basis ?? 'placeholder', cur.dataBasis ?? 'demonstration') : null), [cur, saved]) // eslint-disable-line react-hooks/exhaustive-deps
   const rankToday = (id: string) => today?.ranked.find((r) => r.id === id)
   const changed = cur ? cur.ranked.some((r) => rankToday(r.id)?.rank !== r.rank || Math.round(rankToday(r.id)?.total ?? -1) !== Math.round(r.total)) || (today?.ranked.length ?? 0) !== cur.ranked.length : false
   const leaderThen = cur?.ranked[0]?.name
@@ -79,6 +79,7 @@ export function SavedComparisons() {
               <dt>Suppliers</dt><dd>{cur.selected.map((id) => SUPPLIER_BY_ID[id]?.name ?? id).join(', ')}</dd>
               <dt>Weightings</dt><dd>{DIMS.map((d) => `${d.short} ${cur.weights[d.id]}%`).join(' · ')}</dd>
               <dt>Price reference</dt><dd>{cur.priceReference ? joinParts([`${cur.priceReference.label}, ${usd(cur.priceReference.usdPerT)} per tonne`, cur.priceReference.detail, referenceNotice(cur.priceReference.used)]) : PRICE_UNRECORDED}</dd>
+              <dt>Data basis</dt><dd>{cur.dataBasis ? joinParts([DATA_BASIS_LABEL[cur.dataBasis], STAND_IN_NOTE]) : DATA_BASIS_UNRECORDED}</dd>
               <dt>Rules in force</dt><dd>Taxonomy {cur.rules.taxonomyVersion != null ? `version ${cur.rules.taxonomyVersion}` : 'version not recorded'}; green below {cur.rules.greenBelow}, red above {cur.rules.redAbove}; minimum data {cur.rules.minCoveragePct}%; price scale {cur.rules.priceGoodPct}% to {cur.rules.priceBadPct}% of the price reference</dd>
               <dt>Decision</dt><dd>{cur.pack ? `Pack v${cur.pack.version} issued ${formatTime(cur.pack.issuedAt)}, recommending ${cur.pack.recommended}, reviewed by ${cur.pack.reviewedBy}` : <span className="muted">No decision pack had been issued when this was saved.</span>}</dd>
             </dl>

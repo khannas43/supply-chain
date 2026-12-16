@@ -9,6 +9,7 @@ import { latest, usePacks } from '../prototype/packs'
 import { useReview } from '../prototype/review'
 import { setActiveCommodity } from '../prototype/commodity'
 import { useWatch } from '../prototype/watch'
+import { useSelection } from '../prototype/selection'
 
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 
@@ -33,6 +34,7 @@ export function useEntitled(): string[] {
 }
 
 export function Portfolio() {
+  useSelection() // re-draw when the data basis changes: the ratings below follow it
   const entitled = useEntitled()
   const packs = usePacks()
   const review = useReview()

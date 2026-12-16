@@ -7,6 +7,7 @@ import {
   type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
 import { joinParts } from '../data/text'
+import { DATA_BASIS_LABEL, METRICS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
@@ -28,7 +29,7 @@ function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplie
 }
 
 export function Comparison() {
-  const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario, priceBasis, setPriceBasis } = useSelection()
+  const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario, priceBasis, setPriceBasis, dataBasis, setDataBasis } = useSelection()
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
   const [open, setOpen] = useState<{ s: Supplier; dim?: Dim } | null>(null)
@@ -55,9 +56,9 @@ export function Comparison() {
   const reqIssues = requirementIssues(requirement)
   // an incomplete requirement or a selection over the limit never produces a result
   const paused = overLimit || reqIssues.length > 0
-  const result = useMemo(() => compare(paused ? [] : selected, applied, requirement, undefined, priceBasis), [selected, applied, requirement, paused, qv, priceBasis])
-  const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement, undefined, priceBasis).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv, priceBasis])
-  const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario, priceBasis)), [selected, requirement, applied, scenario, overLimit, qv, priceBasis])
+  const result = useMemo(() => compare(paused ? [] : selected, applied, requirement, undefined, priceBasis), [selected, applied, requirement, paused, qv, priceBasis, dataBasis])
+  const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement, undefined, priceBasis).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv, priceBasis, dataBasis])
+  const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario, priceBasis)), [selected, requirement, applied, scenario, overLimit, qv, priceBasis, dataBasis])
   // rank is the position in the default order; the table sorts any column and the rank numbers stay as they are
   const rows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
   const summary = useMemo(() => tradeoffSummary(result, requirement), [result, requirement])
@@ -106,7 +107,7 @@ export function Comparison() {
               <input type="checkbox" checked={shareSave} onChange={(e) => setShareSave(e.target.checked)} /> Share with my customer's team
             </label>
             <button className="btn" disabled={paused || !enough}
-              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId, shareSave, priceBasis); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
+              onClick={() => { const err = saveComparison(saveName, selected, applied, requirement, user.name, pack, customerId, shareSave, priceBasis, dataBasis); setSaveMsg(err ? { ok: false, text: err } : { ok: true, text: 'Saved with its inputs, results and rules.' }); if (!err) setSaveName('') }}>Save comparison</button>
             {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
           </div>
         )}
@@ -149,6 +150,18 @@ export function Comparison() {
           <span>In use: <strong>{result.reference.label}</strong>, {usd(result.reference.usdPerT)} per tonne.</span>
           {result.reference.basis !== result.reference.used && <span className="badge b-warn" title={result.reference.detail}>Fell back to the placeholder</span>}
         </div>
+        <div className="row small" style={{ marginBottom: 8, alignItems: 'center' }} data-testid="data-basis">
+          <label htmlFor="data-basis"><strong>Data basis</strong></label>
+          <select id="data-basis" value={dataBasis} onChange={(e) => setDataBasis(e.target.value as DataBasis)}>
+            {(Object.keys(DATA_BASIS_LABEL) as DataBasis[]).map((b) => <option key={b} value={b}>{DATA_BASIS_LABEL[b]}</option>)}
+          </select>
+          <span>In use: <strong>{DATA_BASIS_LABEL[dataBasis]}</strong>. {STAND_IN_NOTE}</span>
+        </div>
+        {dataBasis === 'delivered_only' && (
+          <div className="notice info" role="status" style={{ marginBottom: 8 }}>
+            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_STAND_IN_NOTE}
+          </div>
+        )}
 
         {!enough ? (
           <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>

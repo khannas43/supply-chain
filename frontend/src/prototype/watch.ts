@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { auditRecord } from './audit'
-import { SUPPLIER_BY_ID, completeness, headline, qualFor, quoteOf, RATING_LABEL, type Supplier } from './data'
+import { SUPPLIER_BY_ID, completeness, headline, qualFor, quoteOf, RATING_LABEL, withDataBasis, type Supplier } from './data'
 import { currentVersion, recordOf, useMaster } from './master'
 import { useQuotes } from './quotes'
 import { useSettings } from './settings'
@@ -32,7 +32,9 @@ const useWatchState = () => useSyncExternalStore(subscribe, () => state)
 const QUAL_LABEL: Record<string, string> = { qualified: 'Qualified', pending: 'Pending', not_qualified: 'Not qualified', unknown: 'Unknown' }
 const money = (n: number | undefined) => (n == null ? 'No quote' : `USD ${Math.round(n).toLocaleString('en-GB')} per t`)
 
-export function snapOf(s: Supplier): Snap {
+// Taken on the demonstration basis whatever the screen shows, so choosing a different data basis is never reported as a change in the supplier.
+export const snapOf = (s: Supplier): Snap => withDataBasis('demonstration', () => snapNow(s))
+function snapNow(s: Supplier): Snap {
   const q = quoteOf(s)
   return {
     headline: RATING_LABEL[headline(s)], sanctions: s.sanctions, rmi: s.rmi, qualification: QUAL_LABEL[qualFor(s, FORM)],

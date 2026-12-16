@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
-import { DECISION_LABEL, DIMS, PRICE_UNRECORDED, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
+import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { joinParts, tidy } from '../data/text'
@@ -33,6 +33,7 @@ function csvOf(p: PackData, version?: number) {
   p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
+  L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
   L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, tidy(p.priceReference.detail), p.priceReference.notice] : [PRICE_UNRECORDED])))
   L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
   p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
@@ -53,7 +54,7 @@ function csvOf(p: PackData, version?: number) {
   L.push(row('Supplier', 'Metric', 'Score', 'Source', 'As of', 'Stale', 'Licence'))
   p.detail.forEach((d) => d.metrics.forEach((m) => {
     if (!m.exportable) L.push(row(d.name, m.label, 'Withheld', 'Withheld: licence to be confirmed', '', '', m.licence))
-    else L.push(row(d.name, m.label, m.score == null ? 'Unknown' : m.score.toFixed(2), m.score == null ? '' : m.source, m.score == null ? '' : m.asOf, m.stale ? 'Yes' : 'No', m.licence))
+    else L.push(row(d.name, m.label + (m.standIn ? ` (${m.standIn})` : ''), m.notAvailable ?? (m.score == null ? 'Unknown' : m.score.toFixed(2)), m.score == null ? '' : m.source, m.score == null ? '' : m.asOf, m.stale ? 'Yes' : 'No', m.licence))
   }))
   L.push('')
   L.push(row('8. Evidence, assumptions and known gaps'))
@@ -100,6 +101,9 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 
       <Section n={3} title="Scores and ratings">
         <p className="small" style={{ margin: '0 0 6px' }}>
+          <strong>Data basis:</strong> {p.dataBasis ? joinParts([p.dataBasis.label, p.dataBasis.notice]) : DATA_BASIS_UNRECORDED}
+        </p>
+        <p className="small" style={{ margin: '0 0 6px' }}>
           <strong>Price reference:</strong> {p.priceReference ? joinParts([`${p.priceReference.label}, ${usd(p.priceReference.usdPerT)} per tonne`, p.priceReference.detail, p.priceReference.notice]) : PRICE_UNRECORDED}
         </p>
         <div className="table-wrap"><DataTable>
@@ -141,7 +145,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
               <thead><tr><th>Metric</th><th>Score</th><th>Source</th><th>As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
-                <tr key={m.label}><td>{m.label}</td><td>{m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.score} />}</td>
+                <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.score} />}</td>
                   <td className="small">{m.score == null ? '–' : m.source}{m.stale && ' (stale)'}<div className="muted">{m.score == null ? '' : m.licence}</div>{!m.exportable && <div><span className="badge b-warn">Rights to be confirmed: would be withheld from the issued pack</span></div>}</td><td className="small">{m.score == null ? '–' : fmtDate(m.asOf)}</td></tr>
               ) : (
                 <tr key={m.label}><td>{m.label}</td><td colSpan={3} className="small"><span className="badge b-bad">Withheld</span> Licence to be confirmed; the value is not included in the issued pack or its exports.</td></tr>
@@ -172,7 +176,7 @@ export function Decision() {
   const { user } = useAuth()
   const commodity = useActiveCommodity()
   const [exportMsg, setExportMsg] = useState<string | null>(null)
-  const { selected, requirement, weights, scenario, limit, priceBasis } = useSelection()
+  const { selected, requirement, weights, scenario, limit, priceBasis, dataBasis } = useSelection()
   const { version: qv } = useQuotes()
   const { draft, packs } = useDecision()
   const [viewing, setViewing] = useState<IssuedPack | null>(null)
@@ -180,11 +184,11 @@ export function Decision() {
   const reqIssues = requirementIssues(requirement)
   const overLimit = selected.length > limit || reqIssues.length > 0 // an incomplete requirement pauses the comparison, so nothing can be recommended
 
-  const res = useMemo(() => compare(overLimit ? [] : selected, weights, requirement, undefined, priceBasis), [selected, weights, requirement, overLimit, qv, priceBasis])
+  const res = useMemo(() => compare(overLimit ? [] : selected, weights, requirement, undefined, priceBasis), [selected, weights, requirement, overLimit, qv, priceBasis, dataBasis])
   const rankedIds = res.ranked.map((a) => a.supplier.id)
   const recId = draft.recommendId && rankedIds.includes(draft.recommendId) ? draft.recommendId : null
   const rationaleOk = draft.rationale.trim().length >= 10
-  const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale, priceBasis }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv, priceBasis])
+  const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale, priceBasis, dataBasis }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv, priceBasis, dataBasis])
   const confirmed = draft.review?.outcome === 'confirmed'
   const awaiting = draft.submitted && !draft.review
   const sameUser = draft.recordedBy === user.name

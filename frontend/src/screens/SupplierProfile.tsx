@@ -6,7 +6,8 @@ import {
 } from '../prototype/data'
 import { type Origin } from '../prototype/provenance'
 import { DataValue } from '../components/DataValue'
-import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryBadge, QualBadge, RagBadge, RepresentativeBadge, SanctionsBadge, rmiLabel } from '../prototype/parts'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryBadge, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, StandInBadge, rmiLabel } from '../prototype/parts'
+import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
 import { unwatch, useWatch, watch } from '../prototype/watch'
@@ -45,7 +46,7 @@ export function SupplierProfile() {
     { item: 'Ownership', value: <>{reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('owner') },
     { item: 'Product forms', value: s.forms.join(', '), source: REGISTRY.source, asOf: REGISTRY.asOf , origin: 'credibl' },
     { item: `Qualification (${requirement.form})`, value: <><QualBadge value={qualFor(s, requirement.form)} />{qualEdited(s, requirement.form) && <span className="muted small"> recorded in the Supplier Master</span>}</>, source: 'Client Engineering/Quality Lead, recorded in the Supplier Master', asOf: qualFor(s, requirement.form) === 'unknown' ? null : '2026-11-12' , origin: 'client' },
-    { item: 'Sanctions screening', value: <SanctionsBadge value={s.sanctions} />, source: 'Credibl supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'credibl' },
+    { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} /></>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' },
     { item: 'RMI smelter status', value: rmiLabel(s.rmi), source: 'RMI conformant smelter list (owner and licence to be confirmed)', asOf: s.rmi === 'unknown' ? null : '2026-10-31' , origin: 'third_party' },
   ]
 
@@ -72,6 +73,7 @@ export function SupplierProfile() {
         {on && <Link to="/comparison" className="btn">Open comparison</Link>}
       </div>
 
+      <DataBasisNote />
       <div className="grid tiles">
         {([['Supply security', r.security], ['Logistics', r.logistics], ['Geopolitical and regulatory', r.geo]] as const).map(([label, rating]) => (
           <div className="tile" key={label}><h3>{label}</h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
@@ -94,7 +96,7 @@ export function SupplierProfile() {
             </tbody>
           </DataTable>
         </div>
-        <p className="muted small">Supplied by: Credibl (its data products), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
+        <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values for products not yet delivered, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
         <p className="muted small" style={{ marginBottom: 0 }}>Capacity and mine life come from filings and are refreshed annually; most Chinese producers do not disclose them. Supplier-specific commercial fields come from the client or labelled representative data.</p>
       </section>
 

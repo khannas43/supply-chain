@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { auditRecord } from './audit'
 import {
-  DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, DIMS, compare, confidenceOf, quoteOf, taxonomyVersionInForce, type Dim, type PriceBasis, type PriceReference, type Requirement,
+  DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, DIMS, compare, confidenceOf, quoteOf, taxonomyVersionInForce, withDataBasis, type DataBasis, type Dim, type PriceBasis, type PriceReference, type Requirement,
 } from './data'
 import { getSettingsSnapshot } from './settings'
 import { useDecision } from './pack'
@@ -18,6 +18,7 @@ export interface Saved {
   requirement: Requirement; weights: Record<Dim, number>; selected: string[]
   ranked: SavedRow[]; notRanked: SavedOut[]
   priceReference?: SavedReference // what the price score was measured against; older saves used the placeholder and did not record it
+  dataBasis?: DataBasis // whether stand-in values were allowed into the scores; older saves included them and did not record it
   rules: ReturnType<typeof getSettingsSnapshot> & { taxonomyVersion?: number | null }
   commodity?: string // the commodity it was about; older saves are tungsten
   customerId?: string // who owns it; older saves belong to the first customer
@@ -26,7 +27,10 @@ export interface Saved {
 }
 
 /** Work out a comparison as it stands now, in the shape that is saved. */
-export function snapshot(ids: string[], weights: Record<Dim, number>, requirement: Requirement, basis: PriceBasis = 'placeholder') {
+export const snapshot = (ids: string[], weights: Record<Dim, number>, requirement: Requirement, basis: PriceBasis = 'placeholder', dataBasis: DataBasis = 'demonstration') =>
+  withDataBasis(dataBasis, () => snapshotNow(ids, weights, requirement, basis))
+
+function snapshotNow(ids: string[], weights: Record<Dim, number>, requirement: Requirement, basis: PriceBasis) {
   const r = compare(ids, weights, requirement, undefined, basis)
   const ranked: SavedRow[] = r.ranked.map((a, i) => ({
     id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, rank: i + 1, overall: a.overall!,
@@ -44,7 +48,7 @@ const seed = (): Saved[] => {
   return [{
     id: 'seed-1', name: 'APT renewal, first shortlist (example)', savedAt: '2026-11-20T10:30:00.000Z', savedBy: 'Procurement Manager', customerId: 'pilot', shared: true, // the example is shared so every demo user can open it
    
-    requirement: { ...DEFAULT_REQUIREMENT, decision: 'renewal' }, weights: { ...DEFAULT_WEIGHTS }, selected: ids, ranked, notRanked, priceReference,
+    requirement: { ...DEFAULT_REQUIREMENT, decision: 'renewal' }, weights: { ...DEFAULT_WEIGHTS }, selected: ids, ranked, notRanked, priceReference, dataBasis: 'demonstration',
     rules: { taxonomyVersion: 1, greenBelow: 2.5, redAbove: 3.5, minCoveragePct: 70, priceGoodPct: 95, priceBadPct: 115, defaultWeights: { ...DEFAULT_WEIGHTS }, weightMin: 0, weightMax: 100, limit: 10, lastChange: 'proposed defaults, no changes' },
     pack: null,
   }]
@@ -65,15 +69,15 @@ const emit = (next: Saved[]) => {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useSaved = () => useSyncExternalStore(subscribe, () => state)
 
-export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot', shared = false, basis: PriceBasis = 'placeholder'): string | null {
+export function saveComparison(name: string, ids: string[], weights: Record<Dim, number>, requirement: Requirement, by: string, pack: SavedPack | null, customerId = 'pilot', shared = false, basis: PriceBasis = 'placeholder', dataBasis: DataBasis = 'demonstration'): string | null {
   const n = name.trim()
   if (!n) return 'Give the comparison a name.'
   if (ids.length < 1) return 'There is nothing to save yet.'
   if (state.some((s) => s.name.toLowerCase() === n.toLowerCase())) return `A saved comparison called “${n}” already exists.`
-  const { ranked, notRanked, priceReference } = snapshot(ids, weights, requirement, basis)
+  const { ranked, notRanked, priceReference } = snapshot(ids, weights, requirement, basis, dataBasis)
   if (!ranked.length) return 'No supplier is ranked, so there is no result to save.'
   const at = new Date().toISOString()
-  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, priceReference, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared }, ...state])
+  emit([{ id: `s-${at}`, name: n, savedAt: at, savedBy: by, requirement: { ...requirement }, weights: { ...weights }, selected: [...ids], ranked, notRanked, priceReference, dataBasis, rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() }, pack, commodity: 'tungsten', customerId, shared }, ...state])
   auditRecord('Saved comparisons', `Comparison saved: ${n}`, `${ranked.length} ranked, leader ${ranked[0].name}`, by)
   return null
 }

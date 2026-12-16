@@ -2,18 +2,19 @@ import { useSyncExternalStore } from 'react'
 import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
 import { isEmergingStage } from '../data/stage'
+import { SANCTIONS_PRODUCT, standInLabel } from '../data/products'
 import { joinParts } from '../data/text'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
-  CONFIG, DEFAULT_WEIGHTS, referenceNotice, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
+  CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, referenceNotice, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
   type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
 
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
 export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
 export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number; indicative: boolean; goods: number; freight: number; tariff: number; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[]; staleMetrics: number; costNote: string }
-export interface PackDetail { name: string; country: string; metrics: { label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean }[] }
+export interface PackDetail { name: string; country: string; metrics: { label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean; standIn?: string; notAvailable?: string }[] }
 export interface PackData {
   generatedAt: string
   requirement: Requirement
@@ -30,6 +31,8 @@ export interface PackData {
   assumptions: string[]
   confidence: string
   // what the price score was measured against, so a reissued pack says which reference was used. Packs issued before this was recorded used the placeholder and have no entry.
+  // which values could enter a score: stand-ins for products not yet delivered, or delivered data only. Packs issued before this was recorded included the stand-ins and have no entry.
+  dataBasis?: { basis: DataBasis; label: string; notice: string; standIns: string[]; leftOut: string[] }
   priceReference?: { basis: PriceBasis; used: PriceBasis; usdPerT: number; label: string; detail: string; quotes: number; notice: string }
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
   rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
@@ -38,8 +41,15 @@ export interface PackData {
 const priceBasisOf = (indicative: boolean, quotedOn: string | undefined, reference: string) =>
   indicative ? `${reference} (not a market benchmark)` : `Client quote, ${quotedOn ?? 'date not supplied'}`
 
-export function buildPack(args: { ids: string[]; req: Requirement; weights: Record<Dim, number>; scenario: Scenario; recommendId: string; rationale: string; priceBasis?: PriceBasis }): PackData {
+type PackArgs = { ids: string[]; req: Requirement; weights: Record<Dim, number>; scenario: Scenario; recommendId: string; rationale: string; priceBasis?: PriceBasis; dataBasis?: DataBasis }
+/** Every score in the pack is worked out on the data basis it records, whatever the screen is showing at the time. */
+export const buildPack = (args: PackArgs): PackData => withDataBasis(args.dataBasis, () => buildPackOnBasis(args))
+
+function buildPackOnBasis(args: PackArgs): PackData {
   const { ids, req, weights, scenario, recommendId, rationale, priceBasis = 'placeholder' } = args
+  const basis = activeDataBasis()
+  const standIns = METRICS.filter((m) => isStandIn(m.product)).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`)
+  const leftOut = METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`)
   const res = compare(ids, weights, req, undefined, priceBasis)
   const ref = res.reference
   const refName = ref.used === 'placeholder' ? 'Placeholder reference price' : 'Median of quoted landed costs'
@@ -72,7 +82,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       metrics: METRICS.map((m) => {
         const v = metricScore(s, m.id)
         const rule = ruleFor(m.licence)
-        return { label: m.label, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, tier: rule.tier, exportable: rule.exportable, stale: metricStale(m) || !!lossOf(m.product) }
+        return { label: m.label, standIn: standInLabel(m.product) ?? undefined, notAvailable: excludedByBasis(m) ? notAvailableLabel(m.product) : undefined, score: v, rating: ratingOf(v), source: m.source, asOf: m.asOf, licence: m.licence, tier: rule.tier, exportable: rule.exportable, stale: metricStale(m) || !!lossOf(m.product) }
       }),
     }
   })
@@ -87,6 +97,9 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
     if (q && !q.paymentTerms) gaps.push(`${a.supplier.name}: payment terms not supplied in the quote.`)
     if (qualFor(a.supplier, req.form) !== 'qualified') gaps.push(`${a.supplier.name}: qualification for ${req.form} is ${qualFor(a.supplier, req.form).replace('_', ' ')}.`)
   }
+  gaps.push(basis === 'delivered_only'
+    ? joinParts([`Data basis: delivered data only. Left out of every score: ${leftOut.join('; ')}`, SANCTIONS_STAND_IN_NOTE])
+    : joinParts([`Data basis: demonstration. These scores include stand-in values for products not yet delivered: ${standIns.join('; ')}. ${STAND_IN_NOTE}`, `Sanctions screening (${SANCTIONS_PRODUCT}) is also a stand-in`]))
   gaps.push('Ownership exposure is not screened (named-entity sanctions screening only).')
   gaps.push('Conflict scores use an annual baseline and may be stale between releases.')
   for (const code of lostCodes()) gaps.push(`Credibl feed ${code} was lost when this pack was built: the values from it are last-known and marked stale.`)
@@ -118,6 +131,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       'Scores support the decision; they do not predict supply loss. The pack supports, and does not replace, the client’s own procurement and due-diligence processes.',
     ],
     confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
+    dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: STAND_IN_NOTE, standIns, leftOut },
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: referenceNotice(ref.used) },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
   }

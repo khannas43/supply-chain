@@ -23,6 +23,9 @@ export const PRODUCTS: readonly DataProduct[] = [
 
 export const PRODUCT_BY_ID: Readonly<Record<string, DataProduct>> = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]))
 
+/** Sanctions screening and name matching, the product behind every sanctions status shown. */
+export const SANCTIONS_PRODUCT = 'C-09'
+
 /** A product that is not in the table counts as not delivered: an unknown product is never presented as live. */
 export const isDelivered = (id: string) => PRODUCT_BY_ID[id]?.status === 'delivered_draft'
 export const deliveredProducts = () => PRODUCTS.filter((p) => p.status === 'delivered_draft')
