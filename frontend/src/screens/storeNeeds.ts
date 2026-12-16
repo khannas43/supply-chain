@@ -10,5 +10,7 @@ export const STORE_SCREENS: Record<string, readonly string[]> = {
   quotes: ['MS01', 'MS02', 'MS03', 'MS05', 'MS06', 'MS08', 'MS09', 'MS17', 'MS19', 'MS21'],
   // the thresholds, weights and licence tier are applied to the scoring engine and to what a role may see; until the real ones arrive the defaults would pass for them
   settings: ['MS03', 'MS04', 'MS05', 'MS06', 'MS08', 'MS11', 'MS12', 'MS15', 'MS16', 'MS17', 'MS19', 'MS21', 'S07'],
+  // only the Credibl readiness tab reads this store; the other tabs of Source health come from the server themselves
+  readiness: ['S07:readiness'],
 }
 export const storesFor = (screen: ScreenId | string): string[] => Object.entries(STORE_SCREENS).filter(([, ids]) => ids.includes(screen)).map(([store]) => store)

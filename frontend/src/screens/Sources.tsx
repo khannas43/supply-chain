@@ -13,6 +13,8 @@ import { isDelivered, isStandIn } from '../data/products'
 import { datasetRow } from '../data/credibl/versions'
 import { deliveryOverdue, freshnessOf, freshnessRuleFor } from '../data/freshness'
 import { TIER_LABEL, licenceRows } from '../prototype/licence'
+import { StoreGate } from '../components/StoreGate'
+import { storesFor } from './storeNeeds'
 import { STATUS_LABEL, updateReadiness, useReadiness, type ReadyStatus } from '../prototype/readiness'
 
 /** The delivered products read from sample files in the build: not pulled live, so there is no attempt time and no live state. C-01 has no row here. */
@@ -188,7 +190,7 @@ export function Sources() {
 
       {tab === 'sources' && <DatasetVersions />}
 
-      {tab === 'readiness' && <Readiness />}
+      {tab === 'readiness' && <StoreGate stores={storesFor('S07:readiness')}><Readiness /></StoreGate>}
       {tab === 'licences' && <Licences />}
 
       {tab === 'external' && (

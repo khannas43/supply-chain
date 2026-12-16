@@ -18,6 +18,7 @@ const CASES = [
   { store: 'master', as: 'u-analyst-a', api: '**/api/master', screen: '/suppliers', loading: /Loading the supplier master/, notShown: ['table tbody tr'], notText: /Ardenne|Bao Viet/i, shown: 'table tbody tr' },
   { store: 'quotes', as: 'u-analyst-a', api: '**/api/quotes', screen: '/data', loading: /Loading the quotes/, notShown: ['table tbody tr'], notText: /No file loaded yet|No quote: indicative/i, shown: 'table tbody tr' },
   { store: 'settings', as: 'u-admin', api: '**/api/settings', screen: '/configuration', loading: /Loading the configuration/, notShown: ['#cfg-limit', '#cfg-green'], notText: /Green below|Most suppliers in one comparison/i, shown: '#cfg-limit' },
+  { store: 'readiness', as: 'u-admin', api: '**/api/readiness', screen: '/sources', open: async (p) => { await p.getByRole('tab', { name: 'Credibl readiness' }).click() }, loading: /Loading data readiness/, notShown: ['text=Credibl and input readiness'], notText: /\d+ of \d+ confirmed/i, shown: 'text=Credibl and input readiness' },
 ]
 
 for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === process.env.STORE_ONLY)) {
@@ -30,6 +31,7 @@ for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === proce
       seen = true; await held; await route.continue()
     })
     await p.goto(as(c.screen, c.as)); await p.waitForSelector('[data-testid="store-loading"], .page-head h1')
+    if (c.open) await c.open(p)
     await p.waitForTimeout(1500) // long enough for the first render and any seed to show
     if (!seen) throw new Error(`cannot run (${c.store}): the page never asked the server for it, so the loading state cannot be checked`)
     const t = await body(p)
@@ -48,6 +50,7 @@ for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === proce
     let seen = false
     await p.route(c.api, (route) => { if (route.request().method() === 'GET') { seen = true; return route.abort() } return route.continue() })
     await p.goto(as(c.screen, c.as)); await p.waitForSelector('[data-testid="store-loading"], .page-head h1')
+    if (c.open) await c.open(p)
     await p.waitForFunction((re) => !new RegExp(re).test(document.body.innerText), c.loading.source, { timeout: 15000 }).catch(() => undefined)
     if (!seen) throw new Error(`cannot run (${c.store}): the page never asked the server for it`)
     const t = await body(p)
