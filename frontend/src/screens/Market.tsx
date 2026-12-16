@@ -14,6 +14,7 @@ import { PRICE_UNIT, SRC, SUPPLY, type Src } from '../prototype/market'
 import { RagBadge } from '../prototype/parts'
 import { isDelivered } from '../data/products'
 import { missingText } from '../data/credibl/envelope'
+import { percentText } from '../data/credibl/adapt'
 import { priceSeries, PRICE_BENCHMARK_NOTE } from '../data/credibl/price'
 import { RISK_INDICATORS, countryRisks, riskFor } from '../data/credibl/risk'
 import { concentration } from '../data/credibl/supply'
@@ -55,14 +56,16 @@ const RISK_ROWS: { code: string | null; name: string }[] = [
   ...RY.rows.map((r) => ({ code: r.code, name: r.name })),
   ...RISK.rows.filter((r) => !RY.rows.some((x) => x.code === r.code)).map((r) => ({ code: r.code, name: r.name })),
 ]
+const monthEnd = (m: string) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)); return d.toISOString().slice(0, 10) }
+const changeText = (f: { value: string | null }) => percentText(f.value ?? '', true) ?? 'no change figure'
 const num = (f: { value: string | null }) => (f.value == null ? null : Number(f.value))
 
 function TungstenMarket() {
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
   const world = num(CONC.worldTotal)
   const top = RY.rows.find((r) => !r.residual)
-  const ferro = PRICES[1]
-  const lastFerro = [...ferro.months].reverse().find((m) => m.price.value != null)
+  const lastApt = [...PRICES[0].months].reverse().find((m) => m.price.value != null)
+  const lastFerro = [...PRICES[1].months].reverse().find((m) => m.price.value != null)
   const chartRows = SUPPLY.filter((s) => s.productionKt != null)
   const resRows = SUPPLY.filter((s) => s.reservesKt != null)
   const resMissing = SUPPLY.filter((s) => s.reservesKt == null).map((s) => s.country)
@@ -80,7 +83,13 @@ function TungstenMarket() {
         <div className="tile" data-testid="tile-world"><h3>World mine supply</h3><div className="big">{world == null ? 'Not reported' : `${(world / 1000).toFixed(0)} kt`}</div><div className="sub">tungsten content, {CONC.year}</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.worldTotal} compact /></div>
         <div className="tile" data-testid="tile-top1"><h3>Largest producer</h3><div className="big">{num(CONC.top1) == null ? 'Not reported' : pct(num(CONC.top1)!)}</div><div className="sub">{top?.name}’s share of mine supply</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top1} compact /></div>
         <div className="tile" data-testid="tile-top3"><h3>Top-three share</h3><div className="big">{pct(num(CONC.top3)!)}</div><div className="sub">HHI {num(CONC.hhiLow)?.toLocaleString('en-GB')} to {num(CONC.hhiHigh)?.toLocaleString('en-GB')} (low to high; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top3} compact /></div>
-        <div className="tile" data-testid="tile-price"><h3>Price proxy <span className="badge b-neutral">trend only</span></h3><div className="big">{lastFerro ? `EUR ${num(lastFerro.price)!.toLocaleString('en-GB')}/t` : 'Not reported'}</div><div className="sub">ferro-tungsten, {lastFerro ? monthLabel(lastFerro.month) : ''}: {lastFerro && lastFerro.change.value != null ? `${num(lastFerro.change)! >= 0 ? '+' : ''}${(num(lastFerro.change)! * 100).toFixed(1)}% on the month` : 'no change figure'}. Three months only.</div><div><FreshnessNote product={SRC.price.product} asOf={asOf(SRC.price)} /></div>{lastFerro && <FigureLine f={lastFerro.price} compact />}</div>
+        <div className="tile" data-testid="tile-price"><h3>Price proxy, APT <span className="badge b-neutral">trend only</span></h3>
+          <div className="big">{lastApt ? `EUR ${num(lastApt.price)!.toLocaleString('en-GB')}/t` : 'Not reported'}</div>
+          <div className="sub">{PRICES[0].label}{lastApt ? `, ${monthLabel(lastApt.month)}` : ''}. {lastApt ? `${num(lastApt.traded_tonnes)!.toLocaleString('en-GB')} t traded. ` : ''}{lastApt && lastApt.change.value == null ? `No change figure: ${missingText(lastApt.change.missing_reason).toLowerCase()}.` : lastApt ? `${changeText(lastApt.change)} on the month, on ${num(lastApt.traded_tonnes)!.toLocaleString('en-GB')} t traded.` : ''}</div>
+          {lastApt && <div><FreshnessNote product={SRC.price.product} asOf={monthEnd(lastApt.month)} /></div>}
+          {lastApt && <FigureLine f={lastApt.price} />}
+          {lastFerro && <div className="sub small" style={{ marginTop: 6 }} data-testid="tile-price-ferro">Not APT: ferro-tungsten, EUR {num(lastFerro.price)!.toLocaleString('en-GB')}/t, {monthLabel(lastFerro.month)}{lastFerro.change.value != null ? `, ${changeText(lastFerro.change)} on the month on ${num(lastFerro.traded_tonnes)!.toLocaleString('en-GB')} t traded` : ''}. Trend only.</div>}
+        </div>
       </div>
 
       <section className="card" data-testid="reserve-years">

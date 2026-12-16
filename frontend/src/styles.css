@@ -385,7 +385,9 @@ td.mono { white-space: nowrap; }
 .persona-role { font-size: 12px; font-weight: 600; color: #1f5fbf; text-transform: uppercase; letter-spacing: .04em; }
 .persona-blurb { font-size: 13px; color: #5b6b80; }
 
-/* a supplier figure with its source line (components/FigureLine.tsx) */
+/* a supplier figure with its source line (components/FigureLine.tsx): one short line, the rest behind Details */
 .figure-line { display: inline-block; }
-.figure-line .figure-meta { line-height: 1.35; max-width: 34ch; }
-.figure-line .figure-meta.compact { font-size: 11px; }
+.figure-line .figure-meta { line-height: 1.35; max-width: 34ch; font-size: 11px; }
+.figure-line .figure-details summary { cursor: pointer; font-size: 11px; color: var(--muted, #667); display: inline-block; }
+.figure-line .figure-details summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.figure-line .figure-details-body { display: block; max-width: 34ch; font-size: 11px; line-height: 1.35; }
