@@ -8,6 +8,8 @@ await resetStores()
 const { ok, finish } = reporter()
 const browser = await launch()
 const A = 'u-admin'
+// a check that looks right after navigating must wait for the page, not race it
+const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)
 
 // ---- 1. dashboard, map, profile, requirement and the comparison limit ----
 {
@@ -38,7 +40,7 @@ const A = 'u-admin'
   await p.getByRole('button', { name: 'Remove from comparison' }).click()
   ok('the profile adds and removes the supplier', await p.getByRole('button', { name: 'Add to comparison' }).isVisible())
   await p.goto(as('/suppliers/ZZ', A))
-  ok('an unknown supplier is handled', await p.getByText('Supplier not found').first().isVisible())
+  ok('an unknown supplier is handled', await seen(p.getByText('Supplier not found')))
 
   await p.goto(as('/requirement', A)); await p.waitForSelector('#r-vol')
   await p.fill('#r-vol', '')
@@ -51,7 +53,7 @@ const A = 'u-admin'
   await p.fill('#cfg-limit', '4'); await p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click()
   ok('the limit is saved and logged', (await p.locator('section:has(h2:text("Change log")) tbody tr').count()) === 1)
   await p.goto(as('/comparison', A))
-  ok('over the limit, the comparison pauses', (await p.getByText('configured limit is 4').isVisible()) && (await p.locator('table.rank').count()) === 0)
+  ok('over the limit, the comparison pauses', (await seen(p.getByText('configured limit is 4'))) && (await p.locator('table.rank').count()) === 0)
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   ok('selection stops at the limit', await p.locator('tbody input[type=checkbox]:not(:checked)').first().isDisabled())
 
@@ -157,7 +159,7 @@ const A = 'u-admin'
   await p.fill('#n-country', 'Chile'); await p.getByRole('button', { name: 'Create supplier' }).click()
   await p.waitForSelector('h2:has-text("Unknown Metals Ltd")')
   await p.goto(as('/review', A))
-  ok('the new supplier can be linked from the review item', (await item('Unknown supplier: Unknown Metals').locator('select:not([aria-label="Rows per page"]) option').allInnerTexts()).some((o) => o.includes('Unknown Metals Ltd')))
+  { const opts = await item('Unknown supplier: Unknown Metals').locator('select:not([aria-label="Rows per page"]) option').allInnerTexts(); ok('the new supplier can be linked from the review item', opts.some((o) => o.includes('Unknown Metals Ltd')), `${opts.length} options: ${opts.slice(0, 40).join(' | ')}`) }
 
   await p.goto(as('/master?s=A', A)); await p.waitForSelector('#m-lei')
   await p.fill('#m-lei', 'SHORT'); await p.getByRole('button', { name: 'Save changes' }).click()
