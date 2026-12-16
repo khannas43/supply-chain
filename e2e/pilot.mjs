@@ -58,5 +58,33 @@ await goto('/watchlist', 'u-analyst-a')
   await goto('/watchlist', 'u-admin')
   ok('A Annex E: the platform admin can act (has the Watch picker)', (await p.locator('#wl-add').count()) === 1)
 }
+// ---- B. Supply network ----
+for (const [who, as] of [['viewer', 'u-viewer'], ['analyst', 'u-analyst-a'], ['manager', 'u-manager'], ['steward', 'u-steward'], ['admin', 'u-admin']]) {
+  await goto('/network', as)
+  await p.waitForSelector('[data-testid="network-label"]')
+  ok(`B Annex E: the ${who} can view the supply network, labelled "Representative network (pilot data pending)"`, (await text('[data-testid="network-label"]')) === 'Representative network (pilot data pending)')
+}
+await goto('/network', 'u-analyst-a'); await p.waitForSelector('.react-flow__node')
+await p.selectOption('#net-sup', 'B')
+{
+  await p.waitForTimeout(400)
+  const links = await text('[data-testid="network-links"]')
+  ok('B Bao Viet: its licensed link to Plant North, and the products that plant makes, are listed with source, date and licence', /Bao Viet Tungsten Plant North Licensed/.test(links) && /Carbide inserts/.test(links) && /Tungsten rod/.test(links) && /Supply network, pilot sample \(Representative\)/.test(links) && /\d{2} \w{3} 20\d{2}/.test(links), links.slice(0, 400))
+  ok('B Bao Viet has one link the licence does not allow: the page says "Some links are not shown: not licensed", with no number and no name', (await text('[data-testid="hidden-links"]')) === 'Some links are not shown: not licensed' && !/Plant East/.test(await text('main, .page')) && !/Plant East/.test((await p.locator('.react-flow').innerText())), await text('[data-testid="hidden-links"]'))
+  ok('B the canvas draws the supplier, its plant and the products as boxes', (await p.locator('.react-flow__node').count()) === 4, `${await p.locator('.react-flow__node').count()} nodes`)
+  ok('B a hidden link is not drawn: only the licensed edges are on the canvas (1 supplier link, 2 product links)', (await p.locator('.react-flow__edge').count()) === 3, `${await p.locator('.react-flow__edge').count()} edges`)
+}
+await p.selectOption('#net-sup', 'A')
+{
+  await p.waitForTimeout(400)
+  ok('B Ardenne: an inferred link is drawn dashed and labelled "Inferred"', (await p.locator('.react-flow__edge.net-edge-inferred').count()) === 1 && /Inferred/.test(await text('.react-flow')) && /stroke-dasharray/.test(await p.locator('.react-flow__edge.net-edge-inferred path').first().getAttribute('style') ?? ''))
+  const row = await text('[data-testid="link-A>P2"]')
+  ok('B the inferred link is never shown as licensed: its basis says Inferred and its licence says "None: inferred, not licensed"', /Inferred/.test(row) && !/\bLicensed\b/.test(row) && /None: inferred, not licensed/.test(row), row)
+  ok('B Ardenne has no unlicensed link, so no "not shown" notice appears', (await p.locator('[data-testid="hidden-links"]').count()) === 0)
+  await p.locator('.react-flow__edge.net-edge-licensed').first().click({ force: true })
+  const d = await text('[data-testid="network-detail"]')
+  ok('B choosing a link shows its source, as-of and licence', /Source/.test(d) && /As of/.test(d) && /Licence/.test(d) && /Representative/.test(d), d)
+}
+
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

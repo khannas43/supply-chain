@@ -12,7 +12,7 @@ await p.route('**/api/**', (r) => { apiCalls.push(r.request().url()); r.abort() 
 p.on('pageerror', (e) => errors.push(String(e)))
 p.on('console', (m) => m.type() === 'error' && !/favicon|ERR_FAILED|net::/i.test(m.text()) && errors.push(m.text()))
 
-const PERSONAS = [['Platform Admin', 18], ['Risk Analyst A', 17], ['Data Steward', 17], ['Procurement Manager', 9], ['Executive Viewer', 6]]
+const PERSONAS = [['Platform Admin', 19], ['Risk Analyst A', 18], ['Data Steward', 18], ['Procurement Manager', 10], ['Executive Viewer', 7]]
 await p.goto(`${APP}/`)
 await p.getByRole('group', { name: 'Choose a persona' }).waitFor()
 ok('opening the demo asks who you are, with no password', (await p.getByRole('button', { name: /^Continue as/ }).count()) === 5 && (await p.locator('input[type=password]').count()) === 0)

@@ -21,6 +21,7 @@ import { AuditLog } from './screens/AuditLog'
 import { Portfolio, useEntitled } from './screens/Portfolio'
 import { SavedComparisons } from './screens/SavedComparisons'
 import { Watchlist } from './screens/Watchlist'
+import { Network } from './screens/Network'
 import { Comparison } from './screens/Comparison'
 import { Country } from './screens/Country'
 
@@ -31,6 +32,7 @@ const BUILT: Record<string, JSX.Element> = {
   MS16: <Portfolio />,
   MS17: <SavedComparisons />,
   MS19: <Watchlist />,
+  MS20: <Network />,
   MS14: <Access />,
   MS15: <Taxonomy />,
   MS18: <AuditLog />,

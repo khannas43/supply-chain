@@ -15,11 +15,11 @@ const groups = () => p.evaluate(() => [...document.querySelectorAll('nav .nav-gr
 
 // persona: first group, group order, and how many screens each sees
 const EXPECT = {
-  'u-admin': { who: 'Platform Admin', focus: 'Platform administration', order: ['Administration', 'Rules and configuration', 'Data and quality', 'Sourcing decision', 'Market and suppliers'], total: 18 },
-  'u-analyst-a': { who: 'Risk Analyst', focus: 'Sourcing and risk analysis', order: ['Sourcing decision', 'Market and suppliers', 'Data and quality', 'Rules and configuration', 'Administration'], total: 17 },
-  'u-steward': { who: 'Data Steward', focus: 'Data stewardship', order: ['Data and quality', 'Rules and configuration', 'Sourcing decision', 'Market and suppliers', 'Administration'], total: 17 },
-  'u-manager': { who: 'Procurement Manager', focus: 'Procurement oversight', order: ['Sourcing decision', 'Market and suppliers'], total: 9 },
-  'u-viewer': { who: 'Executive Viewer', focus: 'Executive view', order: ['Market and suppliers', 'Sourcing decision'], total: 6 },
+  'u-admin': { who: 'Platform Admin', focus: 'Platform administration', order: ['Administration', 'Rules and configuration', 'Data and quality', 'Sourcing decision', 'Market and suppliers'], total: 19 },
+  'u-analyst-a': { who: 'Risk Analyst', focus: 'Sourcing and risk analysis', order: ['Sourcing decision', 'Market and suppliers', 'Data and quality', 'Rules and configuration', 'Administration'], total: 18 },
+  'u-steward': { who: 'Data Steward', focus: 'Data stewardship', order: ['Data and quality', 'Rules and configuration', 'Sourcing decision', 'Market and suppliers', 'Administration'], total: 18 },
+  'u-manager': { who: 'Procurement Manager', focus: 'Procurement oversight', order: ['Sourcing decision', 'Market and suppliers'], total: 10 },
+  'u-viewer': { who: 'Executive Viewer', focus: 'Executive view', order: ['Market and suppliers', 'Sourcing decision'], total: 7 },
 }
 for (const [id, e] of Object.entries(EXPECT)) {
   await go('/market', id)

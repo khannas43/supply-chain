@@ -22,6 +22,7 @@ export const SCREENS: ScreenDef[] = [
   { id: 'MS03', path: '/comparison', label: 'Comparison', group: 'Product', purpose: 'Ranked comparison on landed cost and three risk dimensions.' },
   { id: 'MS17', path: '/saved', label: 'Saved comparisons', group: 'Product', purpose: 'Past comparisons, reopened and compared with today.' },
   { id: 'MS19', path: '/watchlist', label: 'Watchlist', group: 'Product', purpose: 'Watched suppliers and what has changed for them.' },
+  { id: 'MS20', path: '/network', label: 'Supply network', group: 'Product', purpose: 'A supplier, the plants it supplies and the products they make, with the source of each link.' },
   { id: 'MS05', path: '/stress', label: 'Stress test', group: 'Product', purpose: 'Re-rank under China export-licence tightening.' },
   { id: 'MS06', path: '/decision', label: 'Decision & pack', group: 'Product', purpose: 'Record the recommendation, review it and issue the pack.' },
   { id: 'S07', path: '/sources', label: 'Source health', group: 'Product', purpose: 'Source freshness, ingestion runs and quarantine.' },
@@ -39,7 +40,7 @@ export type MenuGroupId = 'market' | 'sourcing' | 'data' | 'rules' | 'admin'
 export interface MenuGroup { id: MenuGroupId; label: string; screens: ScreenId[] }
 
 export const MENU: MenuGroup[] = [
-  { id: 'market', label: 'Market and suppliers', screens: ['MS11', 'MS16', 'MS12', 'MS19'] },
+  { id: 'market', label: 'Market and suppliers', screens: ['MS11', 'MS16', 'MS12', 'MS19', 'MS20'] },
   { id: 'sourcing', label: 'Sourcing decision', screens: ['MS01', 'MS02', 'MS03', 'MS05', 'MS06', 'MS17'] },
   { id: 'data', label: 'Data and quality', screens: ['S07', 'MS09', 'MS10'] },
   { id: 'rules', label: 'Rules and configuration', screens: ['MS08', 'MS15', 'MS13'] },
