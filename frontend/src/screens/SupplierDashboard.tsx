@@ -8,6 +8,8 @@ import {
 import { DataValue } from '../components/DataValue'
 import { STAGE_LABELS } from '../data/stage'
 import { SANCTIONS_PRODUCT } from '../data/products'
+import { FigureLine } from '../components/FigureLine'
+import { registryMatch } from '../data/credibl/registry'
 import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
@@ -121,7 +123,7 @@ export function SupplierDashboard() {
                 <th><span className="sr-only">Select</span></th>
                 <th>Supplier</th><th>Country</th>
                 <th>Asset and stage</th>
-                <th>Capacity (t/yr)</th>
+                <th>Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
                 <th>Qualification ({requirement.form})</th><th>Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
                 <th>Supply security</th><th>Logistics</th><th>Geo & regulatory</th>
                 <th>Headline</th><th>Data</th>
@@ -144,7 +146,7 @@ export function SupplierDashboard() {
                     </td>
                     <td>{s.country}</td>
                     <td>{s.assetType}<div className="muted small">{s.stage}</div></td>
-                    <td><DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} /></td>
+                    <td>{registryMatch(s) ? <FigureLine f={registryMatch(s)!.capacity} /> : <DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} />}</td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
                     <td><SanctionsBadge value={s.sanctions} /></td>
                     <td><RagBadge rating={r.security} /></td>

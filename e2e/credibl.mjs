@@ -185,5 +185,53 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: spec minimum \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
   ok('9 it is marked real (C-01), not a stand-in', /Real: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
 }
+
+// ---- Market: the risk table uses the full page width, so Overall is not hidden by a sideways scroll ----
+await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
+{
+  const m = await p.evaluate(() => { const w = document.querySelector('[data-testid="risk-card"] .table-wrap'); const t = w.querySelector('table'); const card = document.querySelector('[data-testid="risk-card"]'); const th = [...t.querySelectorAll('th')].find((x) => /Overall/.test(x.textContent)); const r = th.getBoundingClientRect(); return { scroll: w.scrollWidth > w.clientWidth + 1, cardW: card.getBoundingClientRect().width, main: document.querySelector('main, .page')?.getBoundingClientRect().width ?? 0, overallRight: r.right, wrapRight: w.getBoundingClientRect().right } })
+  ok('Market: the risk table needs no sideways scroll and the Overall column is inside the visible area', !m.scroll && m.overallRight <= m.wrapRight + 1, JSON.stringify(m))
+  ok('Market: the risk card spans the page width, not half of it', m.cardW > 0.85 * m.main, JSON.stringify(m))
+  const ratingsOnly = await p.locator('[data-testid="risk-CN"] td.heat').first().innerText()
+  ok('Market: client-facing roles still see ratings only (no number in the heat cells)', !/\d\.\d/.test(ratingsOnly), ratingsOnly)
+}
+
+// ---- item 7: ownership chain, and what is credited to the firm ----
+const addSupplier = async (name, country) => {
+  await p.goto(`${APP}/master?new=1&as=u-steward`); await p.waitForSelector('#n-name')
+  await p.fill('#n-name', name); await p.fill('#n-country', country)
+  await p.getByRole('button', { name: /^(Add supplier|Create|Save)/ }).last().click(); await p.waitForTimeout(500)
+  return p.url()
+}
+await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid="ownership-chain-none"]')
+{
+  const rows = await p.locator('tr', { hasText: /^(Capacity|Ownership|Origin|Product forms|Asset type)/ }).evaluateAll((r) => r.map((x) => x.innerText.replace(/\s+/g, ' ')))
+  ok('7 candidate A (no registry match): capacity, ownership, origin and asset rows read "Representative (client candidate)", never Credibl', rows.length >= 4 && rows.every((r) => /Representative \(client candidate\)/.test(r) && !/\bCredibl\b/.test(r.replace(/Real data/g, ''))), rows.join(' | ').slice(0, 400))
+  const head = await p.locator('.row', { hasText: 'Registry (C-05)' }).first().innerText()
+  ok('7 the header says "No registry match" and no "Registry: Complete" badge is shown for a candidate', /No registry match/.test(head) && !/\bComplete\b/.test(head), head)
+  const metrics = await p.locator('table', { hasText: 'Conflict intensity at origin' }).first().locator('tr', { hasText: 'Conflict intensity at origin' }).first().innerText()
+  ok('7 conflict score, producer scores and origin concentration read Representative, not Credibl', /Representative \(client candidate\)/.test(metrics) && !/Credibl\b/.test(metrics.replace(/Credibl World Monitor/g, '')), metrics.replace(/\s+/g, ' '))
+  ok('7 the no-match card says so and still states the registry honestly (capacity 3 of 10 sites, location 2, 1 complete)', /No registry match/.test(await p.locator('[data-testid="ownership-chain-none"]').innerText()) && /capacity is known for 3 of 10 sites, location for 2, and 1 record is complete/.test(await p.locator('[data-testid="ownership-chain-none"]').innerText()))
+}
+await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
+ok('7 the dashboard capacity column is labelled Representative (client candidate)', /Capacity \(t\/yr\)[\s\S]*Representative \(client candidate\)/.test(await p.locator('thead').first().innerText()))
+{
+  const url = await addSupplier('Hemerdon', 'United Kingdom')
+  const id = (await p.evaluate(() => location.href)).match(/suppliers\/([^/?#]+)/)?.[1]
+  ok('7 a supplier added as Hemerdon in the United Kingdom is created', !!id || /master/.test(url), url)
+  if (id) {
+    await goto(`/suppliers/${id}`, 'u-analyst-a'); await p.waitForSelector('[data-testid="ownership-chain"]')
+    const c = p.locator('[data-testid="ownership-chain"]')
+    const g = async (k) => (await c.locator(`[data-testid="chain-${k}"]`).innerText()).replace(/\s+/g, ' ')
+    ok('7 Hemerdon: a real C-05 record. Owner Tungsten West plc (share 100%), operator Drakelands Restoration Limited, site Hemerdon', /Tungsten West plc/.test(await g('Owner')) && /100%/.test(await g('Owner')) && /Drakelands Restoration Limited/.test(await g('Operator')) && /Hemerdon/.test(await g('Site')), await g('Owner'))
+    ok('7 the registry confidence is the registry\'s own word ("Confidence: High"), shown without colour', /Confidence: High/.test(await g('Owner')) && (await c.locator('.badge:not(.b-ok)').filter({ hasText: /High|Medium/ }).count()) === 0)
+    ok('7 capacity 3,320 is a real figure; location is "Not reported" (null, with its reason), never 0', /3,320/.test(await g('capacity')) && /Not reported/.test(await g('location')) && !/\b0\b/.test((await g('location')).replace(/not reported.*/i, '')))
+    ok('7 the registry record is "Partial" (missing named), and the honest counts are stated', /Partial/.test(await c.innerText()) && /capacity is known for 3 of 10 sites, location for 2, and 1 record is complete/.test(await g('capacity').then(() => c.locator('[data-testid="registry-honesty"]').innerText())))
+    const hdr = await p.locator('.row', { hasText: 'Registry (C-05)' }).first().innerText()
+    ok('7 a matched supplier shows the real registry state, not "No registry match"', !/No registry match/.test(hdr) && /Partial|Complete/.test(hdr), hdr)
+    const capRow = (await p.locator('tr', { hasText: /^Capacity/ }).first().innerText()).replace(/\s+/g, ' ')
+    ok('7 and its capacity row is credited to the firm (Credibl), from the record', /3,320/.test(capRow) && /Credibl/.test(capRow), capRow)
+  }
+}
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

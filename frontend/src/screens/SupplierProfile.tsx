@@ -5,8 +5,11 @@ import {
   CONFIG, DIMS, SANCTIONS_KNOCKOUT_NOTE, sanctionsShownAsUnavailable, qualEdited, qualFor, siteEditedFields, siteOf, SUPPLIER_BY_ID, completeness, coverageOf, dashboardRatings, registryCompleteness, fmtDate, headline, isEmerging, ratingOf, dimensionScore,
 } from '../prototype/data'
 import { type Origin } from '../prototype/provenance'
+import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
+import { FigureLine } from '../components/FigureLine'
+import { chainOf, locationText, registryMatch } from '../data/credibl/registry'
 import { DataValue } from '../components/DataValue'
-import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryBadge, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, StandInBadge, rmiLabel } from '../prototype/parts'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, StandInBadge, rmiLabel } from '../prototype/parts'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
@@ -36,15 +39,21 @@ export function SupplierProfile() {
 
   // a field the delivery team entered by hand in the Supplier Master is "collected by the delivery team", not Credibl's
   const edited = siteEditedFields(s)
-  const reg = (field: 'site' | 'owner' | 'timeline'): Origin => (edited.includes(field) ? 'manual' : 'credibl')
+  // Only a real C-05 record is credited to the firm. A client candidate with no registry match carries representative values, labelled as such.
+  const match = registryMatch(s)
+  const chain = match ? chainOf(match) : null
+  const regOrigin: Origin = chain ? 'credibl' : 'representative'
+  const reg = (field: 'site' | 'owner' | 'timeline'): Origin => (edited.includes(field) ? 'manual' : regOrigin)
+  const regSource = chain ? REGISTRY.source : 'Representative values for a client candidate: no registry match'
+  const NR = <span className="muted">Not reported</span>
   const rows: { item: string; value: React.ReactNode; source: string; asOf: string | null; origin: Origin }[] = [
-    { item: 'Asset type and stage', value: <>{s.assetType}, {s.stage.toLowerCase()}{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}</>, source: REGISTRY.source, asOf: REGISTRY.asOf, origin: 'credibl' },
-    { item: 'Origin', value: <>{site.site}, {s.country} {Number.isFinite(site.lat) ? <span className="muted small">({site.lat.toFixed(2)}, {site.lon.toFixed(2)})</span> : <span className="muted small">Location: <DataValue figure={reg0.location} /></span>}</>, source: REGISTRY.source, asOf: REGISTRY.asOf, origin: edited.includes('site') || edited.includes('lat') || edited.includes('lon') ? 'manual' : 'credibl' },
-    { item: 'Capacity', value: <DataValue figure={{ ...reg0.capacity, unit: 't APT-equivalent per year' }} format={(n) => n.toLocaleString('en-GB')} />, source: 'Company filings and technical reports (listed producers only)', asOf: s.capacityT != null ? '2026-07-28' : null , origin: 'credibl' },
-    ...(reg0.mineLife ? [{ item: 'Mine life', value: <DataValue figure={reg0.mineLife} />, source: 'Company filings and technical reports (listed producers only)', asOf: reg0.mineLife.state === 'missing' ? null : REGISTRY.asOf, origin: 'credibl' as Origin }] : []),
-    { item: 'Timeline', value: site.timeline, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('timeline') },
-    { item: 'Ownership', value: <>{reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: REGISTRY.source, asOf: REGISTRY.asOf , origin: reg('owner') },
-    { item: 'Product forms', value: s.forms.join(', '), source: REGISTRY.source, asOf: REGISTRY.asOf , origin: 'credibl' },
+    { item: 'Asset type and stage', value: <>{s.assetType}, {s.stage.toLowerCase()}{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}</>, source: regSource, asOf: REGISTRY.asOf, origin: regOrigin },
+    { item: 'Origin', value: chain ? <>{chain.site}, {s.country} {locationText(chain.location) ? <span className="muted small">({locationText(chain.location)})</span> : <span className="muted small">Location: not reported</span>}</> : <>{site.site}, {s.country} {Number.isFinite(site.lat) ? <span className="muted small">({site.lat.toFixed(2)}, {site.lon.toFixed(2)})</span> : <span className="muted small">Location: <DataValue figure={reg0.location} /></span>}</>, source: regSource, asOf: REGISTRY.asOf, origin: edited.includes('site') || edited.includes('lat') || edited.includes('lon') ? 'manual' : regOrigin },
+    { item: 'Capacity', value: chain ? <FigureLine f={chain.capacity} /> : <DataValue figure={{ ...reg0.capacity, unit: 't APT-equivalent per year' }} format={(n) => n.toLocaleString('en-GB')} />, source: 'Company filings and technical reports (listed producers only)', asOf: s.capacityT != null ? '2026-07-28' : null , origin: regOrigin },
+    ...(chain ? (chain.mineLife ? [{ item: 'Mine life', value: <FigureLine f={chain.mineLife} />, source: 'Producer and asset registry (C-05)', asOf: null, origin: regOrigin }] : []) : reg0.mineLife ? [{ item: 'Mine life', value: <DataValue figure={reg0.mineLife} />, source: 'Company filings and technical reports (listed producers only)', asOf: reg0.mineLife.state === 'missing' ? null : REGISTRY.asOf, origin: regOrigin }] : []),
+    { item: 'Timeline', value: site.timeline, source: regSource, asOf: REGISTRY.asOf , origin: reg('timeline') },
+    { item: 'Ownership', value: <>{chain ? (chain.owner?.name ?? NR) : reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: regSource, asOf: REGISTRY.asOf , origin: reg('owner') },
+    { item: 'Product forms', value: s.forms.join(', '), source: regSource, asOf: REGISTRY.asOf , origin: regOrigin },
     { item: `Qualification (${requirement.form})`, value: <><QualBadge value={qualFor(s, requirement.form)} />{qualEdited(s, requirement.form) && <span className="muted small"> recorded in the Supplier Master</span>}</>, source: 'Client Engineering/Quality Lead, recorded in the Supplier Master', asOf: qualFor(s, requirement.form) === 'unknown' ? null : '2026-11-12' , origin: 'client' },
     { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} />{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' },
     { item: 'RMI smelter status', value: rmiLabel(s.rmi), source: 'RMI conformant smelter list (owner and licence to be confirmed)', asOf: s.rmi === 'unknown' ? null : '2026-10-31' , origin: 'third_party' },
@@ -62,7 +71,7 @@ export function SupplierProfile() {
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
         <span className="muted small">{headline(s) === 'insufficient' ? 'no headline rating: too few metrics have data' : 'headline rating'}</span>
-        <span className="muted small">· Registry</span><RegistryBadge s={s} />
+        <span className="muted small">· Registry (C-05)</span>{chain ? <span className={`badge ${chain.completeness.status === 'complete' ? 'b-ok' : 'b-warn'}`} title={chain.completeness.missing.length ? `The registry does not report: ${chain.completeness.missing.join(', ')}` : 'The registry reports every field that applies'}>{chain.completeness.status === 'complete' ? 'Complete' : 'Partial'}</span> : <><RegistryMatch s={s} /><OriginBadge o="representative" /></>}
         <span style={{ flex: 1 }} />
         {can('watch.edit') && (s.id in watched
           ? <button className="btn" onClick={() => unwatch(s.id, user.name)}>Stop watching</button>
@@ -99,6 +108,8 @@ export function SupplierProfile() {
         <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values for products not yet delivered, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
         <p className="muted small" style={{ marginBottom: 0 }}>Capacity and mine life come from filings and are refreshed annually; most Chinese producers do not disclose them. Supplier-specific commercial fields come from the client or labelled representative data.</p>
       </section>
+
+      {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
 
       <section className="card">
         <header><h2>Risk profile</h2><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>

@@ -35,7 +35,7 @@ ok('profile: a delivered metric carries no stand-in badge', !/Stand-in/.test(awa
 ok('profile: sanctions is marked "Stand-in until C-09"', /Stand-in until C-09/.test(await rowText('Sanctions screening')))
 const supplied = (await p.locator('tr', { hasText: 'Export-control exposure' }).first().locator('td:nth-child(3)').innerText()).trim()
 ok('profile: a stand-in value is not credited to the firm ("Supplied by" reads Stand-in (invented))', supplied === 'Stand-in (invented)', supplied)
-ok('profile: a delivered value is still credited to the firm', (await p.locator('tr', { hasText: 'Conflict intensity at origin' }).first().locator('td:nth-child(3)').innerText()).trim() === 'Credibl')
+ok('profile: a delivered metric for a client candidate (no matching registry, supply or risk record) reads "Representative (client candidate)", not Credibl', (await p.locator('tr', { hasText: 'Conflict intensity at origin' }).first().locator('td:nth-child(3)').innerText()).trim() === 'Representative (client candidate)')
 const tile = async () => (await p.locator('.tile', { hasText: 'Data completeness' }).innerText()).replace(/\s+/g, ' ')
 ok('profile: completeness reads 9 of 9 by default, with the basis named', /9 of 9 metrics have data/.test(await tile()) && /Data basis in use: Demonstration \(stand-ins included\)/.test(t))
 await goto('/suppliers'); t = await body()

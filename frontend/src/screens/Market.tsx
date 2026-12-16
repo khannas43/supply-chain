@@ -207,8 +207,10 @@ function TungstenMarket() {
           <p className="muted small">The sample covers two importers only: the United States (APT) and China (concentrate). The four largest named sources of each are shown; other flows are not in the sample. {COMTRADE_NOTE}</p>
           <SourceNote s={SRC.trade} feeds="C-03" />
         </section>
+      </div>
 
-        <section className="card">
+      <div>
+        <section className="card" data-testid="risk-card">
           <header><h2>Current risk by country</h2><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
           {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld for your role and only the ratings show. The delivery team (Data Steward, Platform Admin) sees the numbers. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">

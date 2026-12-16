@@ -30,3 +30,52 @@ export function registryMatch(supplier: { name: string; country: string }, asset
   if (!code || !want) return null
   return assets.find((a) => a.country === code && (normaliseName(a.name) === want || (a.operator ? normaliseName(a.operator.name) === want : false))) ?? null
 }
+
+// ---- the ownership chain: owner > operator > site ----
+export interface ChainParty {
+  name: string
+  /** The registry's own text scale (for example high, medium), shown as a word with no colour. Null when the registry gives none. */
+  confidence: string | null
+  asOf: string | null
+  /** Owner only: the share held, as the supplier's text ("1.00"), or null with its reason. */
+  share: CFigure | null
+  evidence: { issuer: string; title: string; location: string | null } | null
+  note: string | null
+}
+interface RawParty { name: string; confidence?: string | null; as_of?: string | null; share?: CFigure & { note?: string }; evidence?: { issuer: string; title: string; location?: string }; note?: string }
+const party = (p: RawParty | null | undefined): ChainParty | null => p ? { name: p.name, confidence: p.confidence ?? null, asOf: p.as_of ?? null, share: p.share ?? null, evidence: p.evidence ? { issuer: p.evidence.issuer, title: p.evidence.title, location: p.evidence.location ?? null } : null, note: p.note ?? null } : null
+
+export interface Chain {
+  siteId: string
+  site: string
+  country: string
+  assetType: string
+  owner: ChainParty | null
+  /** More than one owner is listed in full; the first is the largest holder the registry names. */
+  owners: ChainParty[]
+  operator: ChainParty | null
+  capacity: CFigure
+  location: CFigure
+  mineLife: CFigure | null
+  completeness: { status: string; missing: string[] }
+}
+export function chainOf(a: RegistryAsset): Chain {
+  const raw = a as unknown as { owner?: RawParty | null; owners?: RawParty[]; operator?: RawParty | null; mine_life_years?: CFigure; completeness?: { status: string; missing: string[] } }
+  const owners = (raw.owners ?? (raw.owner ? [raw.owner] : [])).map(party).filter((p): p is ChainParty => p != null)
+  return { siteId: a.site_id, site: a.name, country: a.country, assetType: a.asset_type, owner: owners[0] ?? null, owners, operator: party(raw.operator), capacity: a.capacity, location: a.location, mineLife: raw.mine_life_years ?? null, completeness: raw.completeness ?? { status: 'unknown', missing: [] } }
+}
+
+/** A location the registry gives as an object (lat, lon, precision) is shown as text; null stays null. */
+export function locationText(f: CFigure): string | null {
+  const v = f.value as unknown
+  if (v == null) return null
+  if (typeof v === 'object') { const o = v as { lat: string; lon: string; precision?: string }; return `${Number(o.lat).toFixed(2)}, ${Number(o.lon).toFixed(2)}${o.precision ? ` (${o.precision.replace(/_/g, ' ')})` : ''}` }
+  return String(v)
+}
+
+/** How much of the registry sample is filled in, counted from the records: never typed in. */
+export function registryStats() {
+  const all = registryAssets()
+  const chains = all.map(chainOf)
+  return { sites: chains.length, capacity: chains.filter((c) => c.capacity.value != null).length, location: chains.filter((c) => c.location.value != null).length, complete: chains.filter((c) => c.completeness.status === 'complete').length }
+}
