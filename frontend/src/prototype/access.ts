@@ -35,6 +35,7 @@ const emit = (next: State) => {
   listeners.forEach((l) => l())
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+export const getAccess = () => state
 export const useAccess = () => useSyncExternalStore(subscribe, () => state)
 
 const scopeText = (p: { scope: string[] | null }) => (p.scope ? p.scope.join(', ') + ' only' : 'all entitled commodities')

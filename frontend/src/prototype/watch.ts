@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+import { addWatch, isWatchedBy, recordChange, removeWatch, usePilot, watchersOf } from './pilot'
 import { auditRecord } from './audit'
 import { SUPPLIER_BY_ID, completeness, headline, qualFor, quoteOf, RATING_LABEL, withDataBasis, type Supplier } from './data'
 import { currentVersion, recordOf, useMaster } from './master'
@@ -48,21 +49,31 @@ export const FIELD_LABEL: Record<keyof Snap, string> = {
   quote: 'Quote', data: 'Data completeness', record: 'Supplier record',
 }
 
-export interface Notice { supplierId: string; supplier: string; field: keyof Snap; from: string; to: string }
+/** Where each kind of change comes from, so a notification always names its source. */
+export const SOURCE_OF: Record<keyof Snap, string> = {
+  headline: 'Scoring rules and supplier data in this app', sanctions: 'Sanctions screening (C-09, stand-in)', rmi: 'RMI conformant smelter list',
+  qualification: 'Supplier Master, recorded by the delivery team', quote: 'Client quote file', data: 'Supplier data completeness', record: 'Supplier Master record',
+}
+export interface Notice { supplierId: string; supplier: string; field: keyof Snap; from: string; to: string; source: string; observedAt: string | null }
 
 export const watchedIds = () => Object.keys(state.watched)
 export const isWatched = (id: string) => id in state.watched
 
 export function watch(id: string, by: string) {
+  addWatch(id, by) // a person's own watch (SupplierWatch): who is told, rechecked at delivery
   if (isWatched(id)) return
   emit({ watched: { ...state.watched, [id]: { since: new Date().toISOString(), by, snap: snapOf(SUPPLIER_BY_ID[id]) } } })
   auditRecord('Watchlist', `${SUPPLIER_BY_ID[id].name}: watching`, '', by)
 }
 export function unwatch(id: string, by: string) {
+  removeWatch(id, by)
+  // the supplier stays on the list while someone else still follows it
+  if (watchersOf(id).length > 0) { auditRecord('Watchlist', `${SUPPLIER_BY_ID[id].name}: stopped watching`, `still followed by ${watchersOf(id).length}`, by); return }
   const { [id]: _gone, ...rest } = state.watched
   emit({ watched: rest })
   auditRecord('Watchlist', `${SUPPLIER_BY_ID[id].name}: stopped watching`, '', by)
 }
+export { isWatchedBy }
 /** Mark a supplier's changes as seen: from now on it is compared with how it stands today. */
 export function acknowledge(id: string, by: string) {
   const w = state.watched[id]
@@ -75,12 +86,19 @@ export function acknowledge(id: string, by: string) {
 export function useWatch() {
   const s = useWatchState()
   useMaster(); useQuotes(); useSettings() // re-check when any of these change
+  const pilot = usePilot()
   const notices: Notice[] = []
   for (const [id, w] of Object.entries(s.watched)) {
     const now = snapOf(SUPPLIER_BY_ID[id])
     for (const f of Object.keys(FIELD_LABEL) as (keyof Snap)[]) {
-      if (w.snap[f] !== now[f]) notices.push({ supplierId: id, supplier: SUPPLIER_BY_ID[id].name, field: f, from: w.snap[f], to: now[f] })
+      if (w.snap[f] !== now[f]) {
+        const ev = pilot.changes.find((c) => c.event_id === `chg:${id}:${f}:${w.snap[f]}>${now[f]}`)
+        notices.push({ supplierId: id, supplier: SUPPLIER_BY_ID[id].name, field: f, from: w.snap[f], to: now[f], source: SOURCE_OF[f], observedAt: ev?.observed_at ?? null })
+      }
     }
   }
+  // every change is recorded once with its source and the time it was first seen, and each current watcher is notified (idempotent on the event identity)
+  const key = notices.map((n) => `${n.supplierId}:${n.field}:${n.from}>${n.to}`).join('|')
+  useEffect(() => { for (const n of notices) recordChange({ supplier_id: n.supplierId, supplier: n.supplier, field: n.field, field_label: FIELD_LABEL[n.field], from: n.from, to: n.to, source: n.source }) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return { watched: s.watched, notices }
 }

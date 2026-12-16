@@ -11,7 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Platform Admin',
 }
 
-export type ScreenId = 'MS16' | 'MS17' | 'MS19' | 'MS13' | 'MS14' | 'MS15' | 'MS18' | 'MS01' | 'MS02' | 'MS03' | 'MS04' | 'MS05' | 'MS06' | 'MS08' | 'MS09' | 'MS10' | 'MS11' | 'MS12' | 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08' | 'S09' | 'RP1' | 'RP2' | 'RP3' | 'RP4'
+export type ScreenId = 'MS16' | 'MS17' | 'MS19' | 'MS20' | 'MS21' | 'MS13' | 'MS14' | 'MS15' | 'MS18' | 'MS01' | 'MS02' | 'MS03' | 'MS04' | 'MS05' | 'MS06' | 'MS08' | 'MS09' | 'MS10' | 'MS11' | 'MS12' | 'S01' | 'S02' | 'S03' | 'S04' | 'S05' | 'S06' | 'S07' | 'S08' | 'S09' | 'RP1' | 'RP2' | 'RP3' | 'RP4'
 
 const ALL: Role[] = ['viewer', 'analyst', 'manager', 'steward', 'admin']
 
@@ -31,6 +31,8 @@ export const SCREEN_VIEW: Record<ScreenId, Role[]> = {
   MS16: ALL,
   MS17: ['analyst', 'manager', 'steward', 'admin'],
   MS19: ['analyst', 'manager', 'steward', 'admin'],
+  MS20: ALL, // Annex E: every role may view the supply network
+  MS21: ALL, // Annex E: viewer is view only; the other roles act (see CAPABILITY event.run, mitigation.edit)
   MS14: ['admin'],
   MS15: ['analyst', 'steward', 'admin'],
   MS18: ['analyst', 'steward', 'admin'],
@@ -73,6 +75,9 @@ export type Capability =
   | 'access.manage'
   | 'comparison.save'
   | 'watch.edit'
+  | 'event.run'
+  | 'mitigation.edit'
+  | 'event.configure'
   | 'feed.simulate'
 
 export const CAPABILITY: Record<Capability, Role[]> = {
@@ -98,6 +103,13 @@ export const CAPABILITY: Record<Capability, Role[]> = {
   'taxonomy.edit': ['analyst', 'admin'],
   'access.manage': ['admin'],
   'comparison.save': ['analyst', 'manager', 'steward', 'admin'],
-  'watch.edit': ['analyst', 'manager', 'steward', 'admin'],
+  // Annex E, screen 19: admin, analyst and manager act; the steward may view only; the viewer has no access (MS19 above).
+  'watch.edit': ['analyst', 'manager', 'admin'],
+  // Annex E, screen 21: admin (A), analyst, steward and manager (E) act; the viewer is view only.
+  'event.run': ['analyst', 'steward', 'manager', 'admin'],
+  'mitigation.edit': ['analyst', 'steward', 'manager', 'admin'],
+  // ASSUMPTION: Annex E gives the administrator "A" (administer/configure) on screen 21 but the Design Document does not say what is configured.
+  // The prototype reads it as: everything an editor can do, plus the material-change rule and the mitigation policy. To be confirmed.
+  'event.configure': ['admin'],
   'feed.simulate': ['admin'],
 }
