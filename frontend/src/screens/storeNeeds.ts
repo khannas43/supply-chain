@@ -12,5 +12,7 @@ export const STORE_SCREENS: Record<string, readonly string[]> = {
   settings: ['MS03', 'MS04', 'MS05', 'MS06', 'MS08', 'MS11', 'MS12', 'MS15', 'MS16', 'MS17', 'MS19', 'MS21', 'S07'],
   // only the Credibl readiness tab reads this store; the other tabs of Source health come from the server themselves
   readiness: ['S07:readiness'],
+  // the draft and the issued packs; Comparison records the latest issued pack next to a saved comparison, so an empty seed would be saved as "none issued"
+  decision: ['MS06', 'MS03'],
 }
 export const storesFor = (screen: ScreenId | string): string[] => Object.entries(STORE_SCREENS).filter(([, ids]) => ids.includes(screen)).map(([store]) => store)

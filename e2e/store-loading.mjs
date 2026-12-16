@@ -19,6 +19,7 @@ const CASES = [
   { store: 'quotes', as: 'u-analyst-a', api: '**/api/quotes', screen: '/data', loading: /Loading the quotes/, notShown: ['table tbody tr'], notText: /No file loaded yet|No quote: indicative/i, shown: 'table tbody tr' },
   { store: 'settings', as: 'u-admin', api: '**/api/settings', screen: '/configuration', loading: /Loading the configuration/, notShown: ['#cfg-limit', '#cfg-green'], notText: /Green below|Most suppliers in one comparison/i, shown: '#cfg-limit' },
   { store: 'readiness', as: 'u-admin', api: '**/api/readiness', screen: '/sources', open: async (p) => { await p.getByRole('tab', { name: 'Credibl readiness' }).click() }, loading: /Loading data readiness/, notShown: ['text=Credibl and input readiness'], notText: /\d+ of \d+ confirmed/i, shown: 'text=Credibl and input readiness' },
+  { store: 'decision', as: 'u-analyst-a', api: '**/api/decision', screen: '/decision', loading: /Loading the decision pack/, notShown: ['#rec'], notText: /issued so far|Not started/i, shown: '#rec' },
 ]
 
 for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === process.env.STORE_ONLY)) {
