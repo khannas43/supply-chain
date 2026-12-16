@@ -52,9 +52,9 @@ ok('an analyst has no Simulator screen', (await page.getByRole('link', { name: /
 
 // the user menu at the top right
 await page.locator('.user-trigger').click()
-const opts = await page.getByRole('menuitemradio').allInnerTexts()
+const opts = await page.locator('[role=menuitemradio]:not([data-theme-option])').allInnerTexts()
 ok('the user menu lists the five demo accounts', opts.length === 5, opts.map((o) => o.split('\n')[0].replace(/^\w\w/, '').trim()).join(' | '))
-ok('and marks the current user', (await page.getByRole('menuitemradio', { checked: true }).innerText()).includes('Risk Analyst A'))
+ok('and marks the current user', (await page.locator('[role=menuitemradio][aria-checked=true]:not([data-theme-option])').innerText()).includes('Risk Analyst A'))
 await page.getByRole('menuitemradio', { name: /Executive Viewer/ }).click()
 await page.waitForFunction(() => /Executive Viewer/.test(document.querySelector('.user-trigger')?.textContent ?? ''))
 ok('switching signs in as the chosen user without leaving the page', new URL(page.url()).pathname === '/configuration' || (await page.getByRole('heading', { name: 'Access denied' }).count()) > 0)
