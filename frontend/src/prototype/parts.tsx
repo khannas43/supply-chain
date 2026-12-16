@@ -3,9 +3,10 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, fmtDate, isEmerging, landedCost, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
+  CONFIG, DIMS, METRICS, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, referenceNotice, registryCompleteness, usd,
   type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
 } from './data'
+import { datesText, joinParts } from '../components/SourceLine'
 import { useSelection } from './selection'
 
 // Rating is always text as well as colour, so it does not rely on colour alone.
@@ -85,11 +86,10 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
                   {v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : (
                     <>
                       {m.source}<br />
-                      <span className="muted">As of {fmtDate(m.asOf)}, refreshed {fmtDate(m.refreshed)}</span>
-                      {metricFreshness(m) && <span className="muted"> · {metricFreshness(m)!.cadence}, {metricFreshness(m)!.delay}</span>}
+                      <span className="muted">{datesText({ product: m.product, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })}</span>
                       {metricStale(m) && <> <span className="badge b-warn" title={`Older than its own rule allows: ${metricFreshness(m)!.rule}`}>Stale</span></>}
                       {lossOf(m.product) && <> <span className="badge b-bad" title={`Feed ${lossOf(m.product)!.code} is lost since ${lossOf(m.product)!.since.slice(0, 10)}. This is the last-known value.`}>Feed lost: last-known</span></>}
-                      <br /><span className="muted">{m.licence}</span>
+                      <br /><span className="muted">{joinParts([m.licence])}</span>
                     </>
                   )}
                 </td>
@@ -133,7 +133,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
           {qt.fx && <>Converted from {qt.fx.currency} at {qt.fx.rate} USD per {qt.fx.currency} ({qt.fx.date}), a client-supplied rate.</>}
         </p>
       )}
-      <p className="muted small" style={{ marginBottom: 0 }}>{lc.note} Costs not supplied, such as financing or storage, are not estimated.</p>
+      <p className="muted small" style={{ marginBottom: 0 }}>{joinParts([lc.note, lc.indicative && referenceNotice(ref.used), 'Costs not supplied, such as financing or storage, are not estimated'])}</p>
     </div>
   )
 }
@@ -150,7 +150,7 @@ export function SupplierDrawer({ s, dim, onClose }: { s: Supplier; dim?: Dim; on
       {d && (
         <div className="row">
           <RagBadge rating={ratingOf(score)} score={score} />
-          <span className="muted small">{dim === 'price' ? `Landed cost against the price reference (${ref.label.toLowerCase()}, ${usd(ref.usdPerT)} per tonne). ${referenceNotice(ref.used)}` : 'Average of the metrics below.'} 1 is most favourable.</span>
+          <span className="muted small">{dim === 'price' ? joinParts([`Landed cost against the price reference (${ref.label.toLowerCase()}, ${usd(ref.usdPerT)} per tonne)`, referenceNotice(ref.used)]) : 'Average of the metrics below.'} 1 is most favourable.</span>
         </div>
       )}
       {(!dim || dim === 'price') && <CostBuildUp s={s} />}

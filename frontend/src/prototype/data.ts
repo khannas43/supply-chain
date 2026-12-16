@@ -6,6 +6,7 @@
 
 import type { Figure } from '../data/figure'
 import { isEmergingStage, type Stage } from '../data/stage'
+import { joinParts } from '../data/text'
 import { ANNUAL_BASELINE, freshnessOf, freshnessRuleFor, type Freshness, type FreshnessRule } from '../data/freshness'
 
 export type Dim = 'price' | 'security' | 'logistics' | 'geo'
@@ -94,7 +95,7 @@ export interface MetricDef {
 export const METRICS: MetricDef[] = [
   { id: 'sec_conc', dim: 'security', label: 'Origin concentration (country share of world supply)', product: 'C-02 / C-07', source: 'USGS Mineral Commodity Summaries', asOf: '2026-10-27', refreshed: '2026-11-25', licence: 'Public domain. Source: U.S. Geological Survey', note: 'Higher share in one country scores worse.' },
   { id: 'sec_cap', dim: 'security', label: 'Producer capacity and mine life', product: 'C-05', source: 'Company filings and technical reports (listed producers only)', asOf: '2026-07-28', refreshed: '2026-11-20', licence: 'Public filings. Compiled by Credibl', note: 'Refreshed annually. Not disclosed by most Chinese producers.' },
-  { id: 'log_route', dim: 'logistics', label: 'Route and chokepoint risk', product: 'C-11 / C-07', source: 'IMF PortWatch', asOf: '2026-11-24', refreshed: '2026-11-25', licence: 'Public domain. Source: IMF PortWatch', note: 'Malacca and Red Sea transit exposure for the origin route.' },
+  { id: 'log_route', dim: 'logistics', label: 'Route and chokepoint risk', product: 'C-11 / C-07', source: 'IMF PortWatch', asOf: '2026-11-24', refreshed: '2026-11-25', licence: 'Public domain', note: 'Malacca and Red Sea transit exposure for the origin route.' },
   { id: 'log_lead', dim: 'logistics', label: 'Quoted lead time', product: 'Client quote', source: 'Client quote (Excel upload)', asOf: '2026-11-20', refreshed: '2026-11-20', licence: 'Client data', note: 'Only available once a quote is loaded.' },
   { id: 'geo_conflict', dim: 'geo', label: 'Conflict intensity at origin', product: 'C-07', source: 'UCDP georeferenced events (annual baseline)', asOf: '2026-04-30', refreshed: '2026-11-10', freshness: ANNUAL_BASELINE, licence: 'Attribution required. Source: UCDP, Uppsala University', note: 'Baseline only; stale between annual releases.' },
   { id: 'geo_export', dim: 'geo', label: 'Export-control exposure', product: 'C-08', source: 'MOFCOM and GACC notices (translated, reviewed)', asOf: '2026-11-20', refreshed: '2026-11-25', licence: 'Public notice. Translation by Credibl', note: 'AI-extracted and human-reviewed before it affects a score.' },
@@ -240,7 +241,7 @@ export const PRICE_REFERENCE_NOTICE = 'Reference price is a placeholder, not a m
 // the same plain statement for the basis actually in use
 export const referenceNotice = (used: PriceBasis) => used === 'placeholder' ? PRICE_REFERENCE_NOTICE : 'Reference price is the median of quoted landed costs, not a market benchmark. An APT benchmark is not licensed.'
 // shown for a pack or saved comparison made before the reference was recorded: the placeholder was the only one then
-export const PRICE_UNRECORDED = `Price reference not recorded: this was made before the reference was kept. The placeholder reference (USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne) was used. ${PRICE_REFERENCE_NOTICE}`
+export const PRICE_UNRECORDED = joinParts(['Price reference not recorded: this was made before the reference was kept', `The placeholder reference (USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne) was used`, PRICE_REFERENCE_NOTICE])
 export const PRICE_UNITS_NOTE = 'Landed cost is in USD (per tonne of WO₃ in the build-up). The market price proxy is in EUR per tonne of product. They are different units and currencies, so they are not compared and no exchange rate is applied.'
 
 export interface PriceReference {
@@ -259,15 +260,15 @@ export interface PriceReference {
 /** Median landed cost per tonne of the suppliers in `ids` that have a complete quote. Two are needed; fewer falls back to the placeholder. */
 export function priceReference(ids: string[], volumeT: number, basis: PriceBasis = 'placeholder'): PriceReference {
   const placeholder = (detail: string): PriceReference => ({ basis, used: 'placeholder', usdPerT: CONFIG.referencePriceUsdPerT, label: PRICE_BASIS_LABEL.placeholder, detail, quotes: 0 })
-  if (basis === 'placeholder') return placeholder(`Fixed placeholder of ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD per tonne, set ${CONFIG.referencePriceAsOf}.`)
+  if (basis === 'placeholder') return placeholder(`A fixed value set ${CONFIG.referencePriceAsOf}, with no market data behind it.`)
   const perT = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean)
     .filter((s) => quoteOf(s) && !(quoteOf(s)!.missing?.length))
     .map((s) => landedCost(s, volumeT).total / volumeT)
     .sort((a, b) => a - b)
-  if (perT.length < 2) return placeholder(`Fewer than two complete quotes in this comparison (${perT.length}), so the placeholder of ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD per tonne is used.`)
+  if (perT.length < 2) return placeholder(`Only ${perT.length} complete ${perT.length === 1 ? 'quote' : 'quotes'} in this comparison and two are needed for a median, so the placeholder is used.`)
   const mid = Math.floor(perT.length / 2)
   const usdPerT = perT.length % 2 ? perT[mid] : (perT[mid - 1] + perT[mid]) / 2
-  return { basis, used: 'median_quoted', usdPerT, label: PRICE_BASIS_LABEL.median_quoted, quotes: perT.length, detail: `Median of ${perT.length} complete quotes in this comparison: ${Math.round(usdPerT).toLocaleString('en-GB')} USD per tonne.` }
+  return { basis, used: 'median_quoted', usdPerT, label: PRICE_BASIS_LABEL.median_quoted, quotes: perT.length, detail: `Taken from the ${perT.length} complete quotes in this comparison.` }
 }
 
 export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
@@ -287,7 +288,7 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: Pr
   const goods = volumeT * refUsd * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: `No quote, so the price is indicative. ${ref ? ref.detail : `Placeholder reference of ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} USD per tonne.`} Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value; duties are not estimated. ${referenceNotice(ref?.used ?? 'placeholder')}` }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: total / wo3, note: joinParts(['No quote, so the price is indicative', `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${(ref?.label ?? 'placeholder reference').toLowerCase()}`, `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
 }
 
 // Prototype price score: landed cost per tonne against the price reference, 1 at 95% or less, 5 at 115% or more.
@@ -489,7 +490,7 @@ export function tradeoffSummary(result: Comparison, req: Requirement): string[] 
   if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ` and priced from the ${result.reference.used === 'placeholder' ? 'placeholder reference, which is not a market benchmark' : 'median of quoted costs, which is not a market benchmark'}, so confidence is lower` : ''}.`)
   const out2 = result.excluded.length + result.insufficient.length + result.review.length
   if (out2) out.push(`${out2} selected supplier${out2 > 1 ? 's are' : ' is'} not ranked (excluded, held for review or short of data); the reasons are listed below the ranking.`)
-  out.push(`Price is scored against the ${result.reference.label.toLowerCase()} of ${usd(result.reference.usdPerT)} per tonne. ${referenceNotice(result.reference.used)}${result.reference.basis !== result.reference.used ? ` ${result.reference.detail}` : ''}`)
+  out.push(joinParts([`Price is scored against the ${result.reference.label.toLowerCase()} of ${usd(result.reference.usdPerT)} per tonne`, referenceNotice(result.reference.used), result.reference.basis !== result.reference.used && result.reference.detail]))
   out.push(`Based on ${req.volumeT} t of ${req.form} over ${req.timeframe}. Scores support the decision; they do not predict supply loss.`)
   return out
 }

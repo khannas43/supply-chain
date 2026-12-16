@@ -5,9 +5,9 @@ import { type Rating, ratingOf } from './data'
 export interface Src { source: string; asOf: string; refreshed: string; licence: string; product: string }
 
 export const SRC: Record<'supply' | 'trade' | 'price' | 'risk', Src> = {
-  supply: { source: 'USGS Mineral Commodity Summaries and BGS World Mineral Production', asOf: '2026-10-27', refreshed: '2026-11-25', licence: 'Attribution required. Source: U.S. Geological Survey; British Geological Survey', product: 'C-02' },
-  trade: { source: 'UN Comtrade (HS 2611, 2841.80, 8101)', asOf: '2026-09-30', refreshed: '2026-11-18', licence: 'Shown aggregated; bulk redistribution is restricted. Source: UN Comtrade', product: 'C-03' },
-  price: { source: 'EU import unit values for tungsten products (proxy series; no APT benchmark)', asOf: '2026-09-30', refreshed: '2026-11-25', licence: 'Derived by the firm from public import statistics. Fit for trend and volatility only; a benchmark price is not licensed', product: 'C-04' },
+  supply: { source: 'USGS Mineral Commodity Summaries and BGS World Mineral Production', asOf: '2026-10-27', refreshed: '2026-11-25', licence: 'Attribution required: U.S. Geological Survey; British Geological Survey', product: 'C-02' },
+  trade: { source: 'UN Comtrade (HS 2611, 2841.80, 8101)', asOf: '2026-09-30', refreshed: '2026-11-18', licence: 'Shown aggregated; bulk redistribution is restricted', product: 'C-03' },
+  price: { source: 'EU import unit values for tungsten products (proxy series)', asOf: '2026-09-30', refreshed: '2026-11-25', licence: 'Derived by the firm from public import statistics. Fit for trend and volatility only', product: 'C-04' },
   risk: { source: 'Credibl country indicators (USGS, MOFCOM/GACC, UCDP, WTO/USITC, IMF PortWatch)', asOf: '2026-11-20', refreshed: '2026-11-25', licence: 'Credibl-derived scores; UCDP attribution required', product: 'C-07' },
 }
 

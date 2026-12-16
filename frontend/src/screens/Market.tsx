@@ -6,6 +6,7 @@ import { PageHead } from '../components/ui'
 import { fmtDate, ratingOf } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { FreshnessNote } from '../components/FreshnessNote'
+import { SourceLine } from '../components/SourceLine'
 import {
   COUNTRY_RISK, FLOWS, HHI, PRICES, PRICE_UNIT, RISK_COLS, RISK_COLUMN, SHARES, SRC, SUPPLY, TOP3_SHARE, TOTAL_PRODUCTION, TOTAL_RESERVES, countryOverall, type Src,
 } from '../prototype/market'
@@ -19,10 +20,9 @@ function SourceNote({ s, feeds }: { s: Src; feeds: string }) {
   useFeedLoss()
   const lost = lossOf(feeds)
   return (
-    <p className="muted small" style={{ marginBottom: 0 }}>
-      Source: {s.source}. <FreshnessNote product={s.product} asOf={s.asOf} /> Refreshed {fmtDate(s.refreshed)}. {s.licence}.
+    <SourceLine source={s.source} product={s.product} asOf={s.asOf} refreshed={s.refreshed} licence={s.licence}>
       {lost && <> <span className="badge b-bad">Feed {lost.code} lost since {fmtDate(lost.since.slice(0, 10))}: last-known values as of {fmtDate(s.asOf)}</span></>}
-    </p>
+    </SourceLine>
   )
 }
 
@@ -83,14 +83,14 @@ function TungstenMarket() {
       </div>
 
       <section className="card">
-        <header><h2>Price proxy, 24 months <span className="badge b-neutral">proxy, trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. Shows direction and volatility; it is not compared with any benchmark.</span></header>
+        <header><h2>Price proxy, 24 months <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. Shows direction and volatility.</span></header>
         <Chart height={260} label={`Monthly price proxy from ${monthLabel(PRICES[0].month)} to ${monthLabel(PRICES[23].month)}, ${PRICES[0].eurPerT} to ${last} euro per tonne of product. Trend only, not a benchmark.`} build={(t) => ({
           grid: { left: 56, right: 16, top: 12, bottom: 28 }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => `EUR ${Number(v).toLocaleString('en-GB')}/t` },
           xAxis: { type: 'category', data: PRICES.map((p) => monthLabel(p.month)), ...axisStyle(t) },
           yAxis: { type: 'value', scale: true, axisLabel: { color: t.muted, formatter: (v: number) => `${v / 1000}k` }, splitLine: { lineStyle: { color: t.grid } } },
           series: [{ type: 'line', data: PRICES.map((p) => p.eurPerT), smooth: true, showSymbol: false, lineStyle: { width: 2.5, color: t.series[0] }, areaStyle: { color: t.series[0], opacity: 0.08 } }],
         })} />
-        <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} /> <span className="muted">Benchmark not licensed, so the proxy is not compared with any reference price.</span></p>
+        <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} />. <span className="muted">The proxy is therefore not compared with any reference price.</span></p>
         <SourceNote s={SRC.price} feeds="C-04" />
       </section>
 

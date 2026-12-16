@@ -16,7 +16,7 @@ export function tierOf(licence: string): LicenceTier {
   const l = licence.toLowerCase()
   if (l.includes('to be confirmed') || l.includes('tier')) return 'unconfirmed'
   if (l.includes('client data')) return 'client'
-  if (l.includes('credibl-derived') || l.includes('compiled by credibl') || l.includes('translation by credibl')) return l.includes('attribution') ? 'attribution' : 'derived'
+  if (l.includes('credibl-derived') || l.includes('compiled by credibl') || l.includes('translation by credibl') || l.includes('derived by the firm')) return l.includes('attribution') ? 'attribution' : 'derived'
   if (l.includes('attribution')) return 'attribution'
   return 'public'
 }

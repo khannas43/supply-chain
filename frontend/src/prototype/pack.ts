@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
 import { isEmergingStage } from '../data/stage'
+import { joinParts } from '../data/text'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import {
@@ -109,7 +110,7 @@ export function buildPack(args: { ids: string[]; req: Requirement; weights: Reco
       `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.`,
       `A freight or tariff value missing from a quote is treated as unknown, not zero: it is excluded from the total and the price score cannot be better than ${CONFIG.unknownCostFloor}.`,
       'Landed cost covers only costs documented in quotes and terms; financing and storage are not estimated.',
-      `Price score reference: ${ref.label}, USD ${Math.round(ref.usdPerT).toLocaleString('en-GB')} per tonne. ${ref.detail} ${referenceNotice(ref.used)}`,
+      joinParts([`Price score reference: ${ref.label}, USD ${Math.round(ref.usdPerT).toLocaleString('en-GB')} per tonne`, ref.detail, referenceNotice(ref.used)]),
       `Indicative prices (no quote) use that reference. The price score is landed cost per tonne against it, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more.`,
       'Landed cost is in USD. The market price proxy shown on the Market overview is in EUR per tonne of product; the two are not compared and no exchange rate is applied.',
       'Items whose licence is not confirmed are withheld from the issued pack and its exports (proposed rule, pending Credibl confirmation).',

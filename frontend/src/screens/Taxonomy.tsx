@@ -157,7 +157,7 @@ export function Taxonomy() {
                   <tr><td>Score direction</td><td>1 is most favourable, 5 least</td></tr>
                   <tr><td>Rating bands</td><td>Green below {settings.greenBelow}, red above {settings.redAbove}, amber between</td></tr>
                   <tr><td>Minimum data to rank</td><td>{Math.round(settings.minCoverage * 100)}% of applicable metrics, and at least one per dimension</td></tr>
-                  <tr><td>Price score scale</td><td>1 at {Math.round(settings.priceGoodPct * 100)}% of the reference price or less, 5 at {Math.round(settings.priceBadPct * 100)}% or more</td></tr>
+                  <tr><td>Price score scale</td><td>1 at {Math.round(settings.priceGoodPct * 100)}% of the price reference or less, 5 at {Math.round(settings.priceBadPct * 100)}% or more</td></tr>
                   <tr><td>Default weightings</td><td>{DIMS.map((d) => `${d.short} ${settings.weights[d.id]}%`).join(' · ')}</td></tr>
                   <tr><td>Buyer weighting range</td><td>Each dimension between {settings.weightMin}% and {settings.weightMax}%</td></tr>
                   <tr><td>Weighting profiles</td><td>{settings.profiles.length ? settings.profiles.map((p) => p.label).join(', ') : 'None'}</td></tr>

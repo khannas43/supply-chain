@@ -9,7 +9,7 @@ import { SPECS, runSync, useSync } from '../prototype/sync'
 export function CrediblConnection() {
   const { user, can } = useAuth()
   const sync = useSync()
-  const lost = useFeedLoss()
+  useFeedLoss() // re-render when a feed is lost or restored
   const [open, setOpen] = useState('C-04')
   const [result, setResult] = useState<string | null>(null)
   const spec = SPECS[open]
@@ -35,7 +35,7 @@ export function CrediblConnection() {
                   <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule}</td>
                   <td className="small">{formatTime(g.at)}</td><td className="small">{formatTime(a.at)}</td>
                   <td>{a.fetched}</td><td>{a.mapped}</td><td>{a.quarantined}</td>
-                  <td><span className={`badge ${a.ok ? 'b-ok' : 'b-bad'}`}>{a.ok ? 'Pulled' : 'Failed'}</span> <span className="small muted">{f.code in lost && !a.ok ? a.note : a.ok ? a.note : a.note}</span></td>
+                  <td><span className={`badge ${a.ok ? 'b-ok' : 'b-bad'}`}>{a.ok ? 'Pulled' : 'Failed'}</span> <span className="small muted">{a.note === 'Pulled and mapped' ? 'All records mapped' : a.note}</span></td>
                 </tr>
               )
             })}

@@ -24,7 +24,7 @@ const KEY = 'proto.sync.v1'
 const SEED_AT = '2026-11-30T06:00:00.000Z'
 const seed = (): State => {
   const good: Record<string, Pull> = {}
-  for (const f of FEEDS) { const s = SPECS[f.code]; good[f.code] = { at: SEED_AT, ok: true, fetched: s.records, mapped: s.records - s.quarantined, quarantined: s.quarantined, note: 'Pulled and mapped' } }
+  for (const f of FEEDS) { const s = SPECS[f.code]; good[f.code] = { at: SEED_AT, ok: true, fetched: s.records, mapped: s.records - s.quarantined, quarantined: s.quarantined, note: 'All records mapped' } }
   return { lastGood: good, attempt: { ...good } }
 }
 const load = (): State => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && v.lastGood && v.attempt) return v } catch { /* seed */ } return seed() }
@@ -47,7 +47,7 @@ export function runSync(by: string): { ok: number; failed: number } {
       attempt[f.code] = { at, ok: false, fetched: 0, mapped: 0, quarantined: 0, note: `No response; last-known values from ${state.lastGood[f.code]?.at.slice(0, 10)} kept` }
     } else {
       ok++
-      const p: Pull = { at, ok: true, fetched: s.records, mapped: s.records - s.quarantined, quarantined: s.quarantined, note: s.quarantined ? `${s.quarantined} record${s.quarantined === 1 ? '' : 's'} sent to the quarantine` : 'Pulled and mapped' }
+      const p: Pull = { at, ok: true, fetched: s.records, mapped: s.records - s.quarantined, quarantined: s.quarantined, note: s.quarantined ? `${s.quarantined} record${s.quarantined === 1 ? '' : 's'} sent to the quarantine` : 'All records mapped' }
       lastGood[f.code] = p; attempt[f.code] = p
     }
   }

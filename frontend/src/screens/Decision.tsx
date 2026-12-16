@@ -6,6 +6,7 @@ import { PageHead, formatTime } from '../components/ui'
 import { DECISION_LABEL, DIMS, PRICE_UNRECORDED, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { joinParts, tidy } from '../data/text'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { enforce } from '../prototype/access'
@@ -32,7 +33,7 @@ function csvOf(p: PackData, version?: number) {
   p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
-  L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, p.priceReference.detail, p.priceReference.notice] : [PRICE_UNRECORDED])))
+  L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, tidy(p.priceReference.detail), p.priceReference.notice] : [PRICE_UNRECORDED])))
   L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
   p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
   L.push('')
@@ -99,7 +100,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 
       <Section n={3} title="Scores and ratings">
         <p className="small" style={{ margin: '0 0 6px' }}>
-          <strong>Price reference:</strong> {p.priceReference ? <>{p.priceReference.label}, {usd(p.priceReference.usdPerT)} per tonne. {p.priceReference.detail} {p.priceReference.notice}</> : PRICE_UNRECORDED}
+          <strong>Price reference:</strong> {p.priceReference ? joinParts([`${p.priceReference.label}, ${usd(p.priceReference.usdPerT)} per tonne`, p.priceReference.detail, p.priceReference.notice]) : PRICE_UNRECORDED}
         </p>
         <div className="table-wrap"><DataTable>
           <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>

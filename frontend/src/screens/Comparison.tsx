@@ -6,6 +6,7 @@ import {
   CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, PROFILES, RATING_LABEL, coverageOf, referenceNotice, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
   type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
+import { joinParts } from '../data/text'
 import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
@@ -148,7 +149,7 @@ export function Comparison() {
           <span>In use: <strong>{result.reference.label}</strong>, {usd(result.reference.usdPerT)} per tonne.</span>
           {result.reference.basis !== result.reference.used && <span className="badge b-warn" title={result.reference.detail}>Fell back to the placeholder</span>}
         </div>
-        <p className="muted small" style={{ margin: '0 0 8px' }}>{referenceNotice(result.reference.used)}</p>
+
         {!enough ? (
           <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>
         ) : (
@@ -186,9 +187,12 @@ export function Comparison() {
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>
-          Overall is the weighted average of the four dimension scores. Price score (prototype rule): landed cost per tonne against the price reference shown above, 1 at {Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at {Math.round(CONFIG.priceBadPct * 100)}% or more. {referenceNotice(result.reference.used)}{' '}
-          {result.reference.detail} {PRICE_UNITS_NOTE}{' '}
-          A supplier is ranked only if at least {Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one.
+          {joinParts([
+            'Overall is the weighted average of the four dimension scores',
+            `Price score (prototype rule): landed cost per tonne against the price reference shown above, 1 at ${Math.round(CONFIG.priceGoodPct * 100)}% or less and 5 at ${Math.round(CONFIG.priceBadPct * 100)}% or more`,
+            referenceNotice(result.reference.used), result.reference.detail, PRICE_UNITS_NOTE,
+            `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one`,
+          ])}
         </p>
       </section>
 

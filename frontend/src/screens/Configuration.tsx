@@ -4,6 +4,7 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
+import { joinParts } from '../data/text'
 import { CONFIG, DIMS, PRICE_REFERENCE_NOTICE, fmtDate, type Dim } from '../prototype/data'
 import {
   LIMIT_MAX, LIMIT_MIN, TIER_OPTIONS, proposedDefaults, setBands, setComparisonLimit, setDefaultWeights, setMinCoverage, setPriceScale, setProfiles, setWeightRange, setWorldMonitorTier,
@@ -124,7 +125,7 @@ export function Configuration() {
         </div>
       </Group>
 
-      <Group title="Price score scale" current={`1 at ${Math.round(s.priceGoodPct * 100)}% of the reference price or less, 5 at ${Math.round(s.priceBadPct * 100)}% or more`} editable={editable}
+      <Group title="Price score scale" current={`1 at ${Math.round(s.priceGoodPct * 100)}% of the price reference or less, 5 at ${Math.round(s.priceBadPct * 100)}% or more`} editable={editable}
         error={validatePriceScale(nGood, nBad)} dirty={nGood !== Math.round(s.priceGoodPct * 100) || nBad !== Math.round(s.priceBadPct * 100)}
         onSave={() => setPriceScale(nGood, nBad, by)} onProposed={() => { setGood(String(Math.round(P.priceGoodPct * 100))); setBad(String(Math.round(P.priceBadPct * 100))) }}
         atProposed={good === String(Math.round(P.priceGoodPct * 100)) && bad === String(Math.round(P.priceBadPct * 100))}
@@ -189,7 +190,7 @@ export function Configuration() {
           <DataTable>
             <thead><tr><th>Setting</th><th>Value</th></tr></thead>
             <tbody>
-              <tr><td>Placeholder price reference, used for indicative cost</td><td>USD {CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne APT, set {fmtDate(CONFIG.referencePriceAsOf)}. {PRICE_REFERENCE_NOTICE} The Comparison screen can use the median of quoted landed costs instead.</td></tr>
+              <tr><td>Placeholder price reference, used for indicative cost</td><td>{joinParts([`USD ${CONFIG.referencePriceUsdPerT.toLocaleString('en-GB')} per tonne APT, set ${fmtDate(CONFIG.referencePriceAsOf)}`, PRICE_REFERENCE_NOTICE, 'The Comparison screen can use the median of quoted landed costs instead'])}</td></tr>
               <tr><td>Indicative freight, insurance and handling</td><td>{Math.round(CONFIG.indicativeFreightPct * 1000) / 10}% of goods value</td></tr>
             </tbody>
           </DataTable>
