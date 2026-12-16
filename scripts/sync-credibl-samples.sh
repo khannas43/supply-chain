@@ -16,6 +16,10 @@ FILES=(
   c02/c02-03-production-2021-2025.json
   c02/c02-05-reserves.json
   # C-07 risk scores (shape only: not in the sandbox)
+  # C-03 trade flows: partners and dependency (real 2025 data, derived from UN Comtrade; not in the sandbox)
+  c03/c03-01-partners-US-imports-apt-2025.json
+  c03/c03-01b-partners-CN-imports-concentrate-2025.json
+  c03/c03-03-dependency-apt-2025-source-CN.json
   c07/c07-01-country-scores.json
 )
 

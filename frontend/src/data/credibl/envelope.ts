@@ -29,6 +29,11 @@ export interface CFigure {
   missing_reason?: string
   formula?: string
   formula_version?: string
+  /** Money carries currency and per instead of a unit. */
+  currency?: string
+  per?: string | null
+  /** C-03: the country whose report a built-from-partners figure rests on. */
+  reported_by?: string
 }
 
 export interface MetaSource {

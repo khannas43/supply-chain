@@ -3,37 +3,87 @@ import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { PageHead } from '../components/ui'
 import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
+import { COMTRADE_NOTE, countryName, dependencyFor, importDependency, partnersFor, productLabel } from '../data/credibl/trade'
 
-// Country view: one country's supply figures from the supplier's country product (C-02). Real USGS figures. Later items add partners, editions and risk.
+// Country view: one country's figures from the data supplier's products, each with its source. Real data: C-02 supply (USGS) and C-03 trade
+// (derived from UN Comtrade). A country a product does not cover says so; nothing is filled in.
 export function Country() {
-  const { code = '' } = useParams()
+  const { code: raw = '' } = useParams()
+  const code = raw.toUpperCase()
   const ry = reserveYears()
-  const row = reserveYearsFor(code.toUpperCase())
-  if (!row) {
+  const supply = reserveYearsFor(code)
+  const dep = dependencyFor(code)
+  const lists = partnersFor(code)
+  const dependency = importDependency()
+  if (!supply && !dep && !lists.length) {
     return (
       <div className="page">
-        <PageHead title="Country view">No supply record for this country in the data supplier’s country product.</PageHead>
+        <PageHead title="Country view">No record for this country in the data supplier’s supply or trade products.</PageHead>
         <div className="empty">Nothing is shown rather than a guess. <Link to="/market">Back to Market overview</Link></div>
       </div>
     )
   }
   return (
     <div className="page">
-      <PageHead title={row.name}>Mine production, reserves and years of reserves for {ry.year}. Real USGS figures served by the data supplier’s country product (C-02).</PageHead>
+      <PageHead title={supply?.name ?? countryName(code)}>Supply and trade figures for this country from the data supplier. Real data: C-02 (USGS) and C-03 (derived from UN Comtrade).</PageHead>
       <div className="row small"><Link to="/market">Back to Market overview</Link></div>
+
       <section className="card" data-testid="country-reserve-years">
         <header><h2>Years of reserves</h2><span className="muted small">{ry.year}</span></header>
-        <DataTable>
-          <thead><tr><th>Figure</th><th>Value</th></tr></thead>
-          <tbody>
-            <tr><td>Reserves</td><td><FigureLine f={row.reserves} label="reserves" /></td></tr>
-            <tr><td>Mine production, {row.year}</td><td><FigureLine f={row.production} label="production" /></td></tr>
-            <tr><td>Years of reserves</td><td><FigureLine f={row.yearsLeft} label="years-left" /></td></tr>
-          </tbody>
-        </DataTable>
-        <p className="muted small" style={{ marginBottom: 0 }}>Years of reserves is the reserves divided by the mine production for {row.year}, worked out by the data supplier. It assumes production stays at that level and takes no account of new finds or of recycling.</p>
-        {row.note && <p className="small">USGS note (copied from the source, shown as plain text): {row.note}</p>}
+        {supply ? (
+          <>
+            <DataTable>
+              <thead><tr><th>Figure</th><th>Value</th></tr></thead>
+              <tbody>
+                <tr><td>Reserves</td><td><FigureLine f={supply.reserves} label="reserves" /></td></tr>
+                <tr><td>Mine production, {supply.year}</td><td><FigureLine f={supply.production} label="production" /></td></tr>
+                <tr><td>Years of reserves</td><td><FigureLine f={supply.yearsLeft} label="years-left" /></td></tr>
+              </tbody>
+            </DataTable>
+            <p className="muted small" style={{ marginBottom: 0 }}>Years of reserves is the reserves divided by the mine production for {supply.year}, worked out by the data supplier. It assumes production stays at that level and takes no account of new finds or of recycling.</p>
+            {supply.note && <p className="small">USGS note (copied from the source, shown as plain text): {supply.note}</p>}
+          </>
+        ) : <div className="empty">No C-02 supply record for this country.</div>}
       </section>
+
+      <section className="card" data-testid="country-dependency">
+        <header><h2>Import dependency, {productLabel(dependency.product)}</h2><span className="muted small">{dependency.year}</span></header>
+        {dep ? (
+          <DataTable>
+            <thead><tr><th>Figure</th><th>Value</th></tr></thead>
+            <tbody>
+              <tr><td>Imports</td><td><FigureLine f={dep.imports_t} label="imports" /></td></tr>
+              <tr><td>Largest source</td><td>{dep.top_source ? <strong>{countryName(dep.top_source)}</strong> : <span className="muted">Not named: the country withheld its sources</span>}</td></tr>
+              <tr><td>Share from the largest source</td><td><FigureLine f={dep.top_share} label="top-share" /></td></tr>
+              <tr><td>Source concentration (HHI)</td><td><FigureLine f={dep.source_hhi} label="hhi" /></td></tr>
+              <tr><td>Share with no named source</td><td><FigureLine f={dep.withheld_share} label="withheld" /></td></tr>
+            </tbody>
+          </DataTable>
+        ) : <div className="empty">No C-03 import-dependency figure for this country in the sample.</div>}
+        <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE}</p>
+      </section>
+
+      {lists.map((l) => (
+        <section className="card" key={`${l.direction}-${l.product}`} data-testid="country-partners">
+          <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total <FigureLine f={l.total} compact /></span></header>
+          <div className="table-wrap">
+            <DataTable>
+              <thead><tr><th>#</th><th>Partner</th><th>Tonnes W</th><th>Share</th></tr></thead>
+              <tbody>
+                {l.rows.map((r) => (
+                  <tr key={`${r.partner ?? r.name}`}>
+                    <td>{r.rank ?? <span className="muted">–</span>}</td>
+                    <td>{r.name}{r.partner == null && <div className="muted small">{r.withheld ? 'The partner was withheld' : 'No single country code'}</div>}</td>
+                    <td><FigureLine f={r.tungsten_t} compact /></td>
+                    <td><FigureLine f={r.share} compact /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          </div>
+          <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE} Tonnes of tungsten use the C-01 content figures; concentrate tonnes are approximate.</p>
+        </section>
+      ))}
     </div>
   )
 }

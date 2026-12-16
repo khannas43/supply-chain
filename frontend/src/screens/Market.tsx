@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { reserveYears } from '../data/credibl/supply'
+import { COMTRADE_NOTE, countryName, importDependency, productLabel } from '../data/credibl/trade'
 import { useC07Numbers } from '../prototype/c07'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
@@ -40,6 +41,7 @@ export function Market() {
 }
 
 const RY = reserveYears()
+const DEP = importDependency()
 
 function TungstenMarket() {
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
@@ -80,6 +82,28 @@ function TungstenMarket() {
           </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Years of reserves is the reserves divided by the {RY.year} mine production, worked out by the data supplier (formula c02.years_left). A missing figure is shown as missing, never as zero. Dataset {RY.meta.dataset_version}.</p>
+      </section>
+
+      <section className="card" data-testid="import-dependency">
+        <header><h2>Import dependency, {productLabel(DEP.product)}, {DEP.year}</h2><span className="badge b-ok" title="Real 2025 figures worked out by the data supplier from UN Comtrade">Real data: C-03</span></header>
+        <div className="table-wrap">
+          <DataTable>
+            <thead><tr><th>Importer</th><th>Imports</th><th>Largest source</th><th>Share from it</th><th>Concentration (HHI)</th><th>Share with no named source</th></tr></thead>
+            <tbody>
+              {DEP.rows.map((r) => (
+                <tr key={r.country}>
+                  <td><Link to={`/market/country/${r.country}`}>{countryName(r.country)}</Link></td>
+                  <td><FigureLine f={r.imports_t} compact /></td>
+                  <td>{r.top_source ? countryName(r.top_source) : <span className="muted">Not named</span>}</td>
+                  <td><FigureLine f={r.top_share} compact /></td>
+                  <td><FigureLine f={r.source_hhi} compact /></td>
+                  <td><FigureLine f={r.withheld_share} compact /></td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE} HHI is on the 0 to 10,000 scale (10,000 = one source). Dataset {DEP.meta.dataset_version}.</p>
       </section>
 
       <div className="grid two">
