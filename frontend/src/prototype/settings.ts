@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { CONFIG, DEFAULT_WEIGHTS, DIMS, PROFILES, type Dim } from './data'
-import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
+import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 
 // Settings the delivery team maintains without a code change, with every change logged.
 // The scoring engine reads CONFIG, DEFAULT_WEIGHTS and PROFILES, so saving here applies them in place.
@@ -92,6 +92,7 @@ function show(next: Settings) {
 }
 const sameTunables = (remote: SavedSettings) => (Object.keys(tunablesOf(state)) as (keyof Tunables)[]).every((k) => JSON.stringify(remote[k]) === JSON.stringify(state[k]))
 registerStore<SavedSettings>(STORE, { getPath: '/settings', reflects: sameTunables, resend: () => true })
+onRescope(() => { state = load(); baseline = clone(state); applyToEngine(state); listeners.forEach((l) => l()) })
 
 export async function refreshSettings() {
   await syncStore<SavedSettings>(STORE, '/settings', sameTunables, (remote) => {

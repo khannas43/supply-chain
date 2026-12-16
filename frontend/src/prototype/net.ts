@@ -58,10 +58,37 @@ export function reportWriteError(error: unknown) {
 
 export interface OutboxItem { id: number; method: 'POST' | 'PUT'; path: string; body: unknown }
 
-const liveKey = (store: string) => `proto.live.v1.${store}`
-const outKey = (store: string) => `proto.outbox.v1.${store}`
-const epochKey = (store: string) => `proto.epoch.v1.${store}`
-const floorKey = (store: string) => `proto.floor.v1.${store}`
+// What a store keeps in this tab (the copy of the server's data it shows, and the writes not yet acknowledged) belongs to ONE scope: the signed-in person, their customer,
+// the commodity and their role. Every key carries the scope, so another person, customer or commodity can neither read nor count it as ready. Until a scope is set
+// (nobody signed in) the scope is "none".
+let scope = 'none'
+export const currentScope = () => scope
+const liveKey = (store: string) => `proto.live.v1.${scope}.${store}`
+const outKey = (store: string) => `proto.outbox.v1.${scope}.${store}`
+const epochKey = (store: string) => `proto.epoch.v1.${scope}.${store}`
+const floorKey = (store: string) => `proto.floor.v1.${scope}.${store}`
+
+const rescopers: (() => void)[] = []
+/** A store registers how to drop what it holds in memory and take up the new scope's copy (or its seed). */
+export const onRescope = (fn: () => void) => { rescopers.push(fn) }
+/** Called when the person, customer, commodity or role changes (and at sign-out, with "none"). Returns true if the scope changed: the caller then loads the stores again. */
+export function setScope(next: string): boolean {
+  if (OFFLINE_PROTOTYPE || next === scope) return false // the offline prototype keeps everything local, in the browser, by design
+  scope = next
+  answered.clear()
+  heldAtStart.clear()
+  rescopers.forEach((fn) => fn())
+  readyListeners.forEach((l) => l())
+  return true
+}
+/** The session ends (sign-out, expiry, another person signing in): nothing of it stays shown or counted as ready. */
+export function endSession() { clearSessionCopies(); setScope('none') }
+/** At sign-out: remove every copy of server data this tab holds, for every scope. Unacknowledged writes stay under their own scope and are replayed only for that person. */
+export function clearSessionCopies() {
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith('proto.live.v1.')) sessionStorage.removeItem(k)
+  } catch { /* private mode */ }
+}
 
 function sessionGet(key: string): string | null {
   try { return sessionStorage.getItem(key) } catch { return null }
@@ -86,7 +113,7 @@ export function markAnswered(store: string) {
 }
 export function storeReady(store: string): boolean {
   if (OFFLINE_PROTOTYPE || answered.has(store)) return true
-  if (!heldAtStart.has(store)) heldAtStart.set(store, sessionGet(`proto.live.v1.${store}`) !== null)
+  if (!heldAtStart.has(store)) heldAtStart.set(store, scope !== 'none' && sessionGet(liveKey(store)) !== null)
   return heldAtStart.get(store) === true
 }
 const subscribeReady = (l: () => void) => { readyListeners.add(l); return () => { readyListeners.delete(l) } }
@@ -96,7 +123,7 @@ export function useFirstUnready(stores: readonly string[]): string | null {
 }
 
 export function loadLive<T>(store: string): T | null {
-  if (OFFLINE_PROTOTYPE) return null
+  if (OFFLINE_PROTOTYPE || scope === 'none') return null
   try {
     const raw = sessionGet(liveKey(store))
     return raw ? JSON.parse(raw) as T : null
@@ -104,7 +131,7 @@ export function loadLive<T>(store: string): T | null {
 }
 
 export function saveLive(store: string, value: unknown) {
-  if (OFFLINE_PROTOTYPE) return
+  if (OFFLINE_PROTOTYPE || scope === 'none') return
   sessionSet(liveKey(store), JSON.stringify(value))
 }
 

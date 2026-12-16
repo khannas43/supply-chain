@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { SUPPLIERS, setQuoteOverrides, type CostInput, type Quote, type Supplier } from './data'
 import { aliasIndex } from './master'
-import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
+import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 
 // Client quotes loaded from CSV. Original rows are validated and mapped (version below); accepted rows replace the
 // supplier's quote, rejected rows stay out of the scores and landed cost until corrected and re-loaded.
@@ -203,6 +203,7 @@ function show(next: Omit<State, 'version'>) {
 }
 const reflects = (remote: RemoteQuotes) => JSON.stringify(remote.quotes) === JSON.stringify(state.quotes)
 registerStore<RemoteQuotes>(STORE, { getPath: '/quotes', reflects, resend: () => true })
+onRescope(() => { state = load(); baseline = JSON.parse(JSON.stringify(state)) as State; setQuoteOverrides(state.quotes); listeners.forEach((l) => l()) })
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useQuotes = () => useSyncExternalStore(subscribe, () => state)
 

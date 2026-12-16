@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
+import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 import {
   SUPPLIERS, SUPPLIER_BY_ID, setQualOverrides, setSiteOverrides,
   type AssetType, type Qualification, type SiteProfile, type Stage, type Supplier,
@@ -81,6 +81,7 @@ function show(records: Record<string, MasterRecord>) {
 }
 const reflects = (remote: RemoteMaster) => JSON.stringify(remote.records) === JSON.stringify(state.records)
 registerStore<RemoteMaster>(STORE, { getPath: '/master', reflects, resend: () => true })
+onRescope(() => { state = load(); baseline = { records: JSON.parse(JSON.stringify(state.records)), version: 0 }; apply(); listeners.forEach((l) => l()) })
 
 export async function refreshMaster() {
   await syncStore<RemoteMaster>(STORE, '/master', reflects, (remote) => {

@@ -1,7 +1,7 @@
 import { REPRESENTATIVE_SOURCE, isRepresentativeMetric } from './provenance'
 import { isC07Derived } from './c07'
 import { useSyncExternalStore } from 'react'
-import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
+import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
 import { isEmergingStage } from '../data/stage'
 import { SANCTIONS_PRODUCT, standInLabel } from '../data/products'
@@ -198,6 +198,7 @@ const resend = (item: OutboxItem, remote: DecisionRemote) => {
   return true
 }
 registerStore<DecisionRemote>(STORE, { getPath: '/decision', reflects, resend })
+onRescope(() => { state = load(); baseline = { draft: { ...state.draft }, packs: [...state.packs] }; listeners.forEach((l) => l()) })
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useDecision = () => useSyncExternalStore(subscribe, () => state)
 

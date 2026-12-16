@@ -7,7 +7,7 @@ import { useQuotes } from './quotes'
 import { useReadiness } from './readiness'
 import { useReview } from './review'
 import { useSettings } from './settings'
-import { DISCONNECT, OFFLINE_PROTOTYPE, markUp, prepareWrite, reportWriteError } from './net'
+import { DISCONNECT, OFFLINE_PROTOTYPE, onRescope, markUp, prepareWrite, reportWriteError } from './net'
 
 // The audit trail the Audit log screen reads. When the API is up, that screen reads one table.
 // The offline prototype still keeps events in this browser and merges the older per-store logs.
@@ -47,6 +47,8 @@ let tampered: { id: string; original: string } | null = null
 let serverRows: AuditRow[] = []
 let integrity: Integrity = { ok: true, checked: 0 }
 let settled = OFFLINE_PROTOTYPE
+// another person, customer or commodity must not see the previous scope's rows while the new ones load
+onRescope(() => { serverRows = []; integrity = { ok: true, checked: 0 }; settled = false; listeners.forEach((l) => l()) })
 let pending: Promise<void> = Promise.resolve()
 const listeners = new Set<() => void>()
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }

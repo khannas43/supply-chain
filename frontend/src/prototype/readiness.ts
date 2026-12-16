@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
+import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 
 // Delivery readiness for the Credibl integration and the other inputs the MVP depends on.
 // These are dependencies, not end-user features (workbook, Enhancement Review). Status is set by the delivery team.
@@ -52,6 +52,7 @@ function show(next: State) {
 }
 const reflects = (remote: Remote) => JSON.stringify(mergeItems(remote.items)) === JSON.stringify(state.items) && JSON.stringify(remote.log) === JSON.stringify(state.log)
 registerStore<Remote>(STORE, { getPath: '/readiness', reflects, resend: () => true })
+onRescope(() => { state = load(); baseline = { items: state.items.map((i) => ({ ...i })), log: [...state.log] }; listeners.forEach((l) => l()) })
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 
 export async function refreshReadiness() {

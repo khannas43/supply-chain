@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { OFFLINE_PROTOTYPE, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
+import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore } from './net'
 import { SUPPLIER_BY_ID } from './data'
 import { addAlias, linkRegistry } from './master'
 import { FIELDS, MAPPING_VERSION, commitQuotes, validateRow, type RowResult } from './quotes'
@@ -73,6 +73,7 @@ function show(items: ReviewItem[]) {
 }
 const reflects = (remote: RemoteReview) => JSON.stringify(remote.items) === JSON.stringify(state.items)
 registerStore<RemoteReview>(STORE, { getPath: '/review', reflects, resend: () => true })
+onRescope(() => { state = load(); baseline = state.items.map((i) => ({ ...i })); listeners.forEach((l) => l()) })
 
 export async function refreshReview() {
   await syncStore<RemoteReview>(STORE, '/review', reflects, (remote) => {

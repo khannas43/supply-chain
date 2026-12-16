@@ -8,6 +8,7 @@ import { CAPABILITY, ROLE_LABEL, SCREEN_VIEW, type Capability, type Role, type S
 import { IDENTITIES } from './users'
 import { applyAssignment, useAccess } from '../prototype/access'
 import { hydratePrototypeStores } from '../prototype/hydrate'
+import { endSession } from '../prototype/net'
 import { STANDALONE } from '../api/standalone'
 import { PersonaPicker } from '../components/PersonaPicker'
 import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
@@ -78,7 +79,7 @@ function DevAuth({ children }: { children: ReactNode }) {
     setApiActor(identity) // set during render so requests made by child effects already carry the identity
     const user: SessionUser = applyAssignment({ id: identity.id, username: identity.id, name: identity.name, roles: [identity.role], scope: identity.scope ?? null } as SessionUser, access.people)
     const switchOptions = IDENTITIES.map((i) => ({ key: i.id, name: i.name, role: i.role, scope: i.scope ? `${i.scope.join(', ')} only` : undefined }))
-    return { mode: 'dev', user, switchOptions, switchUser: async (key: string) => { choose(key); return null }, signOut: () => { if (STANDALONE) choose(null) }, ...authority(user) }
+    return { mode: 'dev', user, switchOptions, switchUser: async (key: string) => { choose(key); return null }, signOut: () => { endSession(); if (STANDALONE) choose(null) }, ...authority(user) }
   }, [userId, access])
   if (userId === null) return <PersonaPicker onChoose={choose} />
   if (value.user.disabled) {
@@ -142,11 +143,12 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
   useEffect(() => {
     setApiToken(() => current.current?.access_token ?? null)
     setUnauthorizedHandler(() => {
+      endSession()
       void manager.removeUser()
       setOidcUser(null)
     })
     const onLoaded = (u: User) => setOidcUser(u)
-    const onGone = () => setOidcUser(null)
+    const onGone = () => { endSession(); setOidcUser(null) }
     manager.events.addUserLoaded(onLoaded)
     manager.events.addUserUnloaded(onGone)
     manager.events.addSilentRenewError(onGone)
@@ -217,6 +219,7 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
       setError(`Could not switch to ${username}: ${problem}`)
     }
     try { sessionStorage.setItem(PREFILL_KEY, username) } catch { /* the user can type it */ }
+    endSession()
     await manager.removeUser()
     setOidcUser(null)
     return null
@@ -225,7 +228,7 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
   const access = useAccess()
   const effective = useMemo(() => session && applyAssignment(session, access.people), [session, access])
   const value = useMemo<Auth | null>(
-    () => effective && { mode: 'keycloak', user: effective, switchOptions, switchUser, signOut: () => void manager.signoutRedirect(), ...authority(effective) },
+    () => effective && { mode: 'keycloak', user: effective, switchOptions, switchUser, signOut: () => { endSession(); void manager.signoutRedirect() }, ...authority(effective) },
     [effective, manager], // eslint-disable-line react-hooks/exhaustive-deps
   )
 

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
+import { ScopeSync } from './components/ScopeSync'
 import { Guard } from './screens/Guard'
 import { Placeholder } from './screens/Placeholder'
 import { SCREENS } from './screens/registry'
@@ -57,6 +58,8 @@ function Landing() {
 
 export default function App() {
   return (
+    <>
+    <ScopeSync />
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Landing />} />
@@ -71,5 +74,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/market" replace />} />
       </Route>
     </Routes>
+    </>
   )
 }

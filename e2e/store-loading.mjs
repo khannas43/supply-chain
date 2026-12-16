@@ -60,4 +60,59 @@ for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === proce
     await ctx.close()
   }
 }
+
+// ---- the session copy belongs to one scope: person, customer, commodity and role ----
+// A copy of the server's data kept in this tab for one person must not count as ready for, or be shown to, another person. Person A creates a supplier, so A's copy of the
+// supplier master differs from anything else; then the server's answer is held back and another person is signed in on the same tab.
+{
+  const { ctx, page: p } = await devPage(browser)
+  const NAME = 'Scope Test Metals'
+  await p.goto(as('/master?new=1&name=' + encodeURIComponent(NAME), 'u-admin')); await p.waitForSelector('#n-name')
+  await p.fill('#n-country', 'Chile'); await p.getByRole('button', { name: 'Create supplier' }).click()
+  await p.waitForSelector(`h2:has-text("${NAME}")`)
+  // the supplier picker on the Supply network lists every supplier the master holds (the dashboard pages them, so a new one may not be on the first page)
+  const listed = async () => (await p.locator('#net-sup option').allInnerTexts()).some((o) => o.includes(NAME))
+  await p.goto(as('/network', 'u-admin')); await p.waitForSelector('#net-sup')
+  ok('scope: person A sees the supplier A created', await listed())
+  const keys = await p.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith('proto.live.v1.')))
+  ok('scope: every copy kept in the tab is keyed to the person, customer, commodity and role', keys.length >= 2 && keys.every((k) => /\.u-admin\|pilot\|tungsten\|admin\.[a-z]+$/.test(k)), keys.join(' , '))
+
+  // (a) another person signs in on the same tab without reloading: the held store must say Loading, and A's supplier must not be there
+  let release; const held = new Promise((r) => { release = r }); let seen = false
+  await p.route('**/api/master', async (route) => { if (route.request().method() !== 'GET') return route.continue(); seen = true; await held; await route.continue() })
+  await p.locator('.user-trigger').click()
+  await p.getByRole('menuitemradio', { name: /Risk Analyst A/ }).click()
+  await p.waitForFunction(() => /Risk Analyst A/.test(document.querySelector('.user-trigger')?.textContent ?? ''))
+  await p.waitForTimeout(1500)
+  if (!seen) throw new Error('cannot run (scope): signing in another person did not ask the server for the supplier master')
+  const t = await body(p)
+  ok('scope: when B signs in on the same tab, the screen says it is loading', /Loading the supplier master/.test(t), t.slice(0, 300))
+  ok('scope: and A\'s supplier is not shown to B', !t.includes(NAME) && (await p.locator('#net-sup').count()) === 0, t.slice(0, 300))
+  release()
+  await p.waitForSelector('#net-sup', { timeout: 15000 })
+  ok('scope: when the server answers, B sees the server\'s data', await listed())
+  await p.unroute('**/api/master')
+
+  // (b) the page is opened again as another person in the same tab: A's copy is still in the tab's storage, and must not count as ready for B
+  let release2; const held2 = new Promise((r) => { release2 = r }); let seen2 = false
+  await p.route('**/api/master', async (route) => { if (route.request().method() !== 'GET') return route.continue(); seen2 = true; await held2; await route.continue() })
+  await p.goto(as('/network', 'u-manager'))
+  await p.waitForTimeout(1500)
+  if (!seen2) throw new Error('cannot run (scope): the reload did not ask the server for the supplier master')
+  const t2 = await body(p)
+  ok('scope: opened again as a third person in the same tab, it says loading and shows none of the earlier copies', /Loading the supplier master/.test(t2) && !t2.includes(NAME) && (await p.locator('#net-sup').count()) === 0, t2.slice(0, 300))
+  release2()
+  await p.waitForSelector('#net-sup', { timeout: 15000 })
+
+  // (c) a different commodity is a different scope
+  await p.unroute('**/api/master')
+  await p.evaluate(() => sessionStorage.setItem('proto.commodity.v1', 'wheat'))
+  const heldWheat = new Promise(() => {}); let seen3 = false
+  await p.route('**/api/master', async (route) => { if (route.request().method() !== 'GET') return route.continue(); seen3 = true; await heldWheat })
+  await p.goto(as('/network', 'u-manager')); await p.waitForTimeout(1500)
+  if (!seen3) throw new Error('cannot run (scope): the other commodity did not ask the server for the supplier master')
+  const t3 = await body(p)
+  ok('scope: a different commodity does not reuse the tungsten copy: it says loading and shows none of it', /Loading the supplier master/.test(t3) && !t3.includes(NAME), t3.slice(0, 300))
+  await ctx.close()
+}
 await finish(browser)
