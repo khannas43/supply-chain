@@ -16,6 +16,7 @@ const body = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, 
 const CASES = [
   { store: 'review', as: 'u-admin', api: '**/api/review', screen: '/review', loading: /Loading the review queue/, notShown: ['section[aria-label^="Review item"]', '.tile'], notText: /Nothing waiting|Open items/i, shown: 'section[aria-label^="Review item"]' },
   { store: 'master', as: 'u-analyst-a', api: '**/api/master', screen: '/suppliers', loading: /Loading the supplier master/, notShown: ['table tbody tr'], notText: /Ardenne|Bao Viet/i, shown: 'table tbody tr' },
+  { store: 'quotes', as: 'u-analyst-a', api: '**/api/quotes', screen: '/data', loading: /Loading the quotes/, notShown: ['table tbody tr'], notText: /No file loaded yet|No quote: indicative/i, shown: 'table tbody tr' },
 ]
 
 for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === process.env.STORE_ONLY)) {

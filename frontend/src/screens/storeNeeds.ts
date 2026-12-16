@@ -6,5 +6,7 @@ export const STORE_SCREENS: Record<string, readonly string[]> = {
   review: ['MS09'],
   // the supplier list, qualifications and site profiles are overlaid on the base data by the master, so every screen that shows suppliers waits for it
   master: ['MS11', 'MS16', 'MS12', 'MS04', 'MS01', 'MS02', 'MS03', 'MS17', 'MS19', 'MS20', 'MS21', 'MS05', 'MS06', 'MS10', 'MS09', 'MS15'],
+  // prices, landed costs and the quote log come from the quotes store; an empty seed would read as "no file loaded" and every supplier as "No quote: indicative"
+  quotes: ['MS01', 'MS02', 'MS03', 'MS05', 'MS06', 'MS08', 'MS09', 'MS17', 'MS19', 'MS21'],
 }
 export const storesFor = (screen: ScreenId | string): string[] => Object.entries(STORE_SCREENS).filter(([, ids]) => ids.includes(screen)).map(([store]) => store)
