@@ -4,6 +4,7 @@ import { refreshQuotes } from './quotes'
 import { refreshReadiness } from './readiness'
 import { refreshReview } from './review'
 import { refreshSettings } from './settings'
+import { markAnswered } from './net'
 
 let hooked = false
 let rolesForRefresh: readonly string[] | undefined
@@ -18,7 +19,7 @@ export function hydratePrototypeStores(roles?: readonly string[]): Promise<void>
     hooked = true
     window.addEventListener('focus', () => { void hydratePrototypeStores() })
   }
-  const decision = !use || use.some((r) => DECISION_ROLES.includes(r)) ? refreshDecision() : Promise.resolve()
+  const decision = !use || use.some((r) => DECISION_ROLES.includes(r)) ? refreshDecision() : Promise.resolve().then(() => markAnswered('decision')) // not requested for this role: nothing to wait for
   return Promise.all([
     refreshSettings(), refreshQuotes(), decision, refreshReadiness(), refreshMaster(), refreshReview(),
   ]).then(() => undefined)

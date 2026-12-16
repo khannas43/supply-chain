@@ -74,18 +74,12 @@ function show(items: ReviewItem[]) {
 const reflects = (remote: RemoteReview) => JSON.stringify(remote.items) === JSON.stringify(state.items)
 registerStore<RemoteReview>(STORE, { getPath: '/review', reflects, resend: () => true })
 
-// Until the queue has been asked for once, what is held is the seed (or a cached copy), not the real queue: screens say "Loading" instead of showing it.
-// The offline prototype keeps everything in the browser, so it is ready at once. If the server cannot be reached the wait ends too, so a screen never says Loading for ever.
-let loaded = OFFLINE_PROTOTYPE
-const markLoaded = () => { if (!loaded) { loaded = true; listeners.forEach((l) => l()) } }
 export async function refreshReview() {
-  try {
-    await syncStore<RemoteReview>(STORE, '/review', reflects, (remote) => {
-      if (remote.version === 0) return
-      baseline = remote.items
-      show(remote.items)
-    })
-  } finally { markLoaded() }
+  await syncStore<RemoteReview>(STORE, '/review', reflects, (remote) => {
+    if (remote.version === 0) return
+    baseline = remote.items
+    show(remote.items)
+  })
 }
 
 function emit(items: ReviewItem[]): string | null {
@@ -109,7 +103,6 @@ function emit(items: ReviewItem[]): string | null {
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useReview = () => useSyncExternalStore(subscribe, () => state)
-export const useReviewLoaded = () => useSyncExternalStore(subscribe, () => loaded)
 const patch = (id: string, fn: (i: ReviewItem) => ReviewItem) => emit(state.items.map((i) => (i.id === id ? fn(i) : i)))
 const ev = (by: string, action: string, detail: string): ReviewEvent => ({ at: new Date().toISOString(), by, action, detail })
 

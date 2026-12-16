@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { PageHead, Tabs, formatTime } from '../components/ui'
 import { SUPPLIERS } from '../prototype/data'
 import { FIELDS, MAPPING_VERSION } from '../prototype/quotes'
-import { CODE_LABEL, confirmMatch, correctAndReplay, dismiss, reopen, resolveWithLink, useReview, useReviewLoaded, type ReviewItem } from '../prototype/review'
+import { CODE_LABEL, confirmMatch, correctAndReplay, dismiss, reopen, resolveWithLink, useReview, type ReviewItem } from '../prototype/review'
 import { RepresentativeBadge } from '../prototype/parts'
 
 const SEV: Record<ReviewItem['severity'], string> = { high: 'b-bad', medium: 'b-warn', low: 'b-neutral' }
@@ -112,7 +112,6 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
 export function DataReview() {
   const { can } = useAuth()
   const { items } = useReview()
-  const loaded = useReviewLoaded()
   const [filter, setFilter] = useState<Filter>('open')
   const editable = can('review.resolve')
   const open = items.filter((i) => i.state === 'open')
@@ -125,7 +124,6 @@ export function DataReview() {
       </PageHead>
       <div className="row"><RepresentativeBadge /><span className="muted small">Quote rows rejected on <Link to="/data">Data & quotes</Link> arrive here. Registry matches come from the Credibl stand-in.</span></div>
 
-      {!loaded ? <div className="card empty" role="status" data-testid="review-loading">Loading the review queue…</div> : <>
       <div className="grid tiles">
         <div className="tile"><h3>Open items</h3><div className="big">{open.length}</div><div className="sub">{open.filter((i) => i.severity === 'high').length} high severity</div></div>
         <div className="tile"><h3>Quote rows</h3><div className="big">{open.filter((i) => i.kind === 'quote_row').length}</div><div className="sub">waiting; their quotes are not in any score</div></div>
@@ -137,7 +135,6 @@ export function DataReview() {
       {!editable && <div className="notice info">Your role can view but not resolve review items.</div>}
       {shown.length === 0 ? <div className="card empty">{filter === 'open' ? 'Nothing waiting. Rejected rows and unconfirmed matches will appear here.' : 'No items.'}</div>
         : shown.map((i) => <Item key={`${i.id}-${i.state}`} item={i} editable={editable} />)}
-      </>}
     </div>
   )
 }

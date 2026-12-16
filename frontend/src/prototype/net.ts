@@ -70,6 +70,31 @@ function sessionSet(key: string, value: string) {
   try { sessionStorage.setItem(key, value) } catch { /* quota or private mode */ }
 }
 
+// ---- the first answer ----
+// Every server-synced store starts from a seed (or an empty value) and gets the real data from the server a moment after the page opens. Until a store has had its first
+// answer, a screen that reads it must say it is loading: a seed must not pass for real data, and an empty seed must not show an empty-state message.
+// A store counts as ready when the offline prototype is running (everything is local), when a copy of the real data from earlier in this session is held, once the server
+// has answered, or once it has failed to answer (so a screen never says Loading for ever).
+const answered = new Set<string>()
+const heldAtStart = new Map<string, boolean>()
+const readyListeners = new Set<() => void>()
+export const STORE_LABEL: Record<string, string> = { master: 'the supplier master', quotes: 'the quotes', settings: 'the configuration', readiness: 'data readiness', decision: 'the decision pack', review: 'the review queue' }
+export function markAnswered(store: string) {
+  if (answered.has(store)) return
+  answered.add(store)
+  readyListeners.forEach((l) => l())
+}
+export function storeReady(store: string): boolean {
+  if (OFFLINE_PROTOTYPE || answered.has(store)) return true
+  if (!heldAtStart.has(store)) heldAtStart.set(store, sessionGet(`proto.live.v1.${store}`) !== null)
+  return heldAtStart.get(store) === true
+}
+const subscribeReady = (l: () => void) => { readyListeners.add(l); return () => { readyListeners.delete(l) } }
+/** The first store in the list that has not had its first answer, or null when all have. */
+export function useFirstUnready(stores: readonly string[]): string | null {
+  return useSyncExternalStore(subscribeReady, () => stores.find((s) => !storeReady(s)) ?? null)
+}
+
 export function loadLive<T>(store: string): T | null {
   if (OFFLINE_PROTOTYPE) return null
   try {
@@ -271,5 +296,5 @@ export function syncStore<T>(
   } catch (error) {
     noteFailure(error)
   }
-  })
+  }).finally(() => markAnswered(store))
 }

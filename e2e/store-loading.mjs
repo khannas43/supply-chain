@@ -1,0 +1,55 @@
+// What a person sees before a server-synced store has had its first answer. Each store starts from a seed (or an empty value) and gets the real data from the server a
+// moment after the page opens. Until then a screen that reads it must say it is loading: a seed must not pass for real data, and an empty seed must not show an
+// empty-state message such as "Nothing waiting". If the server cannot be reached the wait must end, so a screen never says Loading for ever.
+// Each case holds the server's answer back and looks at the screen. A check that cannot run fails loudly: the suite throws if the request is never seen.
+//   APP_URL=http://127.0.0.1:5180 node store-loading.mjs      (needs the API in dev mode with the test endpoints)
+import { as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
+const { ok, finish } = reporter()
+const browser = await launch()
+const body = async (p) => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+
+// store: the store; api: the request that carries its first answer; screen: where it is read; loading: what the person is told;
+// notShown: selectors that must not exist while it loads (the seed's content); notText: text that must not appear (seed counts, empty-state messages);
+// shown: a selector that appears once the answer is in.
+const CASES = [
+  { store: 'review', as: 'u-admin', api: '**/api/review', screen: '/review', loading: /Loading the review queue/, notShown: ['section[aria-label^="Review item"]', '.tile'], notText: /Nothing waiting|Open items/i, shown: 'section[aria-label^="Review item"]' },
+]
+
+for (const c of CASES.filter((x) => !process.env.STORE_ONLY || x.store === process.env.STORE_ONLY)) {
+  // 1. the answer is held back
+  {
+    const { ctx, page: p, errors } = await devPage(browser)
+    let release; const held = new Promise((r) => { release = r }); let seen = false
+    await p.route(c.api, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      seen = true; await held; await route.continue()
+    })
+    await p.goto(as(c.screen, c.as)); await p.waitForSelector('[data-testid="store-loading"], .page-head h1')
+    await p.waitForTimeout(1500) // long enough for the first render and any seed to show
+    if (!seen) throw new Error(`cannot run (${c.store}): the page never asked the server for it, so the loading state cannot be checked`)
+    const t = await body(p)
+    ok(`${c.store}: while it loads, ${c.screen} says it is loading`, c.loading.test(t), t.slice(0, 300))
+    ok(`${c.store}: and shows none of the seed's content`, (await Promise.all(c.notShown.map((s) => p.locator(s).count()))).every((n) => n === 0), t.slice(0, 300))
+    ok(`${c.store}: and no empty-state message or seed count`, !c.notText.test(t), t.slice(0, 300))
+    release()
+    await p.locator(c.shown).first().waitFor({ state: 'visible', timeout: 15000 })
+    ok(`${c.store}: when the answer arrives, the loading message goes and the screen shows`, !c.loading.test(await body(p)))
+    ok(`${c.store}: no page errors while it loaded`, errors.filter((e) => !/aborted|ERR_FAILED/i.test(e)).length === 0, errors.join(' | '))
+    await ctx.close()
+  }
+  // 2. the server cannot be reached: the screen must not say Loading for ever
+  {
+    const { ctx, page: p } = await devPage(browser)
+    let seen = false
+    await p.route(c.api, (route) => { if (route.request().method() === 'GET') { seen = true; return route.abort() } return route.continue() })
+    await p.goto(as(c.screen, c.as)); await p.waitForSelector('[data-testid="store-loading"], .page-head h1')
+    await p.waitForFunction((re) => !new RegExp(re).test(document.body.innerText), c.loading.source, { timeout: 15000 }).catch(() => undefined)
+    if (!seen) throw new Error(`cannot run (${c.store}): the page never asked the server for it`)
+    const t = await body(p)
+    ok(`${c.store}: if the server cannot be reached, the loading message does not stay for ever`, !c.loading.test(t), t.slice(0, 300))
+    await ctx.close()
+  }
+}
+await finish(browser)
