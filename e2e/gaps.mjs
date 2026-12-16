@@ -110,7 +110,12 @@ const ALL = 'ABCDEFGHIJKLMN'.split('')
   // ---- the line under each page title stays on one line, and is not cut off, at a laptop width ----
   await p.setViewportSize({ width: 1280, height: 800 })
   for (const path of ['/market', '/suppliers', '/requirement', '/data', '/comparison', '/stress', '/decision', '/sources', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist']) {
-    await p.goto(as(path, A)); await p.waitForSelector('.page-head p')
+    await p.goto(as(path, A))
+    // Some screens wait for server-synced stores before they show anything (StoreGate), and the gate has just restarted the API, so the heading can be slow.
+    // Wait for the heading by its own state with a generous limit, and if it is still missing say which page hung and what it showed instead.
+    try { await p.locator('.page-head p').first().waitFor({ state: 'visible', timeout: 90000 }) } catch {
+      ok(`${path}: the description under the title appears`, false, `the title line did not appear within 90 s; the page showed: ${(await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 160)}`); continue
+    }
     const m = await p.locator('.page-head p').first().evaluate((el) => ({ h: el.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(el).lineHeight) || 20, cut: el.scrollWidth > el.clientWidth + 1, len: el.textContent.length }))
     ok(`${path}: the description is one line and fully shown at 1280 px`, m.h < m.lh * 1.6 && !m.cut, `${m.len} characters, ${Math.round(m.h)} px high${m.cut ? ', CUT OFF' : ''}`)
   }

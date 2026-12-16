@@ -36,7 +36,7 @@ export function Shell() {
       <nav className="nav" aria-label="Main">
         <div className="brand">
           <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M16 3l11 6.3v12.4L16 28 5 21.7V9.3L16 3z" fill="#1f5fbf" /><path d="M16 3l11 6.3L16 15.6 5 9.3 16 3z" fill="#5b9bf0" /><path d="M16 15.6V28L5 21.7V9.3l11 6.3z" fill="#174a96" />
+            <path d="M16 3l11 6.3v12.4L16 28 5 21.7V9.3L16 3z" fill="var(--brand-1)" /><path d="M16 3l11 6.3L16 15.6 5 9.3 16 3z" fill="var(--brand-2)" /><path d="M16 15.6V28L5 21.7V9.3l11 6.3z" fill="var(--brand-3)" />
           </svg>
           <span>Supply Chain Risk</span>
         </div>

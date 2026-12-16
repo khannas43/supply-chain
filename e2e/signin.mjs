@@ -1,4 +1,4 @@
-// The signed-out page at the root URL: a user name and password box on a white page, and a collapsible table of demo users.
+// The signed-out page at the root URL: a user name and password box on a plain page (white in the Light theme), and a collapsible table of demo users.
 // The sign-in mode is stubbed to Keycloak so the page shows without a session and without reaching Keycloak.
 // Usage:  APP_URL=http://127.0.0.1:5180 node signin.mjs
 import { APP, OUT, launch, reporter } from './lib.mjs'
@@ -13,7 +13,7 @@ p.on('pageerror', (e) => errors.push(String(e)))
 await p.goto(`${APP}/`); await p.locator('#login-user').waitFor()
 ok('the root URL shows the sign-in box', new URL(p.url()).pathname === '/')
 ok('it has user name and password fields', (await p.locator('#login-pass').getAttribute('type')) === 'password')
-ok('the page is white', (await p.locator('.login-page').evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(255, 255, 255)')
+ok('the page is white in the Light theme (it follows the saved choice and the device now; e2e/theme.mjs checks Dark)', (await p.locator('.login-page').evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(255, 255, 255)')
 ok('the blue panel and its text are gone', (await p.locator('.signin-hero').count()) === 0 && !/Supply Chain Risk/.test(await p.locator('body').innerText()))
 ok('Sign in stays disabled until both fields are filled', await p.getByRole('button', { name: 'Sign in', exact: true }).isDisabled())
 await p.fill('#login-user', 'platform.admin'); await p.fill('#login-pass', 'x')
