@@ -1,0 +1,358 @@
+// Light, Dark and System, on the standalone demo build. A check that cannot run throws; nothing is skipped behind an "if".
+//   APP_URL=http://127.0.0.1:5190 node theme.mjs        (writes the contrast table to e2e/out/theme-contrast.md)
+import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync } from 'node:fs'
+import { APP, OUT, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const browser = await launch()
+const KEY = 'proto.theme.v1'
+const SRC = new URL('../frontend/src/', import.meta.url).pathname
+const problems = []
+const newCtx = async (opts = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ...opts })
+  const reqs = []
+  ctx.on('request', (r) => reqs.push({ url: r.url(), body: r.postData() ?? '' }))
+  return { ctx, reqs }
+}
+const open = async (ctx, path, as = 'u-admin') => {
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => problems.push('pageerror: ' + String(e).slice(0, 160)))
+  p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/willReadFrequently/.test(m.text())) problems.push(`${m.type()}: ${m.text().slice(0, 160)}`) })
+  await p.goto(`${APP}${path}${as ? (path.includes('?') ? '&' : '?') + 'as=' + as : ''}`)
+  await p.waitForTimeout(700)
+  return p
+}
+const html = (p) => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, choice: document.documentElement.dataset.themeChoice, scheme: document.documentElement.style.colorScheme }))
+const stored = (p) => p.evaluate((k) => localStorage.getItem(k), KEY)
+const pick = async (p, key) => {
+  if ((await p.locator('[data-theme-option]').count()) === 0) await p.locator('.user-trigger').click() // the menu stays open after a choice
+  await p.locator(`[data-theme-option="${key}"]`).click()
+  await p.waitForTimeout(250)
+}
+// ---- colour maths, in the page: the real computed colours, with transparency composited over what is behind ----
+const MEASURE = `(() => {
+  const parse = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r, g, b, a } }
+  const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 })
+  const lum = (c) => { const k = [c.r, c.g, c.b].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2] }
+  const bgOf = (el) => { let stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a === 1) break } } let b = { r: 255, g: 255, b: 255, a: 1 }; if (!stack.length || stack[stack.length - 1].a < 1) b = parse(getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'rgb(15,19,25)' : 'rgb(255,255,255)'); for (const c of stack.reverse()) b = over(c, b); return b }
+  window.__measure = (el) => { const bg = bgOf(el); let fg = parse(getComputedStyle(el).color); fg = over(fg, bg); const L1 = lum(fg), L2 = lum(bg); const ratio = (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); return { ratio: Math.round(ratio * 100) / 100, fg: [fg.r, fg.g, fg.b].map(Math.round).join(','), bg: [bg.r, bg.g, bg.b].map(Math.round).join(','), bgLum: lum(bg), fgLum: lum(fg) } }
+})()`
+const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.evaluate((el) => window.__measure(el)) }
+
+// ===== 1. the three options apply, and are in the user menu =====
+{
+  const { ctx, reqs } = await newCtx()
+  const p = await open(ctx, '/market')
+  ok('1 the first visit (no saved choice) is System, and with a light device that is Light', JSON.stringify(await html(p)) === JSON.stringify({ theme: 'light', choice: 'system', scheme: 'light' }), JSON.stringify(await html(p)))
+  await p.locator('.user-trigger').click()
+  const labels = await p.locator('[data-theme-option]').allInnerTexts()
+  ok('1 the user menu offers Light, Dark and System, with System ticked by default', JSON.stringify(labels.map((l) => l.split('\n')[0])) === JSON.stringify(['Light', 'Dark', 'System']) && (await p.locator('[data-theme-option="system"]').getAttribute('aria-checked')) === 'true')
+  await p.keyboard.press('Escape')
+  const before = reqs.length
+  await pick(p, 'dark')
+  ok('1 Dark applies: the page is dark and the choice is ticked in the menu', (await html(p)).theme === 'dark' && (await html(p)).choice === 'dark' && (await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(15, 19, 25)' && (await p.locator('[data-theme-option="dark"]').getAttribute('aria-checked')) === 'true' && (await p.locator('[data-theme-option="system"]').getAttribute('aria-checked')) === 'false')
+  await pick(p, 'light')
+  ok('1 Light applies, whatever the device says', (await html(p)).theme === 'light' && (await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(243, 245, 249)')
+  await pick(p, 'system')
+  ok('1 System applies and is kept as System', (await html(p)).choice === 'system' && (await stored(p)) === 'system')
+  ok('1 choosing a theme sends nothing to the server and puts nothing in the address', reqs.length === before && !/theme|dark|light/i.test(p.url()) && !reqs.some((r) => /theme/i.test(r.url + r.body)), `${reqs.length - before} requests`)
+  await ctx.close()
+}
+
+// ===== 2. System follows the device, live =====
+{
+  const { ctx } = await newCtx({ colorScheme: 'light' })
+  const p = await open(ctx, '/market')
+  await p.waitForSelector('[data-drawn-theme]')
+  ok('2 System on a light device: light, and the charts are drawn light', (await html(p)).theme === 'light' && (await p.locator('[data-drawn-theme]').first().getAttribute('data-drawn-theme')) === 'light')
+  await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(500)
+  ok('2 the device switches to dark: the page follows at once, with no reload, and the charts are drawn again in dark', (await html(p)).theme === 'dark' && (await html(p)).choice === 'system' && (await p.locator('[data-drawn-theme]').first().getAttribute('data-drawn-theme')) === 'dark')
+  await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(500)
+  ok('2 and back to light', (await html(p)).theme === 'light')
+  await pick(p, 'dark')
+  await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(300)
+  ok('2 an explicit Dark is not changed by the device', (await html(p)).theme === 'dark')
+  await ctx.close()
+}
+
+// ===== 3. remembered, per browser; in the same key on the demo; sign-in agrees =====
+{
+  const { ctx } = await newCtx({ colorScheme: 'light' })
+  const p = await open(ctx, '/market')
+  await pick(p, 'dark')
+  await p.reload(); await p.waitForTimeout(500)
+  ok('3 the choice survives a reload', (await html(p)).theme === 'dark' && (await stored(p)) === 'dark')
+  await p.goto(`${APP}/network?as=u-analyst-a`); await p.waitForTimeout(600)
+  ok('3 and it applies on another screen and for another person (a browser setting, not a person setting)', (await html(p)).theme === 'dark')
+  ok('3 it is kept under the one key, proto.theme.v1, in localStorage (not session storage, not a cookie)', (await stored(p)) === 'dark' && (await p.evaluate((k) => sessionStorage.getItem(k), KEY)) === null && !(await p.evaluate(() => document.cookie)).includes('theme'))
+  // the sign-in (the demo's persona picker) uses the same logic
+  await p.evaluate(() => sessionStorage.clear())
+  await p.goto(`${APP}/`); await p.waitForSelector('.login-page')
+  const dark = await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)
+  ok('3 the sign-in page follows the saved Dark choice (it is no longer always white)', dark === 'rgb(15, 19, 25)' && (await html(p)).theme === 'dark', dark)
+  const card = await measure(p.locator('.persona-card').first())
+  ok('3 sign-in in Dark: the persona cards are dark with readable text', card.bgLum < 0.1 && card.ratio >= 7, JSON.stringify(card))
+  await p.evaluate((k) => localStorage.setItem(k, 'light'), KEY); await p.reload(); await p.waitForSelector('.login-page')
+  ok('3 sign-in in Light is white', (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(255, 255, 255)')
+  await p.evaluate((k) => localStorage.setItem(k, 'dark'), KEY)
+  await p.goto(`${APP}/market?as=u-admin`); await p.waitForTimeout(500)
+  await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: /Reset demo data/ }).click(); await p.getByRole('menuitem', { name: /Click again/ }).click(); await p.waitForTimeout(900)
+  ok('3 "Reset demo data" does not forget the theme (it is a browser setting, not demo data)', (await stored(p)) === 'dark')
+  await p.evaluate((k) => localStorage.setItem(k, 'system'), KEY); await p.reload(); await p.waitForSelector('.login-page')
+  await ctx.close()
+}
+
+// ===== 4. no flash =====
+{
+  for (const [saved, os, want] of [['dark', 'light', 'dark'], ['light', 'dark', 'light'], ['system', 'dark', 'dark'], [null, 'dark', 'dark'], [null, 'light', 'light']]) {
+    const { ctx } = await newCtx({ colorScheme: os })
+    await ctx.addInitScript(([k, v]) => { if (v) localStorage.setItem(k, v) }, [KEY, saved])
+    // hold back the application's own script: whatever is on screen now is what a visitor sees first
+    await ctx.route('**/assets/*.js', async (r) => { await new Promise((res) => setTimeout(res, 1500)); await r.continue() })
+    const p = await ctx.newPage()
+    await p.goto(`${APP}/market?as=u-admin`, { waitUntil: 'commit' })
+    await p.waitForTimeout(800)
+    const first = await p.evaluate(() => ({ theme: document.documentElement.dataset.theme, root: !!document.querySelector('#root > *'), bg: getComputedStyle(document.body).backgroundColor }))
+    ok(`4 no flash: saved ${saved ?? 'nothing'} on a ${os} device is ${want} before the app has even loaded`, first.theme === want && !first.root && first.bg === (want === 'dark' ? 'rgb(15, 19, 25)' : 'rgb(243, 245, 249)'), JSON.stringify(first))
+    await ctx.close()
+  }
+}
+
+// ===== 4b. charts: tooltip, legend, axis lines and series read the tokens, in both themes =====
+{
+  for (const [theme, os] of [['dark', 'light'], ['light', 'dark']]) {
+    const { ctx } = await newCtx({ colorScheme: os })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    const p = await open(ctx, '/market')
+    await p.waitForSelector('[data-drawn-theme]'); await p.waitForTimeout(900)
+    const tok = await p.evaluate(() => { const c = getComputedStyle(document.documentElement); const v = (n) => c.getPropertyValue(n).trim(); return { surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border') } })
+    const chart = p.locator('[data-drawn-theme]').nth(2) // the price chart: it has a legend and two axes
+    await chart.scrollIntoViewIfNeeded()
+    const bb = await chart.boundingBox()
+    await p.mouse.move(bb.x + bb.width * 0.5, bb.y + bb.height * 0.5); await p.waitForTimeout(500)
+    const tip = await chart.evaluate((el) => { const d = [...el.querySelectorAll('div')].find((x) => x.style.backgroundColor); return d ? { bg: d.style.backgroundColor, border: d.style.borderColor, color: getComputedStyle(d).color } : null })
+    const rgb = (h) => { const m = h.replace('#', ''); return `rgb(${parseInt(m.slice(0, 2), 16)}, ${parseInt(m.slice(2, 4), 16)}, ${parseInt(m.slice(4, 6), 16)})` }
+    ok(`4b ${theme}: the chart tooltip takes the surface, border and text tokens`, tip && tip.bg === rgb(tok.surface) && tip.border === rgb(tok.border) && tip.color === rgb(tok.text), JSON.stringify({ tip, tok }))
+    await p.mouse.move(5, 5); await p.waitForTimeout(300)
+    // the legend text and axis labels (muted) and the axis lines (border) are drawn on the canvas: count pixels of those colours
+    const near = await chart.evaluate((el, [m, g]) => {
+      const cv = el.querySelector('canvas'); const ctx2 = cv.getContext('2d'); const d = ctx2.getImageData(0, 0, cv.width, cv.height).data
+      const close = (i, c) => Math.abs(d[i] - c[0]) < 14 && Math.abs(d[i + 1] - c[1]) < 14 && Math.abs(d[i + 2] - c[2]) < 14 && d[i + 3] > 200
+      let nm = 0, ng = 0; for (let i = 0; i < d.length; i += 4) { if (close(i, m)) nm++; if (close(i, g)) ng++ } return { muted: nm, line: ng }
+    }, [tok.muted, tok.border].map((h) => rgb(h).match(/\d+/g).map(Number)))
+    ok(`4b ${theme}: legend and axis text are drawn in the muted token and the axis lines in the border token (${near.muted} and ${near.line} pixels)`, near.muted > 40 && near.line > 150, JSON.stringify(near))
+    const series = await chart.evaluate((el) => { const cv = el.querySelector('canvas'); const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; const seen = new Set(); for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) seen.add(`${d[i]},${d[i + 1]},${d[i + 2]}`); return [...seen] })
+    const want = await p.evaluate(() => [1, 2].map((i) => getComputedStyle(document.documentElement).getPropertyValue(`--series-${i}`).trim()))
+    ok(`4b ${theme}: the series are drawn in the series tokens for this theme`, want.every((h) => series.includes(rgb(h).match(/\d+/g).join(','))), JSON.stringify(want))
+    await ctx.close()
+  }
+}
+
+// ===== 5. every screen is dark in dark: a scan of what is on screen, not of the code =====
+const SCREENS = ['/market', '/portfolio', '/suppliers', '/requirement', '/data', '/comparison', '/stress', '/risk-event', '/decision', '/saved', '/watchlist', '/network', '/sources', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit']
+{
+  const { ctx } = await newCtx({ colorScheme: 'light' })
+  await ctx.addInitScript((k) => localStorage.setItem(k, 'dark'), KEY)
+  await ctx.addInitScript(MEASURE)
+  const bad = []
+  for (const path of SCREENS) {
+    const p = await open(ctx, path)
+    const r = await p.evaluate(() => {
+      const out = { light: [], unreadable: 0, checked: 0 }
+      const vw = innerWidth
+      for (const e of document.querySelectorAll('body *')) {
+        if (e.closest('.paper, canvas, svg')) continue
+        const b = e.getBoundingClientRect(); if (b.width * b.height < 12000 || b.bottom < 0 || b.top > innerHeight * 3 || b.left > vw) continue
+        const m = window.__measure(e); out.checked++
+        if (m.bgLum > 0.5) out.light.push(`${e.tagName.toLowerCase()}.${(e.className + '').split(' ')[0]}`)
+      }
+      for (const e of document.querySelectorAll('h1, h2, h3, p, td, th, label, button, a, .muted, .small, .badge')) {
+        if (!e.childNodes.length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue
+        const b = e.getBoundingClientRect(); if (!b.width || !b.height || e.closest('.paper')) continue
+        if (getComputedStyle(e).visibility === 'hidden' || e.closest('[aria-hidden="true"]')) continue
+        const m = window.__measure(e); if (m.ratio < 3 && getComputedStyle(e).opacity !== '0' && !e.matches(':disabled, [aria-disabled="true"]') && !e.closest('[disabled], [aria-disabled="true"]')) out.unreadable++
+      }
+      return out
+    })
+    if (r.light.length || r.unreadable) bad.push(`${path}: ${r.light.slice(0, 3).join(' ')}${r.unreadable ? ` (${r.unreadable} unreadable)` : ''}`)
+    if (r.checked < 10) bad.push(`${path}: only ${r.checked} boxes could be checked`)
+    await p.close()
+  }
+  ok(`5 all ${SCREENS.length} screens are dark in Dark: no large light box, no unreadable text`, bad.length === 0, bad.slice(0, 4).join(' | '))
+  await ctx.close()
+}
+
+// ===== 6. the decision pack: a paper page on screen, light in print =====
+{
+  const { ctx } = await newCtx({ colorScheme: 'light' })
+  await ctx.addInitScript((k) => localStorage.setItem(k, 'dark'), KEY)
+  await ctx.addInitScript(MEASURE)
+  const p = await open(ctx, '/decision')
+  await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.'); await p.waitForTimeout(400)
+  await p.waitForSelector('.pack.paper')
+  const scr = await measure(p.locator('.pack.paper'))
+  const around = await measure(p.locator('.pack.paper').locator('xpath=ancestor::*[contains(@class,"card")][1]'))
+  ok('6 in Dark the pack preview is a light paper page on screen (dark text on white), like a page on a dark desk', scr.bgLum > 0.9 && scr.ratio >= 12, JSON.stringify(scr))
+  ok('6 and the card and controls around it follow the theme', around.bgLum < 0.1)
+  const innerRatios = await p.evaluate(() => [...document.querySelectorAll('.pack.paper h2, .pack.paper td, .pack.paper th, .pack.paper .muted, .pack.paper .small, .pack.paper .rag, .pack.paper .badge')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((e) => window.__measure(e).ratio))
+  ok(`6 every text, chip and badge inside the pack keeps AA contrast on the paper in Dark (${innerRatios.length} checked, lowest ${Math.min(...innerRatios)})`, innerRatios.length > 5 && Math.min(...innerRatios) >= 4.5)
+  await p.emulateMedia({ media: 'print', colorScheme: 'dark' }); await p.waitForTimeout(300)
+  const pr = await p.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.body).color, pack: getComputedStyle(document.querySelector('.pack')).backgroundColor, packText: getComputedStyle(document.querySelector('.pack')).color, th: getComputedStyle(document.querySelector('.pack th, .pack td')).color, surface: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(), nav: getComputedStyle(document.querySelector('.nav')).display }))
+  ok('6 printed or saved as PDF while the page is dark: white page, dark text, light tokens', pr.pack === 'rgb(255, 255, 255)' && pr.body === 'rgb(243, 245, 249)' && pr.surface === '#ffffff' && pr.nav === 'none' && /^rgb\((2[0-9]|[0-9]|1[0-9]|3[0-9]),/.test(pr.packText), JSON.stringify(pr))
+  const marks = await p.evaluate(() => { const make = (c) => { const s = document.createElement('span'); s.className = 'rag rag-' + c; s.textContent = c; document.querySelector('.pack').appendChild(s); const v = getComputedStyle(s, '::before').content; s.remove(); return v }; return [make('green'), make('amber'), make('red')] })
+  ok('6 the printed pack carries the same shape marks beside the rating word: ● green, ▲ amber, ■ red', JSON.stringify(marks.map((m) => m.split('/')[0].replace(/[" ]/g, ''))) === JSON.stringify(['●', '▲', '■']), JSON.stringify(marks))
+  await p.emulateMedia({ media: 'screen' })
+  // the CSV is plain text: the same bytes whatever the theme (the network export, from the same screen family)
+  await p.goto(`${APP}/network?as=u-admin`); await p.waitForSelector('.react-flow__node'); await p.waitForTimeout(400)
+  const csvOf = async () => { const [dl] = await Promise.all([p.waitForEvent('download'), p.getByTestId('csv').click()]); return readFileSync(await dl.path(), 'utf8') }
+  const csvDark = await csvOf(); await pick(p, 'light'); const csvLight = await csvOf()
+  ok('6 the CSV export is the same plain text in Dark and in Light, with no colour or theme in it', csvDark.length > 100 && csvDark === csvLight && !/#[0-9a-f]{6}|rgb\(|theme/i.test(csvDark))
+  await ctx.close()
+}
+
+// ===== 7. contrast: the real colours, both themes =====
+const table = []
+const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, name, ...m, min }); return m.ratio >= min }
+{
+  for (const theme of ['light', 'dark']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, '/network')
+    // rating chips, made from the app's own classes so the colours are the real ones
+    const chips = await p.evaluate(() => {
+      const host = document.querySelector('.page') ?? document.body; const out = []
+      for (const [kind, cls] of [['rating chip', 'rag'], ['network chip', 'gn-chip'], ['comparison cell', 'heat']]) for (const r of ['green', 'amber', 'red', 'unknown', 'insufficient']) {
+        const wrap = document.createElement(kind === 'comparison cell' ? 'div' : 'div'); wrap.className = kind === 'network chip' ? `gnode col-${r === 'unknown' || r === 'insufficient' ? 'none' : r}` : 'card'
+        const el = document.createElement('span'); el.className = kind === 'rating chip' ? `rag rag-${r}` : kind === 'network chip' ? `gn-chip chip-${r}` : `heat heat-${r}`; el.textContent = r
+        if (kind === 'comparison cell') { el.style.display = 'inline-block' }
+        wrap.appendChild(el); host.appendChild(wrap); out.push([kind, r, window.__measure(el)]); wrap.remove()
+      }
+      return out
+    })
+    let allOk = true
+    for (const [kind, r, m] of chips) { const pass = row(theme, 'Rating', `${kind}: ${r}`, m); if (!pass) allOk = false }
+    ok(`7 ${theme}: every rating chip, network chip and comparison cell meets AA (4.5:1) in text on its own background (${chips.length} measured)`, allOk, chips.filter(([, , m]) => m.ratio < 4.5).map(([k, r, m]) => `${k} ${r} ${m.ratio}`).join(', '))
+    await ctx.close()
+  }
+}
+{
+  // labels that carry meaning, read from the screens that show them
+  const grab = async (theme, path, loc, name, as = 'u-admin', before) => {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme]); await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, path, as)
+    if (before) await before(p)
+    const l = loc(p)
+    if ((await l.count()) === 0) throw new Error(`cannot run: "${name}" is not on ${path}`)
+    const m = await measure(l.first()); const pass = row(theme, 'Label', name, m); await ctx.close(); return pass
+  }
+  const sim = async (p) => { await p.locator('.gnode[data-nid="sup:B"]').focus(); await p.keyboard.press('Enter'); await p.waitForSelector('[data-testid="sim-start"]'); await p.getByTestId('sim-start').click(); await p.waitForTimeout(400) }
+  const labels = [
+    ['Representative badge', '/network', (p) => p.locator('.badge', { hasText: /^Representative$/ })],
+    ['Representative network (pilot data pending)', '/network', (p) => p.getByTestId('network-label')],
+    ['Real sample (on a real box)', '/network', (p) => p.locator('.gnode.basis-real .gn-sub').first()],
+    ['Representative (on a box)', '/network', (p) => p.locator('.gnode.basis-representative .gn-sub').first()],
+    ['Same country (basis label in the table)', '/network', (p) => p.locator('[data-testid="network-links"] td', { hasText: /^Same country$/ }).first()],
+    ['Not supplied (on a box)', '/network', (p) => p.locator('.gnode .gn-text', { hasText: 'Not supplied' }).first(), null, async (p) => { await p.locator('#net-whole').check(); await p.selectOption('#net-size', 'volume'); await p.waitForTimeout(500) }],
+    ['Simulated (on a box)', '/network', (p) => p.locator('.gnode .gn-sub', { hasText: 'Simulated' }).first(), null, sim],
+    ['Simulated (page label)', '/risk-event', (p) => p.locator('.badge', { hasText: /Simulated/ }).first()],
+    ['Real sample answers (badge)', '/market', (p) => p.locator('.badge', { hasText: /Real sample/ }).first()],
+    ['Stale (marker)', '/market', (p) => p.locator('.badge', { hasText: /^Stale$/ }).first()],
+    ['Not reported (badge)', '/market', (p) => p.locator('.badge', { hasText: /Not reported/ }).first()],
+    ['Not available (text)', '/market', (p) => p.getByText(/^Not available/).first()],
+    ['Derived (basis label on a corridor row)', '/network', (p) => p.locator('[data-testid="network-links"] td', { hasText: /^Derived$/ }).first(), null, async (p) => { await p.locator('#net-whole').check(); await p.locator('[data-layer="corridors"]').check(); await p.waitForTimeout(500) }],
+  ]
+  for (const theme of ['light', 'dark']) {
+    const fails = []
+    for (const [name, path, loc, as, before] of labels) if (!(await grab(theme, path, loc, name, as ?? 'u-admin', before))) fails.push(name)
+    ok(`7 ${theme}: ${labels.length} labels that carry meaning meet AA (4.5:1): ${labels.map((l) => l[0].split(' (')[0]).join(', ')}`, fails.length === 0, fails.join(', '))
+  }
+  // the dashed and dotted line styles, the minimap and hover states read in dark
+  for (const theme of ['light', 'dark']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme]); await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, '/network?cap=200', 'u-admin')
+    await p.locator('#net-whole').check(); await p.locator('[data-layer="corridors"]').check(); await p.waitForTimeout(700)
+    const lines = await p.evaluate(() => {
+      const bgOf = (e) => window.__measure(e).bg.split(',').map(Number)
+      const surface = bgOf(document.querySelector('.react-flow'))
+      const lum = (c) => { const k = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2] }
+      const rd = (s) => (s.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number)
+      const out = {}
+      for (const [k, sel] of [['inferred', '.link-supplies.net-edge-inferred'], ['same country', '.link-located'], ['corridor', '.link-corridor'], ['representative', '.net-edge-representative'], ['real', '.net-edge-real']]) {
+        const el = document.querySelector(`.react-flow__edge${sel} path.react-flow__edge-path`) ?? document.querySelector(`.react-flow__edge.${sel.replace(/^\./, '')} path.react-flow__edge-path`)
+        if (!el) { out[k] = null; continue }
+        const cs = getComputedStyle(el); const col = rd(cs.stroke); const a = Number(cs.opacity); const bg = surface
+        const mix = col.map((v, i) => v * a + bg[i] * (1 - a)); const L1 = lum(mix), L2 = lum(bg)
+        out[k] = { ratio: Math.round(((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05)) * 100) / 100, dash: cs.strokeDasharray }
+      }
+      const mm = document.querySelector('.react-flow__minimap'); out.minimap = mm ? window.__measure(mm).bgLum : null
+      return out
+    })
+    const need = ['inferred', 'same country', 'corridor', 'real']
+    ok(`7 ${theme}: network lines (dashed, dotted, dash-dot, solid) are visible against the canvas at 3:1 or better`, need.every((k) => lines[k] && lines[k].ratio >= 3) && lines.inferred.dash !== 'none' && lines['same country'].dash !== 'none' && lines.corridor.dash !== 'none', JSON.stringify(lines))
+    ok(`7 ${theme}: the minimap follows the theme`, theme === 'dark' ? lines.minimap < 0.2 : lines.minimap > 0.5, `${lines.minimap}`)
+    const real = await measure(p.locator('.gnode.basis-real').first()); const rep = await measure(p.locator('.gnode.basis-representative').first())
+    const sty = await p.evaluate(() => { const r = getComputedStyle(document.querySelector('.gnode.basis-real')); const q = getComputedStyle(document.querySelector('.gnode.basis-representative')); return { realShadow: r.boxShadow, realBorder: r.borderTopStyle, repBorder: q.borderTopStyle, repShadow: q.boxShadow } })
+    ok(`7 ${theme}: Real and Representative boxes still look different: a solid left stripe and solid border on Real, a dashed border and no stripe on Representative (not fill alone)`, /inset/.test(sty.realShadow) && sty.realBorder === 'solid' && sty.repBorder === 'dashed' && !/inset/.test(sty.repShadow), JSON.stringify(sty))
+    await ctx.close()
+  }
+}
+
+// ===== 8. the rating shapes, and the colour-blind check =====
+{
+  const { ctx } = await newCtx()
+  const p = await open(ctx, '/comparison')
+  const marks = await p.evaluate(() => { const g = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e, '::before').content.split('/')[0].replace(/[" ]/g, '') : null }; return { rag: ['green', 'amber', 'red'].map((c) => { const s = document.createElement('span'); s.className = 'rag rag-' + c; document.body.appendChild(s); const v = getComputedStyle(s, '::before').content.split('/')[0].replace(/[" ]/g, ''); s.remove(); return v }), heat: g('.heat-green strong') } })
+  ok('8 every rating chip carries a shape beside its word: green ● amber ▲ red ■ (the word stays)', JSON.stringify(marks.rag) === JSON.stringify(['●', '▲', '■']) && marks.heat === '●' && /Green/.test(await p.locator('.heat-green').first().innerText()))
+  const wordStays = await p.locator('.rag').first().innerText()
+  ok('8 the word is still in the chip text (the shape is drawn, not typed)', /Green|Amber|Red|Unknown|Insufficient/.test(wordStays) && !/[●▲■]/.test(wordStays), wordStays)
+  await ctx.close()
+}
+
+// ===== 9. no hard-coded colour in the screens: a scan of the source =====
+{
+  const HEX = /(?<![\w&-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g
+  const FN = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix)\(/g
+  const NAMED = /(?:^|[;{\s])(?:color|background(?:-color)?|border(?:-[a-z]+)?(?:-color)?|fill|stroke|outline(?:-color)?)\s*:[^;}]*?(?<![\w-])(?:white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|silver|navy|teal|maroon|aqua|lime|olive|fuchsia)(?![\w-])/g
+  const scan = (name, text) => {
+    const hits = []
+    text.split('\n').forEach((line, i) => { const l = line.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, ''); for (const re of [HEX, FN, NAMED]) { re.lastIndex = 0; if (re.test(l)) hits.push(`${name}:${i + 1}`) } })
+    return hits
+  }
+  ok('9 the scanner itself can see a literal colour (it flags a hex, an rgb() and a named colour)', scan('x', 'a { color: #1f5fbf }').length === 1 && scan('x', 'a { background: rgba(0,0,0,.5) }').length === 1 && scan('x', "const s = { color: 'red' }").length === 1 && scan('x', 'a { border-color: red }').length === 1 && scan('x', 'a { white-space: nowrap }').length === 0)
+  const files = []
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = d + f; if (statSync(p).isDirectory()) { if (!/^(data|assets)\/?$/.test(f + '/') || d !== SRC) walk(p + '/') } else if (/\.(tsx?|css)$/.test(f)) files.push(p) } }
+  walk(SRC)
+  const hits = []
+  for (const f of files) {
+    const rel = f.slice(SRC.length)
+    if (rel.startsWith('data/') || rel === 'theme.ts') continue
+    let text = readFileSync(f, 'utf8')
+    if (rel === 'styles.css') text = text.slice(text.indexOf('* { box-sizing')) // the token blocks above that line are the one place colours are written
+    hits.push(...scan(rel, text))
+  }
+  const html0 = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8')
+  hits.push(...scan('index.html', html0))
+  ok(`9 no hard-coded colour in the screens, components or styles outside the theme tokens (${files.length} files scanned)`, hits.length === 0, hits.slice(0, 6).join(', '))
+  const css = readFileSync(SRC + 'styles.css', 'utf8')
+  const tokenBlock = css.slice(0, css.indexOf('* { box-sizing'))
+  const names = (b) => new Set([...b.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]))
+  const lightBlock = tokenBlock.slice(tokenBlock.indexOf(':root, .paper {'), tokenBlock.indexOf('/* the root also carries'))
+  const darkBlock = tokenBlock.slice(tokenBlock.indexOf("@media screen {"))
+  const light = names(lightBlock); const dark = names(darkBlock)
+  const colourOnly = [...light].filter((n) => !dark.has(n))
+  const sameInBoth = new Set(['--on-accent', '--on-accent-faint']) // white text on an accent fill reads the same in both themes
+  ok('9 every colour token has a dark value (a token with only a light value would leave a screen light in dark)', colourOnly.every((n) => sameInBoth.has(n)), colourOnly.filter((n) => !sameInBoth.has(n)).join(', '))
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  ok('9 the README says where the theme tokens live and how to add a colour', /theme tokens/i.test(readme) && /styles\.css/.test(readme))
+}
+
+// ===== write the contrast table =====
+mkdirSync(OUT, { recursive: true })
+const md = ['| Theme | Group | Element | Text on background | Ratio | Needed |', '|---|---|---|---|---|---|', ...table.map((t) => `| ${t.theme} | ${t.group} | ${t.name} | rgb(${t.fg}) on rgb(${t.bg}) | ${t.ratio} | ${t.min} |`)].join('\n')
+writeFileSync(OUT + 'theme-contrast.md', md + '\n')
+
+ok('Z no console error or warning on any page of this suite', problems.length === 0, problems.slice(0, 3).join(' | '))
+await finish(browser)

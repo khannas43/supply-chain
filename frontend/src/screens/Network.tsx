@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { useResolvedTheme } from '../theme'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import { useScopeKey } from '../components/ScopeSync'
@@ -42,6 +43,9 @@ export function Network() {
 
 function NetworkInner() {
   const scope = useScopeKey()
+  const theme = useResolvedTheme()
+  // the minimap draws on a canvas, so it reads its colours from the tokens whenever the theme changes
+  const [miniReal, miniOther, miniMask] = useMemo(() => { const c = getComputedStyle(document.documentElement); return ['--basis-real', '--basis-other', '--scrim'].map((n) => c.getPropertyValue(n).trim()) }, [theme])
   const master = useMaster()
   const graph = useMemo<Graph>(() => buildGraph(), [master]) // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setViewRaw] = useState<ViewState>(() => loadView(scope))
@@ -306,9 +310,9 @@ function NetworkInner() {
         <div ref={wrap} className="net-canvas" data-testid="network-canvas" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView minZoom={0.15} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
-            elementsSelectable={false} onEdgeClick={(_, e) => setPicked({ type: 'link', id: e.id })} onPaneClick={() => setPicked(null)} proOptions={{ hideAttribution: true }}
+            colorMode={theme} elementsSelectable={false} onEdgeClick={(_, e) => setPicked({ type: 'link', id: e.id })} onPaneClick={() => setPicked(null)} proOptions={{ hideAttribution: true }}
           >
-            <Background /><Controls showInteractive={false} /><MiniMap pannable zoomable ariaLabel="Overview of the network" nodeColor={(n) => ((n.data as NodeData)?.g.basis === 'real' ? '#1f5fbf' : '#8a8f98')} />
+            <Background /><Controls showInteractive={false} /><MiniMap pannable zoomable ariaLabel="Overview of the network" nodeColor={(n) => ((n.data as NodeData)?.g.basis === 'real' ? miniReal : miniOther)} maskColor={miniMask} />
           </ReactFlow>
         </div>
         {picked && graph.byId[picked.id] || picklink ? <NetworkPanel ref={panelRef} graph={graph} pick={picked!} numbers={numbers} onClose={close} onPick={(p) => { opener.current = p.type === 'node' ? p.id : null; setPicked(p) }}

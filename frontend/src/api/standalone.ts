@@ -1,4 +1,5 @@
 import { isDelivered } from '../data/products'
+import { THEME_KEY } from '../theme'
 import { FEEDS, lostCodes } from '../prototype/feedloss'
 import type { DeadData, ExternalValue, QuarantineData, QueueData, RunData, SourceHealth } from './types'
 
@@ -140,9 +141,10 @@ export function standaloneRaw(path: string): { body: string; sha256: string } {
 }
 
 /** Start the demonstration again: forget everything kept in this browser (settings, quotes, packs, saved comparisons, the chosen persona) and return to the first screen. */
+// the theme is a browser preference, not demo data: resetting the demo keeps it
 export function resetDemoData() {
   for (const area of [localStorage, sessionStorage]) {
-    try { Object.keys(area).filter((k) => k.startsWith('proto.')).forEach((k) => area.removeItem(k)) } catch { /* storage unavailable */ }
+    try { Object.keys(area).filter((k) => k.startsWith('proto.') && k !== THEME_KEY).forEach((k) => area.removeItem(k)) } catch { /* storage unavailable */ }
   }
   window.location.assign('/')
 }

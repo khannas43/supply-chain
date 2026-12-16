@@ -24,7 +24,7 @@ export function RiskTrend({ code, numbers }: { code: string | null; numbers: boo
         {numbers ? (
           <>
             <polyline fill="none" stroke="var(--muted)" strokeWidth="1.5" points={pts.filter(Boolean).map((p) => p!.join(',')).join(' ')} />
-            {h.months.map((m, i) => (pts[i] ? <circle key={m.month} cx={pts[i]![0]} cy={pts[i]![1]} r="2.6" fill={m.backfilled ? 'var(--surface)' : 'var(--text, #222)'} stroke="var(--muted)" strokeWidth="1.2" /> : null))}
+            {h.months.map((m, i) => (pts[i] ? <circle key={m.month} cx={pts[i]![0]} cy={pts[i]![1]} r="2.6" fill={m.backfilled ? 'var(--surface)' : 'var(--text)'} stroke="var(--muted)" strokeWidth="1.2" /> : null))}
           </>
         ) : h.months.map((m, i) => {
           const r = m.raw == null ? 'unknown' : ratingOf(m.raw)

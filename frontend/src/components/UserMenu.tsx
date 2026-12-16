@@ -2,6 +2,7 @@ import { STANDALONE, resetDemoData } from '../api/standalone'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_LABEL } from '../auth/roles'
+import { THEME_CHOICES, setChoice, useThemeChoice } from '../theme'
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
 
@@ -12,6 +13,7 @@ export function UserMenu() {
   const [busy, setBusy] = useState<string | null>(null)
   const [sure, setSure] = useState(false) // the reset asks for a second click, so it is never done by accident
   const root = useRef<HTMLDivElement>(null)
+  const theme = useThemeChoice()
 
   useEffect(() => {
     if (!open) { setSure(false); return }
@@ -45,6 +47,16 @@ export function UserMenu() {
               <span className="tick" aria-hidden="true">{busy === o.key ? '…' : current(o.key) ? '✓' : ''}</span>
             </button>
           ))}
+          <div className="user-pop-sep" />
+          <div className="user-pop-head" id="theme-head">Theme</div>
+          <div role="group" aria-labelledby="theme-head" data-testid="theme-options">
+            {THEME_CHOICES.map((t) => (
+              <button key={t.key} type="button" role="menuitemradio" aria-checked={theme === t.key} data-theme-option={t.key} className="user-opt" onClick={() => setChoice(t.key)}>
+                <span className="opt-text"><span>{t.label}</span>{t.key === 'system' && <span className="muted small">Follows this device</span>}</span>
+                <span className="tick" aria-hidden="true">{theme === t.key ? '✓' : ''}</span>
+              </button>
+            ))}
+          </div>
           {(mode === 'keycloak' || STANDALONE) && (
             <>
               <div className="user-pop-sep" />

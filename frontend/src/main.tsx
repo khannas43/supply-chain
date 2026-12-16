@@ -6,6 +6,9 @@ import { AuthProvider } from './auth/AuthContext'
 import { AppProvider } from './components/AppContext'
 import { SelectionProvider } from './prototype/selection'
 import './styles.css'
+import { initTheme } from './theme'
+
+initTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

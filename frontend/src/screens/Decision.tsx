@@ -96,7 +96,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 export function PackView({ p, withhold = false }: { p: PackData; withhold?: boolean }) {
   const c07Numbers = useC07Numbers()
   return (
-    <div className="pack">
+    <div className="pack paper">
       <Section n={1} title="Summary and recommendation">
         <p style={{ margin: '0 0 6px' }}>{p.requirement.decision && <><strong>{DECISION_LABEL[p.requirement.decision]}.</strong> </>}Requirement: <strong>{p.requirement.volumeT} t of {p.requirement.form}</strong> ({p.requirement.grade}) over {p.requirement.timeframe}, delivered to {p.requirement.delivery}.</p>
         {p.requirement.referencePrice?.usdPerT != null && <p className="small" style={{ margin: '0 0 6px' }}><strong>Client reference price:</strong> {clientRefText(p.requirement.referencePrice)}</p>}

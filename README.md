@@ -79,6 +79,9 @@ npm run dev        # http://127.0.0.1:5180
 
 The top bar has a development identity switch (replaced by Keycloak). `?as=u-admin` in the URL opens the app as that identity, for example `/market?as=u-admin`; ids are in `frontend/src/auth/users.ts`.
 
+## Theme (Light, Dark, System)
+The theme tokens (every colour in the app, as CSS variables) live at the top of `frontend/src/styles.css`: a light set on `:root`, and a dark set under `:root[data-theme='dark']`. To add a colour, add a token to both sets and use `var(--name)` everywhere else; never write a hex, `rgb()` or named colour in a screen, a component or the rest of the stylesheet. The theme suite (`e2e/theme.mjs`, in `scripts/gate-demo.sh`) scans for literal colours and fails on any it finds. The user's choice (Light, Dark or System) is kept in this browser only, under `proto.theme.v1`; `frontend/src/theme.ts` and the small script in `frontend/index.html` apply it.
+
 ## Database
 
 ```
