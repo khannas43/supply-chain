@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ModeBadge, PageHead, formatTime } from '../components/ui'
 import { FreshnessNote } from '../components/FreshnessNote'
+import { NotDelivered } from '../components/NotDelivered'
+import { isStandIn } from '../data/products'
 import { freshnessOf, freshnessRuleFor, type FreshnessRule } from '../data/freshness'
 import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, quoteOf, usd } from '../prototype/data'
 import { SRC } from '../prototype/market'
@@ -97,8 +99,8 @@ export function DataQuotes() {
               {fresh.map((f, i) => (
                 <tr key={i}>
                   <td>{f.product}</td><td className="small">{f.what}</td><td className="small">{f.source}</td>
-                  <td className="small"><FreshnessNote product={f.product} asOf={f.asOf} rule={'rule' in f ? f.rule : undefined} /></td><td className="small">{fmtDate(f.refreshed)}</td>
-                  <td>{lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span></> : isStale(f.product, f.asOf, 'rule' in f ? f.rule : undefined) ? <span className="badge b-warn" title="Older than this source's own rule allows">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
+                  <td className="small">{isStandIn(f.product) ? '–' : <FreshnessNote product={f.product} asOf={f.asOf} rule={'rule' in f ? f.rule : undefined} />}</td><td className="small">{isStandIn(f.product) ? '–' : fmtDate(f.refreshed)}</td>
+                  <td>{isStandIn(f.product) ? <NotDelivered product={f.product} /> : lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span></> : isStale(f.product, f.asOf, 'rule' in f ? f.rule : undefined) ? <span className="badge b-warn" title="Older than this source's own rule allows">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
                 </tr>
               ))}
             </tbody>
@@ -227,7 +229,7 @@ export function DataQuotes() {
       {can('feed.simulate') && (
         <section className="card">
           <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
-          <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards.</p>
+          <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards. Only delivered products are listed: a product that has not been delivered cannot be lost.</p>
           <div className="row" role="group" aria-label="Credibl feeds">
             {LOSABLE_FEEDS.map((f) => {
               const l = f.code in lostNow

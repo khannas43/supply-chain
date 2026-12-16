@@ -41,6 +41,7 @@ export function runSync(by: string): { ok: number; failed: number } {
   const lastGood = { ...state.lastGood }, attempt = { ...state.attempt }
   let ok = 0, failed = 0
   for (const f of FEEDS) {
+    if (!f.delivered) continue // nothing to pull until the firm delivers it
     const s = SPECS[f.code]
     if (down.has(f.code)) {
       failed++

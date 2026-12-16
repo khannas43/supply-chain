@@ -1,0 +1,72 @@
+// Source health and Data & quotes tell the truth about delivery: a product the firm has not delivered is "Not delivered", never Fresh,
+// Current or Pulled, and has no counts. The feed-loss demonstration only offers delivered products. Runs on the standalone demo.
+//   APP_URL=http://127.0.0.1:5190 node delivery.mjs
+import { APP, launch, reporter } from './lib.mjs'
+
+const { ok, finish } = reporter()
+const browser = await launch()
+const p = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage()
+const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
+const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+const goto = async (path, as = 'u-admin') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1') }
+const row = async (text, scope = p.locator('table')) => (await scope.locator('tr', { hasText: text }).first().innerText()).replace(/\s+/g, ' ')
+const UNDELIVERED = ['C-08', 'C-10', 'C-11', 'C-12']
+const DELIVERED = ['C-02', 'C-03', 'C-04', 'C-05', 'C-07']
+
+// ---- Source health ----
+await goto('/sources'); await p.waitForSelector('table tbody tr')
+for (const c of UNDELIVERED) {
+  const r = await row(`Credibl ${c} `)
+  ok(`Source health: ${c} says "Not delivered, stand-in", not Fresh, and keeps its Simulated mode`, /Not delivered, stand-in/.test(r) && !/\bFresh\b/.test(r) && /Simulated/.test(r), r.slice(0, 160))
+}
+ok('Source health: those rows say no data has been delivered', (await p.locator('tr', { hasText: 'Credibl C-08 ' }).first().innerText()).includes('None delivered'))
+for (const c of DELIVERED) {
+  const r = await row(`Credibl ${c} `)
+  ok(`Source health: ${c} is judged by its own rule (Fresh or Stale), not "Not delivered"`, /(Fresh|Stale)/.test(r) && !/Not delivered/.test(r), r.slice(0, 160))
+}
+ok('Source health: the client quote files are untouched', /Client quote files[^]*?Fresh/.test(await row('Client quote files')))
+
+// ---- Data & quotes: the products table ----
+await goto('/data'); await p.waitForSelector('table tbody tr')
+const products = p.locator('section', { has: p.getByRole('heading', { name: 'Credibl data products' }) }).first()
+for (const [label, id] of [['Export-control exposure', 'C-08'], ['Tariff exposure', 'C-10'], ['Site hazard exposure', 'C-12'], ['Route and chokepoint risk', 'C-11']]) {
+  const r = await row(label, products)
+  ok(`Data & quotes: ${label} (${id}) says "Not delivered", with no Current or dates`, /Not delivered/.test(r) && /expected Sprint 2/.test(r) && !/Current/.test(r) && !/\d{1,2} \w{3} \d{4}/.test(r), r.slice(0, 200))
+}
+const rc = await row('Commodity reference', products)
+ok('Data & quotes: a delivered product keeps its status and dates', /Current|Stale/.test(rc) && /\d{1,2} \w{3} \d{4}/.test(rc) && !/Not delivered/.test(rc), rc.slice(0, 160))
+ok('Data & quotes: the route metric (C-11 with C-07) is Not delivered because of C-11', /Not delivered C-11/.test(await row('Route and chokepoint risk', products)))
+ok('Data & quotes: the conflict metric (C-07) is still Current or Stale', /(Current|Stale)/.test(await row('Conflict intensity at origin', products)))
+
+// ---- Data & quotes: the Credibl connection ----
+const conn = p.locator('section', { has: p.getByRole('heading', { name: 'Credibl connection' }) }).first()
+ok('Credibl connection: says how many products are delivered', /5 of 9 products delivered/.test(await conn.innerText()))
+for (const c of UNDELIVERED) {
+  const r = await row(`${c} `, conn)
+  ok(`Credibl connection: ${c} says "Not delivered" with counts shown as a dash, not "Pulled"`, /Not delivered/.test(r) && !/Pulled|All records mapped|Failed/.test(r) && !/\d{2}:\d{2}/.test(r), r.slice(0, 200))
+}
+for (const c of DELIVERED) {
+  const r = await row(`${c} `, conn)
+  ok(`Credibl connection: ${c} still shows its pull and its counts`, /Pulled/.test(r) && /All records mapped|sent to the quarantine/.test(r) && /\d{2}:\d{2}/.test(r), r.slice(0, 200))
+}
+await p.getByRole('button', { name: 'Run a pull now' }).click()
+ok('A pull covers only delivered products', /5 feeds pulled, 0 failed/.test(await p.locator('#sync-result').innerText()))
+ok('the field mapping can still be read for a product that is not delivered (it is the planned mapping)', (await p.locator('#cc-feed option').count()) === 9)
+
+// ---- the feed-loss demonstration is for delivered products only ----
+const demo = await p.getByRole('group', { name: 'Credibl feeds' }).innerText()
+ok('Feed loss demonstration: offers the delivered products only', DELIVERED.every((c) => demo.includes(c)) && UNDELIVERED.every((c) => !demo.includes(c)), demo.replace(/\s+/g, ' '))
+await p.getByRole('button', { name: /C-07/ }).first().click(); await p.waitForTimeout(250)
+let t = await body()
+ok('Feed loss demonstration: losing a delivered feed still works', /A data feed is lost/.test(t))
+await goto('/sources'); await p.waitForSelector('table tbody tr')
+ok('Source health: the lost delivered feed fails, and the undelivered rows are unchanged', /Failing/.test(await row('Credibl C-07 ')) && /Not delivered, stand-in/.test(await row('Credibl C-08 ')))
+await goto('/data'); await p.getByRole('button', { name: 'Run a pull now' }).click()
+ok('With a delivered feed lost, a pull fails for it and the other delivered feeds carry on', /4 feeds pulled, 1 failed/.test(await p.locator('#sync-result').innerText()))
+await p.getByRole('button', { name: /C-07/ }).first().click(); await p.waitForTimeout(250)
+// a loss saved in this browser for a product that was never delivered is dropped
+await p.evaluate(() => localStorage.setItem('proto.feedloss.v1', JSON.stringify({ 'C-08': { since: '2026-11-01T00:00:00.000Z', by: 'x' } })))
+await goto('/data'); t = await body()
+ok('A stale loss recorded for an undelivered product is ignored', !/A data feed is lost|data feeds are lost/.test(t))
+ok('no page errors', errors.length === 0, errors.join(' | '))
+await finish(browser)

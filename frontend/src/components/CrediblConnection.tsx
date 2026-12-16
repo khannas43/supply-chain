@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { formatTime } from './ui'
 import { DataTable } from './DataTable'
+import { NotDelivered } from './NotDelivered'
 import { FEEDS, useFeedLoss } from '../prototype/feedloss'
 import { SPECS, runSync, useSync } from '../prototype/sync'
 
@@ -17,7 +18,7 @@ export function CrediblConnection() {
 
   return (
     <section className="card">
-      <header><h2>Credibl connection</h2><span className="muted small">{FEEDS.length} products · simulated pull</span></header>
+      <header><h2>Credibl connection</h2><span className="muted small">{FEEDS.filter((f) => f.delivered).length} of {FEEDS.length} products delivered · simulated pull</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>Each Credibl product is pulled on its own schedule and its fields are mapped onto the platform's own. Records that cannot be mapped go to the quarantine on Source health. Prototype: a pull is simulated with representative counts and illustrative payloads; the Credibl sandbox and real payloads are still to come (CQ-21, CQ-22).</p>
       <div className="row">
         <button className="btn primary" disabled={!can('data.import')} onClick={() => { const r = runSync(user.name); setResult(`${r.ok} feeds pulled, ${r.failed} failed${r.failed ? '; last-known values kept for those' : ''}.`) }}>Run a pull now</button>
@@ -30,6 +31,16 @@ export function CrediblConnection() {
           <tbody>
             {FEEDS.map((f) => {
               const a = sync.attempt[f.code], g = sync.lastGood[f.code]
+              if (!f.delivered) {
+                // never delivered: no pull has happened, so there are no times and no counts to show
+                return (
+                  <tr key={f.code}>
+                    <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule}</td>
+                    <td className="small">–</td><td className="small">–</td><td>–</td><td>–</td><td>–</td>
+                    <td><NotDelivered product={f.code} /></td>
+                  </tr>
+                )
+              }
               return (
                 <tr key={f.code}>
                   <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule}</td>

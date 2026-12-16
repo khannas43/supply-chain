@@ -16,7 +16,8 @@ export interface Loss { since: string; by: string }
 
 const KEY = 'proto.feedloss.v1'
 const load = (): Record<string, Loss> => {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && typeof v === 'object') return v } catch { /* none */ }
+  // only a delivered feed can be lost; a loss saved for a product that was never delivered is ignored
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([code]) => isDelivered(code))) as Record<string, Loss> } catch { /* none */ }
   return {}
 }
 let lost = load()

@@ -7,6 +7,8 @@ import { useAuth } from '../auth/AuthContext'
 import { useApp } from '../components/AppContext'
 import { CompletenessBadge, ModeBadge, PageHead, STATE_BADGE, StalenessBadge, Tabs, formatTime } from '../components/ui'
 import { fmtDate } from '../prototype/data'
+import { NotDelivered } from '../components/NotDelivered'
+import { isStandIn } from '../data/products'
 import { deliveryOverdue, freshnessOf, freshnessRuleFor } from '../data/freshness'
 import { TIER_LABEL, licenceRows } from '../prototype/licence'
 import { STATUS_LABEL, updateReadiness, useReadiness, type ReadyStatus } from '../prototype/readiness'
@@ -166,10 +168,10 @@ export function Sources() {
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
                   <td><ModeBadge mode={s.mode} /></td>
-                  <td>{s.lastAttempt ? formatTime(s.lastAttempt) : '—'}</td>
-                  <td>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</td>
+                  <td>{s.lastAttempt && !isStandIn(s.id) ? formatTime(s.lastAttempt) : '—'}</td>
+                  <td>{isStandIn(s.id) ? <span className="muted">None delivered</span> : <>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</>}</td>
                   <td>{rule(s) ? <>{freshnessOf(rule(s)!, new Date().toISOString()).cadence}<div className="muted small">{freshnessOf(rule(s)!, new Date().toISOString()).rule}</div></> : <>{s.policyHours} h</>}</td>
-                  <td><span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span></td>
+                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} text="Not delivered, stand-in" /> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}</td>
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>
