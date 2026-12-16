@@ -159,7 +159,7 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   await p.fill('#n-country', 'Chile'); await p.getByRole('button', { name: 'Create supplier' }).click()
   await p.waitForSelector('h2:has-text("Unknown Metals Ltd")')
   await p.goto(as('/review', A))
-  { const opts = await item('Unknown supplier: Unknown Metals').locator('select:not([aria-label="Rows per page"]) option').allInnerTexts(); ok('the new supplier can be linked from the review item', opts.some((o) => o.includes('Unknown Metals Ltd')), `${opts.length} options: ${opts.slice(0, 40).join(' | ')} :: item ${await item('Unknown supplier: Unknown Metals').count()} :: ${(await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 700)}`) }
+  { const opts = await item('Unknown supplier: Unknown Metals').locator('select:not([aria-label="Rows per page"]) option').allInnerTexts(); ok('the new supplier can be linked from the review item', opts.some((o) => o.includes('Unknown Metals Ltd')), `${opts.length} options: ${opts.slice(0, 40).join(' | ')} :: item ${await item('Unknown supplier: Unknown Metals').count()} :: ${(await item('Unknown supplier: Unknown Metals').first().innerText()).replace(/\s+/g, ' ').slice(0, 700)}`) }
 
   await p.goto(as('/master?s=A', A)); await p.waitForSelector('#m-lei')
   await p.fill('#m-lei', 'SHORT'); await p.getByRole('button', { name: 'Save changes' }).click()
