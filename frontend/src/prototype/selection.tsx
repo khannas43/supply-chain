@@ -16,6 +16,8 @@ interface SelectionState {
   setPriceBasis: (b: PriceBasis) => void
   dataBasis: DataBasis // whether stand-in values for products not yet delivered may enter a score: one choice for the profile, dashboard and comparison
   setDataBasis: (b: DataBasis) => void
+  /** Put a set of browser-only inputs in place at once (Story mode sets what a step needs, and puts the person's own back on leaving). */
+  applyInputs: (p: Partial<{ selected: string[]; requirement: Requirement; weights: Record<Dim, number>; scenario: Scenario; priceBasis: PriceBasis; dataBasis: DataBasis }>) => void
   toggle: (id: string) => void
   add: (id: string) => void
   remove: (id: string) => void
@@ -58,9 +60,10 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const setPriceBasis = useCallback((priceBasis: PriceBasis) => setState((s) => ({ ...s, priceBasis })), [])
   const setDataBasisChoice = useCallback((dataBasis: DataBasis) => setState((s) => ({ ...s, dataBasis })), [])
   const setRequirement = useCallback((requirement: Requirement) => setState((s) => ({ ...s, requirement })), [])
+  const applyInputs = useCallback((p: Partial<Stored>) => setState((s) => ({ ...s, ...p })), [])
 
   return (
-    <Ctx.Provider value={{ selected: state.selected, limit, requirement: state.requirement, setRequirement, weights: state.weights, setWeights, scenario: state.scenario, setScenario, priceBasis: state.priceBasis, setPriceBasis, dataBasis: state.dataBasis, setDataBasis: setDataBasisChoice, toggle, add, remove, clear, atLimit: state.selected.length >= limit }}>
+    <Ctx.Provider value={{ applyInputs, selected: state.selected, limit, requirement: state.requirement, setRequirement, weights: state.weights, setWeights, scenario: state.scenario, setScenario, priceBasis: state.priceBasis, setPriceBasis, dataBasis: state.dataBasis, setDataBasis: setDataBasisChoice, toggle, add, remove, clear, atLimit: state.selected.length >= limit }}>
       {children}
     </Ctx.Provider>
   )

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # The demo-build browser suites: they run against the standalone build (no backend), so scripts/gate.sh's dev server cannot run them.
-#   standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement      (set GATE_DEMO_SUITES to run fewer)
+#   standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story      (set GATE_DEMO_SUITES to run fewer)
 # Usage: scripts/gate-demo.sh        Prints one line per suite, "PASS|FAIL <suite> <detail>"; exit code 0 only if every suite passed.
 # It starts the preview server on port 5190 only if nothing is listening there, and stops only the one it started.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
-SUITES="${GATE_DEMO_SUITES:-standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement}"
+SUITES="${GATE_DEMO_SUITES:-standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story}"
 PORT=5190; FAILED=0; STARTED=""
 tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command
 
