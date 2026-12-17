@@ -124,7 +124,7 @@ await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
 ok('10 the delivery team sees numbers: China 2.50 overall, band 5.0 for supply share', /2\.5/.test(await rt('CN')) && /5\.0/.test(await rt('CN')), await rt('CN'))
 ok('10 and South Korea still has no overall score (only its one real indicator band, conflict 1.0)', /Insufficient data/.test(await risk('KR').locator('td').last().innerText()) && !/\d\.\d\d/.test(await rt('KR')))
 
-// supplier list: the client's 14, registry link only on a genuine match
+// supplier list: the client's 20 (CHANGED from 14: six invented suppliers added), registry link only on a genuine match
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
 const regs = await p.locator('table tbody tr').filter({ hasText: 'Registry (C-05)' }).evaluateAll((rows) => rows.map((r) => /No registry match/.test(r.innerText)))
 const links = await p.locator('a', { hasText: 'Registry record' }).count()

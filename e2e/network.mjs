@@ -13,11 +13,12 @@ const sample = (n) => JSON.parse(readFileSync(SAMPLES + n + '.json', 'utf8'))
 const assets = sample('c05-01-list-assets').data
 const ownerOf = (a) => (a.owners ?? (a.owner ? [a.owner] : []))[0] ?? null
 const ownerNames = new Set(assets.map((a) => ownerOf(a)?.name).filter(Boolean))
-const SUP_CODES = ['AT', 'VN', 'PT', 'RU', 'AU', 'KZ', 'CN', 'RW', 'BO', 'US', 'CA', 'KR', 'BR', 'MM'] // the countries of the 14 invented suppliers
+// CHANGED 14 -> 20 suppliers: the Requirement slice added six invented suppliers (O to T) in Spain, Mongolia, Peru, Thailand, Germany and Japan, six countries the network did not have, so the country boxes go 15 -> 21.
+const SUP_CODES = ['AT', 'VN', 'PT', 'RU', 'AU', 'KZ', 'CN', 'RW', 'BO', 'US', 'CA', 'KR', 'BR', 'MM', 'ES', 'MN', 'PE', 'TH', 'DE', 'JP'] // the countries of the 20 invented suppliers
 const countryCodes = new Set([...SUP_CODES, ...assets.map((a) => a.country)])
 const regionName = (c) => new Intl.DisplayNames(['en'], { type: 'region' }).of(c)
-const N = { owner: ownerNames.size, site: assets.length, country: countryCodes.size, supplier: 14, plant: 8, product: 8 }
-const LINKS = { owns: assets.filter((a) => ownerOf(a)).length, supplies: 29, makes: 14, locatedSites: assets.length, locatedSuppliers: 14 } // supplies and makes are invented: 32 written, 3 not licensed and not drawn
+const N = { owner: ownerNames.size, site: assets.length, country: countryCodes.size, supplier: 20, plant: 8, product: 8 } // supplier 14 -> 20 (six added; the plants and products are unchanged: the new suppliers have no supply links)
+const LINKS = { owns: assets.filter((a) => ownerOf(a)).length, supplies: 29, makes: 14, locatedSites: assets.length, locatedSuppliers: 20 } // supplies and makes are invented: 32 written, 3 not licensed and not drawn
 const partners = ['c03-01-partners-US-imports-apt-2025', 'c03-01b-partners-CN-imports-concentrate-2025'].map(sample)
 const corridorCount = partners.reduce((n, e) => n + e.data.filter((r) => r.partner && countryCodes.has(r.partner) && countryCodes.has(e.meta.country)).length, 0)
 const importerNames = new Set(partners.map((e) => regionName(e.meta.country)))
@@ -64,7 +65,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   await p.locator(`input[name="net-depth"]`).nth(1).check()
   await whole(p)
   const total = N.owner + N.site + N.country + N.supplier + N.plant + N.product
-  ok(`A whole network: ${total} boxes (owners ${N.owner}, sites ${N.site}, countries ${N.country}, suppliers 14, plants 8, products 8: the sample counts are read from the files)`, (await nodeCount(p)) === total, `${await nodeCount(p)}`)
+  ok(`A whole network: ${total} boxes (owners ${N.owner}, sites ${N.site}, countries ${N.country}, suppliers 20, plants 8, products 8: the sample counts are read from the files)`, (await nodeCount(p)) === total, `${await nodeCount(p)}`)
   ok('A the box counts per kind match', (await Promise.all(Object.keys(N).map((k) => kindCount(p, k)))).every((c, i) => c === Object.values(N)[i]), JSON.stringify(await Promise.all(Object.keys(N).map((k) => kindCount(p, k)))))
   const linkTotal = LINKS.owns + LINKS.supplies + LINKS.makes + LINKS.locatedSites + LINKS.locatedSuppliers
   ok(`A whole network: ${linkTotal} links (owns ${LINKS.owns}, supplies ${LINKS.supplies}, makes ${LINKS.makes}, same country ${LINKS.locatedSites + LINKS.locatedSuppliers}); the 3 links that are not licensed are not among them`, (await edgeCount(p)) === linkTotal && (await text(p, '[data-testid="link-count"]')) === `${linkTotal} links`, `${await edgeCount(p)}`)
@@ -118,7 +119,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const supNames = (await p.locator('#net-sup option').allInnerTexts()).map((o) => o.replace(/ \(.*\)$/, '')).sort()
   ok('B the owner boxes are exactly the owners in the registry sample, read from the file (no owner is added)', JSON.stringify(await names(p, 'owner')) === JSON.stringify([...ownerNames].sort()), JSON.stringify(await names(p, 'owner')))
   ok('B the producer-site boxes are exactly the registry sample sites', JSON.stringify(await names(p, 'site')) === JSON.stringify(assets.map((a) => a.name).sort()))
-  ok('B the supplier boxes are exactly the 14 candidate suppliers of the Supplier Master (no other company is on the page)', JSON.stringify(await names(p, 'supplier')) === JSON.stringify(supNames) && supNames.length === 14)
+  ok('B the supplier boxes are exactly the 20 candidate suppliers of the Supplier Master (no other company is on the page)', JSON.stringify(await names(p, 'supplier')) === JSON.stringify(supNames) && supNames.length === 20)
   const r = await rows(p)
   const ownsRows = r.filter((c) => c[2] === 'owns')
   ok('B every ownership link is from a sample owner to a sample site, and none reaches a candidate supplier', ownsRows.length === LINKS.owns && ownsRows.every((c) => ownerNames.has(c[0]) && assets.some((a) => a.name === c[1])) && !r.some((c) => c[2] === 'owns' && supNames.includes(c[1])))
@@ -158,7 +159,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const supIds = await p.locator('#net-sup option').evaluateAll((o) => o.map((x) => x.value))
   let allNone = true
   for (const id of supIds) { await open(p, `sup:${id}`); if (!/No registry match/.test(await text(p, '[data-testid="panel-registry"]'))) allNone = false }
-  ok('C all 14 candidate suppliers read "No registry match" (ownership is never invented for a candidate)', allNone && supIds.length === 14)
+  ok('C all 20 candidate suppliers read "No registry match" (ownership is never invented for a candidate)', allNone && supIds.length === 20)
   // a real registry mine: the chain, Mine life, completeness, missing values as missing
   const mine = assets.find((a) => a.asset_type === 'mine' && a.mine_life_years)
   const refinery = assets.find((a) => a.asset_type === 'refinery')
@@ -276,7 +277,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   ok('E filter by basis "ends of an inferred link": the suppliers and plants on the 5 dashed links (9 with the chosen supplier)', (await nodeCount(p)) === 9, `${await nodeCount(p)}`)
   await p.selectOption('#net-f-basis', '')
   await p.locator('[data-tier="owner"]').uncheck(); await p.locator('[data-tier="site"]').uncheck(); await p.waitForTimeout(300)
-  ok('E filter by tier: with owners and producer sites off there are none on the canvas', (await kindCount(p, 'owner')) === 0 && (await kindCount(p, 'site')) === 0 && (await kindCount(p, 'supplier')) === 14)
+  ok('E filter by tier: with owners and producer sites off there are none on the canvas', (await kindCount(p, 'owner')) === 0 && (await kindCount(p, 'site')) === 0 && (await kindCount(p, 'supplier')) === 20)
   await p.locator('[data-tier="owner"]').check(); await p.locator('[data-tier="site"]').check()
   // focus
   await p.getByRole('button', { name: 'Reset view' }).click(); await p.waitForTimeout(300); await whole(p)
@@ -303,13 +304,14 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const got = Object.fromEntries(badges.filter((b) => b[1] && /^China \d+%$/.test(b[1]) && inStress.has(b[0])).map((b) => [b[0], b[1].replace('China ', '')]))
   const noneKnown = stressRows.filter((x) => /None known/.test(x[1])).map((x) => x[0])
   ok('E Exposure to China uses the dependence values the Stress test shows: the same suppliers, the same percentages, and none for those it lists as "None known"', stressRows.length >= 4 && Object.keys(want).length >= 2 && JSON.stringify(Object.entries(want).sort()) === JSON.stringify(Object.entries(got).sort()) && noneKnown.length >= 1 && noneKnown.every((n) => !badges.find((b) => b[0] === n)?.[1]), JSON.stringify({ want, got, noneKnown }))
-  // and for all 14: the constant the Stress test reads (frontend/src/prototype/data.ts), read from the file
+  // and for all 20: the constant the Stress test reads (frontend/src/prototype/data.ts), read from the file
   const dataSrc = readFileSync(new URL('../frontend/src/prototype/data.ts', import.meta.url).pathname, 'utf8')
   const dep = Object.fromEntries([...dataSrc.match(/CHINA_DEP[^=]*=\s*\{([^}]*)\}/)[1].matchAll(/(\w+):\s*([\d.]+)/g)].map((m) => [m[1], Number(m[2])]))
   const idByName = Object.fromEntries(await p.locator('#net-sup option').evaluateAll((os) => os.map((o) => [o.textContent.replace(/ \(.*\)$/, ''), o.value])))
   const gotAll = Object.fromEntries(badges.filter((b) => b[1] && /^China \d+%$/.test(b[1])).map((b) => [idByName[b[0]], Number(b[1].match(/\d+/)[0]) / 100]))
   const wantAll = Object.fromEntries(Object.entries(dep).filter(([, v]) => v > 0))
-  ok('E and for all 14 suppliers the badges equal the dependence values in the source the Stress test reads (9 suppliers have some; 5 have none)', Object.keys(wantAll).length === 9 && JSON.stringify(Object.entries(wantAll).sort()) === JSON.stringify(Object.entries(gotAll).sort()), JSON.stringify({ wantAll, gotAll }))
+  // CHANGED: 9 -> 14 suppliers with some China dependence (the six new ones: five have some, Andean Peak has none), 5 -> 6 with none
+  ok('E and for all 20 suppliers the badges equal the dependence values in the source the Stress test reads (14 suppliers have some; 6 have none)', Object.keys(wantAll).length === 14 && Object.keys(dep).length === 20 && JSON.stringify(Object.entries(wantAll).sort()) === JSON.stringify(Object.entries(gotAll).sort()), JSON.stringify({ wantAll, gotAll }))
   ok('E Exposure to China: the plants and products they feed are lit, the rest dimmed, volumes shown or "volume not supplied" (never zero)', (await p.locator('.gnode.dim').count()) > 10 && (await p.locator('[data-kind="plant"] [data-testid="node-badge"]').count()) > 0 && !/(^| )0 t a year via China/.test((await p.locator('[data-testid="node-badge"]').allInnerTexts()).join(' ')))
   await p.getByTestId('preset-single').click(); await p.waitForTimeout(400)
   const sn = await text(p, '[data-testid="preset-note"]')

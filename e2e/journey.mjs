@@ -27,11 +27,13 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('/network is the Supply network (screen 20) and opens', new URL(p.url()).pathname === '/network')
 
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
-  ok('the dashboard lists all 14 suppliers', (await p.locator('tbody tr').count()) === 14)
+  // CHANGED 14 -> 20: the Requirement slice added six invented suppliers (O to T) to the one supplier list the dashboard reads
+  ok('the dashboard lists all 20 suppliers', (await p.locator('tbody tr').count()) === 20)
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.waitForTimeout(700)
   ok('the map renders', (await p.locator('canvas').count()) > 0)
   await p.selectOption('.filters select >> nth=2', 'yes'); await p.waitForTimeout(300)
-  ok('the map follows the filters (3 emerging suppliers)', /3 of 14 suppliers/.test(await p.locator('text=/of 14 suppliers/').innerText()))
+  // CHANGED 3 of 14 -> 5 of 20: two of the six new suppliers are emerging (Gobi Steppe Minerals at ramp-up, Sakura Ridge Metals at development), on top of E, J and K
+  ok('the map follows the filters (5 emerging suppliers)', /5 of 20 suppliers/.test(await p.locator('text=/of 20 suppliers/').innerText()))
   await p.getByRole('tab', { name: 'List' }).click(); await p.selectOption('.filters select >> nth=2', 'any')
 
   await p.getByRole('link', { name: 'Eyre Basin Tungsten' }).click(); await p.waitForURL(/suppliers\/E/)
@@ -59,6 +61,8 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
 
   await p.goto(as('/configuration', A)); await p.fill('#cfg-limit', '10'); await p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click()
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
+  // CHANGED: with 20 suppliers a page of 10 no longer holds I and J (hidden rows cannot be ticked), so the page size is raised to 20 first; the ticks are the same
+  await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
   for (const id of ['E', 'G', 'H', 'I', 'J']) {
     const cb = p.locator('tbody tr', { has: p.locator(`a[href="/suppliers/${id}"]`) }).locator('input')
     if (!(await cb.isChecked())) await cb.check()

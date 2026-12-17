@@ -349,6 +349,38 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   ok('9 the README says where the theme tokens live and how to add a colour', /theme tokens/i.test(readme) && /styles\.css/.test(readme))
 }
 
+// ===== 7b. the Requirement table: Enough, Tight and Short carry a shape and the word; greyed (excluded) rows stay readable, in both themes =====
+{
+  for (const theme of ['light', 'dark']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, '/requirement', 'u-analyst-a')
+    await p.waitForSelector('[data-testid^="rq-row-"]')
+    await p.selectOption('#r-form', 'WO3'); await p.fill('#r-vol', '1600'); await p.waitForTimeout(250)
+    const got = await p.evaluate(() => {
+      const glyph = (el) => getComputedStyle(el, '::before').content.split('/')[0].trim().replace(/^"|"$/g, '')
+      const caps = {}
+      for (const w of ['enough', 'tight', 'short']) { const el = document.querySelector(`[data-testid^="rq-verdict-"] .cap-${w}`); caps[w] = el ? { text: el.textContent.trim(), glyph: glyph(el), m: window.__measure(el) } : null }
+      const ex = document.querySelector('tr.excluded:not(.sel)'); const exSel = document.querySelector('tr.excluded.sel')
+      const cellsOf = (tr) => tr ? [...tr.querySelectorAll('td')].map((td) => window.__measure(td)).concat([...tr.querySelectorAll('td a')].map((a) => window.__measure(a))) : null
+      const legend = [...document.querySelectorAll('[data-testid=rq-legend] .cap')].map((el) => ({ text: el.textContent.trim(), glyph: glyph(el), m: window.__measure(el) }))
+      const bg = (tr) => getComputedStyle(tr.querySelector('td')).backgroundColor
+      const plain = document.querySelector('tr[data-testid^="rq-row-"]:not(.excluded):not(.sel)')
+      return { caps, ex: cellsOf(ex), exSel: cellsOf(exSel), legend, exBg: ex ? bg(ex) : null, plainBg: plain ? bg(plain) : null, hasEx: !!ex, hasExSel: !!exSel }
+    })
+    const T = theme[0].toUpperCase() + theme.slice(1)
+    ok(`7b ${T}: the Requirement table shows Enough, Tight and Short, each with its shape (● ▲ ■) and the word`, got.caps.enough?.glyph === '●' && got.caps.tight?.glyph === '▲' && got.caps.short?.glyph === '■' && got.caps.enough.text === 'Enough' && got.caps.tight.text === 'Tight' && got.caps.short.text === 'Short', JSON.stringify(Object.fromEntries(Object.entries(got.caps).map(([k, v]) => [k, v && [v.text, v.glyph]]))))
+    ok(`7b ${T}: the legend carries the same three shapes`, got.legend.map((l) => l.glyph).join('') === '●▲■')
+    for (const w of ['enough', 'tight', 'short']) ok(`7b ${T}: the ${w} marker keeps AA contrast (${got.caps[w].m.ratio}:1)`, row(theme, 'Requirement table', `capacity marker: ${w}`, got.caps[w].m))
+    ok(`7b ${T}: an excluded, unselected row is on screen and greyed apart from its neighbours`, got.hasEx && got.exBg !== got.plainBg, `${got.exBg} vs ${got.plainBg}`)
+    const lowEx = Math.min(...got.ex.map((m) => m.ratio)); const lowExSel = got.exSel ? Math.min(...got.exSel.map((m) => m.ratio)) : null
+    ok(`7b ${T}: every cell and link of a greyed excluded row keeps AA contrast (lowest ${lowEx}:1)`, got.ex.every((m, i) => row(theme, 'Requirement table', i === 0 ? 'excluded row text (lowest of the cells)' : 'excluded row link', m)) || false)
+    ok(`7b ${T}: a selected row that is also excluded (shortlist member that drops out) stays readable (lowest ${lowExSel}:1)`, got.hasExSel && got.exSel.every((m) => m.ratio >= 4.5))
+    await ctx.close()
+  }
+}
+
 // ===== write the contrast table =====
 mkdirSync(OUT, { recursive: true })
 const md = ['| Theme | Group | Element | Text on background | Ratio | Needed |', '|---|---|---|---|---|---|', ...table.map((t) => `| ${t.theme} | ${t.group} | ${t.name} | rgb(${t.fg}) on rgb(${t.bg}) | ${t.ratio} | ${t.min} |`)].join('\n')
