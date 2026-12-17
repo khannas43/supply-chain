@@ -75,9 +75,11 @@ type Props = ComponentProps<'table'> & {
   /** Data-row index to show and focus (first input or select) after add-row. */
   focusRowIndex?: number | null
   onFocusRowDone?: () => void
+  /** Leave out the page-size choice and the paging when there are this many rows or fewer (a small table in a panel). */
+  hidePagerUpTo?: number
 }
 
-export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, ...rest }: Props) {
+export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo, ...rest }: Props) {
   const kids = flat(children)
   const thead = kids.find((k) => k.type === 'thead')
   const tbody = kids.find((k) => k.type === 'tbody')
@@ -228,7 +230,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, .
         {cloneElement(tbody, { ref: tbodyRef } as object, ...newRows)}
         {others}
       </table>
-      <div className="pager" role="group" aria-label="Table paging">
+      {!(hidePagerUpTo != null && total <= hidePagerUpTo) && <div className="pager" role="group" aria-label="Table paging">
         <label>Rows per page{' '}
           <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Rows per page">
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -238,7 +240,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, .
         <button type="button" className="btn" onClick={() => setPage(cur - 1)} disabled={cur === 0} aria-label="Previous page">‹ Previous</button>
         <span className="small">Page {cur + 1} of {pages}</span>
         <button type="button" className="btn" onClick={() => setPage(cur + 1)} disabled={cur >= pages - 1} aria-label="Next page">Next ›</button>
-      </div>
+      </div>}
     </>
   )
 }

@@ -10,12 +10,13 @@ import { COMTRADE_NOTE, allPartners, countryName, importDependency, productLabel
 import { useC07Numbers } from '../prototype/c07'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
-import { fmtDate, ratingOf } from '../prototype/data'
+import { CONFIG, RATING_LABEL, fmtDate, ratingOf } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { FreshnessNote } from '../components/FreshnessNote'
 import { SourceLine } from '../components/SourceLine'
 import { PRICE_UNIT, SRC, SUPPLY, type Src } from '../prototype/market'
 import { RagBadge } from '../prototype/parts'
+import { WhyButton, WhyLine, countryWhy } from '../prototype/why'
 import { isDelivered } from '../data/products'
 import { missingText } from '../data/credibl/envelope'
 import { percentText, shownValue } from '../data/credibl/adapt'
@@ -266,7 +267,13 @@ function TungstenMarket() {
                       <td>
                         <RagBadge rating={rating} score={showScores ? risk.raw : undefined} />
                         <RiskTrend code={risk.code} numbers={showScores} />
-                        <div className="muted small">{risk.state === 'insufficient_data' ? 'Insufficient data, as delivered · ' : ''}{risk.withData} of {risk.applicable} indicators{risk.state !== 'insufficient_data' && risk.cells.some((_x, i) => !isDelivered(RISK_INDICATORS[i].product)) && ' · partial indicators'}</div>
+                        <WhyLine text={countryWhy(risk.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: isDelivered(RISK_INDICATORS[i].product) ? cl.band : null })), risk.raw, risk.withData, risk.applicable)} id={`country-${risk.code}`} />
+                        {risk.state !== 'insufficient_data' && risk.cells.some((_x, i) => !isDelivered(RISK_INDICATORS[i].product)) && <div className="muted small">Partial indicators</div>}
+                        <WhyButton title={`Why ${c.name} is rated this way`} id={`country-${risk.code}`}>
+                          <p style={{ marginTop: 0 }}><strong>{countryWhy(risk.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: isDelivered(RISK_INDICATORS[i].product) ? cl.band : null })), risk.raw, risk.withData, risk.applicable)}</strong></p>
+                          <p className="muted small">Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a scale where 1 is most favourable. A country needs enough indicators with data to be rated.</p>
+                          <DataTable><thead><tr><th>Indicator</th><th>Rating</th><th>Score</th></tr></thead><tbody>{risk.cells.map((cl, i) => { const def = RISK_INDICATORS[i]; const ok = isDelivered(def.product) && cl.band != null; return <tr key={def.id}><td>{def.label}</td><td>{!isDelivered(def.product) ? `Not available (${def.product})` : cl.band == null ? 'Not reported' : RATING_LABEL[ratingOf(cl.band)]}</td><td>{ok && showScores ? cl.band!.toFixed(1) : ok ? <span className="muted small">Rating only for your role</span> : 'Not supplied'}</td></tr> })}</tbody></DataTable>
+                        </WhyButton>
                       </td>
                     </tr>
                   )

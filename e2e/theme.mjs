@@ -438,6 +438,35 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   }
 }
 
+// ===== 7f. the reason under a rating chip, the Why? link and the Why panel, in both themes =====
+{
+  for (const theme of ['light', 'dark']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    await ctx.addInitScript(MEASURE)
+    const T = theme[0].toUpperCase() + theme.slice(1)
+    const p = await open(ctx, '/suppliers', 'u-analyst-a')
+    await p.waitForSelector('tbody tr .why-line')
+    const dash = await p.evaluate(() => [...document.querySelectorAll('tbody tr:nth-child(-n+4) .why-line, tbody tr:nth-child(-n+4) .why-btn')].map((el) => ({ k: el.className, m: window.__measure(el) })))
+    ok(`7f ${T}: the reasons and the Why? links on the Supplier dashboard keep AA contrast (${dash.length} checked, lowest ${Math.min(...dash.map((d) => d.m.ratio))}:1)`, dash.length >= 8 && dash.every((d) => d.m.ratio >= 4.5))
+    row(theme, 'Rating reasons', 'Dashboard reason and Why? link (lowest)', dash.reduce((a, c) => (c.m.ratio < a.ratio ? c.m : a), dash[0].m))
+    const clip = await p.evaluate(() => { const w = document.querySelector('.table-wrap'); const wr = w.getBoundingClientRect(); w.scrollLeft = 0; return [...document.querySelectorAll('tbody tr')].slice(0, 10).filter((tr) => { const td = tr.querySelector('td.col-headline'); const l = td.querySelector('.why-line'); const r = td.getBoundingClientRect(); return r.right > wr.right + 1 || l.scrollWidth > l.clientWidth + 1 }).length })
+    ok(`7f ${T}: no Headline reason is cut off at the sideways edge of the Supplier dashboard table`, clip === 0, String(clip))
+    await p.locator('.why-btn').first().click(); await p.waitForSelector('[data-testid^="why-panel-"]'); await p.waitForTimeout(200)
+    const pan = await p.evaluate(() => { const root = document.querySelector('[data-testid^="why-panel-"]'); const els = [root.querySelector('p'), root.querySelector('p.muted'), root.querySelector('h3'), ...root.querySelectorAll('thead th'), ...root.querySelectorAll('tbody td')].filter(Boolean); return { ms: els.map((el) => window.__measure(el)), bg: getComputedStyle(root.closest('.drawer')).backgroundColor } })
+    const top = await p.evaluate(() => { const d = document.querySelector('.drawer'); const r = d.getBoundingClientRect(); const pts = [[0.5, 0.3], [0.5, 0.6], [0.8, 0.5], [0.3, 0.8]].map(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)); return pts.filter((e) => !e || !e.closest('.drawer')).length })
+    ok(`7f ${T}: the Why panel is on top of the page: nothing from the table shows through it`, top === 0, String(top))
+    ok(`7f ${T}: the Why panel (line, rules, table heads and cells) keeps AA contrast (${pan.ms.length} checked, lowest ${Math.min(...pan.ms.map((m) => m.ratio))}:1)`, pan.ms.length > 10 && pan.ms.every((m) => m.ratio >= 4.5))
+    row(theme, 'Rating reasons', 'Why panel (lowest of line, rules, table)', pan.ms.reduce((a, c) => (c.ratio < a.ratio ? c : a), pan.ms[0]))
+    await p.keyboard.press('Escape')
+    await p.goto(`${APP}/comparison?as=u-analyst-a`); await p.waitForSelector('table.rank tbody tr .why-line')
+    const cmp = await p.evaluate(() => [...document.querySelectorAll('table.rank tbody tr .why-line, table.rank tbody tr .why-btn')].map((el) => window.__measure(el)))
+    ok(`7f ${T}: the reasons and Why? links on the Comparison keep AA contrast (${cmp.length} checked, lowest ${Math.min(...cmp.map((m) => m.ratio))}:1)`, cmp.length >= 8 && cmp.every((m) => m.ratio >= 4.5))
+    row(theme, 'Rating reasons', 'Comparison reason and Why? link (lowest)', cmp.reduce((a, c) => (c.ratio < a.ratio ? c : a), cmp[0]))
+    await ctx.close()
+  }
+}
+
 // ===== 7d. Story mode: the bar, the three basis chips, the buttons, the Explore menu, the dialogs and the dock, in both themes =====
 {
   for (const theme of ['dark', 'light']) {

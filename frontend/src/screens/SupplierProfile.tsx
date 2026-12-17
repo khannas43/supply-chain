@@ -9,6 +9,7 @@ import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
 import { FigureLine } from '../components/FigureLine'
 import { chainOf, locationText, registryMatch } from '../data/credibl/registry'
 import { DataValue } from '../components/DataValue'
+import { WhyButton, WhyLine, SupplierWhyPanel, dimWhy, supplierWhy } from '../prototype/why'
 import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
@@ -71,7 +72,8 @@ export function SupplierProfile() {
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
         <SanctionsFlagChip s={s} />
-        <span className="muted small">{headline(s) === 'insufficient' ? 'no headline rating: too few metrics have data' : 'headline rating'}</span>
+        <span className="muted small" data-testid="why-profile-headline">{supplierWhy(s).line}</span>
+        <WhyButton title={`Why ${s.name} is rated this way`} id={s.id}><SupplierWhyPanel s={s} /></WhyButton>
         <span className="muted small">· Registry (C-05)</span>{chain ? <span className={`badge ${chain.completeness.status === 'complete' ? 'b-ok' : 'b-warn'}`} title={chain.completeness.missing.length ? `The registry does not report: ${chain.completeness.missing.join(', ')}` : 'The registry reports every field that applies'}>{chain.completeness.status === 'complete' ? 'Complete' : 'Partial'}</span> : <><RegistryMatch s={s} /><OriginBadge o="representative" /></>}
         <span style={{ flex: 1 }} />
         {can('watch.edit') && (s.id in watched
@@ -86,7 +88,7 @@ export function SupplierProfile() {
       <DataBasisNote />
       <div className="grid tiles">
         {([['Supply security', r.security], ['Logistics', r.logistics], ['Geopolitical and regulatory', r.geo]] as const).map(([label, rating]) => (
-          <div className="tile" key={label}><h3>{label}</h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
+          <div className="tile" key={label}><h3>{label}</h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><WhyLine text={dimWhy(s, label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo')} id={`profile-${label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'}`} /><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
         ))}
         <div className="tile"><h3>Data completeness</h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
       </div>
