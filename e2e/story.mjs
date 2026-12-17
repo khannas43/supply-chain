@@ -35,6 +35,7 @@ const newPage = async (theme = 'dark', persona = 'u-analyst-a', start = '/market
   return { ctx, p }
 }
 const startStory = async (p, mode) => { await p.getByTestId('story-menu').click(); await p.getByTestId(`story-start-${mode}`).click(); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500) }
+const barView = (p) => p.evaluate(() => { const bar = document.querySelector('[data-testid=story-bar]'); const r = bar.getBoundingClientRect(); const row = bar.querySelector('.story-meta').getBoundingClientRect(); return { top: Math.round(r.top), rowTop: Math.round(row.top), rowBottom: Math.round(row.bottom), vh: innerHeight, scrollY: Math.round(scrollY) } })
 const stepNo = async (p) => Number((await p.getByTestId('story-bar').getAttribute('data-step')))
 const pilot = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('proto.pilot.v1') ?? '{"events":[],"actions":[],"notifications":[],"watches":[]}'))
 const auditLen = (p) => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('proto.audit.v1') ?? '[]').length ?? (JSON.parse(localStorage.getItem('proto.audit.v1')).entries?.length ?? 0) } catch { return -1 } })
@@ -88,9 +89,16 @@ for (const [role, id] of Object.entries(PERSONA)) {
       ok('B step 11: the event from step 4 is there, so there is no "Run step 4 first" warning, and the mitigation form is on the screen', (await p.getByTestId('story-needs-event').count()) === 0 && (await p.getByTestId('event-record').count()) === 1)
       ok('B step 11 is the last: the button says Finish', (await p.getByTestId('story-finish').count()) === 1 && (await p.getByTestId('story-next').count()) === 0)
     }
-    if (n < 11) { await p.getByTestId('story-next').click(); await p.waitForTimeout(500) }
+    if (n < 11) {
+      await p.evaluate(() => window.scrollTo(0, 700)) // the bar is scrolled out of view, as it would be mid-read
+      await p.getByTestId('story-next').click(); await p.waitForTimeout(500)
+      const v = await barView(p)
+      ok(`B after Next to step ${n + 1} the page is at the top and the whole bar, including the "Step ${n + 1} of 11" row, is in view`, v.top >= 0 && v.rowTop >= 0 && v.rowBottom <= v.vh && v.scrollY === 0, JSON.stringify(v))
+    }
   }
+  await p.evaluate(() => window.scrollTo(0, 700))
   await p.getByTestId('story-back').click(); await p.waitForTimeout(400)
+  { const v = await barView(p); ok('B after Back the bar is in view from its top', v.top >= 0 && v.rowTop >= 0 && v.scrollY === 0, JSON.stringify(v)) }
   ok('B Back goes to step 10 and its screen', (await stepNo(p)) === 10 && new URL(p.url()).pathname === '/decision')
   await ctx.close()
 }
@@ -140,6 +148,48 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   ok('D and the button goes to step 4', (await stepNo(p)) === 4 && new URL(p.url()).pathname === '/risk-event')
   await p.getByTestId('story-switch').click(); await p.waitForTimeout(200)
   ok('D "Switch to Guided" gives Next and Back on the same step', (await stepNo(p)) === 4 && (await p.getByTestId('story-next').count()) === 1)
+  await ctx.close()
+}
+
+// ===== D2. scroll on a jump and from the dock =====
+{
+  const { ctx, p } = await newPage('dark', 'u-analyst-a')
+  await startStory(p, 'explore')
+  await p.getByTestId('story-step-8').click(); await p.waitForSelector('table.rank'); await p.waitForTimeout(500)
+  await p.evaluate(() => window.scrollTo(0, 99999)); await p.waitForTimeout(500)
+  ok('D the dock shows once the bar has scrolled away', (await p.getByTestId('story-dock').count()) === 1)
+  await p.getByTestId('story-switch').evaluate((el) => el.scrollIntoView()) // reach the bar's own controls, then jump from the menu
+  await p.getByTestId('story-step-2').click(); await p.waitForTimeout(500)
+  { const v = await barView(p); ok('D a jump to another step in the Explore menu leaves the bar in view from its top', v.top >= 0 && v.rowTop >= 0 && v.scrollY === 0 && (await stepNo(p)) === 2, JSON.stringify(v)) }
+  await p.getByTestId('story-switch').click(); await p.waitForTimeout(200)
+  await p.getByTestId('story-next').click(); await p.waitForTimeout(500)
+  await p.evaluate(() => window.scrollTo(0, 99999)); await p.waitForTimeout(500)
+  await p.getByTestId('story-dock-next').click(); await p.waitForTimeout(600)
+  { const v = await barView(p); ok('D Next from the dock also brings the whole bar into view (step 4)', (await stepNo(p)) === 4 && v.top >= 0 && v.rowTop >= 0 && v.scrollY === 0, JSON.stringify(v)) }
+  await ctx.close()
+}
+
+// ===== C2. the person changes while the story is on a locked step =====
+{
+  const pick = async (p, label) => { await p.locator('.user-trigger').click(); await p.locator('[role=menuitemradio]:not([data-theme-option])', { hasText: label }).first().click(); await p.waitForTimeout(700) }
+  const { ctx, p } = await newPage('dark', 'u-viewer')
+  await startStory(p, 'explore')
+  await p.getByTestId('story-step-5').click(); await p.waitForTimeout(500)
+  ok('C2 as Viewer, step 5 shows the locked card, which names Viewer nowhere in its "open to" list', new URL(p.url()).pathname === '/story/locked/5' && !/open to:[^.]*Executive Viewer/.test((await p.getByTestId('story-locked-note').innerText()).replace(/\s+/g, ' ')))
+  await pick(p, 'Risk Analyst A')
+  const body1 = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+  ok('C2 switching to Risk Analyst on that locked step goes to the Watchlist screen (no locked card, no "not open to your role")', new URL(p.url()).pathname === '/watchlist' && (await p.getByTestId('story-locked').count()) === 0 && !/not open to your role/.test(body1) && (await stepNo(p)) === 5 && (await p.getByTestId('story-locked-note').count()) === 0, new URL(p.url()).pathname)
+  ok('C2 and the Watchlist heading is on the page', (await p.getByRole('heading', { name: /Watchlist and notifications/ }).count()) >= 1)
+  // the other way: from the open screen to a role that cannot open it
+  await pick(p, 'Executive Viewer')
+  const note = (await p.getByTestId('story-locked-note').innerText()).replace(/\s+/g, ' ')
+  ok('C2 switching back to Viewer on the Watchlist step shows the locked card with a message that does not name Viewer as allowed', new URL(p.url()).pathname === '/story/locked/5' && /cannot open this screen/.test(note) && !/open to:[^.]*Executive Viewer/.test(note) && (await p.locator('body').innerText()).indexOf('Access denied') === -1, note)
+  // a role that is still locked: Viewer to Manager on step 7 (Data & quotes)
+  await p.getByTestId('story-step-7').click(); await p.waitForTimeout(500)
+  await pick(p, 'Procurement Manager')
+  const note2 = (await p.getByTestId('story-locked-note').innerText()).replace(/\s+/g, ' ')
+  const pageText = (await p.getByTestId('story-locked').innerText()).replace(/\s+/g, ' ')
+  ok('C2 Viewer to Manager on step 7 (still locked): the text names Manager as the role that cannot open it and lists only Analyst, Steward, Admin as allowed', /Procurement Manager\) cannot open this screen\. It is open to: Risk Analyst, Data Steward, Platform Admin/.test(note2) && !/open to:[^.]*Procurement Manager/.test(note2) && /Procurement Manager/.test(pageText) && !/open to:[^.]*Procurement Manager/.test(pageText), note2)
   await ctx.close()
 }
 

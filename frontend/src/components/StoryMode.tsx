@@ -31,6 +31,9 @@ function useStoryControls() {
     const inputs = step.inputs?.()
     if (inputs) sel.applyInputs(inputs)
     navigate(canView(step.screen) ? pathOf(step) : `/story/locked/${n}`)
+    // every step change shows the whole bar, including the "Step N of 11" row: the page goes back to the top
+    window.scrollTo(0, 0)
+    requestAnimationFrame(() => window.scrollTo(0, 0))
   }
   const snapshot = () => ({ selected: sel.selected, requirement: sel.requirement, weights: sel.weights, scenario: sel.scenario, priceBasis: sel.priceBasis, dataBasis: sel.dataBasis })
   const start = (mode: Mode) => { startStory(mode, snapshot()); goTo(1) }
@@ -102,6 +105,7 @@ export function StoryBar() {
   const story = useStory()
   const c = useStoryControls()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const pilot = usePilot()
   const leaveRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -125,6 +129,9 @@ export function StoryBar() {
   // when a story starts, focus moves to its title, so a keyboard user is one Tab away from Back and Next (not behind the whole menu)
   const wasActive = useRef(story.active)
   useEffect(() => { if (story.active && !wasActive.current) titleRef.current?.focus(); wasActive.current = story.active }, [story.active])
+  // the role can change while the story is on a step's screen: if the new role may not open it, show the step's card instead of an access-denied page
+  const lockedHere = story.active && !c.canView(step.screen) && pathname === step.path
+  useEffect(() => { if (lockedHere) navigate(`/story/locked/${step.n}`, { replace: true }) }, [lockedHere, step.n, navigate])
   if (!story.active) return null
 
   const onPath = locked ? pathname === `/story/locked/${step.n}` : pathname === step.path
@@ -237,9 +244,14 @@ export function StoryBar() {
 /** The page a step shows when the role cannot open its screen: the caption and the evidence are in the bar above. */
 export function StoryLocked() {
   const { n } = useParams()
-  const { user } = useAuth()
+  const { user, canView } = useAuth()
+  const navigate = useNavigate()
   const step = STEPS[Number(n) - 1]
   const screen = step && SCREENS.find((s) => s.id === step.screen)
+  const nowOpen = !!step && canView(step.screen)
+  // the person (and so the role) can change while this card is showing: check again, and go to the screen if the new role may open it
+  useEffect(() => { if (nowOpen) { navigate(pathOf(step), { replace: true }); window.scrollTo(0, 0) } }, [nowOpen, step, navigate])
+  if (nowOpen) return null
   if (!step || !screen) return <div className="page"><PageHead title="Story mode">There is no such step.</PageHead></div>
   return (
     <div className="page" data-testid="story-locked">
