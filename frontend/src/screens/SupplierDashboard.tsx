@@ -122,12 +122,12 @@ export function SupplierDashboard() {
             <thead>
               <tr>
                 <th><span className="sr-only">Select</span></th>
-                <th>Supplier</th><th>Country</th>
+                <th>Supplier</th><th className="col-headline">Headline</th><th>Country</th>
                 <th>Asset and stage</th>
                 <th>Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
                 <th>Qualification ({requirement.form})</th><th>Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
                 <th>Supply security</th><th>Logistics</th><th>Geo & regulatory</th>
-                <th className="sticky-r2">Headline</th><th className="sticky-r1">Data</th>
+                <th>Data</th>
               </tr>
             </thead>
             <tbody>
@@ -146,6 +146,7 @@ export function SupplierDashboard() {
                       {isEmerging(s) && <> <span className="badge b-live" title="Emerging supplier">Emerging</span></>}
                       <SanctionsFlagChip s={s} />
                     </td>
+                    <td className="col-headline"><RagBadge rating={headline(s)} /> <WhyButton title={`Why ${s.name} is rated this way`} id={s.id}><SupplierWhyPanel s={s} /></WhyButton><WhyLine text={supplierWhy(s).line} id={`${s.id}-headline`} /></td>
                     <td>{s.country}</td>
                     <td>{s.assetType}<div className="muted small">{s.stage}</div></td>
                     <td>{registryMatch(s) ? <FigureLine f={registryMatch(s)!.capacity} /> : <DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} />}</td>
@@ -154,8 +155,7 @@ export function SupplierDashboard() {
                     <td><RagBadge rating={r.security} /></td>
                     <td><RagBadge rating={r.logistics} /></td>
                     <td><RagBadge rating={r.geo} /></td>
-                    <td className="sticky-r2"><RagBadge rating={headline(s)} /> <WhyButton title={`Why ${s.name} is rated this way`} id={s.id}><SupplierWhyPanel s={s} /></WhyButton><WhyLine text={supplierWhy(s).line} id={`${s.id}-headline`} /></td>
-                    <td className="sticky-r1">
+                    <td>
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
                       <div><Coverage {...coverageOf(s)} /></div>
                       <div><span className="muted small">Registry (C-05): </span><RegistryMatch s={s} /></div>

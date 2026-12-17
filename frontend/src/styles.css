@@ -601,11 +601,6 @@ a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; d
 .why-line { margin-top: 2px; max-width: 30ch; white-space: normal; line-height: 1.3; }
 .why-btn { margin-top: 2px; }
 
-/* Supplier dashboard: the Headline (with its reason) and Data columns stay in view when the wide table scrolls sideways, so no reason text is cut off at the edge */
-.sticky-r1, .sticky-r2 { position: sticky; z-index: 1; background: var(--surface); box-shadow: -1px 0 0 var(--border); }
-.sticky-r1 { right: 0; width: 124px; min-width: 124px; max-width: 124px; }
-.sticky-r2 { right: 124px; width: 290px; min-width: 290px; max-width: 290px; }
-.sticky-r2 .why-line { max-width: none; }
-tbody tr.sel td.sticky-r1, tbody tr.sel td.sticky-r2 { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
-tbody tr:hover td.sticky-r1, tbody tr:hover td.sticky-r2 { background: var(--surface-2); }
-tbody tr.sel:hover td.sticky-r1, tbody tr.sel:hover td.sticky-r2 { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); }
+/* Supplier dashboard: the Headline column (chip, Why? and its reason) sits right after the Supplier name, so the reason is in view without sideways scrolling */
+.col-headline { width: 280px; min-width: 280px; max-width: 280px; }
+.col-headline .why-line { max-width: none; }

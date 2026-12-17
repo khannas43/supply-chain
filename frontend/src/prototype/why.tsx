@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { DataTable } from '../components/DataTable'
 import { Drawer } from './parts'
 import { isC07Derived, useC07Numbers } from './c07'
@@ -80,7 +81,7 @@ export function WhyButton({ title, id, children }: { title: string; id: string; 
   return (
     <>
       <button className="linkbtn small why-btn" data-testid={`why-btn-${id}`} onClick={() => setOpen(true)} aria-label={`Why: ${title}`}>Why?</button>
-      {open && <Drawer title={title} onClose={() => setOpen(false)}><div data-testid={`why-panel-${id}`}>{children}</div></Drawer>}
+      {open && createPortal(<Drawer title={title} onClose={() => setOpen(false)}><div data-testid={`why-panel-${id}`}>{children}</div></Drawer>, document.body)}
     </>
   )
 }
