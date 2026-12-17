@@ -10,7 +10,7 @@ import { STAGE_LABELS } from '../data/stage'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { FigureLine } from '../components/FigureLine'
 import { registryMatch } from '../data/credibl/registry'
-import { WhyButton, WhyLine, SupplierWhyPanel, dimWhy, supplierWhy } from '../prototype/why'
+import { WhyButton, WhyLine, SupplierWhyPanel, supplierWhy } from '../prototype/why'
 import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
@@ -127,7 +127,7 @@ export function SupplierDashboard() {
                 <th>Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
                 <th>Qualification ({requirement.form})</th><th>Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
                 <th>Supply security</th><th>Logistics</th><th>Geo & regulatory</th>
-                <th>Headline</th><th>Data</th>
+                <th className="sticky-r2">Headline</th><th className="sticky-r1">Data</th>
               </tr>
             </thead>
             <tbody>
@@ -151,11 +151,11 @@ export function SupplierDashboard() {
                     <td>{registryMatch(s) ? <FigureLine f={registryMatch(s)!.capacity} /> : <DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} />}</td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
                     <td><SanctionsBadge value={s.sanctions} /></td>
-                    <td><RagBadge rating={r.security} /><WhyLine text={dimWhy(s, 'security', false)} id={`${s.id}-security`} /></td>
-                    <td><RagBadge rating={r.logistics} /><WhyLine text={dimWhy(s, 'logistics', false)} id={`${s.id}-logistics`} /></td>
-                    <td><RagBadge rating={r.geo} /><WhyLine text={dimWhy(s, 'geo', false)} id={`${s.id}-geo`} /></td>
-                    <td><RagBadge rating={headline(s)} /><WhyLine text={supplierWhy(s).line} id={`${s.id}-headline`} /><WhyButton title={`Why ${s.name} is rated this way`} id={s.id}><SupplierWhyPanel s={s} /></WhyButton></td>
-                    <td>
+                    <td><RagBadge rating={r.security} /></td>
+                    <td><RagBadge rating={r.logistics} /></td>
+                    <td><RagBadge rating={r.geo} /></td>
+                    <td className="sticky-r2"><RagBadge rating={headline(s)} /> <WhyButton title={`Why ${s.name} is rated this way`} id={s.id}><SupplierWhyPanel s={s} /></WhyButton><WhyLine text={supplierWhy(s).line} id={`${s.id}-headline`} /></td>
+                    <td className="sticky-r1">
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
                       <div><Coverage {...coverageOf(s)} /></div>
                       <div><span className="muted small">Registry (C-05): </span><RegistryMatch s={s} /></div>

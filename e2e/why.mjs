@@ -39,11 +39,31 @@ await p.goto(as('/suppliers', 'u-admin')); await p.waitForSelector('tbody tr')
 {
   const rowsN = await p.locator('tbody tr').count()
   const lines = await p.locator('tbody tr .why-line').allInnerTexts()
-  ok(`B every one of the ${rowsN} rows has a reason under each of its four rating chips (${lines.length} lines), none with a decimal score`, rowsN === 10 || rowsN === 21 ? lines.length === rowsN * 4 && lines.every((l) => !DECIMAL.test(l) && l.trim().length > 10) : false, `${rowsN} rows, ${lines.length} lines`)
+  // CHANGED (expected, not loosened): the client reviewed the layout: the three dimension chips carry no reason line, only the headline does, so 1 line per row (was 4)
+  ok(`B every one of the ${rowsN} rows has one reason, under its headline chip (${lines.length} lines), none with a decimal score`, (rowsN === 10 || rowsN === 21) && lines.length === rowsN && lines.every((l) => !DECIMAL.test(l) && l.trim().length > 10), `${rowsN} rows, ${lines.length} lines`)
+  const cells = await p.evaluate(() => { const tr = document.querySelector('tbody tr'); return [...tr.querySelectorAll('td')].map((td) => td.querySelectorAll('.why-line').length) })
+  ok('B the Supply security, Logistics and Geo & regulatory columns hold the chip only (no reason line in them); only the Headline column has one', cells.slice(7, 10).every((n) => n === 0) && cells[10] === 1, cells.join())
+  const geo = await p.evaluate(() => {
+    const w = document.querySelector('.table-wrap'); const wr = w.getBoundingClientRect(); w.scrollLeft = 0
+    const rows = [...document.querySelectorAll('tbody tr')].slice(0, 10)
+    const bad = []
+    for (const tr of rows) { const td = tr.querySelector('td.sticky-r2'); const l = td.querySelector('.why-line'); const r = td.getBoundingClientRect(); const lr = l.getBoundingClientRect()
+      if (r.right > wr.right + 1 || r.left < wr.left || lr.right > wr.right + 1 || l.scrollWidth > l.clientWidth + 1) bad.push(tr.querySelector('td a')?.textContent) }
+    const h = rows.map((tr) => Math.round(tr.getBoundingClientRect().height))
+    return { bad, maxH: Math.max(...h), scrollable: w.scrollWidth > w.clientWidth }
+  })
+  ok('B at scroll position zero every Headline reason is fully inside the table area (not cut at the right edge)', geo.bad.length === 0, JSON.stringify(geo.bad))
+  ok('B rows are compact (no taller than 130 px)', geo.maxH <= 130, `${geo.maxH}px`)
+  await p.evaluate(() => { document.querySelector('.table-wrap').scrollLeft = 9999 }); await p.waitForTimeout(150)
+  const geo2 = await p.evaluate(() => { const w = document.querySelector('.table-wrap'); const wr = w.getBoundingClientRect(); return [...document.querySelectorAll('tbody tr')].slice(0, 10).filter((tr) => { const r = tr.querySelector('td.sticky-r2').getBoundingClientRect(); return r.right > wr.right + 1 || r.left < wr.left }).length })
+  ok('B scrolled fully to the right the Headline and Data columns are still in view for every row', geo2 === 0, String(geo2))
+  await p.evaluate(() => { document.querySelector('.table-wrap').scrollLeft = 0 })
   const btn = p.getByTestId('why-btn-A')
   ok('B Ardenne has a "Why?" link', (await btn.count()) === 1)
   await btn.click(); await p.waitForSelector('[data-testid="why-panel-A"]')
   const t = await flat(p.getByTestId('why-panel-A'))
+  ok('B the panel lists all four dimension drivers (price and total cost, supply security, logistics, geopolitical and regulatory risk)', /Price and total cost[^]{0,40}Driven by landed cost|Price and total cost[^]{0,40}No quote/.test(t) && /Supply security[^]{0,80}Driven by/.test(t) && /Logistics[^]{0,80}Driven by/.test(t) && /Geopolitical and regulatory risk[^]{0,80}Driven by/.test(t), t.slice(0, 500))
+  ok('B the panel has no "Rows per page" control or paging (its tables have 10 rows or fewer)', (await p.getByTestId('why-panel-A').locator('.pager').count()) === 0 && !/Rows per page/.test(t))
   ok('B the panel gives the line, the rules (green below 2.5, red above 3.5, 70%), the three dimensions and the metrics behind them', /^(Green|Amber|Red) because|^No rating:/.test(t) && /green below 2\.5, red above 3\.5/.test(t) && /at least 70% of metrics/.test(t) && /Supply security/.test(t) && /Logistics/.test(t) && /Geopolitical and regulatory risk/.test(t) && /Metrics behind it/i.test(t) && /Producer capacity and mine life/.test(t), t.slice(0, 200))
   ok('B for an admin (delivery team) the World Monitor metric rows show their scores', /Origin concentration[^]{0,80}\d\.\d/.test(t), t.slice(0, 600))
   await p.keyboard.press('Escape'); await p.waitForTimeout(150)

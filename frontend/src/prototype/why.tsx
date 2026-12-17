@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Drawer } from './parts'
 import { isC07Derived, useC07Numbers } from './c07'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, coverageOf, dashboardRatings, excludedByBasis, headline, metricDim, metricScore, ratingOf,
+  CONFIG, DIMS, METRICS, RATING_LABEL, coverageOf, dashboardRatings, excludedByBasis, headline, metricDim, metricScore, quoteOf, ratingOf,
   type Dim, type Rating, type Supplier,
 } from './data'
 
@@ -30,6 +30,9 @@ export function dimWhy(s: Supplier, dim: Dim, full = true): string {
   if (d.driver == null) return `No rating: ${d.withData} of ${d.total} metrics have data.`
   return full ? `Driven by ${d.driver}; ${d.withData} of ${d.total} metrics have data.` : `Driven by ${d.driver}.`
 }
+
+/** What drives the price dimension, in words: it is scored from the landed cost of the requirement, against the price reference. */
+export const priceWhy = (s: Supplier) => (quoteOf(s) ? 'Driven by landed cost: the supplier\u2019s quote (price, freight, tariff and handling) against the price reference.' : 'No quote: priced from the price reference, so the figure is indicative.')
 
 /** The one-line reason for a supplier's headline rating. */
 export function supplierWhy(s: Supplier): { rating: Rating; line: string; worstDim: Dim | null } {
@@ -93,15 +96,17 @@ export function SupplierWhyPanel({ s }: { s: Supplier }) {
     <>
       <p style={{ marginTop: 0 }}><strong>{w.line}</strong></p>
       <p className="muted small">{RULES}</p>
-      <DataTable>
+      <DataTable hidePagerUpTo={10}>
         <thead><tr><th>Dimension</th><th>Rating</th><th>What drives it</th></tr></thead>
-        <tbody>{RISK_DIMS.map((d) => {
+        <tbody>
+          <tr><td>Price and total cost</td><td>Scored per requirement</td><td className="small">{priceWhy(s)}</td></tr>
+          {RISK_DIMS.map((d) => {
           const r = rs[d.id as keyof typeof rs]
           return <tr key={d.id}><td>{d.label}{w.worstDim === d.id && <span className="muted small"> · sets the headline</span>}</td><td>{r === 'unknown' ? 'No rating' : RATING_LABEL[r]}</td><td className="small">{dimWhy(s, d.id)}</td></tr>
         })}</tbody>
       </DataTable>
       <h3 style={{ margin: '14px 0 6px' }}>Metrics behind it</h3>
-      <DataTable>
+      <DataTable hidePagerUpTo={10}>
         <thead><tr><th>Metric</th><th>Rating</th><th>Score</th></tr></thead>
         <tbody>{METRICS.filter((m) => !excludedByBasis(m)).map((m) => {
           const v = metricScore(s, m.id)
@@ -119,7 +124,7 @@ export function OverallWhyPanel({ dims, overall, weights, coveragePct }: { dims:
     <>
       <p style={{ marginTop: 0 }}><strong>{overallWhy(dims, overall)}</strong></p>
       <p className="muted small">{RULES} The overall result is the weighted average of the four dimensions, using the weightings on this screen.</p>
-      <DataTable>
+      <DataTable hidePagerUpTo={10}>
         <thead><tr><th>Dimension</th><th>Weight</th><th>Rating</th><th>Score</th></tr></thead>
         <tbody>{DIMS.map((d) => <tr key={d.id}><td>{d.label}</td><td>{weights[d.id]}%</td><td>{dims[d.id] == null ? 'No rating' : RATING_LABEL[ratingOf(dims[d.id])]}</td><td>{dims[d.id] == null ? 'Not available' : dims[d.id]!.toFixed(1)}</td></tr>)}</tbody>
       </DataTable>
