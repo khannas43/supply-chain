@@ -212,17 +212,18 @@ export function offerCheck(s: Supplier, form: string, grade: string): OfferCheck
   return o.grades.includes(grade as Grade) ? 'yes' : 'no'
 }
 export const notOfferedReason = (s: Supplier, form: string, grade: string) => (s.forms.includes(form) ? `Does not offer ${form} ${grade.toLowerCase()}` : `Does not offer ${form}`)
-/** Capacity for the chosen form, tonnes APT-equivalent a year. null = not disclosed. A supplier with no per-form record has the one headline figure. */
-export const capacityFor = (s: Supplier, form: string): number | null => (s.offers?.[form] ? s.offers[form].capacityT : s.capacityT)
+/** Capacity for the chosen form only, tonnes APT-equivalent a year. null = not disclosed. 'not_offered' = the supplier does not offer this form, so no figure applies (another form's capacity never stands in). Only a supplier added in the Supplier Master, which has no per-form record, falls back to its one headline figure, and only for a form it lists. A supplier that offers the form but not the chosen grade keeps the form's capacity. */
+export const capacityFor = (s: Supplier, form: string): number | null | 'not_offered' => (!s.forms.includes(form) ? 'not_offered' : s.offers?.[form] ? s.offers[form].capacityT : s.offers ? 'not_offered' : s.capacityT)
 
 /** The entered volume is the total over the timeframe, so a year's requirement is the volume scaled to twelve months. */
 export const monthsOf = (timeframe: string) => { const m = Number(timeframe.match(/\d+/)?.[0]); return Number.isFinite(m) && m > 0 ? m : 12 }
 export const requiredPerYear = (volumeT: number, timeframe: string) => volumeT / (monthsOf(timeframe) / 12)
 /** Tight: the capacity covers the requirement, but the requirement takes more than this share of it (under 25% headroom). A constant, not a setting. */
 export const TIGHT_SHARE = 0.8
-export type CapacityVerdict = 'enough' | 'tight' | 'short' | 'not_disclosed' | 'no_volume'
+export type CapacityVerdict = 'enough' | 'tight' | 'short' | 'not_disclosed' | 'no_volume' | 'not_offered'
 /** Enough: capacity is at least the requirement per year. Tight: it covers it but the requirement is above TIGHT_SHARE of it. Short: below the requirement (the existing "below volume" test, per year). Capacity never excludes a supplier. */
-export function capacityVerdict(capacityT: number | null, volumeT: number, timeframe: string): CapacityVerdict {
+export function capacityVerdict(capacityT: number | null | 'not_offered', volumeT: number, timeframe: string): CapacityVerdict {
+  if (capacityT === 'not_offered') return 'not_offered' // before the volume: a supplier that does not offer the form is not compared, whatever the volume
   if (!Number.isFinite(volumeT) || volumeT <= 0) return 'no_volume'
   if (capacityT == null) return 'not_disclosed'
   const need = requiredPerYear(volumeT, timeframe)

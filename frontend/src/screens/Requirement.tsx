@@ -36,6 +36,10 @@ export function Requirement() {
   // the selected suppliers a comparison would drop, and why
   const chosen = rows.filter((r) => selected.includes(r.s.id))
   const dropped = chosen.filter((r) => r.out.length > 0)
+  // the header names what the markers compare against: the entered volume over 12 months, otherwise the requirement per year
+  const perYearHead = perYear != null && monthsOf(requirement.timeframe) !== 12
+  const capHead = !volumeOk ? '–' : perYearHead ? fmtT(perYear!) : requirement.volumeT.toLocaleString('en-GB')
+  const capHeadYear = perYearHead ? ' a year' : ''
   const offerWord = `${requirement.form} ${grade.toLowerCase()}`
   const droppedLine = dropped.length === 0 ? null : (() => {
     const notOffer = dropped.filter((r) => r.check === 'no').length
@@ -144,7 +148,7 @@ export function Requirement() {
         {droppedLine && <div className="notice" role="status" data-testid="rq-dropped" style={{ marginBottom: 8 }}>{droppedLine} They stay in the list below and are excluded from the comparison.</div>}
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Selected</th><th>Supplier</th><th>Country</th><th>Qualification ({requirement.form})</th><th>Offers {offerWord}</th><th>Capacity for {requirement.form} (t/yr)</th><th>Capacity vs {volumeOk ? requirement.volumeT.toLocaleString('en-GB') : '–'} t</th></tr></thead>
+            <thead><tr><th>Selected</th><th>Supplier</th><th>Country</th><th>Qualification ({requirement.form})</th><th>Offers {offerWord}</th><th>Capacity for {requirement.form} (t/yr)</th><th>Capacity vs {capHead} t{capHeadYear}</th></tr></thead>
             <tbody>
               {shown.map((r) => {
                 const s = r.s; const isSel = selected.includes(s.id); const out = r.out.length > 0
@@ -159,7 +163,7 @@ export function Requirement() {
                     <td>{s.country}</td>
                     <td><QualBadge value={r.qual} /></td>
                     <td data-testid={`rq-offers-${s.id}`}>{offerCell(r.check, s, requirement.form, grade)}</td>
-                    <td data-testid={`rq-cap-${s.id}`}>{r.cap == null ? <span className="muted">Not disclosed</span> : r.cap.toLocaleString('en-GB')}</td>
+                    <td data-testid={`rq-cap-${s.id}`}>{r.cap === 'not_offered' ? <span className="muted">Not offered</span> : r.cap == null ? <span className="muted">Not disclosed</span> : r.cap.toLocaleString('en-GB')}</td>
                     <td data-testid={`rq-verdict-${s.id}`}>{verdictCell(r.verdict, perYear)}</td>
                   </tr>
                 )
@@ -202,6 +206,7 @@ function offerCell(check: 'yes' | 'no' | 'not_recorded', s: Supplier, form: stri
 }
 // Enough, Tight or Short: a shape and the word as well as the colour (● ▲ ■, as the rating chips do). Never a zero.
 function verdictCell(v: CapacityVerdict, perYear: number | null) {
+  if (v === 'not_offered') return <span className="muted" aria-label="No marker: not offered">–</span>
   if (v === 'no_volume') return <span className="muted">Enter a volume</span>
   if (v === 'not_disclosed') return <span className="muted">Not disclosed</span>
   const word = v === 'enough' ? 'Enough' : v === 'tight' ? 'Tight' : 'Short'

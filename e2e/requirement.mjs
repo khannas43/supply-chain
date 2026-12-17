@@ -118,14 +118,15 @@ const COMBOS = [
     for (const id of IDS) {
       const g = got[id]; const [, , , forms] = R[id]; const o = forms[c.form]
       const wantOffers = expOffers(id, c.form, c.grade)
-      const wantCap = o ? (o[1] == null ? 'Not disclosed' : o[1].toLocaleString('en-GB')) : (o === undefined ? 'Not disclosed' : '')
-      // a supplier that does not offer the form has no capacity for it: the table falls back to its headline figure, so only offering suppliers are compared for the capacity cell
+      const wantCap = o ? (o[1] == null ? 'Not disclosed' : o[1].toLocaleString('en-GB')) : 'Not offered'
       const wantVerdict = expVerdict(o ? o[1] : null, c.vol, c.tf)
       const wantOut = expOut(id, c.form, c.grade)
       if (wantOffers ? !/^Yes/.test(g.offers) : !(/^No/.test(g.offers) && g.offers.includes(expReason(id, c.form, c.grade)))) bad.push(`${id} offers "${g.offers}"`)
       if (g.qual !== (o ? o[2] : id === 'A' ? 'x' : (g.qual))) { /* qualification for a form the supplier does not offer is checked below */ }
       if (o && g.qual !== o[2]) bad.push(`${id} qualification "${g.qual}" want ${o[2]}`)
       if (o && g.cap !== wantCap) bad.push(`${id} capacity "${g.cap}" want ${wantCap}`)
+      // a supplier that does not offer the form has no capacity for it: no other form's figure stands in, and there is no marker
+      if (!o && (g.cap !== 'Not offered' || g.verdict !== '–')) bad.push(`${id} (does not offer ${c.form}) capacity "${g.cap}" marker "${g.verdict}"`)
       if (o && !g.verdict.endsWith(wantVerdict)) bad.push(`${id} verdict "${g.verdict}" want ${wantVerdict}`)
       if (g.out !== (wantOut.length > 0)) bad.push(`${id} excluded=${g.out} want ${wantOut.length > 0}`)
       if (wantOut.length && !wantOut.every((r) => g.why.includes(r))) bad.push(`${id} reason "${g.why}"`)
@@ -155,7 +156,8 @@ const COMBOS = [
 {
   await open(); await set({ form: 'APT', grade: 'Standard', vol: '' })
   const got = await read()
-  ok('C an empty volume: the header says "Capacity vs – t" and every capacity cell says "Enter a volume" (or Not disclosed), never zero', /Capacity vs – t/.test(await p.locator('thead').innerText()) && IDS.every((id) => got[id].verdict === 'Enter a volume' || /Not disclosed|Enter a volume/.test(got[id].verdict)) && !IDS.some((id) => /^0( |$)/.test(got[id].verdict) || /^0 /.test(got[id].cap)))
+  // CHANGED: a supplier that does not offer the form now shows no marker ('–') instead of a verdict taken from another form's figure; the suppliers that do offer APT all say "Enter a volume"
+  ok('C an empty volume: the header says "Capacity vs – t"; every supplier that offers APT says "Enter a volume", the others show no marker; never zero', /Capacity vs – t/.test(await p.locator('thead').innerText()) && IDS.every((id) => got[id].verdict === (R[id][3].APT ? 'Enter a volume' : '–')) && !IDS.some((id) => /^0( |$)/.test(got[id].verdict) || /^0 /.test(got[id].cap)))
   ok('C and the line above asks for a volume above zero', /Enter a volume above zero/.test(await p.getByTestId('rq-need').innerText()))
   ok('C capacity that is not disclosed reads "Not disclosed", never 0 (Fergana, Kluane)', got.F.cap === 'Not disclosed' && got.K.cap === 'Not disclosed')
   await set({ vol: 50 })
@@ -264,6 +266,39 @@ const COMBOS = [
   ok('G a supplier created in the Supplier Master offers APT with "Grade not recorded", and is not excluded for grade', /Grade not recorded/.test(t) && !(await row.evaluate((r) => r.classList.contains('excluded'))) && !/Does not offer/.test(t), t.slice(0, 160))
   ok('G and the screen then shows 21 suppliers ("Showing 21 of 21"): the one list', /Showing 21 of 21 suppliers/.test((await q.getByTestId('rq-count').innerText())))
   await c2.close()
+}
+
+// ===== H. a supplier that does not offer the form shows "Not offered" and no marker: another form's capacity never leaks in =====
+{
+  await p.evaluate(() => sessionStorage.clear()); await open()
+  const cell = async (id, k) => (await p.getByTestId(`rq-${k}-${id}`).innerText()).replace(/\s+/g, ' ').trim()
+  await set({ form: 'WO3', grade: 'Standard', vol: 50, tf: '12 months' })
+  ok('H Eyre Basin on WO3: capacity "Not offered" (not its APT 400) and no Enough, Tight or Short marker', (await cell('E', 'cap')) === 'Not offered' && (await cell('E', 'verdict')) === '–' && (await p.getByTestId('rq-row-E').locator('.cap').count()) === 0)
+  await set({ form: 'APT', grade: 'Standard', vol: 50, tf: '12 months' })
+  ok('H Huye Highlands on APT: "Not offered" (not its WO3 600), no marker', (await cell('H', 'cap')) === 'Not offered' && (await p.getByTestId('rq-row-H').locator('.cap').count()) === 0)
+  ok('H Illimani on APT: "Not offered" (not its WO3 40), no marker', (await cell('I', 'cap')) === 'Not offered' && (await p.getByTestId('rq-row-I').locator('.cap').count()) === 0)
+  ok('H a supplier that offers the form is unchanged: Eyre Basin on APT shows 400 and Enough', (await cell('E', 'cap')) === '400' && /Enough$/.test(await cell('E', 'verdict')))
+  // offers the form but not the grade: the form's capacity is shown as before
+  await set({ form: 'WO3', grade: 'High purity', vol: 50, tf: '12 months' })
+  ok('H offers WO3 but only Standard (Ardenne): the form capacity 800 and its marker show, the reason says it does not offer WO3 high purity', (await cell('A', 'cap')) === '800' && /Enough$/.test(await cell('A', 'verdict')) && /Does not offer WO3 high purity/.test(await cell('A', 'offers')))
+  // the capacity filter does not pass a supplier that does not offer the form
+  await set({ form: 'APT', grade: 'Standard', vol: 50, tf: '12 months' })
+  await p.locator('#rq-covers').check(); await p.waitForTimeout(150)
+  const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="rq-row-"]')].map((r) => r.getAttribute('data-testid').replace('rq-row-', '')))
+  const wantIds = IDS.filter((i) => R[i][3].APT && R[i][3].APT[1] != null && ['Enough', 'Tight'].includes(expVerdict(R[i][3].APT[1], 50, '12 months')))
+  ok(`H "Capacity covers the requirement" on APT passes only suppliers that offer APT with a disclosed capacity that covers it (${wantIds.length}); not H, I, M, N, P or S`, ids.join() === wantIds.join() && !['H', 'I', 'M', 'N', 'P', 'S'].some((i) => ids.includes(i)), ids.join())
+  await p.locator('#rq-covers').uncheck()
+  // header: the per-year requirement when the timeframe is not 12 months
+  const head = async () => (await p.locator('thead').innerText()).replace(/\s+/g, ' ')
+  await set({ vol: 50, tf: '12 months' })
+  ok('H header at 12 months stays "Capacity vs 50 t"', /Capacity vs 50 t(?! a year)/.test(await head()))
+  await set({ tf: '24 months' })
+  ok('H header at 24 months is "Capacity vs 25 t a year" (50 t over 24 months), not the entered 50 t', /Capacity vs 25 t a year/.test(await head()) && !/Capacity vs 50 t/.test(await head()))
+  await set({ tf: '6 months' })
+  ok('H header at 6 months is "Capacity vs 100 t a year"', /Capacity vs 100 t a year/.test(await head()))
+  await set({ vol: '' })
+  ok('H header with no volume still says "Capacity vs – t"', /Capacity vs – t/.test(await head()) && !/a year/.test(await head()))
+  await set({ vol: 50, tf: '12 months' })
 }
 
 ok('Z no console error or warning on the Requirement screen', problems.length === 0, problems.slice(0, 3).join(' | '))
