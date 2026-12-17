@@ -9,6 +9,7 @@ import {
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
+import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
 import { Coverage, RagBadge, RepresentativeBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
@@ -233,7 +234,7 @@ export function Comparison() {
                       {a.landed.unknown.length > 0 && <> <span className="badge b-warn" title={`Excludes ${a.landed.unknown.join(' and ')}, which the quote did not supply`}>Incomplete</span></>}
                       <div className="muted small">{a.landed.perTonneWo3 == null ? '–' : usd(a.landed.perTonneWo3)} per t WO₃</div>
                     </td>
-                    <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /></td>
+                    <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
                   </tr>
                 ))}
@@ -245,7 +246,7 @@ export function Comparison() {
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
                       <div style={{ margin: '2px 0' }}>
                         {a.status === 'excluded' && <span className="badge b-bad">{STATUS_LABEL.excluded}</span>}
-                        {a.status === 'insufficient' && <><span className="badge b-warn">{STATUS_LABEL.insufficient}</span> <RagBadge rating="insufficient" /></>}
+                        {a.status === 'insufficient' && <span className="badge b-warn">{STATUS_LABEL.insufficient}</span>}
                         {' '}<SanctionsFlagChip s={a.supplier} />
                       </div>
                       <div className="small" data-testid={`cmp-reason-${a.supplier.id}`}>{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div>Not scored, whatever its price.</div>}</div>

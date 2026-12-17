@@ -10,6 +10,7 @@ import { STAGE_LABELS } from '../data/stage'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { FigureLine } from '../components/FigureLine'
 import { registryMatch } from '../data/credibl/registry'
+import { WhyButton, WhyLine, SupplierWhyPanel, dimWhy, supplierWhy } from '../prototype/why'
 import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
@@ -150,10 +151,10 @@ export function SupplierDashboard() {
                     <td>{registryMatch(s) ? <FigureLine f={registryMatch(s)!.capacity} /> : <DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} />}</td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
                     <td><SanctionsBadge value={s.sanctions} /></td>
-                    <td><RagBadge rating={r.security} /></td>
-                    <td><RagBadge rating={r.logistics} /></td>
-                    <td><RagBadge rating={r.geo} /></td>
-                    <td><RagBadge rating={headline(s)} /></td>
+                    <td><RagBadge rating={r.security} /><WhyLine text={dimWhy(s, 'security', false)} id={`${s.id}-security`} /></td>
+                    <td><RagBadge rating={r.logistics} /><WhyLine text={dimWhy(s, 'logistics', false)} id={`${s.id}-logistics`} /></td>
+                    <td><RagBadge rating={r.geo} /><WhyLine text={dimWhy(s, 'geo', false)} id={`${s.id}-geo`} /></td>
+                    <td><RagBadge rating={headline(s)} /><WhyLine text={supplierWhy(s).line} id={`${s.id}-headline`} /><WhyButton title={`Why ${s.name} is rated this way`} id={s.id}><SupplierWhyPanel s={s} /></WhyButton></td>
                     <td>
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
                       <div><Coverage {...coverageOf(s)} /></div>

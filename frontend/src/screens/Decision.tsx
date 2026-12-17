@@ -6,6 +6,7 @@ import { PageHead, formatTime } from '../components/ui'
 import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, SANCTIONS_FLAG_LABEL, STATUS_LABEL, SUPPLIER_BY_ID, compare, isSanctionsFlagged, sanctionsFlagOf, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { WhyLine, overallWhy } from '../prototype/why'
 import { useC07Numbers } from '../prototype/c07'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts, tidy } from '../data/text'
@@ -130,7 +131,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         <div className="table-wrap"><DataTable>
           <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
-            <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /></td>
+            <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /><WhyLine text={overallWhy(r.dims, r.overall)} id={`pack-${r.id}`} /></td>
               {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}
               <td className="small">{r.coveragePct}%{r.staleMetrics > 0 && <div className="muted">{r.staleMetrics} stale</div>}</td><td className="small">{r.confidence}</td></tr>
           ))}</tbody></DataTable></div>
