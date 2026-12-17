@@ -35,7 +35,8 @@ await go('/portfolio')
 ok('the portfolio says a single commodity lands on its overview', /entitled to one commodity/.test(await p.locator('body').innerText()))
 const row = await p.locator('tbody tr', { hasText: 'Tungsten' }).first().innerText()
 // CHANGED 14 -> 20: six invented suppliers were added to the supplier list
-ok('the tungsten row shows 20 suppliers and a data completeness', /20/.test(row) && /%/.test(row), row.replace(/\s+/g, ' ').slice(0, 90))
+// CHANGED (expected, not loosened): 20 became 21 because one invented supplier with a sanctions match was added so the flag can be seen on a ranked supplier
+ok('the tungsten row shows 21 suppliers and a data completeness', /21/.test(row) && /%/.test(row), row.replace(/\s+/g, ' ').slice(0, 90))
 // grant a second commodity: publish its pack, then entitle the customer
 await go('/commodities'); await p.getByRole('button', { name: 'Open Wheat (proposed)' }).click()
 await p.locator('#pk-note').fill('Basic wheat pack'); await p.getByRole('button', { name: /^Publish as v1/ }).click(); await p.waitForTimeout(200)

@@ -98,8 +98,8 @@ export function StressTest() {
             </DataTable>
           </div>
         )}
-        {[...stress.excluded, ...stress.insufficient, ...stress.review].length > 0 && (
-          <p className="muted small" style={{ marginBottom: 0 }}>Not ranked in either case: {[...stress.excluded, ...stress.insufficient, ...stress.review].map((a) => SUPPLIER_BY_ID[a.supplier.id].name).join(', ')}.</p>
+        {[...stress.excluded, ...stress.insufficient].length > 0 && (
+          <p className="muted small" style={{ marginBottom: 0 }}>Listed but not scored in either case: {[...stress.excluded, ...stress.insufficient].map((a) => SUPPLIER_BY_ID[a.supplier.id].name).join(', ')}.</p>
         )}
       </section>
 

@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHead, formatTime } from '../components/ui'
-import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, compare, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
+import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, SANCTIONS_FLAG_LABEL, STATUS_LABEL, SUPPLIER_BY_ID, compare, isSanctionsFlagged, sanctionsFlagOf, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
 import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useC07Numbers } from '../prototype/c07'
@@ -18,7 +18,7 @@ import type { Rating } from '../prototype/data'
 const rating = (r: string) => r as Rating
 
 /** c07Numbers: may this viewer see World Monitor (C-07) numbers? If not, those cells carry the rating only. */
-function csvOf(p: PackData, version?: number, c07Numbers = true) {
+export function csvOf(p: PackData, version?: number, c07Numbers = true) {
   const q = (x: string | number) => `"${String(x).replace(/"/g, '""')}"`
   const row = (...c: (string | number)[]) => c.map(q).join(',')
   const L: string[] = []
@@ -29,12 +29,13 @@ function csvOf(p: PackData, version?: number, c07Numbers = true) {
   L.push(row('Requirement', `${p.requirement.volumeT} t ${p.requirement.form} ${p.requirement.grade}`, p.requirement.timeframe, p.requirement.delivery))
   if (p.requirement.referencePrice?.usdPerT != null) L.push(row('Client reference price', Math.round(p.requirement.referencePrice.usdPerT), 'USD per tonne APT', p.requirement.referencePrice.asOf, p.requirement.referencePrice.source))
   L.push(row('Recommended', p.recommendation.name))
+  if (p.recommendation.sanctionsFlag) L.push(row('Sanctions flag on the recommended supplier', p.recommendation.sanctionsFlag, 'The flag does not block the decision; the people deciding weigh it.'))
   p.recommendation.reasons.forEach((r) => L.push(row('Reason', r)))
   L.push(row('Rationale', p.recommendation.rationale))
   L.push('')
   L.push(row('2. Suppliers considered'))
-  L.push(row('Supplier', 'Country', 'Status', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
-  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
+  L.push(row('Supplier', 'Country', 'Status', 'Sanctions flag', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
+  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.sanctions ?? 'Not recorded', c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
   L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
@@ -101,16 +102,18 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         <p style={{ margin: '0 0 6px' }}>{p.requirement.decision && <><strong>{DECISION_LABEL[p.requirement.decision]}.</strong> </>}Requirement: <strong>{p.requirement.volumeT} t of {p.requirement.form}</strong> ({p.requirement.grade}) over {p.requirement.timeframe}, delivered to {p.requirement.delivery}.</p>
         {p.requirement.referencePrice?.usdPerT != null && <p className="small" style={{ margin: '0 0 6px' }}><strong>Client reference price:</strong> {clientRefText(p.requirement.referencePrice)}</p>}
         <p style={{ margin: '0 0 6px' }}>Recommended supplier: <strong>{p.recommendation.name}</strong>.</p>
+        {p.recommendation.sanctionsFlag && <p className="flag-line" role="alert" data-testid="pack-flag-line" style={{ margin: '0 0 6px' }}><strong>{p.recommendation.sanctionsFlag}.</strong> The recommended supplier carries a sanctions flag. The flag does not block the decision; it is for the people deciding to weigh.</p>}
         <ul style={{ margin: '0 0 6px', paddingLeft: 18 }}>{p.recommendation.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         <p style={{ margin: 0 }}><em>Rationale recorded: </em>{p.recommendation.rationale}</p>
       </Section>
 
       <Section n={2} title="Suppliers considered">
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Supplier</th><th>Status</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
+          <thead><tr><th>Supplier</th><th>Status</th><th>Sanctions flag</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
-              <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
+              <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === STATUS_LABEL.excluded || c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
+              <td className="small">{c.sanctions ?? 'Not recorded'}</td>
               <td className="small">{c.reasons.length ? c.reasons.join('. ') : '–'}{c.missing.length > 0 && <div className="muted">Missing: {c.missing.join('; ')}</div>}</td>
               <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td>
               <td className="small">{c.priceBasis}</td><td className="small">{c.coveragePct}%</td><td className="small">{c.confidence}</td></tr>
@@ -256,6 +259,7 @@ export function Decision() {
                 </select>
               </div>
               {stale && <span className="bad-text small" role="alert">The earlier choice is no longer ranked. Choose again.</span>}
+              {recId && isSanctionsFlagged(SUPPLIER_BY_ID[recId]) && <p className="flag-line" role="alert" data-testid="rec-flag-line" style={{ margin: '6px 0 0' }}><strong>{SANCTIONS_FLAG_LABEL[sanctionsFlagOf(SUPPLIER_BY_ID[recId])]}.</strong> {SUPPLIER_BY_ID[recId].name} carries a sanctions flag. You can still recommend it: the flag does not block the decision, and it goes into the pack.</p>}
             </div>
             <div className="field" style={{ marginTop: 10 }}>
               <label htmlFor="why">Rationale (at least a sentence)</label>

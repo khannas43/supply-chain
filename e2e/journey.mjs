@@ -28,12 +28,14 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
 
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   // CHANGED 14 -> 20: the Requirement slice added six invented suppliers (O to T) to the one supplier list the dashboard reads
-  ok('the dashboard lists all 20 suppliers', (await p.locator('tbody tr').count()) === 20)
+  // CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added)
+  ok('the dashboard lists all 21 suppliers', (await p.locator('tbody tr').count()) === 21)
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.waitForTimeout(700)
   ok('the map renders', (await p.locator('canvas').count()) > 0)
   await p.selectOption('.filters select >> nth=2', 'yes'); await p.waitForTimeout(300)
   // CHANGED 3 of 14 -> 5 of 20: two of the six new suppliers are emerging (Gobi Steppe Minerals at ramp-up, Sakura Ridge Metals at development), on top of E, J and K
-  ok('the map follows the filters (5 emerging suppliers)', /5 of 20 suppliers/.test(await p.locator('text=/of 20 suppliers/').innerText()))
+  // CHANGED (expected, not loosened): 5 of 20 became 5 of 21 (one invented supplier with a sanctions match was added; it is not emerging)
+  ok('the map follows the filters (5 emerging suppliers)', /5 of 21 suppliers/.test(await p.locator('text=/of 21 suppliers/').innerText()))
   await p.getByRole('tab', { name: 'List' }).click(); await p.selectOption('.filters select >> nth=2', 'any')
 
   await p.getByRole('link', { name: 'Eyre Basin Tungsten' }).click(); await p.waitForURL(/suppliers\/E/)
@@ -86,10 +88,13 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('worked example: landed costs match (A 2,060,000; B 2,115,000; C 2,095,000)', ['2,060,000', '2,115,000', '2,095,000'].every((v) => body.includes(v)))
   // CHANGED: the table now also lists the suppliers that are not ranked (last), so the ranking is read from the ranked rows only; the order is the same as before
   const order = await p.locator('table.rank tbody tr:not(.unranked) td:nth-child(2) a').allInnerTexts()
-  ok('worked example: ranking is A, C, E, B', order.join('|') === 'Ardenne Tungsten Refining|Costa Alta Mining|Eyre Basin Tungsten|Bao Viet Tungsten', order.join('|'))
+  // CHANGED (expected, not loosened): the client said a sanctions match must not remove a supplier, so Dnepr (sanctions match) is now ranked, fifth, with a flag
+  ok('worked example: ranking is A, C, E, B, then D (flagged, still ranked)', order.join('|') === 'Ardenne Tungsten Refining|Costa Alta Mining|Eyre Basin Tungsten|Bao Viet Tungsten|Dnepr Metallurgical', order.join('|'))
   // CHANGED: the separate "Not ranked" table is gone; the same status and reason now sit in the unranked rows of the one table
   const notRanked = (await p.locator('table.rank tbody tr.unranked').allInnerTexts()).join(' ')
-  ok('worked example: D is excluded by the sanctions knock-out, F lacks data', notRanked.includes('Sanctions match') && notRanked.includes('Insufficient data'))
+  // CHANGED (expected, not loosened): D is no longer in the unranked rows; it carries a "Sanctions match" flag in its ranked row. F is listed but not scored, with the new label
+  const flagRow = (await p.getByTestId('cmp-row-D').innerText()).replace(/\s+/g, ' ')
+  ok('worked example: D carries a sanctions flag and is ranked; F is listed but not scored (missing data)', /Sanctions match/.test(flagRow) && !notRanked.includes('Dnepr') && notRanked.includes('Not scored: missing data'))
   ok('E is marked indicative', (await p.locator('.badge.b-warn:text("Indicative")').count()) >= 1)
   await p.locator('#w-price').fill('10'); await p.locator('#w-security').fill('70')
   ok('weights that do not total 100% are refused', await p.getByText(/must equal 100%/).isVisible())

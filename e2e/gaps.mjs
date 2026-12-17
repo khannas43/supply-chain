@@ -68,7 +68,7 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   const shortRows = await p.locator('tbody tr').count()
   await filterBy('Data completeness', 'enough'); await p.waitForTimeout(200)
   const enoughRows = await p.locator('tbody tr').count()
-  ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 20, `${enoughRows} rankable, ${shortRows} short`)
+  ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 21, `${enoughRows} rankable, ${shortRows} short`)
   await p.locator('.field', { hasText: 'Data completeness' }).locator('select').selectOption('any')
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas')
   ok('The map says it is optional and not yet approved', /not yet approved for the MVP/.test(await p.locator('body').innerText()))

@@ -30,17 +30,19 @@ const R = {
   R: ['Siam Carbide Powders', 'Thailand', false, { APT: ['S', 1800, 'Qualified'], WO3: ['H', 5200, 'Pending'], FeW: ['SH', 3200, 'Qualified'] }],
   S: ['Rhein Specialty Metals', 'Germany', false, { FeW: ['H', 60, 'Qualified'], WO3: ['S', null, 'Unknown'] }],
   T: ['Sakura Ridge Metals', 'Japan', true, { APT: ['H', null, 'Unknown'], FeW: ['S', 40, 'Pending'] }],
+  // the 21st record: invented, carries a sanctions match (a flag, not a drop), in a country already used by Dnepr
+  U: ['Orvane Quillon Refining', 'Russia', false, { APT: ['S', 900, 'Qualified'], WO3: ['S', 500, 'Qualified'] }, 'sanctions'],
 }
 const IDS = Object.keys(R)
 const GRADE = { Standard: 'S', 'High purity': 'H' }
 const MONTHS = { '6 months': 6, '12 months': 12, '24 months': 24 }
 const TIGHT = 0.8
-// the rules, written out again here: knock-out (sanctions, not qualified, does not offer), and the capacity verdict
+// the rules, written out again here: knock-out (not qualified, does not offer, not an RMI conformant smelter), and the capacity verdict. A sanctions match is a flag, not a knock-out, so it is no longer here
+
 const expOffers = (id, form, grade) => { const o = R[id][3][form]; return o && o[0].includes(GRADE[grade]) }
 const expReason = (id, form, grade) => (R[id][3][form] ? `Does not offer ${form} ${grade.toLowerCase()}` : `Does not offer ${form}`)
 const expOut = (id, form, grade) => {
   const out = []
-  if (R[id][4] === 'sanctions') out.push('Sanctions match (named entity)')
   if (R[id][3][form]?.[2] === 'Not qualified') out.push(`Material not qualified for ${form}`)
   if (!expOffers(id, form, grade)) out.push(expReason(id, form, grade))
   if (R[id][4] === 'rmi') out.push('Smelter is not on the RMI conformant list')
@@ -77,8 +79,9 @@ const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, '
   const caps = IDS.flatMap((id) => Object.values(R[id][3]).map((o) => o[1]))
   const quals = IDS.flatMap((id) => Object.values(R[id][3]).map((o) => o[2]))
   const nForms = IDS.map((id) => Object.keys(R[id][3]).length)
-  ok('A there are 20 supplier records, the first 14 with their original ids A to N', IDS.length === 20 && IDS.slice(0, 14).join('') === 'ABCDEFGHIJKLMN')
-  ok('A the records are spread over 20 countries (at least 12), six of them outside the original set', new Set(IDS.map((i) => R[i][1])).size === 20 && IDS.slice(14).every((i) => !IDS.slice(0, 14).some((j) => R[j][1] === R[i][1])))
+  // CHANGED (expected, not loosened): 20 became 21 with the invented sanctions-match supplier U
+  ok('A there are 21 supplier records, the first 14 with their original ids A to N', IDS.length === 21 && IDS.slice(0, 14).join('') === 'ABCDEFGHIJKLMN')
+  ok('A the records are spread over 20 countries (at least 12), six of them outside the original set (the 21st, U, is in Russia, as D is)', new Set(IDS.map((i) => R[i][1])).size === 20 && IDS.slice(14, 20).every((i) => !IDS.slice(0, 14).some((j) => R[j][1] === R[i][1])))
   ok('A at least 4 suppliers are emerging (5)', IDS.filter((i) => R[i][2]).length === 5)
   ok('A each supplier offers one, two or all three forms, and a few offer only one', nForms.every((n) => n >= 1 && n <= 3) && nForms.filter((n) => n === 1).length >= 4 && nForms.filter((n) => n === 3).length >= 2)
   ok('A grades: Standard only, High purity only and both all occur', ['S', 'H', 'SH'].every((g) => IDS.some((i) => Object.values(R[i][3]).some((o) => o[0] === g))))
@@ -93,7 +96,7 @@ const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, '
   await open()
   const names = await p.locator('[data-testid^="rq-row-"] td:nth-child(2) a').allInnerTexts()
   const countries = await p.locator('[data-testid^="rq-row-"] td:nth-child(3)').allInnerTexts()
-  ok('A the screen lists the 20 suppliers, with the names and countries of the records', names.length === 20 && IDS.every((id) => names.includes(R[id][0])) && IDS.every((id, i) => countries[names.indexOf(R[id][0])] === R[id][1]))
+  ok('A the screen lists the 21 suppliers, with the names and countries of the records', names.length === 21 && IDS.every((id) => names.includes(R[id][0])) && IDS.every((id, i) => countries[names.indexOf(R[id][0])] === R[id][1]))
   ok('A the screen says the records are Representative and the capacity unit is APT-equivalent tonnes a year', /All supplier records here are Representative/.test(await body()) && /tonnes APT-equivalent a year, per product form/.test(await body()))
 }
 
@@ -132,7 +135,7 @@ const COMBOS = [
       if (wantOut.length && !wantOut.every((r) => g.why.includes(r))) bad.push(`${id} reason "${g.why}"`)
       seen.add(g.verdict.replace(/^.*?(Enough|Tight|Short|Not disclosed|Enter a volume)$/, '$1') + '|' + g.offers.slice(0, 3).trim())
     }
-    ok(`B ${name}: all 20 rows show the right Yes or No, qualification, capacity and Enough, Tight or Short`, bad.length === 0, bad.slice(0, 4).join(' | '))
+    ok(`B ${name}: all 21 rows show the right Yes or No, qualification, capacity and Enough, Tight or Short`, bad.length === 0, bad.slice(0, 4).join(' | '))
   }
   const has = (w) => [...seen].some((x) => x.startsWith(w + '|'))
   ok('B across these combinations the table showed Enough, Tight, Short and Not disclosed, and Yes and No (the filters do something visible)', ['Enough', 'Tight', 'Short', 'Not disclosed'].every(has) && [...seen].some((x) => x.endsWith('|Yes')) && [...seen].some((x) => x.endsWith('|No')), [...seen].join(' '))
@@ -168,7 +171,7 @@ const COMBOS = [
   await open()
   const sel0 = await p.locator('[data-testid^="rq-row-"].sel').count()
   ok('D the default selection is the six shortlisted suppliers (A to F), highlighted, and the limit is the product default 10', sel0 === 6 && /6 of 10 selected/.test(await body()))
-  // take the sanctions-flagged supplier out so the line shows the plain "do not offer" wording
+  // take the sanctions-flagged supplier out so the counts below stay "of 5" (a flag does not drop it, so it would otherwise count as a sixth that is fine)
   await p.getByRole('button', { name: 'Remove Dnepr Metallurgical' }).click(); await p.waitForTimeout(150)
   ok('D with the default requirement (APT Standard) none of the five is excluded, so there is no warning line', (await p.getByTestId('rq-dropped').count()) === 0)
   await set({ form: 'WO3', grade: 'Standard' })
@@ -194,14 +197,14 @@ const COMBOS = [
   await open()
   const count = async () => (await p.getByTestId('rq-count').innerText()).trim()
   const shownIds = async () => p.evaluate(() => [...document.querySelectorAll('[data-testid^="rq-row-"]')].map((r) => r.getAttribute('data-testid').replace('rq-row-', '')))
-  ok('E the count reads "Showing 20 of 20 suppliers"', (await count()) === 'Showing 20 of 20 suppliers')
+  ok('E the count reads "Showing 21 of 21 suppliers"', (await count()) === 'Showing 21 of 21 suppliers')
   await p.fill('#rq-search', 'meseta'); await p.waitForTimeout(150)
-  ok('E search by name: "meseta" finds Meseta Tungsten Works, "Showing 1 of 20 suppliers"', (await count()) === 'Showing 1 of 20 suppliers' && (await shownIds()).join() === 'O')
+  ok('E search by name: "meseta" finds Meseta Tungsten Works, "Showing 1 of 21 suppliers"', (await count()) === 'Showing 1 of 21 suppliers' && (await shownIds()).join() === 'O')
   await p.fill('#rq-search', 'ger'); await p.waitForTimeout(150)
   ok('E search matches the country too ("ger" finds Germany)', (await shownIds()).includes('S'))
   await p.fill('#rq-search', '')
   await p.selectOption('#rq-country', 'Japan'); await p.waitForTimeout(150)
-  ok('E country filter: Japan shows Sakura Ridge Metals only', (await shownIds()).join() === 'T' && (await count()) === 'Showing 1 of 20 suppliers')
+  ok('E country filter: Japan shows Sakura Ridge Metals only', (await shownIds()).join() === 'T' && (await count()) === 'Showing 1 of 21 suppliers')
   await p.selectOption('#rq-country', '')
   await set({ form: 'APT', grade: 'Standard', vol: 50, tf: '12 months' })
   await p.selectOption('#rq-qual', 'Qualified'); await p.waitForTimeout(150)
@@ -212,7 +215,7 @@ const COMBOS = [
   ok(`E and switching the form to FeW re-applies it: ${wantQ2.length} are Qualified for FeW (${wantQ2.join(', ')})`, (await shownIds()).join() === wantQ2.join(), (await shownIds()).join())
   await p.selectOption('#rq-qual', ''); await set({ form: 'APT' })
   await p.locator('#rq-emerging').check(); await p.waitForTimeout(150)
-  ok('E Emerging only: the five emerging suppliers (E, J, K, P, T)', (await shownIds()).join() === IDS.filter((i) => R[i][2]).join() && (await count()) === 'Showing 5 of 20 suppliers')
+  ok('E Emerging only: the five emerging suppliers (E, J, K, P, T)', (await shownIds()).join() === IDS.filter((i) => R[i][2]).join() && (await count()) === 'Showing 5 of 21 suppliers')
   await p.locator('#rq-emerging').uncheck()
   await set({ form: 'WO3', grade: 'High purity' }); await p.locator('#rq-offers').check(); await p.waitForTimeout(150)
   const wantO = IDS.filter((i) => expOffers(i, 'WO3', 'High purity'))
@@ -226,9 +229,9 @@ const COMBOS = [
   const wantAdd = wantC.filter((i) => !['A', 'B', 'C', 'D', 'E', 'F'].includes(i))
   ok(`E the Add dropdown lists only the unselected suppliers that match the filters (${wantAdd.length}), and says so`, opts.length === wantAdd.length + 1 && wantAdd.every((i) => opts.some((o) => o.startsWith(R[i][0]))) && new RegExp(`${wantAdd.length} match the filters`).test(opts[0]), opts.join(' | '))
   await p.getByRole('button', { name: 'Reset filters' }).click(); await p.waitForTimeout(150)
-  ok('E Reset filters shows all 20 again', (await count()) === 'Showing 20 of 20 suppliers')
+  ok('E Reset filters shows all 21 again', (await count()) === 'Showing 21 of 21 suppliers')
   await p.fill('#rq-search', 'zzzz'); await p.waitForTimeout(150)
-  ok('E no match says so, and the count is "Showing 0 of 20 suppliers"', /No supplier matches these filters/.test(await body()) && (await count()) === 'Showing 0 of 20 suppliers')
+  ok('E no match says so, and the count is "Showing 0 of 21 suppliers"', /No supplier matches these filters/.test(await body()) && (await count()) === 'Showing 0 of 21 suppliers')
   await p.fill('#rq-search', '')
 }
 
@@ -251,7 +254,7 @@ const COMBOS = [
   await p.getByRole('columnheader', { name: /Country/ }).locator('button').first().click(); await p.waitForTimeout(150)
   const firstCountries = await p.locator('[data-testid^="rq-row-"]:not([hidden]) td:nth-child(3)').allInnerTexts()
   ok('F sorting by Country sorts the table (ascending)', firstCountries.length === 10 && firstCountries.join() === [...firstCountries].sort((a, b) => a.localeCompare(b)).join(), firstCountries.join())
-  ok('F paging: 10 of 20 rows show, and Next shows the other 10', (await p.locator('[data-testid^="rq-row-"]:not([hidden])').count()) === 10 && /1 to 10 of 20/.test(await p.locator('.pager [role=status]').first().innerText()))
+  ok('F paging: 10 of 21 rows show (three pages)', (await p.locator('[data-testid^="rq-row-"]:not([hidden])').count()) === 10 && /1 to 10 of 21/.test(await p.locator('.pager [role=status]').first().innerText()))
   ok('F the Supplier Master note covers all three forms', /APT, WO3 and FeW/.test(await body()))
   ok('F the Enough, Tight and Short legend is on the screen, with the 80% band', /Enough.*capacity covers the requirement a year.*Tight.*above 80% of capacity.*Short.*below the requirement/.test(await p.getByTestId('rq-legend').innerText().then((t) => t.replace(/\s+/g, ' '))))
 }
@@ -267,7 +270,7 @@ const COMBOS = [
   const row = q.locator('[data-testid^="rq-row-"]', { hasText: 'Test Candidate Works' })
   const t = (await row.innerText()).replace(/\s+/g, ' ')
   ok('G a supplier created in the Supplier Master offers APT with "Grade not recorded", and is not excluded for grade', /Grade not recorded/.test(t) && !(await row.evaluate((r) => r.classList.contains('excluded'))) && !/Does not offer/.test(t), t.slice(0, 160))
-  ok('G and the screen then shows 21 suppliers ("Showing 21 of 21"): the one list', /Showing 21 of 21 suppliers/.test((await q.getByTestId('rq-count').innerText())))
+  ok('G and the screen then shows 22 suppliers ("Showing 22 of 22"): the one list', /Showing 22 of 22 suppliers/.test((await q.getByTestId('rq-count').innerText())))
   await c2.close()
 }
 

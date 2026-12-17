@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
 import { DECISION_LABEL, FORMS, GRADES, TIGHT_SHARE, capacityFor, capacityVerdict, isEmerging, knockOutReasons, monthsOf, offerCheck, qualFor, requiredPerYear, requirementIssues, SUPPLIERS, TIMEFRAMES, type CapacityVerdict, type ClientReference, type Qualification, type Requirement as Req, type Supplier } from '../prototype/data'
-import { QualBadge, RepresentativeBadge } from '../prototype/parts'
+import { QualBadge, RepresentativeBadge, SanctionsFlagChip } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 
 export function Requirement() {
@@ -44,7 +44,7 @@ export function Requirement() {
   const droppedLine = dropped.length === 0 ? null : (() => {
     const notOffer = dropped.filter((r) => r.check === 'no').length
     if (notOffer === dropped.length && dropped.every((r) => r.out.length === 1)) return `${dropped.length} of ${chosen.length} selected suppliers do not offer ${offerWord}.`
-    return `${dropped.length} of ${chosen.length} selected suppliers will be excluded from the comparison: ${[...new Set(dropped.flatMap((r) => r.out))].join('; ')}.`
+    return `${dropped.length} of ${chosen.length} selected suppliers will be listed but not scored in the comparison: ${[...new Set(dropped.flatMap((r) => r.out))].join('; ')}.`
   })()
   const overLimit = selected.length > limit
   const issues = requirementIssues(requirement)
@@ -145,7 +145,7 @@ export function Requirement() {
         <p className="muted small" style={{ margin: '0 0 8px' }} data-testid="rq-legend">
           <span className="cap cap-enough">Enough</span> capacity covers the requirement a year. <span className="cap cap-tight">Tight</span> it covers it, but the requirement is above {Math.round(TIGHT_SHARE * 100)}% of capacity. <span className="cap cap-short">Short</span> capacity is below the requirement. Capacity never excludes a supplier.
         </p>
-        {droppedLine && <div className="notice" role="status" data-testid="rq-dropped" style={{ marginBottom: 8 }}>{droppedLine} They stay in the list below and are excluded from the comparison.</div>}
+        {droppedLine && <div className="notice" role="status" data-testid="rq-dropped" style={{ marginBottom: 8 }}>{droppedLine} They stay in the list below. The comparison lists them with the reason and does not score them.</div>}
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Selected</th><th>Supplier</th><th>Country</th><th>Qualification ({requirement.form})</th><th>Offers {offerWord}</th><th>Capacity for {requirement.form} (t/yr)</th><th>Capacity vs {capHead} t{capHeadYear}</th></tr></thead>
@@ -159,7 +159,7 @@ export function Requirement() {
                         ? <><span className="badge b-ok">Selected</span> <button className="btn" onClick={() => remove(s.id)} aria-label={`Remove ${s.name}`}>Remove</button></>
                         : <button className="btn" disabled={atLimit} title={atLimit ? `The limit is ${limit}` : undefined} onClick={() => add(s.id)} aria-label={`Add ${s.name}`}>Add</button>}
                     </td>
-                    <td><Link to={`/suppliers/${s.id}`}>{s.name}</Link>{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}{out && <div className="small" data-testid={`rq-why-${s.id}`}>Excluded in the comparison: {r.out.join('; ')}</div>}</td>
+                    <td><Link to={`/suppliers/${s.id}`}>{s.name}</Link>{isEmerging(s) && <> <span className="badge b-live">Emerging</span></>}{out && <div className="small" data-testid={`rq-why-${s.id}`}>Not scored in the comparison: {r.out.join('; ')}</div>}<SanctionsFlagChip s={s} /></td>
                     <td>{s.country}</td>
                     <td><QualBadge value={r.qual} /></td>
                     <td data-testid={`rq-offers-${s.id}`}>{offerCell(r.check, s, requirement.form, grade)}</td>

@@ -4,8 +4,8 @@ import { DataTable } from '../components/DataTable'
 import { ORIGIN_BADGE, ORIGIN_LABEL, REPRESENTATIVE_SOURCE, isRepresentativeMetric, originOfMetric, type Origin } from './provenance'
 import { lossOf, useFeedLoss } from './feedloss'
 import {
-  DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
-  type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type Supplier,
+  DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_FLAG_LABEL, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsFlagOf, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
+  type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type SanctionsFlag, type Supplier,
 } from './data'
 import { datesText, joinParts } from '../components/SourceLine'
 import { aptContentStatement } from './reference'
@@ -70,10 +70,22 @@ export function DataBasisNote() {
 }
 /** What a screen shows where the data basis leaves a value out. */
 export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only">{notAvailableLabel(product)}</span>
-/** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is shown as not available; the knock-out still applies. */
+/** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is shown as not available, never as clear. */
 export const SanctionsBadge = ({ value }: { value: Sanctions }) => sanctionsShownAsUnavailable()
-  ? <NotAvailable product={SANCTIONS_PRODUCT} />
+  ? <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only. This is not clear.">Screening not available · {SANCTIONS_PRODUCT}</span>
   : <span className={`badge ${SANC[value][0]}`} title="Named-entity screening only; ownership is not screened">{SANC[value][1]}</span>
+/** The sanctions flag beside a supplier's name. A match or possible match is a red or amber flag with an icon (never colour alone); where screening is not delivered it says "Screening not available", never a flag and never clear. A clear supplier shows nothing. */
+const FLAG_CLASS: Record<SanctionsFlag, string> = { match: 'b-bad', possible: 'b-warn', not_screened: 'b-neutral', clear: '', unavailable: 'b-neutral' }
+const FLAG_ICON: Record<SanctionsFlag, string> = { match: '⚑ ', possible: '⚑ ', not_screened: '', clear: '', unavailable: '' }
+export function SanctionsFlagChip({ s, always = false }: { s: { id: string; sanctions: Sanctions; note?: string }; always?: boolean }) {
+  const f = sanctionsFlagOf(s)
+  if (f === 'clear' && !always) return null
+  const title = f === 'match' ? 'A named-entity sanctions match. The supplier stays in the ranking; the flag is for the people deciding to weigh. Ownership is not screened.'
+    : f === 'possible' ? 'A possible named-entity match awaiting review. The supplier stays in the ranking.'
+    : f === 'not_screened' ? 'Added in the Supplier Master and not screened yet. Not a flag and not clear.'
+    : f === 'unavailable' ? `Screening (${SANCTIONS_PRODUCT}) is not delivered on this data basis, so no flag can be shown. This is not "clear".` : 'No named-entity match found. Ownership is not screened.'
+  return <span className={`badge sanc-flag ${FLAG_CLASS[f]}`} data-testid={`sanc-flag-${s.id}`} data-flag={f} title={title}>{FLAG_ICON[f]}{SANCTIONS_FLAG_LABEL[f]}</span>
+}
 
 const RMI: Record<Rmi, string> = { conformant: 'RMI conformant', not_conformant: 'Not on RMI list', unknown: 'RMI unknown', na: 'Not a smelter' }
 export const rmiLabel = (r: Rmi) => RMI[r]

@@ -203,7 +203,7 @@ function NewSupplier({ prefill, onDone, onCancel }: { prefill: string; onDone: (
         {ALL_FORMS.map((x) => <label key={x} className="row small" style={{ gap: 4 }}><input type="checkbox" checked={f.forms.includes(x)} onChange={() => setF({ ...f, forms: f.forms.includes(x) ? f.forms.filter((y) => y !== x) : [...f.forms, x] })} />{x}</label>)}
         <span style={{ flex: 1 }} /><button className="btn primary" onClick={create}>Create supplier</button>
       </div>
-      <p className="muted small" style={{ marginBottom: 0 }}>A new supplier has no Credibl scores and sanctions screening is pending, so it shows as not cleared and is not ranked until data and screening arrive.</p>
+      <p className="muted small" style={{ marginBottom: 0 }}>A new supplier has no Credibl scores and sanctions screening is pending, so it shows as Not yet screened (not clear) and is not scored until data arrive.</p>
     </section>
   )
 }

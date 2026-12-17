@@ -54,12 +54,15 @@ const col = async (n) => (await p.locator(`tbody tr:not([hidden]) td:nth-child($
 ok('the checkbox column header is not a sort button', (await p.locator('thead th').first().locator('button').count()) === 0)
 ok('the page size choices are 10, 20, 50 and 100', (await p.locator('.pager select option').allInnerTexts()).join(',') === '10,20,50,100')
 ok('10 rows show by default', (await vis()) === 10)
-ok('the pager says which rows are showing', /1 to 10 of 20/.test(await p.locator('.pager [role=status]').innerText()))
+// CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added); there is now a third page of one row
+ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('.pager [role=status]').innerText()))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
-ok('Next shows the remaining 10 suppliers', (await vis()) === 10 && /11 to 20 of 20/.test(await p.locator('.pager [role=status]').innerText()))
+ok('Next shows the next 10 suppliers', (await vis()) === 10 && /11 to 20 of 21/.test(await p.locator('.pager [role=status]').innerText()))
+await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
+ok('Next again shows the last supplier, "21 to 21 of 21"', (await vis()) === 1 && /21 to 21 of 21/.test(await p.locator('.pager [role=status]').innerText()))
 ok('Next is disabled on the last page', await p.getByRole('button', { name: 'Next page' }).isDisabled())
 await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
-ok('20 per page shows all 20', (await vis()) === 20)
+ok('20 per page shows 20 rows (of 21)', (await vis()) === 20)
 ok('the page size is remembered', (await p.evaluate(() => localStorage.getItem('proto.pageSize'))) === '20')
 await p.selectOption('.pager select', '10')
 

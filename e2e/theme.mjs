@@ -400,11 +400,40 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
       return { n: rows.length, cells, hlCells, hlBg: hl ? g(hl) : null, plainBg: plain ? getComputedStyle(plain).backgroundColor : null, unBg: rows.length ? g(rows[0]) : null }
     })
     const T = theme[0].toUpperCase() + theme.slice(1)
-    ok(`7c ${T}: the Comparison shows its unranked rows (Dnepr, Fergana) greyed apart from the ranked rows`, got.n === 2 && got.unBg !== got.plainBg, `${got.unBg} vs ${got.plainBg}`)
+    ok(`7c ${T}: the Comparison shows its unranked row (Fergana) greyed apart from the ranked rows`, got.n === 1 && got.unBg !== got.plainBg, `${got.unBg} vs ${got.plainBg}`)
     const low = Math.min(...got.cells.map((c) => c.m.ratio))
     ok(`7c ${T}: every cell, link, chip and note of an unranked row keeps AA contrast (${got.cells.length} checked, lowest ${low}:1)`, got.cells.length > 10 && got.cells.every((c) => c.m.ratio >= 4.5), got.cells.filter((c) => c.m.ratio < 4.5).map((c) => `${c.row} ${c.el} ${c.m.ratio}`).slice(0, 3).join('; '))
     table.push({ theme, group: 'Comparison table', name: 'unranked rows (lowest of every cell, link, chip and note)', ...got.cells.reduce((a, c) => (c.m.ratio < a.ratio ? c.m : a), got.cells[0].m), min: 4.5 })
     ok(`7c ${T}: the just-added row is highlighted and its text keeps AA contrast (lowest ${Math.min(...got.hlCells.map((m) => m.ratio))}:1)`, got.hlBg !== got.plainBg && got.hlCells.length > 3 && got.hlCells.every((m) => m.ratio >= 4.5))
+    await ctx.close()
+  }
+}
+
+// ===== 7e. the sanctions flag: the chips (match, possible match, screening not available) and the red line on a flagged recommendation, in both themes =====
+{
+  for (const theme of ['light', 'dark']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, '/comparison', 'u-analyst-a')
+    await p.waitForSelector('table.rank tbody tr')
+    await p.selectOption('select[aria-label="Add a supplier"]', 'N'); await p.waitForTimeout(250)
+    const T = theme[0].toUpperCase() + theme.slice(1)
+    const chips = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="sanc-flag-"]')].map((el) => ({ flag: el.dataset.flag, bg: getComputedStyle(el).backgroundColor, m: window.__measure(el) })))
+    ok(`7e ${T}: the Comparison shows a match chip (Dnepr) and a possible-match chip (Nay Pyi)`, chips.some((c) => c.flag === 'match') && chips.some((c) => c.flag === 'possible'), chips.map((c) => c.flag).join())
+    ok(`7e ${T}: the match chip and the possible-match chip keep AA contrast (lowest ${Math.min(...chips.map((c) => c.m.ratio))}:1)`, chips.length >= 2 && chips.every((c) => c.m.ratio >= 4.5))
+    chips.forEach((c) => row(theme, 'Sanctions flag', `${c.flag} chip`, c.m))
+    ok(`7e ${T}: a match chip and a possible-match chip are different colours, so the two are told apart`, new Set(chips.filter((c) => c.flag === 'match' || c.flag === 'possible').map((c) => c.bg)).size === 2)
+    await p.selectOption('#data-basis', 'delivered_only'); await p.waitForTimeout(300)
+    const un = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="sanc-flag-"]')].map((el) => ({ flag: el.dataset.flag, m: window.__measure(el) })))
+    ok(`7e ${T}: "Screening not available" chips keep AA contrast (${un.length} checked, lowest ${Math.min(...un.map((c) => c.m.ratio))}:1)`, un.length >= 6 && un.every((c) => c.flag === 'unavailable' && c.m.ratio >= 4.5))
+    row(theme, 'Sanctions flag', 'Screening not available chip (lowest)', un.reduce((a, c) => (c.m.ratio < a.ratio ? c.m : a), un[0].m))
+    await p.selectOption('#data-basis', 'demonstration'); await p.waitForTimeout(200)
+    await p.goto(`${APP}/decision?as=u-analyst-a`); await p.waitForSelector('#rec')
+    await p.selectOption('#rec', 'D'); await p.waitForTimeout(300)
+    const line = await p.evaluate(() => { const el = document.querySelector('[data-testid=rec-flag-line]'); return el ? { m: window.__measure(el), bar: getComputedStyle(el).borderLeftColor, bg: getComputedStyle(el).backgroundColor, plainBg: getComputedStyle(document.body).backgroundColor, strong: window.__measure(el.querySelector('strong')) } : null })
+    ok(`7e ${T}: the red line on a flagged recommendation is on screen, set apart from the page, and its text keeps AA contrast (${line ? line.m.ratio : 'missing'}:1)`, !!line && line.bg !== line.plainBg && line.m.ratio >= 4.5 && line.strong.ratio >= 4.5)
+    if (line) row(theme, 'Sanctions flag', 'red line on a flagged recommendation', line.m)
     await ctx.close()
   }
 }
