@@ -274,17 +274,17 @@ export const SUPPLIERS: Supplier[] = [
     quote: null, scores: { sec_conc: 3.0, log_route: 3.7, geo_conflict: 4.6, geo_export: 2.8, geo_tariff: 2.5 }, note: 'Possible sanctions match to be reviewed.' },
   // Six more invented candidates (Representative), so the Requirement filters have something to act on. None matches a registry site or owner by name and country.
   { id: 'O', name: 'Meseta Tungsten Works', country: 'Spain', assetType: 'Refinery', stage: 'Producing', capacityT: 650, forms: ['APT', 'WO3'], qualification: 'qualified', sanctions: 'clear', rmi: 'conformant',
-    quote: q(40500, 70000, 0, 9), scores: { sec_conc: 2.2, sec_cap: 2.1, log_route: 2.0, geo_conflict: 1.3, geo_export: 1.5, geo_tariff: 1.4, geo_hazard: 1.8 } },
+    quote: q(39200, 82000, 2, 9), scores: { sec_conc: 2.5, sec_cap: 2.1, log_route: 2.3, geo_conflict: 1.6, geo_export: 1.8, geo_tariff: 1.9, geo_hazard: 1.7 } },
   { id: 'P', name: 'Gobi Steppe Minerals', country: 'Mongolia', assetType: 'Mine', stage: 'Ramp-up', capacityT: null, forms: ['WO3'], qualification: 'unknown', sanctions: 'clear', rmi: 'na',
-    quote: null, scores: { sec_conc: 2.6, log_route: 3.5, geo_conflict: 2.0, geo_export: 3.0, geo_tariff: 2.4 }, note: 'Emerging; ramp-up, no quote received.' },
+    quote: q(37400, 168000, 3, 16), scores: { sec_conc: 2.6, geo_conflict: 2.0 }, note: 'Emerging; ramp-up. Most metrics are not available yet.' },
   { id: 'Q', name: 'Andean Peak Resources', country: 'Peru', assetType: 'Mine', stage: 'Producing', capacityT: 120, forms: ['APT', 'WO3'], qualification: 'not_qualified', sanctions: 'clear', rmi: 'na',
-    quote: q(38800, 110000, 3, 13), scores: { sec_conc: 3.1, sec_cap: 3.2, log_route: 3.4, geo_conflict: 2.5, geo_export: 2.1, geo_tariff: 2.8, geo_hazard: 3.0 }, note: 'APT material was not qualified by the client.' },
+    quote: q(38300, 105000, 2.5, 13), scores: { sec_conc: 3.1, sec_cap: 3.2, log_route: 3.4, geo_conflict: 2.5, geo_export: 2.1, geo_tariff: 2.8, geo_hazard: 3.0 }, note: 'APT material was not qualified by the client.' },
   { id: 'R', name: 'Siam Carbide Powders', country: 'Thailand', assetType: 'Refinery', stage: 'Producing', capacityT: 1800, forms: ['APT', 'WO3', 'FeW'], qualification: 'qualified', sanctions: 'clear', rmi: 'conformant',
-    quote: q(36800, 130000, 6, 11), scores: { sec_conc: 3.4, sec_cap: 1.9, log_route: 3.0, geo_conflict: 1.9, geo_export: 3.3, geo_tariff: 3.1, geo_hazard: 2.6 } },
+    quote: q(36200, 126000, 6, 11), scores: { sec_conc: 3.4, log_route: 3.0, geo_export: 3.3 }, note: 'Refinery data on capacity, conflict, tariff and site hazard is not yet available.' },
   { id: 'S', name: 'Rhein Specialty Metals', country: 'Germany', assetType: 'Refinery', stage: 'Producing', capacityT: null, forms: ['WO3', 'FeW'], qualification: 'unknown', sanctions: 'clear', rmi: 'conformant',
-    quote: null, scores: { sec_conc: 2.0, log_route: 1.9, geo_conflict: 1.1, geo_export: 1.4 }, note: 'Specialty FeW; most metrics not available.' },
+    quote: q(43800, 38000, 0, 5), scores: { sec_conc: 2.0, log_route: 1.9 }, note: 'Specialty FeW; most metrics not available.' },
   { id: 'T', name: 'Sakura Ridge Metals', country: 'Japan', assetType: 'Project', stage: 'Development', capacityT: null, forms: ['APT', 'FeW'], qualification: 'unknown', sanctions: 'clear', rmi: 'na',
-    quote: null, scores: { sec_conc: 1.7, log_route: 2.4, geo_conflict: 1.2, geo_export: 1.3, geo_tariff: 1.9 }, note: 'Emerging; development stage, timeline to be confirmed.' },
+    quote: q(42100, 47000, 1.5, 20), scores: { sec_conc: 1.7, log_route: 2.4, geo_conflict: 1.2, geo_export: 1.3, geo_tariff: 1.9 }, note: 'Emerging; development stage, timeline to be confirmed.' },
 ]
 
 // Per form: grades, capacity (tonnes APT-equivalent a year, the unit of the requirement volume) and the client's qualification. All invented (Representative).

@@ -9,7 +9,8 @@ const p = await (await browser.newContext({ viewport: { width: 1440, height: 100
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 const goto = async (path) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=u-analyst-a`); await p.waitForSelector('.page-head h1') }
-const names = async () => (await p.locator('table.rank tbody tr td:nth-child(2) a').allInnerTexts()).map((s) => s.trim())
+// CHANGED: the ranking is read from the ranked rows only; the suppliers that are not ranked are now rows of the same table, after them
+const names = async () => (await p.locator('table.rank tbody tr:not(.unranked) td:nth-child(2) a').allInnerTexts()).map((s) => s.trim())
 const openSaved = async (name) => { await p.locator('tr', { hasText: name }).getByRole('button', { name: 'Open' }).click(); await p.locator('h2', { hasText: name }).waitFor() }
 const WORDING = 'Stand-in values are invented and shown for layout only.'
 

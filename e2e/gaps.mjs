@@ -42,7 +42,8 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')
   const ms = Date.now() - t0
   ok(`Comparison with all 20 suppliers loads in under 3 s`, ms < 3000, `${ms} ms (page load to ranked table, representative data, no live Credibl latency)`)
-  const firstRows = await p.locator('table.rank tbody tr td:first-child').allInnerTexts()
+  // CHANGED: rows that are not ranked are now in the same table, so the ranked suppliers are counted from the ranked rows only (confidence is shown on those)
+  const firstRows = await p.locator('table.rank tbody tr:not(.unranked) td:first-child').allInnerTexts()
   ok('Comparison ranks every eligible supplier', firstRows.length >= 5, `${firstRows.length} ranked`)
   ok('Comparison shows data completeness and confidence for each supplier', (await p.locator('table.rank').innerText()).match(/Confidence (Higher|Lower)/g)?.length === firstRows.length)
   ok('Comparison shows the decision type', /Like-for-like contract renewal/.test(await p.locator('body').innerText()))

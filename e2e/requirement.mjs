@@ -182,7 +182,10 @@ const COMBOS = [
   // the comparison excludes them exactly as the table says
   await p.goto(`${APP}/comparison?as=u-analyst-a`); await p.waitForSelector('table.rank')
   const cmp = await body()
-  ok('D the Comparison leaves out the same four, with the same reason ("Does not offer WO3 high purity"), as it does today', /Does not offer WO3 high purity/.test(cmp) && /Not ranked/.test(cmp) && !/Ardenne Tungsten Refining[^N]{0,40}Green/.test(cmp.slice(cmp.indexOf('Ranking'), cmp.indexOf('Not ranked'))), '')
+  // CHANGED: the "Not ranked" table is gone; the four are now unranked rows of the one table, greyed, with the same reason
+  const rankedNames = (await p.locator('table.rank tbody tr:not(.unranked) td:nth-child(2) a').allInnerTexts()).map((t) => t.trim())
+  const unrankedText = (await p.locator('table.rank tbody tr.unranked').allInnerTexts()).join(' ').replace(/\s+/g, ' ')
+  ok('D the Comparison leaves out the same four, with the same reason ("Does not offer WO3 high purity"), as it does today', rankedNames.join() === 'Bao Viet Tungsten' && ['Ardenne Tungsten Refining', 'Costa Alta Mining', 'Eyre Basin Tungsten', 'Fergana Minerals'].every((n) => unrankedText.includes(n)) && /Does not offer WO3 high purity/.test(unrankedText), rankedNames.join())
   await open()
 }
 
