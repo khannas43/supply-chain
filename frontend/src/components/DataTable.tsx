@@ -98,15 +98,18 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, .
   const idsKey = ids.join('\0')
   const messageRows = new Set(rows.map((r, i) => (isMessage(r) ? i : -1)).filter((i) => i >= 0))
 
+  // a row marked data-pinned="last" is not sorted: it stays after every sorted row, in the order it was written (e.g. suppliers with no rank)
+  const pinnedLast = (r: ReactElement) => (r.props as Record<string, unknown>)['data-pinned'] === 'last'
   const sortIndices = (keyMap: Map<string, string[]>, s: Sort): number[] => {
     const base = ids.map((_, i) => i).filter((i) => !messageRows.has(i))
     if (!s) return base
-    const sorted = [...base]
+    const pinned = base.filter((i) => pinnedLast(rows[i]))
+    const sorted = base.filter((i) => !pinnedLast(rows[i]))
     sorted.sort((a, b) => {
       const c = compareText(keyMap.get(ids[a])?.[s.col] ?? '', keyMap.get(ids[b])?.[s.col] ?? '') * s.dir
       return c || a - b
     })
-    return sorted
+    return [...sorted, ...pinned]
   }
 
   const readKeysFromDom = (): Map<string, string[]> => {

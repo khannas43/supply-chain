@@ -6,7 +6,7 @@ set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 LABEL="${1:-manual}"; TS="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG="$OUT/$TS-$LABEL.log"
-SUITES="${GATE_SUITES:-menu p1 p2 p3 p4 gaps gap-closers tables journey store-loading signin server}"
+SUITES="${GATE_SUITES:-menu p1 p2 p3 p4 gaps gap-closers tables journey comparison store-loading signin server}"
 tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command
 FAILED=0; ROWS=""; STARTED_VITE=""
 row() { ROWS="$ROWS| $1 | $2 | $3 |\n"; [ "$2" = "PASS" ] || FAILED=1; }

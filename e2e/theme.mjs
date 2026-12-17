@@ -381,6 +381,34 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   }
 }
 
+// ===== 7c. the Comparison table: unranked rows (greyed, with status chip, reason, missing items) and a just-added row, in both themes =====
+{
+  for (const theme of ['light', 'dark']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, '/comparison', 'u-analyst-a')
+    await p.waitForSelector('table.rank tbody tr.unranked')
+    await p.selectOption('select[aria-label="Add a supplier"]', 'O'); await p.waitForTimeout(300)
+    const got = await p.evaluate(() => {
+      const rows = [...document.querySelectorAll('table.rank tbody tr.unranked')]
+      const cells = rows.flatMap((tr) => [...tr.querySelectorAll('td, td a, td .small, td .badge, td .rag')].map((el) => ({ el: el.tagName + (el.className ? '.' + String(el.className).split(' ')[0] : ''), row: tr.dataset.testid, m: window.__measure(el) })))
+      const hl = document.querySelector('table.rank tbody tr.just-added')
+      const hlCells = hl ? [...hl.querySelectorAll('td, td a')].map((el) => window.__measure(el)) : []
+      const plain = document.querySelector('table.rank tbody tr:not(.unranked):not(.just-added) td')
+      const g = (tr) => getComputedStyle(tr.querySelector('td')).backgroundColor
+      return { n: rows.length, cells, hlCells, hlBg: hl ? g(hl) : null, plainBg: plain ? getComputedStyle(plain).backgroundColor : null, unBg: rows.length ? g(rows[0]) : null }
+    })
+    const T = theme[0].toUpperCase() + theme.slice(1)
+    ok(`7c ${T}: the Comparison shows its unranked rows (Dnepr, Fergana) greyed apart from the ranked rows`, got.n === 2 && got.unBg !== got.plainBg, `${got.unBg} vs ${got.plainBg}`)
+    const low = Math.min(...got.cells.map((c) => c.m.ratio))
+    ok(`7c ${T}: every cell, link, chip and note of an unranked row keeps AA contrast (${got.cells.length} checked, lowest ${low}:1)`, got.cells.length > 10 && got.cells.every((c) => c.m.ratio >= 4.5), got.cells.filter((c) => c.m.ratio < 4.5).map((c) => `${c.row} ${c.el} ${c.m.ratio}`).slice(0, 3).join('; '))
+    table.push({ theme, group: 'Comparison table', name: 'unranked rows (lowest of every cell, link, chip and note)', ...got.cells.reduce((a, c) => (c.m.ratio < a.ratio ? c.m : a), got.cells[0].m), min: 4.5 })
+    ok(`7c ${T}: the just-added row is highlighted and its text keeps AA contrast (lowest ${Math.min(...got.hlCells.map((m) => m.ratio))}:1)`, got.hlBg !== got.plainBg && got.hlCells.length > 3 && got.hlCells.every((m) => m.ratio >= 4.5))
+    await ctx.close()
+  }
+}
+
 // ===== write the contrast table =====
 mkdirSync(OUT, { recursive: true })
 const md = ['| Theme | Group | Element | Text on background | Ratio | Needed |', '|---|---|---|---|---|---|', ...table.map((t) => `| ${t.theme} | ${t.group} | ${t.name} | rgb(${t.fg}) on rgb(${t.bg}) | ${t.ratio} | ${t.min} |`)].join('\n')

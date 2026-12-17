@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
@@ -62,6 +62,40 @@ export function Comparison() {
   const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario, priceBasis)), [selected, requirement, applied, scenario, overLimit, qv, priceBasis, dataBasis])
   // rank is the position in the default order; the table sorts any column and the rank numbers stay as they are
   const rows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
+  // every selected supplier is in the one table: the ranked ones in rank order, then the others (never sorted, always last) with their status, reason and missing items
+  const unranked = [...result.excluded, ...result.review, ...result.insufficient]
+  // what the last add or remove did, said in words below the chips and highlighted in the table for a moment
+  const [action, setAction] = useState<{ kind: 'added' | 'removed'; id: string; n: number } | null>(null)
+  const [flash, setFlash] = useState<string | null>(null)
+  const addSupplier = (id: string) => { add(id); setAction((a) => ({ kind: 'added', id, n: (a?.n ?? 0) + 1 })) }
+  const removeSupplier = (id: string) => { remove(id); setAction((a) => ({ kind: 'removed', id, n: (a?.n ?? 0) + 1 })) }
+  useEffect(() => {
+    if (!action || action.kind !== 'added') { setFlash(null); return }
+    setFlash(action.id)
+    const t = window.setTimeout(() => setFlash(null), 2500)
+    return () => window.clearTimeout(t)
+  }, [action])
+  const statusLine = useMemo(() => {
+    if (!action) return null
+    const name = SUPPLIER_BY_ID[action.id]?.name ?? action.id
+    if (action.kind === 'removed') return { text: `${name} removed.`, id: null as string | null }
+    if (!selected.includes(action.id)) return null // the add did not take (the limit)
+    if (paused) return { text: `${name} added. The comparison is paused, so it is not ranked yet.`, id: null }
+    const i = result.ranked.findIndex((a) => a.supplier.id === action.id)
+    if (i >= 0) return { text: `${name} added: ranked ${i + 1} of ${result.ranked.length}.`, id: action.id }
+    const a = unranked.find((x) => x.supplier.id === action.id)
+    if (!a) return null
+    const why = a.status === 'insufficient' ? `insufficient data (${coverageOf(a.supplier).withData} of ${coverageOf(a.supplier).applicable} metrics)` : a.status === 'excluded' ? `excluded: ${a.reasons.join('; ')}` : 'held for review (sanctions screening not cleared)'
+    return { text: `${name} added, not ranked: ${why}.`, id: action.id }
+  }, [action, result, selected, paused])
+  const showRow = (id: string) => {
+    const el = document.getElementById(`cmp-row-${id}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+    setFlash(id)
+    window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 2500)
+  }
+  const missingText = (a: Assessment) => `Missing: ${a.missing.map((m) => { const t = m.replace(/ \(.*\)$/, ''); return t.charAt(0).toLowerCase() + t.slice(1) }).join(', ')}`
   const summary = useMemo(() => tradeoffSummary(result, requirement), [result, requirement])
   const applyProfile = (w: Record<Dim, number>) => { setDraft({ ...w }); setApplied({ ...w }) }
   const notSelected = SUPPLIERS.filter((s) => !selected.includes(s.id))
@@ -88,18 +122,21 @@ export function Comparison() {
           {selected.map((id) => (
             <span key={id} className="chip">
               {SUPPLIER_BY_ID[id].name}{isEmerging(SUPPLIER_BY_ID[id]) && ' (emerging)'}
-              <button aria-label={`Remove ${SUPPLIER_BY_ID[id].name}`} onClick={() => remove(id)}>×</button>
+              <button aria-label={`Remove ${SUPPLIER_BY_ID[id].name}`} onClick={() => removeSupplier(id)}>×</button>
             </span>
           ))}
           {!selected.length && <span className="muted">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</span>}
           {selected.length < limit && notSelected.length > 0 && (
-            <select aria-label="Add a supplier" value="" onChange={(e) => e.target.value && add(e.target.value)}>
+            <select aria-label="Add a supplier" value="" onChange={(e) => e.target.value && addSupplier(e.target.value)}>
               <option value="">+ Add supplier…</option>
               {notSelected.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}
             </select>
           )}
           <Link to="/suppliers" className="small">Back to dashboard</Link>
         </div>
+        <p className="small" role="status" aria-live="polite" data-testid="cmp-status" style={{ margin: '8px 0 0', minHeight: '1.4em' }}>
+          {statusLine && <>{statusLine.text}{statusLine.id && <> <button type="button" className="linkbtn" onClick={() => showRow(statusLine.id!)}>Show in the table</button></>}</>}
+        </p>
         {can('comparison.save') && (
           <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
             <div className="field"><label htmlFor="cmp-save">Save this comparison</label>
@@ -168,9 +205,8 @@ export function Comparison() {
           </div>
         )}
 
-        {!enough ? (
-          <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>
-        ) : (
+        {!enough && <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>}
+        {rows.length + unranked.length > 0 && (
           <div className="table-wrap table-scroll">
             <DataTable className="rank">
               <thead>
@@ -181,7 +217,7 @@ export function Comparison() {
               </thead>
               <tbody>
                 {rows.map(({ a, rank }) => (
-                  <tr key={a.supplier.id}>
+                  <tr key={a.supplier.id} id={`cmp-row-${a.supplier.id}`} data-testid={`cmp-row-${a.supplier.id}`} className={flash === a.supplier.id ? 'just-added' : undefined}>
                     <td><strong>{rank}</strong></td>
                     <td>
                       <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
@@ -198,6 +234,24 @@ export function Comparison() {
                     </td>
                     <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
+                  </tr>
+                ))}
+                {unranked.map((a) => (
+                  <tr key={a.supplier.id} id={`cmp-row-${a.supplier.id}`} data-testid={`cmp-row-${a.supplier.id}`} data-pinned="last" className={`unranked${flash === a.supplier.id ? ' just-added' : ''}`}>
+                    <td aria-label="Not ranked">–</td>
+                    <td>
+                      <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
+                      <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
+                      <div style={{ margin: '2px 0' }}>
+                        {a.status === 'excluded' && <span className="badge b-bad">Excluded</span>}
+                        {a.status === 'review' && <span className="badge b-warn">Held for review</span>}
+                        {a.status === 'insufficient' && <RagBadge rating="insufficient" />}
+                      </div>
+                      <div className="small" data-testid={`cmp-reason-${a.supplier.id}`}>{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div>Excluded whatever its score or price.</div>}</div>
+                      {a.status === 'insufficient' && <div className="small" data-testid={`cmp-missing-${a.supplier.id}`}>{missingText(a)} <Coverage {...coverageOf(a.supplier)} /></div>}
+                    </td>
+                    <td>–</td><td>–</td>
+                    {DIMS.map((d) => <td key={d.id}>–</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -244,30 +298,6 @@ export function Comparison() {
         </section>
       )}
 
-      {(result.excluded.length > 0 || result.insufficient.length > 0 || result.review.length > 0) && (
-        <section className="card">
-          <header><h2>Not ranked</h2><span className="muted small">{result.excluded.length + result.insufficient.length + result.review.length} of {selected.length} selected</span></header>
-          <div className="table-wrap">
-            <DataTable>
-              <thead><tr><th>Supplier</th><th>Status</th><th>Reason</th><th>Missing items</th></tr></thead>
-              <tbody>
-                {[...result.excluded, ...result.review, ...result.insufficient].map((a) => (
-                  <tr key={a.supplier.id}>
-                    <td><Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link><div className="muted small">{a.supplier.country}</div></td>
-                    <td>
-                      {a.status === 'excluded' && <span className="badge b-bad">Excluded (knock-out)</span>}
-                      {a.status === 'review' && <span className="badge b-warn">Review required</span>}
-                      {a.status === 'insufficient' && <><RagBadge rating="insufficient" /><div><Coverage {...coverageOf(a.supplier)} /></div></>}
-                    </td>
-                    <td className="small">{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div className="muted">Excluded whatever its score or price.</div>}</td>
-                    <td className="small">{a.status === 'insufficient' ? a.missing.map((m) => <div key={m}>{m}</div>) : <span className="muted">–</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        </section>
-      )}
       {open && <SupplierDrawer s={open.s} dim={open.dim} onClose={() => setOpen(null)} />}
     </div>
   )

@@ -279,6 +279,11 @@ tbody tr.clickable:hover { background: var(--surface-2); }
 .rag-amber::before, .heat-amber strong::before, .gn-chip.chip-amber::before { content: '▲'; content: '▲' / ''; }
 .rag-red::before, .heat-red strong::before, .gn-chip.chip-red::before { content: '■'; content: '■' / ''; }
 .rag-green::before, .rag-amber::before, .rag-red::before, .heat-green strong::before, .heat-amber strong::before, .heat-red strong::before, .gn-chip.chip-green::before, .gn-chip.chip-amber::before, .gn-chip.chip-red::before { margin-inline-end: 4px; font-size: .85em; }
+/* Comparison: suppliers with no rank sit at the bottom of the one table, greyed with the muted token (not opacity, so the text stays readable); a supplier just added is highlighted for a moment */
+table.rank tbody tr.unranked td { background: var(--surface-2); color: var(--muted); }
+table.rank tbody tr.unranked td a { color: var(--muted); text-decoration: underline; }
+table.rank tbody tr.just-added td { background: var(--accent-soft); box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+@media (prefers-reduced-motion: no-preference) { table.rank tbody tr td { transition: background-color .6s ease; } }
 /* Requirement: Enough, Tight and Short carry a shape as well as the colour (the same shapes as the rating chips); an excluded supplier is greyed with the muted tokens (text stays readable) and carries its reason */
 .cap { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .cap-enough { background: var(--ok-soft); color: var(--ok); }

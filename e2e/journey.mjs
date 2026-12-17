@@ -84,9 +84,11 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank')
   const body = await p.locator('table.rank').innerText()
   ok('worked example: landed costs match (A 2,060,000; B 2,115,000; C 2,095,000)', ['2,060,000', '2,115,000', '2,095,000'].every((v) => body.includes(v)))
-  const order = await p.locator('table.rank tbody tr td:nth-child(2) a').allInnerTexts()
+  // CHANGED: the table now also lists the suppliers that are not ranked (last), so the ranking is read from the ranked rows only; the order is the same as before
+  const order = await p.locator('table.rank tbody tr:not(.unranked) td:nth-child(2) a').allInnerTexts()
   ok('worked example: ranking is A, C, E, B', order.join('|') === 'Ardenne Tungsten Refining|Costa Alta Mining|Eyre Basin Tungsten|Bao Viet Tungsten', order.join('|'))
-  const notRanked = await txt('section:has(h2:text("Not ranked"))')
+  // CHANGED: the separate "Not ranked" table is gone; the same status and reason now sit in the unranked rows of the one table
+  const notRanked = (await p.locator('table.rank tbody tr.unranked').allInnerTexts()).join(' ')
   ok('worked example: D is excluded by the sanctions knock-out, F lacks data', notRanked.includes('Sanctions match') && notRanked.includes('Insufficient data'))
   ok('E is marked indicative', (await p.locator('.badge.b-warn:text("Indicative")').count()) >= 1)
   await p.locator('#w-price').fill('10'); await p.locator('#w-security').fill('70')
