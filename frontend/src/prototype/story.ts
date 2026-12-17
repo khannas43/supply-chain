@@ -89,8 +89,8 @@ export const STEPS: StoryStep[] = [
       { what: 'Quotes', basis: 'Representative', source: 'The sample quote file, shaped like the client’s template', asOf: '2026-11-20 (quote date)', licence: 'Client data (a representative sample): shown to the owning client only' },
       { what: 'Data freshness', basis: 'Real', source: 'Data versions of the data supplier’s products, below', asOf: published('C-07'), licence: 'As each source states' },
     ], products: ['C-02', 'C-05', 'C-07'] },
-  { n: 8, stage: 'Decide', title: 'How they rank, and why some do not', screen: 'MS03', path: '/comparison', inputs: defaultInputs, products: ['C-02', 'C-05', 'C-07'],
-    caption: 'Every selected supplier is in one list. Ranked ones come first; the others sit at the bottom with the reason and what is missing. Add a seventh and read the line under the chips.',
+  { n: 8, stage: 'Decide', title: 'How they rank, and which are not scored', screen: 'MS03', path: '/comparison', inputs: defaultInputs, products: ['C-02', 'C-05', 'C-07'],
+    caption: 'Every selected supplier is in one list. Ranked ones come first; the others sit at the bottom, not scored, with the reason and what is missing. A sanctions flag shows beside the name and does not remove anyone. Add a seventh and read the line under the chips.',
     evidence: () => [
       { what: 'Scores and landed cost', basis: 'Representative', source: 'Scoring rules in force on the invented supplier records and quotes', asOf: '2026-11-20 (quote date)', licence: INVENTED, note: STAND_IN_NOTE },
       { what: 'Price reference', basis: 'Representative', source: DEFAULT_REQUIREMENT.referencePrice?.source ?? 'Not supplied', asOf: DEFAULT_REQUIREMENT.referencePrice?.asOf ?? 'Not supplied', licence: 'Client data (a representative sample)' },

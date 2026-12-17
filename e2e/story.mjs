@@ -17,7 +17,8 @@ const STEPS = [
   ['Sense', 'Who is told, and the entitlement check', '/watchlist', ['Simulated', 'Representative'], /A watcher added after the event is recorded is not told/],
   ['Decide', 'What we need to buy', '/requirement', ['Representative'], /Representative sample client reference/],
   ['Decide', 'What the suppliers quote', '/data', ['Representative', 'Real'], /sample quote file/],
-  ['Decide', 'How they rank, and why some do not', '/comparison', ['Representative'], /Stand-in values are invented and shown for layout only/],
+  // CHANGED (expected, not loosened): no supplier is called excluded or withheld on screen now; the step says which are not scored
+  ['Decide', 'How they rank, and which are not scored', '/comparison', ['Representative'], /Stand-in values are invented and shown for layout only/],
   ['Decide', 'Does the answer survive?', '/stress', ['Simulated', 'Representative'], /China export-licence tightening/],
   ['Decide', 'The recommendation and the decision pack', '/decision', ['Representative'], /delivery team’s second person[\s\S]*Formal client approval is Phase 2/],
   ['Act', 'The mitigation, to closure', '/risk-event', ['Simulated'], /Closing needs evidence/],
@@ -290,7 +291,8 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   await startStory(p, 'explore'); await p.getByTestId('story-step-8').click(); await p.waitForSelector('table.rank'); await p.waitForTimeout(400)
   ok('H step 8 shows the six default suppliers in one table ("1 to 6 of 6")', (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 6 of 6')
   await p.selectOption('select[aria-label="Add a supplier"]', 'O'); await p.waitForTimeout(300)
-  ok('H adding a seventh says so under the chips: "Meseta Tungsten Works added: ranked 3 of 5." and the table reads "1 to 7 of 7"', /Meseta Tungsten Works added: ranked 3 of 5/.test(await p.getByTestId('cmp-status').innerText()) && (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 7 of 7')
+  // CHANGED (expected, not loosened): Dnepr (a sanctions match) now ranks, so Meseta ranks 3 of 6, not 3 of 5
+  ok('H adding a seventh says so under the chips: "Meseta Tungsten Works added: ranked 3 of 6." and the table reads "1 to 7 of 7"', /Meseta Tungsten Works added: ranked 3 of 6/.test(await p.getByTestId('cmp-status').innerText()) && (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 7 of 7')
   await ctx.close()
 }
 

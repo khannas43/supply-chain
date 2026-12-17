@@ -9,7 +9,7 @@ import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
 import { FigureLine } from '../components/FigureLine'
 import { chainOf, locationText, registryMatch } from '../data/credibl/registry'
 import { DataValue } from '../components/DataValue'
-import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, StandInBadge, rmiLabel } from '../prototype/parts'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
@@ -70,6 +70,7 @@ export function SupplierProfile() {
         <RepresentativeBadge />
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
+        <SanctionsFlagChip s={s} />
         <span className="muted small">{headline(s) === 'insufficient' ? 'no headline rating: too few metrics have data' : 'headline rating'}</span>
         <span className="muted small">· Registry (C-05)</span>{chain ? <span className={`badge ${chain.completeness.status === 'complete' ? 'b-ok' : 'b-warn'}`} title={chain.completeness.missing.length ? `The registry does not report: ${chain.completeness.missing.join(', ')}` : 'The registry reports every field that applies'}>{chain.completeness.status === 'complete' ? 'Complete' : 'Partial'}</span> : <><RegistryMatch s={s} /><OriginBadge o="representative" /></>}
         <span style={{ flex: 1 }} />

@@ -126,10 +126,10 @@ export const DATA_BASIS_LABEL: Record<DataBasis, string> = { demonstration: 'Dem
 export const STAND_IN_NOTE = 'Stand-in values are invented and shown for layout only.'
 /** For packs and saved comparisons made before the basis was kept. */
 export const DATA_BASIS_UNRECORDED = 'Data basis not recorded; stand-ins were included.'
-/** Said wherever the screening status is shown as not available: the knock-out still applies. */
-export const SANCTIONS_KNOCKOUT_NOTE = 'A known sanctions match still excludes the supplier.'
+/** Said wherever the screening status is shown as not available: no flag can be shown, and that is not "clear". */
+export const SANCTIONS_KNOCKOUT_NOTE = 'No sanctions flag can be shown on this basis, and this is not "clear". A match, when screened, is a flag only: the supplier stays in the ranking.'
 /** The whole statement for the delivered-data basis. */
-export const SANCTIONS_STAND_IN_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not delivered, so its status shows as not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
+export const SANCTIONS_STAND_IN_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not delivered, so its status shows as Screening not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
 let dataBasis: DataBasis = 'demonstration'
 export const setDataBasis = (b: DataBasis) => { dataBasis = b }
 export const activeDataBasis = (): DataBasis => dataBasis
@@ -145,8 +145,19 @@ export const excludedByBasis = (m: MetricDef) => dataBasis === 'delivered_only' 
 export const usableMetrics = () => METRICS.filter((m) => !excludedByBasis(m))
 /** Applicable metrics on the active basis: the usable ones plus landed cost. Completeness counts only these. */
 export const applicableCount = () => usableMetrics().length + 1
-/** On the delivered-data basis the screening status is shown as not available (it is a stand-in). The knock-out does not depend on the basis. */
+/** On the delivered-data basis the screening status is shown as not available (it is a stand-in). A sanctions flag never removes a supplier, on any basis. */
 export const sanctionsShownAsUnavailable = () => dataBasis === 'delivered_only'
+/** What the sanctions flag says for a supplier. 'unavailable' on the delivered-data basis (a stand-in product), 'not_screened' for a supplier added in the Supplier Master. A flag never removes a supplier from the ranking. */
+export type SanctionsFlag = 'match' | 'possible' | 'not_screened' | 'clear' | 'unavailable'
+export const SANCTIONS_FLAG_LABEL: Record<SanctionsFlag, string> = { match: 'Sanctions match', possible: 'Possible sanctions match', not_screened: 'Not yet screened', clear: 'No sanctions flag', unavailable: 'Screening not available' }
+export function sanctionsFlagOf(s: { sanctions: Sanctions; note?: string }): SanctionsFlag {
+  if (sanctionsShownAsUnavailable()) return 'unavailable'
+  if (s.sanctions === 'match') return 'match'
+  if (s.sanctions === 'review') return s.note?.startsWith('Added in the Supplier Master') ? 'not_screened' : 'possible'
+  return 'clear'
+}
+/** A flag that needs the reader's attention (a match or a possible match). */
+export const isSanctionsFlagged = (s: { sanctions: Sanctions; note?: string }) => { const f = sanctionsFlagOf(s); return f === 'match' || f === 'possible' }
 export { undeliveredIn, notAvailableLabel, isStandIn }
 
 export type { Stage }
@@ -285,6 +296,9 @@ export const SUPPLIERS: Supplier[] = [
     quote: q(43800, 38000, 0, 5), scores: { sec_conc: 2.0, log_route: 1.9 }, note: 'Specialty FeW; most metrics not available.' },
   { id: 'T', name: 'Sakura Ridge Metals', country: 'Japan', assetType: 'Project', stage: 'Development', capacityT: null, forms: ['APT', 'FeW'], qualification: 'unknown', sanctions: 'clear', rmi: 'na',
     quote: q(42100, 47000, 1.5, 20), scores: { sec_conc: 1.7, log_route: 2.4, geo_conflict: 1.2, geo_export: 1.3, geo_tariff: 1.9 }, note: 'Emerging; development stage, timeline to be confirmed.' },
+  // One invented candidate carrying a sanctions match (Representative; the name is fictional). It has a quote and scores, so it ranks and the flag is seen on a ranked supplier.
+  { id: 'U', name: 'Orvane Quillon Refining', country: 'Russia', assetType: 'Refinery', stage: 'Producing', capacityT: 900, forms: ['APT', 'WO3'], qualification: 'qualified', sanctions: 'match', rmi: 'conformant',
+    quote: q(37800, 70000, 1, 8), scores: { sec_conc: 2.1, sec_cap: 2.0, log_route: 2.0, geo_conflict: 1.5, geo_export: 1.6, geo_tariff: 1.6, geo_hazard: 1.7 }, note: 'Invented supplier with a named-entity sanctions match, so the flag can be seen on a ranked supplier.' },
 ]
 
 // Per form: grades, capacity (tonnes APT-equivalent a year, the unit of the requirement volume) and the client's qualification. All invented (Representative).
@@ -312,6 +326,7 @@ const OFFERS: Record<string, Record<string, Offer>> = {
   R: { APT: O(STD, 1800, 'qualified'), WO3: O(HP, 5200, 'pending'), FeW: O(BOTH, 3200, 'qualified') },
   S: { FeW: O(HP, 60, 'qualified'), WO3: O(STD, null, 'unknown') },
   T: { APT: O(HP, null, 'unknown'), FeW: O(STD, 40, 'pending') },
+  U: { APT: O(STD, 900, 'qualified'), WO3: O(STD, 500, 'qualified') },
 }
 for (const s of SUPPLIERS) s.offers = OFFERS[s.id]
 export const SUPPLIER_BY_ID = Object.fromEntries(SUPPLIERS.map((s) => [s.id, s])) as Record<string, Supplier>
@@ -342,7 +357,7 @@ export interface Scenario { severity: number; durationMonths: number; destinatio
 export const DEFAULT_SCENARIO: Scenario = { severity: 50, durationMonths: 6, destination: 'Netherlands' }
 export const DESTINATIONS = ['Netherlands', 'Germany', 'United States', 'Japan', 'South Korea']
 // share of each supplier's feed or processing that depends on China (representative; exposure, not predicted interruption)
-export const CHINA_DEP: Record<string, number> = { A: 0.2, B: 0.7, C: 0, D: 0.3, E: 0, F: 0.1, G: 1, H: 0.1, I: 0.1, J: 0, K: 0, L: 0.6, M: 0, N: 0.2, O: 0.1, P: 0.4, Q: 0, R: 0.5, S: 0.3, T: 0.1 }
+export const CHINA_DEP: Record<string, number> = { A: 0.2, B: 0.7, C: 0, D: 0.3, E: 0, F: 0.1, G: 1, H: 0.1, I: 0.1, J: 0, K: 0, L: 0.6, M: 0, N: 0.2, O: 0.1, P: 0.4, Q: 0, R: 0.5, S: 0.3, T: 0.1, U: 0.1 }
 export function scenarioEffects(sc: Scenario) {
   const sev = sc.severity / 100
   const dur = 0.5 + Math.min(sc.durationMonths, 12) / 12
@@ -519,7 +534,9 @@ export const CONFIDENCE_DATA_FLOOR = 0.85
 export const confidenceOf = (landed: { indicative: boolean; unknown: unknown[] }, coverage: number, fxRate: boolean): 'Higher' | 'Lower' =>
   landed.indicative || landed.unknown.length > 0 || fxRate || coverage < CONFIDENCE_DATA_FLOOR ? 'Lower' : 'Higher'
 
-export type Status = 'ranked' | 'excluded' | 'insufficient' | 'review'
+export type Status = 'ranked' | 'excluded' | 'insufficient'
+/** What a screen calls each status. No supplier is called excluded or withheld: the others are listed, not scored, with the reason. */
+export const STATUS_LABEL: Record<Status, string> = { ranked: 'Ranked', excluded: 'Cannot supply this requirement', insufficient: 'Not scored: missing data' }
 
 export interface Assessment {
   supplier: Supplier
@@ -532,11 +549,10 @@ export interface Assessment {
   overall: number | null
 }
 
-/** The knock-out rule, in one place: why a supplier is excluded from a comparison for this requirement (empty = not excluded). The Requirement screen uses it too, so the two never disagree. */
+/** The knock-out rule, in one place: why a supplier cannot be scored for this requirement and is listed unranked (empty = it can be scored). The Requirement screen uses it too, so the two never disagree. */
 export function knockOutReasons(s: Supplier, req: Pick<Requirement, 'form' | 'grade'>): string[] {
   const reasons: string[] = []
-  // The sanctions knock-out applies on every data basis: a flagged supplier is never ranked, whether or not the status is shown.
-  if (s.sanctions === 'match') reasons.push('Sanctions match (named entity)')
+  // A sanctions match is not a knock-out: it is a flag shown beside the supplier (sanctionsFlagOf). It never removes a supplier from the ranking.
   if (qualFor(s, req.form) === 'not_qualified') reasons.push(`Material not qualified for ${req.form}`)
   if (offerCheck(s, req.form, req.grade) === 'no') reasons.push(notOfferedReason(s, req.form, req.grade))
   if (s.rmi === 'not_conformant') reasons.push('Smelter is not on the RMI conformant list')
@@ -552,7 +568,6 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
   const reasons: string[] = knockOutReasons(s, req)
   let status: Status = 'ranked'
   if (reasons.length) status = 'excluded'
-  else if (s.sanctions === 'review') { status = 'review'; reasons.push('Sanctions screening is not cleared: a possible match or a supplier not yet screened is awaiting analyst review') }
   else {
     const dimMissing = DIMS.filter((d) => dims[d.id] == null).map((d) => d.short)
     if (coverage < CONFIG.minCoverage || dimMissing.length) {
@@ -573,7 +588,7 @@ export function compare(ids: string[], weights: Record<Dim, number>, req: Requir
   const reference = priceReference(ids, req.volumeT, basis, req.referencePrice)
   const all = ids.map((id) => SUPPLIER_BY_ID[id]).filter(Boolean).map((s) => assess(s, weights, req, sc, reference))
   const ranked = all.filter((a) => a.status === 'ranked').sort((a, b) => (a.overall! - b.overall!) || (a.landed.total - b.landed.total))
-  return { reference, ranked, excluded: all.filter((a) => a.status === 'excluded'), insufficient: all.filter((a) => a.status === 'insufficient'), review: all.filter((a) => a.status === 'review') }
+  return { reference, ranked, excluded: all.filter((a) => a.status === 'excluded'), insufficient: all.filter((a) => a.status === 'insufficient') }
 }
 
 export const usd = (n: number) => `USD ${Math.round(n).toLocaleString('en-GB')}`
@@ -602,6 +617,7 @@ export const SITE: Record<string, SiteProfile> = {
   R: { site: 'Rayong works', lat: 12.7, lon: 101.3, owner: 'Siam Carbide Holding (private)', timeline: 'In production' },
   S: { site: 'Ruhr refinery', lat: 51.5, lon: 7.4, owner: 'Not disclosed', timeline: 'In production' },
   T: { site: 'Chubu prospect', lat: 36.2, lon: 137.6, owner: 'Not disclosed', timeline: 'Drilling and pilot study; timeline to be confirmed' },
+  U: { site: 'Western works', lat: 56.3, lon: 44.0, owner: 'Not disclosed', timeline: 'In production' },
 }
 
 // Mine life in years, for mines and projects only (a refinery has none). null = the registry does not give it.
@@ -669,8 +685,8 @@ export function tradeoffSummary(result: Comparison, req: Requirement): string[] 
   if (incomplete.length) out.push(`${incomplete.map((a) => `${a.supplier.name} (${a.landed.unknown.join(' and ')} unknown)`).join(', ')} ${incomplete.length > 1 ? 'have' : 'has'} an incomplete landed cost: the missing items are excluded from the total, not counted as zero, and the price score is held at ${CONFIG.unknownCostFloor} or worse. Confidence is lower until the quote is completed.`)
   const emerging = ranked.filter((a) => isEmerging(a.supplier))
   if (emerging.length) out.push(`${emerging.map((a) => a.supplier.name).join(' and ')} ${emerging.length > 1 ? 'are emerging suppliers' : 'is an emerging supplier'}${emerging.some((a) => a.landed.indicative) ? ` and priced from the ${result.reference.used === 'median_quoted' ? 'median of quoted costs' : result.reference.used === 'client' ? 'client reference price' : 'placeholder reference'}, which is not a market benchmark, so confidence is lower` : ''}.`)
-  const out2 = result.excluded.length + result.insufficient.length + result.review.length
-  if (out2) out.push(`${out2} selected supplier${out2 > 1 ? 's are' : ' is'} not ranked (excluded, held for review or short of data); the reasons are listed below the ranking.`)
+  const out2 = result.excluded.length + result.insufficient.length
+  if (out2) out.push(`${out2} selected supplier${out2 > 1 ? 's are' : ' is'} listed but not scored (cannot supply this requirement, or missing data); the reasons are listed below the ranking.`)
   out.push(joinParts([`Price is scored against the ${result.reference.label.toLowerCase()} of ${usd(result.reference.usdPerT)} per tonne`, result.reference.notice, result.reference.basis !== result.reference.used && result.reference.detail]))
   out.push(`Based on ${req.volumeT} t of ${req.form} over ${req.timeframe}. Scores support the decision; they do not predict supply loss.`)
   return out

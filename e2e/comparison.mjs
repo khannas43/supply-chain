@@ -24,18 +24,19 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
   ok('A the pager counts every selected supplier: "1 to 6 of 6"', (await pager()) === '1 to 6 of 6')
   const n = await names()
   // CHANGED (expected, not loosened): before, only these four rows showed and the other two were in a separate table below
-  ok('A ranked suppliers come first, in rank order: Ardenne, Costa Alta, Eyre Basin, Bao Viet', n.slice(0, 4).join() === 'Ardenne Tungsten Refining,Costa Alta Mining,Eyre Basin Tungsten,Bao Viet Tungsten', n.join())
-  ok('A the rank column reads 1 to 4, then "–" for the two that are not ranked', (await first()).join() === '1,2,3,4,–,–')
-  const overall = (await rowsOf().locator('td:nth-child(4)').allInnerTexts()).slice(0, 4).map((t) => Number(t.match(/\d\.\d/)[0]))
+  // CHANGED (expected, not loosened): the client said a sanctions match must not remove a supplier, so Dnepr (a match) is now ranked fifth, with a flag, and only Fergana is not scored
+  ok('A ranked suppliers come first, in rank order: Ardenne, Costa Alta, Eyre Basin, Bao Viet, Dnepr', n.slice(0, 5).join() === 'Ardenne Tungsten Refining,Costa Alta Mining,Eyre Basin Tungsten,Bao Viet Tungsten,Dnepr Metallurgical', n.join())
+  ok('A the rank column reads 1 to 5, then "–" for the one that is not scored', (await first()).join() === '1,2,3,4,5,–')
+  const overall = (await rowsOf().locator('td:nth-child(4)').allInnerTexts()).slice(0, 5).map((t) => Number(t.match(/\d\.\d/)[0]))
   ok('A the ranked rows run from the most favourable overall score upwards', overall.every((v, i) => i === 0 || overall[i - 1] <= v), overall.join(', '))
-  ok('A the two unranked rows are last: Dnepr (sanctions match) then Fergana (short of data)', n.slice(4).join() === 'Dnepr Metallurgical,Fergana Minerals')
+  ok('A the one unranked row is last: Fergana (short of data)', n.slice(5).join() === 'Fergana Minerals')
   const u = p.locator('table.rank tbody tr.unranked')
-  ok('A two rows carry the "unranked" style, and every unranked row has "–" for the landed cost, overall and the four dimensions', (await u.count()) === 2 && (await u.evaluateAll((trs) => trs.every((tr) => [...tr.querySelectorAll('td')].filter((_, i) => i !== 1).every((td) => td.textContent.trim() === '–')))))
+  ok('A one row carries the "unranked" style, and every unranked row has "–" for the landed cost, overall and the four dimensions', (await u.count()) === 1 && (await u.evaluateAll((trs) => trs.every((tr) => [...tr.querySelectorAll('td')].filter((_, i) => i !== 1).every((td) => td.textContent.trim() === '–')))))
   const d = (await p.getByTestId('cmp-row-D').innerText()).replace(/\s+/g, ' ')
   const f = (await p.getByTestId('cmp-row-F').innerText()).replace(/\s+/g, ' ')
-  ok('A Dnepr: status chip "Excluded", the reason "Sanctions match (named entity)" and "Excluded whatever its score or price"', /Excluded/.test(d) && /Sanctions match \(named entity\)/.test(d) && /Excluded whatever its score or price/.test(d), d)
-  ok('A Fergana: status chip "Insufficient data", the reason (56% of applicable metrics) and the missing items in the row', /Insufficient data/.test(f) && /56% of applicable metrics have data/.test(f) && /Missing: producer capacity and mine life, quoted lead time/.test(f), f)
-  ok('A the trade-offs text still says how many selected suppliers are not ranked', /2 selected suppliers are not ranked/.test(await p.locator('section:has(h2:text("Trade-offs in plain language"))').innerText()))
+  ok('A Dnepr: ranked fifth with the flag "Sanctions match", and no word "Excluded" or "Held" anywhere in its row', /Sanctions match/.test(d) && !/Excluded|Held for review/.test(d) && /^5 /.test(d), d)
+  ok('A Fergana: status chip "Not scored: missing data", the reason (56% of applicable metrics) and the missing items in the row', /Not scored: missing data/.test(f) && /56% of applicable metrics have data/.test(f) && /Missing: producer capacity and mine life, quoted lead time/.test(f), f)
+  ok('A the trade-offs text says how many selected suppliers are listed but not scored', /1 selected supplier is listed but not scored/.test(await p.locator('section:has(h2:text("Trade-offs in plain language"))').innerText()))
   ok('A there is no status line before anything is added or removed', (await status()) === '')
 }
 
@@ -60,9 +61,9 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
 {
   await addBy('O')
   ok('C seven selected suppliers show seven rows, and the pager reads "1 to 7 of 7"', (await rowsOf().count()) === 7 && (await pager()) === '1 to 7 of 7')
-  ok('C the message says where the new supplier ranks: "Meseta Tungsten Works added: ranked 3 of 5."', /^Meseta Tungsten Works added: ranked 3 of 5\./.test(await status()), await status())
+  ok('C the message says where the new supplier ranks: "Meseta Tungsten Works added: ranked 3 of 6."', /^Meseta Tungsten Works added: ranked 3 of 6\./.test(await status()), await status())
   ok('C the message sits in a live region (aria-live polite, role status) so a screen reader announces it', (await p.getByTestId('cmp-status').getAttribute('aria-live')) === 'polite' && (await p.getByTestId('cmp-status').getAttribute('role')) === 'status')
-  ok('C Meseta is placed by its own score among the ranked rows (third), ahead of the two unranked', (await names()).slice(0, 5).join() === 'Ardenne Tungsten Refining,Costa Alta Mining,Meseta Tungsten Works,Eyre Basin Tungsten,Bao Viet Tungsten' && (await first()).join() === '1,2,3,4,5,–,–')
+  ok('C Meseta is placed by its own score among the ranked rows (third), ahead of the unranked one', (await names()).slice(0, 6).join() === 'Ardenne Tungsten Refining,Costa Alta Mining,Meseta Tungsten Works,Eyre Basin Tungsten,Bao Viet Tungsten,Dnepr Metallurgical' && (await first()).join() === '1,2,3,4,5,6,–')
   ok('C its row is highlighted at once', await p.getByTestId('cmp-row-O').evaluate((el) => el.classList.contains('just-added')))
   const hl = await p.evaluate(() => { const tr = document.querySelector('[data-testid=cmp-row-O]'); return { bg: getComputedStyle(tr.querySelector('td')).backgroundColor, other: getComputedStyle(document.querySelector('[data-testid=cmp-row-A] td')).backgroundColor } })
   ok('C the highlight is a different background from the other rows', hl.bg !== hl.other, JSON.stringify(hl))
@@ -76,12 +77,12 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
   await p.waitForTimeout(2800)
 
   await addBy('R')
-  ok('C adding a supplier that is short of data says so: "Siam Carbide Powders added, not ranked: insufficient data (5 of 9 metrics)."', /^Siam Carbide Powders added, not ranked: insufficient data \(5 of 9 metrics\)\./.test(await status()), await status())
+  ok('C adding a supplier that is short of data says so: "Siam Carbide Powders added, listed but not scored: missing data (5 of 9 metrics)."', /^Siam Carbide Powders added, listed but not scored: missing data \(5 of 9 metrics\)\./.test(await status()), await status())
   ok('C eight rows, the pager reads "of 8", and the new unranked row is the last one', (await rowsOf().count()) === 8 && (await pager()) === '1 to 8 of 8' && (await names()).at(-1) === 'Siam Carbide Powders')
   const r = (await p.getByTestId('cmp-row-R').innerText()).replace(/\s+/g, ' ')
-  ok('C its row shows "Insufficient data", the reason and "Missing:" with the metrics it lacks (producer capacity and mine life, conflict, tariff, site hazard)', /Insufficient data/.test(r) && /Missing: producer capacity and mine life, quoted lead time|Missing: producer capacity and mine life/.test(r) && /conflict intensity at origin/.test(r) && /site hazard exposure/.test(r), r)
+  ok('C its row shows "Not scored: missing data", the reason and "Missing:" with the metrics it lacks (producer capacity and mine life, conflict, tariff, site hazard)', /Not scored: missing data/.test(r) && /Missing: producer capacity and mine life, quoted lead time|Missing: producer capacity and mine life/.test(r) && /conflict intensity at origin/.test(r) && /site hazard exposure/.test(r), r)
   await addBy('Q')
-  ok('C a supplier that is excluded says why: "Andean Peak Resources added, not ranked: excluded: …"', /^Andean Peak Resources added, not ranked: excluded: /.test(await status()) && /Material not qualified for APT/.test(await status()), await status())
+  ok('C a supplier that cannot supply the requirement says why: "Andean Peak Resources added, listed but not scored: cannot supply this requirement: …"', /^Andean Peak Resources added, listed but not scored: cannot supply this requirement: /.test(await status()) && /Material not qualified for APT/.test(await status()), await status())
 
   // remove
   await p.getByRole('button', { name: 'Remove Andean Peak Resources' }).click(); await p.waitForTimeout(250)
@@ -93,18 +94,18 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
 
 // ===== D. sorting moves the ranked rows only; the unranked rows stay last, in their order =====
 {
-  const tail0 = (await names()).slice(5)
+  const tail0 = (await names()).slice(6)
   const sortBy = async (label) => { await p.locator('table.rank thead th', { hasText: label }).locator('button').click(); await p.waitForTimeout(200) }
   await sortBy('Total landed cost')
   const asc = await names(); const ascCosts = (await rowsOf().locator('td:nth-child(3) .linkbtn').allInnerTexts()).map((t) => Number(t.replace(/[^0-9]/g, '')))
-  ok('D sorting by landed cost (ascending) orders the five ranked rows by cost', ascCosts.length === 5 && ascCosts.every((c, i) => i === 0 || ascCosts[i - 1] <= c), ascCosts.join(', '))
-  ok('D and the unranked rows are still the last two, in the same order', asc.slice(5).join() === tail0.join(), asc.join())
+  ok('D sorting by landed cost (ascending) orders the six ranked rows by cost', ascCosts.length === 6 && ascCosts.every((c, i) => i === 0 || ascCosts[i - 1] <= c), ascCosts.join(', '))
+  ok('D and the unranked row is still the last one', asc.slice(6).join() === tail0.join(), asc.join())
   await sortBy('Total landed cost')
   const desc = await names(); const descCosts = (await rowsOf().locator('td:nth-child(3) .linkbtn').allInnerTexts()).map((t) => Number(t.replace(/[^0-9]/g, '')))
-  ok('D descending reverses the ranked rows and the unranked rows still do not move', descCosts.every((c, i) => i === 0 || descCosts[i - 1] >= c) && desc.slice(5).join() === tail0.join())
+  ok('D descending reverses the ranked rows and the unranked rows still do not move', descCosts.every((c, i) => i === 0 || descCosts[i - 1] >= c) && desc.slice(6).join() === tail0.join())
   await sortBy('Supplier'); await sortBy('Supplier')
   const byName = await names()
-  ok('D sorting by Supplier name (descending) also leaves the unranked rows last', byName.slice(5).join() === tail0.join() && byName.slice(0, 5).join() === [...byName.slice(0, 5)].sort((a, b) => b.localeCompare(a)).join(), byName.join())
+  ok('D sorting by Supplier name (descending) also leaves the unranked rows last', byName.slice(6).join() === tail0.join() && byName.slice(0, 6).join() === [...byName.slice(0, 6)].sort((a, b) => b.localeCompare(a)).join(), byName.join())
   await sortBy('Supplier')
   ok('D the rank numbers stay with their suppliers when sorted (Ardenne is still 1)', (await rowsOf().filter({ hasText: 'Ardenne Tungsten Refining' }).locator('td:first-child').innerText()).trim() === '1')
 }
@@ -128,7 +129,7 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
     const rows = d.out[vol]
     const quoted = rows.filter((r) => r.quoted)
     const totals = quoted.map((r) => r.total)
-    ok(`E at ${vol} t no two quoted suppliers share a landed cost (${quoted.length} quoted of 20; unquoted suppliers carry an indicative figure from the price reference and are not counted)`, new Set(totals).size === totals.length)
+    ok(`E at ${vol} t no two quoted suppliers share a landed cost (${quoted.length} quoted of 21; unquoted suppliers carry an indicative figure from the price reference and are not counted)`, new Set(totals).size === totals.length)
     ok(`E at ${vol} t each of the six new suppliers has its own quote (not indicative) and a landed cost of its own`, NEW.every((id) => rows.find((r) => r.id === id).quoted && !rows.find((r) => r.id === id).indicative) && new Set(NEW.map((id) => rows.find((r) => r.id === id).total)).size === 6)
   }
   const at50 = Object.fromEntries(d.out[50].map((r) => [r.id, r.total]))
@@ -147,15 +148,16 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
   await p.evaluate(() => sessionStorage.clear()) // section C added suppliers: start again from the default six
   await p.goto(as('/decision', A)); await p.waitForSelector('.page-head p', { timeout: 90000 }); await p.waitForTimeout(800)
   const opts = (await p.locator('select', { hasText: 'Choose' }).first().locator('option').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
-  ok('F the Decision page offers the same four ranked suppliers as before, in the same order (ranked suppliers only)', opts.join('|') === 'Choose…|1. Ardenne Tungsten Refining (1.9)|2. Costa Alta Mining (2.0)|3. Eyre Basin Tungsten (2.3)|4. Bao Viet Tungsten (3.0)', opts.join('|'))
+  ok('F the Decision page offers the same four ranked suppliers as before, in the same order, then the flagged Dnepr (ranked suppliers only)', /^Choose…\|1\. Ardenne Tungsten Refining \(1\.9\)\|2\. Costa Alta Mining \(2\.0\)\|3\. Eyre Basin Tungsten \(2\.3\)\|4\. Bao Viet Tungsten \(3\.0\)\|5\. Dnepr Metallurgical \(\d\.\d\)$/.test(opts.join('|')), opts.join('|'))
   const res = await p.evaluate(async () => {
     const m = await import('/src/prototype/data.ts')
     const r = m.compare(['A', 'B', 'C', 'D', 'E', 'F'], m.DEFAULT_WEIGHTS, m.DEFAULT_REQUIREMENT, undefined, 'client')
-    return { ranked: r.ranked.map((a) => a.supplier.id), excluded: r.excluded.map((a) => a.supplier.id), insufficient: r.insufficient.map((a) => a.supplier.id), review: r.review.map((a) => a.supplier.id) }
+    return { ranked: r.ranked.map((a) => a.supplier.id), excluded: r.excluded.map((a) => a.supplier.id), insufficient: r.insufficient.map((a) => a.supplier.id) }
   })
-  ok('F compare() (what the pack, the Stress test and the exports read) still returns ranked A, C, E, B; excluded D; insufficient F; none held for review', JSON.stringify(res) === JSON.stringify({ ranked: ['A', 'C', 'E', 'B'], excluded: ['D'], insufficient: ['F'], review: [] }), JSON.stringify(res))
+  ok('F compare() (what the pack, the Stress test and the exports read) returns ranked A, C, E, B, D (D has a sanctions flag and stays in); excluded none; insufficient F; and no longer has a review list', JSON.stringify(res) === JSON.stringify({ ranked: ['A', 'C', 'E', 'B', 'D'], excluded: [], insufficient: ['F'] }), JSON.stringify(res))
   await p.goto(as('/stress', A)); await p.waitForSelector('.page-head p', { timeout: 90000 }); await p.waitForTimeout(800)
-  ok('F the Stress test still says "Not ranked in either case" for Dnepr and Fergana', /Not ranked in either case:[^.]*Dnepr Metallurgical[^.]*Fergana Minerals|Not ranked in either case:[^.]*Fergana Minerals[^.]*Dnepr Metallurgical/.test((await p.locator('body').innerText()).replace(/\s+/g, ' ')))
+  const stressText = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+  ok('F the Stress test says "Listed but not scored in either case: Fergana Minerals" and no longer names Dnepr there', /Listed but not scored in either case: Fergana Minerals\./.test(stressText) && !/in either case:[^.]*Dnepr/.test(stressText), (stressText.match(/(Listed but not scored|Not ranked) in either case:[^.]*\./) ?? [''])[0])
 }
 
 ok('Z no console error on the Comparison, Decision or Stress screens', errors.length === 0, errors.slice(0, 3).join(' | '))

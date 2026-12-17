@@ -118,7 +118,7 @@ export function Configuration() {
       <Group title="Minimum data to rank" current={`${Math.round(s.minCoverage * 100)}% of applicable metrics, and at least one per dimension`} editable={editable}
         error={validateCoverage(nCov)} dirty={nCov !== Math.round(s.minCoverage * 100)}
         onSave={() => setMinCoverage(nCov, by)} onProposed={() => setCov(String(Math.round(P.minCoverage * 100)))} atProposed={cov === String(Math.round(P.minCoverage * 100))}
-        note="A supplier below this share of metrics with data is listed as insufficient data, not ranked. The one-per-dimension rule always applies.">
+        note="A supplier below this share of metrics with data is listed as “Not scored: missing data” and not ranked. The one-per-dimension rule always applies.">
         <div className="field">
           <label htmlFor="cfg-cov">Share of applicable metrics with data (%)</label>
           <input id="cfg-cov" type="number" min={50} max={100} value={cov} disabled={!editable} onChange={(e) => setCov(e.target.value)} style={{ width: 120 }} />

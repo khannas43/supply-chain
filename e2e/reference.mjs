@@ -25,7 +25,8 @@ ok('one line says landed cost (USD) and the price proxy (EUR) are different unit
 const scoresBefore = await p.locator('table.rank tbody tr').allInnerTexts()
 // CHANGED: the unranked suppliers are now rows of the same table (last), so the ranking is read from the ranked rows only
 const rankBefore = (await p.locator('table.rank tbody tr:not(.unranked) td:nth-child(2) a').allInnerTexts()).map((x) => x.trim())
-ok('default rankings are the ones from before this change', JSON.stringify(rankBefore) === JSON.stringify(['Ardenne Tungsten Refining', 'Costa Alta Mining', 'Eyre Basin Tungsten', 'Bao Viet Tungsten']), rankBefore.join(' > '))
+// CHANGED (expected, not loosened): Dnepr (a sanctions match) stays in the ranking now, fifth, with a flag; the other four are in the same order as before
+ok('default rankings are the ones from before this change, with Dnepr now ranked fifth', JSON.stringify(rankBefore) === JSON.stringify(['Ardenne Tungsten Refining', 'Costa Alta Mining', 'Eyre Basin Tungsten', 'Bao Viet Tungsten', 'Dnepr Metallurgical']), rankBefore.join(' > '))
 
 // ---- the median of quoted landed costs ----
 await p.selectOption('#price-basis', 'median_quoted'); await p.waitForTimeout(250)

@@ -10,7 +10,7 @@ import { STAGE_LABELS } from '../data/stage'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { FigureLine } from '../components/FigureLine'
 import { registryMatch } from '../data/credibl/registry'
-import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, StandInBadge } from '../prototype/parts'
+import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 
@@ -72,7 +72,7 @@ export function SupplierDashboard() {
       <div className="grid tiles">
         <div className="tile"><h3>Suppliers in registry</h3><div className="big">{SUPPLIERS.length}</div><div className="sub">{rows.length} match the filters</div></div>
         <div className="tile"><h3>Emerging suppliers</h3><div className="big">{emerging.length}</div><div className="sub">Asset at exploration, development or ramp-up stage (definition to be confirmed with Credibl)</div></div>
-        <div className="tile"><h3>Sanctions or RMI flags</h3><div className="big">{flagged}</div><div className="sub">These would be excluded or held for review in a comparison</div></div>
+        <div className="tile"><h3>Sanctions or RMI flags</h3><div className="big">{flagged}</div><div className="sub">Shown as a flag. A flagged supplier stays in the ranking</div></div>
         <div className="tile">
           <h3>Selected for comparison</h3>
           <div className={selected.length > limit ? 'big bad-text' : 'big'}>{selected.length} <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>of {limit}</span></div>
@@ -94,7 +94,7 @@ export function SupplierDashboard() {
           <Filter label="Product form" value={f.form} onChange={set('form')} options={uniq(SUPPLIERS.flatMap((s) => s.forms)).map((c) => [c, c])} />
           <Filter label="Asset type" value={f.asset} onChange={set('asset')} options={['Mine', 'Refinery', 'Project'].map((c) => [c, c])} />
           <Filter label="Headline rating" value={f.rating} onChange={set('rating')} options={[['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['insufficient', 'Insufficient data'], ['unknown', 'Unknown']]} />
-          <Filter label="Sanctions" value={f.sanctions} onChange={set('sanctions')} options={[['clear', 'Clear'], ['review', 'Review'], ['match', 'Match']]} />
+          <Filter label="Sanctions" value={f.sanctions} onChange={set('sanctions')} options={[['clear', 'Clear'], ['review', 'Possible match or not yet screened'], ['match', 'Match']]} />
           <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
           <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
           <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
@@ -143,6 +143,7 @@ export function SupplierDashboard() {
                     <td>
                       <Link to={`/suppliers/${s.id}`}>{s.name}</Link>
                       {isEmerging(s) && <> <span className="badge b-live" title="Emerging supplier">Emerging</span></>}
+                      <SanctionsFlagChip s={s} />
                     </td>
                     <td>{s.country}</td>
                     <td>{s.assetType}<div className="muted small">{s.stage}</div></td>

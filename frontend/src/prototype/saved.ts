@@ -39,7 +39,7 @@ function snapshotNow(ids: string[], weights: Record<Dim, number>, requirement: R
     dims: Object.fromEntries(DIMS.map((d) => [d.id, a.dims[d.id] as number])) as Record<Dim, number>,
     total: a.landed.total, indicative: a.landed.indicative, confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx),
   }))
-  const notRanked: SavedOut[] = [...r.excluded, ...r.review, ...r.insufficient].map((a) => ({ name: a.supplier.name, status: a.status, reasons: a.reasons }))
+  const notRanked: SavedOut[] = [...r.excluded, ...r.insufficient].map((a) => ({ name: a.supplier.name, status: a.status, reasons: a.reasons }))
   const { basis: b, used, usdPerT, label, detail, quotes, notice, asOf, source } = r.reference
   return { ranked, notRanked, priceReference: { basis: b, used, usdPerT, label, detail, quotes, notice, asOf, source } as SavedReference }
 }

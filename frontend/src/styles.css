@@ -592,3 +592,7 @@ a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; d
 .story-dock button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 /* a solid fill under the Story primary buttons (the shared button uses a gradient, which a contrast check cannot read) */
 .story-bar .btn.primary, .story-dialog .btn.primary, .story-dock .btn.primary { background: var(--btn-bg-2); border-color: var(--btn-bg-2); }
+
+/* A sanctions flag on the recommended supplier: a red line, with words. It does not block the decision. */
+.flag-line { border-left: 4px solid var(--bad); background: var(--bad-soft); color: var(--text); padding: 6px 10px; border-radius: 4px; }
+.sanc-flag { margin-left: 4px; }

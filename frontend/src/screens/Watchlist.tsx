@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
-import { RepresentativeBadge } from '../prototype/parts'
+import { RepresentativeBadge, SanctionsFlagChip } from '../prototype/parts'
 import { FIELD_LABEL, acknowledge, isWatchedBy, snapOf, unwatch, useWatch, watch } from '../prototype/watch'
 import { usePilot, watchersOf } from '../prototype/pilot'
 import { ROLE_LABEL, type Role } from '../auth/roles'
@@ -91,7 +91,7 @@ export function Watchlist() {
                 const count = notices.filter((n) => n.supplierId === id).length
                 return (
                   <tr key={id}>
-                    <td><Link to={`/suppliers/${id}`}>{s.name}</Link><div className="muted small">{s.country}</div></td>
+                    <td><Link to={`/suppliers/${id}`}>{s.name}</Link><div className="muted small">{s.country}</div><SanctionsFlagChip s={s} /></td>
                     <td className="small">{formatTime(watched[id].since)}</td><td>{watched[id].by}</td>
                     <td>{now.headline}</td><td>{now.qualification}</td><td className="small">{now.quote}</td>
                     <td className="small" data-testid={`watchers-${id}`}>{watchersOf(id).length ? watchersOf(id).map((w) => w.user).join(', ') : <span className="muted">Team watch (no named follower)</span>}</td>

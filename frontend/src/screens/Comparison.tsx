@@ -8,8 +8,8 @@ import {
 } from '../prototype/data'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
-import { DATA_BASIS_LABEL, METRICS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
-import { Coverage, RagBadge, RepresentativeBadge, SupplierDrawer } from '../prototype/parts'
+import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
+import { Coverage, RagBadge, RepresentativeBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { saveComparison, usePackForSave } from '../prototype/saved'
@@ -63,7 +63,7 @@ export function Comparison() {
   // rank is the position in the default order; the table sorts any column and the rank numbers stay as they are
   const rows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
   // every selected supplier is in the one table: the ranked ones in rank order, then the others (never sorted, always last) with their status, reason and missing items
-  const unranked = [...result.excluded, ...result.review, ...result.insufficient]
+  const unranked = [...result.excluded, ...result.insufficient]
   // what the last add or remove did, said in words below the chips and highlighted in the table for a moment
   const [action, setAction] = useState<{ kind: 'added' | 'removed'; id: string; n: number } | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
@@ -85,8 +85,8 @@ export function Comparison() {
     if (i >= 0) return { text: `${name} added: ranked ${i + 1} of ${result.ranked.length}.`, id: action.id }
     const a = unranked.find((x) => x.supplier.id === action.id)
     if (!a) return null
-    const why = a.status === 'insufficient' ? `insufficient data (${coverageOf(a.supplier).withData} of ${coverageOf(a.supplier).applicable} metrics)` : a.status === 'excluded' ? `excluded: ${a.reasons.join('; ')}` : 'held for review (sanctions screening not cleared)'
-    return { text: `${name} added, not ranked: ${why}.`, id: action.id }
+    const why = a.status === 'insufficient' ? `missing data (${coverageOf(a.supplier).withData} of ${coverageOf(a.supplier).applicable} metrics)` : `cannot supply this requirement: ${a.reasons.join('; ')}`
+    return { text: `${name} added, listed but not scored: ${why}.`, id: action.id }
   }, [action, result, selected, paused])
   const showRow = (id: string) => {
     const el = document.getElementById(`cmp-row-${id}`)
@@ -222,6 +222,7 @@ export function Comparison() {
                     <td>
                       <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
+                      <SanctionsFlagChip s={a.supplier} />
                       <div className="muted small">Data {Math.round(a.coverage * 100)}% ({coverageOf(a.supplier).withData} of {coverageOf(a.supplier).applicable}) · Confidence {confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx)}</div>
                       {a.landed.indicative && <span className="muted small">Lower confidence: no quote, price is indicative</span>}
                       {a.landed.unknown.length > 0 && <span className="muted small">Lower confidence: {a.landed.unknown.join(' and ')} unknown; price score held at {CONFIG.unknownCostFloor} or worse</span>}
@@ -243,11 +244,11 @@ export function Comparison() {
                       <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
                       <div style={{ margin: '2px 0' }}>
-                        {a.status === 'excluded' && <span className="badge b-bad">Excluded</span>}
-                        {a.status === 'review' && <span className="badge b-warn">Held for review</span>}
-                        {a.status === 'insufficient' && <RagBadge rating="insufficient" />}
+                        {a.status === 'excluded' && <span className="badge b-bad">{STATUS_LABEL.excluded}</span>}
+                        {a.status === 'insufficient' && <><span className="badge b-warn">{STATUS_LABEL.insufficient}</span> <RagBadge rating="insufficient" /></>}
+                        {' '}<SanctionsFlagChip s={a.supplier} />
                       </div>
-                      <div className="small" data-testid={`cmp-reason-${a.supplier.id}`}>{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div>Excluded whatever its score or price.</div>}</div>
+                      <div className="small" data-testid={`cmp-reason-${a.supplier.id}`}>{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div>Not scored, whatever its price.</div>}</div>
                       {a.status === 'insufficient' && <div className="small" data-testid={`cmp-missing-${a.supplier.id}`}>{missingText(a)} <Coverage {...coverageOf(a.supplier)} /></div>}
                     </td>
                     <td>–</td><td>–</td>
