@@ -546,3 +546,49 @@ button.linklike { background: none; border: 0; padding: 0 6px 0 0; color: var(--
 .gnode .gn-badge-row { font-size: 10px; font-weight: 700; color: var(--bad); background: var(--bad-soft); border-radius: 4px; padding: 0 5px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gnode .gn-badge-row.sim { color: var(--sim); background: var(--sim-soft); }
 a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; display: inline-block; margin: 4px 0; }
+
+/* ---- Story mode: a bar above the real screens. Theme tokens only; a status always has a word and a shape as well as a colour. Large type so it reads when shared on a screen. ---- */
+.nav-story { display: flex; align-items: center; gap: 8px; width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
+.nav-story:hover { background: var(--surface-2); }
+.nav-story:focus-visible, .story-bar button:focus-visible, .story-dialog button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.story-bar { margin: 14px 28px; padding: 16px 20px; background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius); box-shadow: var(--card-shadow); font-size: 16px; line-height: 1.5; }
+.story-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 15px; }
+.story-stage { font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.story-count { font-weight: 600; }
+.story-stages { display: flex; gap: 6px; margin-left: auto; }
+.story-stages span { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); font-size: 13px; }
+.story-stages span.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 700; }
+.story-progress { height: 8px; margin: 8px 0 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-strong); overflow: hidden; }
+.story-progress span { display: block; height: 100%; background: var(--accent); }
+.story-title { margin: 0 0 4px; font-size: 26px; line-height: 1.2; }
+.story-caption { margin: 0 0 10px; font-size: 18px; color: var(--text-2); max-width: 90ch; }
+.story-note { margin: 8px 0; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); border-left: 4px solid currentColor; font-size: 15px; }
+.story-note .btn { margin-left: 8px; }
+.story-evidence { margin: 10px 0; padding: 10px 14px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: 15px; }
+.story-ev-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.story-ev-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.story-basis { font-size: 13px; font-weight: 700; }
+.story-evidence .evidence-strip { margin-top: 6px; font-size: 14px; }
+.story-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.story-controls .spacer { flex: 1; }
+.story-btn-sm { min-height: 44px; padding: 8px 18px; font-size: 16px; }
+.story-menu { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px; }
+.story-menu button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.story-menu button:hover { background: var(--surface-2); }
+.story-menu button.cur { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.story-n { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border-strong); font-weight: 700; font-size: 13px; }
+.story-menu button.cur .story-n { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.story-st { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.story-dialog { max-width: 620px; width: calc(100% - 40px); padding: 22px 24px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--pop-shadow); font-size: 16px; }
+.story-dialog::backdrop { background: var(--scrim); }
+.story-dialog h2 { margin: 0 0 8px; font-size: 24px; }
+.story-choices { display: grid; gap: 10px; }
+.story-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px; font-size: 17px; text-align: left; }
+.story-btn .small { font-weight: 400; font-size: 14px; opacity: 1; }
+.story-btn.primary .small { color: var(--on-accent); }
+
+.story-dock { position: fixed; left: calc(var(--nav-w) + 28px); right: 28px; bottom: 14px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius); box-shadow: var(--pop-shadow); font-size: 16px; }
+.story-dock .story-count { margin-right: auto; }
+.story-dock button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* a solid fill under the Story primary buttons (the shared button uses a gradient, which a contrast check cannot read) */
+.story-bar .btn.primary, .story-dialog .btn.primary, .story-dock .btn.primary { background: var(--btn-bg-2); border-color: var(--btn-bg-2); }

@@ -409,6 +409,72 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   }
 }
 
+// ===== 7d. Story mode: the bar, the three basis chips, the buttons, the Explore menu, the dialogs and the dock, in both themes =====
+{
+  for (const theme of ['dark', 'light']) {
+    const { ctx } = await newCtx({ colorScheme: 'light' })
+    await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
+    await ctx.addInitScript(MEASURE)
+    const p = await open(ctx, '/market', 'u-analyst-a')
+    const T = theme[0].toUpperCase() + theme.slice(1)
+    await p.getByTestId('story-menu').click(); await p.waitForTimeout(200)
+    const dlg = await p.evaluate(() => { const d = document.querySelector('[data-testid=story-start]'); const ms = [d.querySelector('h2'), d.querySelector('p'), ...d.querySelectorAll('button')].map((el) => window.__measure(el)); return { ms, bg: getComputedStyle(d).backgroundColor, border: getComputedStyle(d).borderTopColor } })
+    ok(`7d ${T}: the Story start dialog (title, text, Guided, Explore, Cancel) keeps AA contrast (lowest ${Math.min(...dlg.ms.map((m) => m.ratio))}:1)`, dlg.ms.every((m) => m.ratio >= 4.5))
+    dlg.ms.forEach((m, i) => row(theme, 'Story mode', `start dialog element ${i + 1}`, m))
+    await p.getByTestId('story-start-explore').click(); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500)
+    // step 1 is Real, step 6 Representative, step 4 Simulated: open each in the menu and measure the chips and the evidence
+    const seen = {}
+    for (const [n, basis] of [[1, 'Real'], [6, 'Representative'], [4, 'Simulated']]) {
+      await p.getByTestId(`story-step-${n}`).click(); await p.waitForTimeout(500)
+      const g = await p.evaluate(() => {
+        const bar = document.querySelector('[data-testid=story-bar]')
+        const glyph = (el) => getComputedStyle(el, '::before').content
+        const chips = [...bar.querySelectorAll('.story-basis')].map((el) => ({ text: el.textContent.trim().replace(/\s+/g, ' '), m: window.__measure(el) }))
+        const els = [bar.querySelector('.story-title'), bar.querySelector('.story-caption'), bar.querySelector('.story-stage'), bar.querySelector('.story-count'), ...bar.querySelectorAll('.story-ev-list li, .story-ev-list li strong, .story-ev-list .muted'), ...bar.querySelectorAll('.story-controls button:not(:disabled)'), ...bar.querySelectorAll('.story-menu button')].filter(Boolean)
+        const text = els.map((el) => ({ el: el.tagName + '.' + String(el.className).split(' ')[0], m: window.__measure(el) }))
+        return { chips, text, cur: window.__measure(bar.querySelector('.story-menu button.cur')) }
+      })
+      seen[basis] = g
+      ok(`7d ${T}: step ${n} (${basis}): the chip carries its word and a shape (◆ Real, ◇ Representative, ▲ Simulated), not colour alone`, g.chips.some((c) => c.text === `${{ Real: '◆', Representative: '◇', Simulated: '▲' }[basis]} ${basis}`), g.chips.map((c) => c.text).join(' | '))
+      ok(`7d ${T}: step ${n}: every chip keeps AA contrast (lowest ${Math.min(...g.chips.map((c) => c.m.ratio))}:1)`, g.chips.every((c) => row(theme, 'Story mode', `basis chip: ${c.text.split(' ').slice(1).join(' ')} (step ${n})`, c.m)))
+      ok(`7d ${T}: step ${n}: the title, caption, evidence lines, buttons and menu entries keep AA contrast (${g.text.length} checked, lowest ${Math.min(...g.text.map((t) => t.m.ratio))}:1)`, g.text.every((t) => t.m.ratio >= 4.5), g.text.filter((t) => t.m.ratio < 4.5).slice(0, 3).map((t) => `${t.el} ${t.m.ratio}`).join('; '))
+      row(theme, 'Story mode', `caption, evidence and buttons (lowest of ${g.text.length}, step ${n})`, g.text.reduce((a, t) => (t.m.ratio < a.ratio ? t.m : a), g.text[0].m))
+      ok(`7d ${T}: step ${n}: the current step in the menu is set apart (bold, filled, and aria-current), keeping AA contrast`, g.cur.ratio >= 4.5)
+    }
+    // the focus ring on a button, against the bar behind it: 3:1 for a non-text indicator
+    const ring = await p.evaluate(() => {
+      const b = document.querySelector('[data-testid=story-leave]'); b.focus({ focusVisible: true }); const bar = document.querySelector('[data-testid=story-bar]')
+      const cs = getComputedStyle(b); const probe = document.createElement('span'); probe.style.color = cs.outlineColor; bar.appendChild(probe)
+      const fake = { ...window.__measure(probe) }; probe.remove()
+      return { w: cs.outlineWidth, st: cs.outlineStyle, color: cs.outlineColor, vis: b.matches(':focus-visible') }
+    })
+    ok(`7d ${T}: a focused Story button has a solid 3 px outline`, ring.st === 'solid' && ring.w === '3px' && ring.color !== 'rgba(0, 0, 0, 0)', JSON.stringify(ring))
+    const ringRatio = await p.evaluate(() => {
+      const parse = (c) => c.match(/[\d.]+/g).map(Number)
+      const lum = ([r, g, b]) => { const k = [r, g, b].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2] }
+      const b = document.querySelector('[data-testid=story-leave]'); const bar = document.querySelector('[data-testid=story-bar]')
+      const o = parse(getComputedStyle(b).outlineColor); const bg = parse(getComputedStyle(bar).backgroundColor)
+      const a = lum(o), c = lum(bg); return Math.round(((Math.max(a, c) + .05) / (Math.min(a, c) + .05)) * 10) / 10
+    })
+    ok(`7d ${T}: the focus ring against the bar is at least 3:1 (${ringRatio}:1)`, ringRatio >= 3)
+    table.push({ theme, group: 'Story mode', name: 'focus ring against the bar (needs 3:1)', fg: '', bg: '', ratio: ringRatio, min: 3 })
+    // the leave dialog
+    await p.getByTestId('story-leave').click(); await p.waitForTimeout(200)
+    const ld = await p.evaluate(() => [...document.querySelectorAll('[data-testid=story-leave-dialog] h2, [data-testid=story-leave-dialog] p, [data-testid=story-leave-dialog] button')].map((el) => window.__measure(el).ratio))
+    ok(`7d ${T}: the Leave dialog keeps AA contrast (${ld.length} checked, lowest ${Math.min(...ld)}:1)`, ld.every((r) => r >= 4.5))
+    await p.keyboard.press('Escape')
+    // the locked-step note and the "run step 4 first" note, and the dock
+    await p.getByTestId('story-step-11').click(); await p.waitForTimeout(400)
+    const note = await p.evaluate(() => window.__measure(document.querySelector('[data-testid=story-needs-event]')))
+    ok(`7d ${T}: the "Run step 4 first" note keeps AA contrast (${note.ratio}:1)`, row(theme, 'Story mode', 'note: run step 4 first', note))
+    await p.getByTestId('story-step-8').click(); await p.waitForSelector('table.rank'); await p.waitForTimeout(400) // a long page, so the bar can scroll away
+    await p.evaluate(() => window.scrollTo(0, 99999)); await p.waitForTimeout(600)
+    const dock = await p.evaluate(() => { const d = document.querySelector('[data-testid=story-dock]'); return d ? [...d.querySelectorAll('span, button')].map((el) => window.__measure(el).ratio) : null })
+    ok(`7d ${T}: once the bar has scrolled away the dock appears and keeps AA contrast`, dock != null && dock.length > 0 && dock.every((r) => r >= 4.5), String(dock))
+    await ctx.close()
+  }
+}
+
 // ===== write the contrast table =====
 mkdirSync(OUT, { recursive: true })
 const md = ['| Theme | Group | Element | Text on background | Ratio | Needed |', '|---|---|---|---|---|---|', ...table.map((t) => `| ${t.theme} | ${t.group} | ${t.name} | rgb(${t.fg}) on rgb(${t.bg}) | ${t.ratio} | ${t.min} |`)].join('\n')

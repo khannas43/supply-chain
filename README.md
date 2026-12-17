@@ -82,6 +82,10 @@ The top bar has a development identity switch (replaced by Keycloak). `?as=u-adm
 ## Theme (Light, Dark, System)
 The theme tokens (every colour in the app, as CSS variables) live at the top of `frontend/src/styles.css`: a light set on `:root`, and a dark set under `:root[data-theme='dark']`. To add a colour, add a token to both sets and use `var(--name)` everywhere else; never write a hex, `rgb()` or named colour in a screen, a component or the rest of the stylesheet. The theme suite (`e2e/theme.mjs`, in `scripts/gate-demo.sh`) scans for literal colours and fails on any it finds. The user's choice (Light, Dark or System) is kept in this browser only, under `proto.theme.v1`; `frontend/src/theme.ts` and the small script in `frontend/index.html` apply it.
 
+## Story mode
+
+A guided tour of eleven steps (Map, Sense, Decide, Act) over the real screens, from the menu entry "Story mode". Guided is a fixed path with Next and Back; Explore lists the same steps as a menu. A bar above the screen carries the step caption and an evidence strip (source, as-of date, licence and the basis: Real, Representative or Simulated), read from the same records the screen reads. It adds no data and writes nothing by itself: steps 4 and 11 open the real risk-event form already filled in, and the person presses the real button. Its position and the inputs to put back are kept in this browser (`proto.story.v1`); "Clear this story's records" removes only what the run created (audit entries stay). A step whose screen the person's role cannot open stays in the story with a note. The steps are in `frontend/src/prototype/story.ts`; the checks are `e2e/story.mjs` and section 7d of `e2e/theme.mjs`.
+
 ## Database
 
 ```
