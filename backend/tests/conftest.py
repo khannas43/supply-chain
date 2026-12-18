@@ -85,6 +85,7 @@ def dev_auth(monkeypatch):
     from app import config
 
     monkeypatch.setenv("AUTH_MODE", "dev")
+    monkeypatch.setenv("CREDIBL_MODE", "off")  # likewise: the stack's own Credibl setting never reaches a test
     config.get_settings.cache_clear()
     yield
     config.get_settings.cache_clear()
