@@ -1,0 +1,53 @@
+{
+ "data": [
+  {
+   "checksum": "0000000000000000000000000000000000000000000000000000000000000000",
+   "commodity": "tungsten",
+   "corrections": 0,
+   "covers_years": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+   ],
+   "edition": "mock-2026",
+   "loaded_on": "2026-01-16",
+   "released_on": "2026-01-15",
+   "status": "current"
+  }
+ ],
+ "meta": {
+  "commodity": "tungsten",
+  "coverage": {
+   "from": 2021,
+   "to": 2025
+  },
+  "dataset_version": "mock_c02_country_supply@1",
+  "degraded": false,
+  "edition": "mock-2026",
+  "methodology_version": "mock.1",
+  "sources": [
+   {
+    "attribution": "Invented survey (mock, not real data)",
+    "detail": null,
+    "display": "free",
+    "id": "mock_survey",
+    "latest_release": "MOCK2026",
+    "latest_release_date": "2026-01-15",
+    "licence": "public_domain",
+    "name": "Invented survey 2026",
+    "refresh": null,
+    "stale": false,
+    "state": "ok"
+   }
+  ],
+  "stale": false,
+  "unavailable_reason": null,
+  "unit": "t_w"
+ },
+ "pagination": {
+  "limit": 100,
+  "next_cursor": ""
+ }
+}

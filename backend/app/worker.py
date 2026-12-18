@@ -95,21 +95,19 @@ def drain(engine=None, limit: int = 1000) -> int:
     return n
 
 
-def poll_credibl(next_at: float) -> float:
-    """Collect from Credibl when it is due (CREDIBL_MODE mock or http). Returns when to look again."""
-    if time.monotonic() < next_at:
-        return next_at
+def poll_credibl(next_at: dict[str, float] | None = None) -> dict[str, float]:
+    """Poll the Credibl products that are switched on and due (CREDIBL_MODE mock, replay or http). Returns when each is next due."""
     settings = get_settings()
+    if settings.credibl_mode == "off":
+        return next_at or {}
     try:
         client = credibl.get_client(settings)
         if client is not None:
             with Session(get_engine()) as session:
-                got = credibl.poll(session, client)
-                session.commit()
-            log.info("credibl poll: %s", got.ingestion_id if got else "nothing collected")
+                return credibl.poll_due(session, client, settings, next_at)
     except Exception:  # a failing provider must not stop the worker; the source shows its last error
         log.exception("credibl poll failed")
-    return time.monotonic() + settings.credibl_poll_minutes * 60
+    return next_at or {}
 
 
 def main() -> None:
@@ -123,7 +121,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     log.info("worker started")
-    next_poll = 0.0
+    next_poll: dict[str, float] = {}
     while not stop:
         try:
             next_poll = poll_credibl(next_poll)

@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 COMMODITIES = ("tungsten",)
-MODES = ("live", "replay", "simulated")
+MODES = ("live", "replay", "simulated", "sample")
 LEVELS = ("low", "medium", "high")
 SEVERITIES = ("low", "medium", "high", "critical")
 ASSESSMENT_STATUSES = ("unassessed", "partial", "complete", "awaiting_validation")
@@ -104,6 +104,8 @@ class Source(Base):
     last_usable: Mapped[datetime | None] = mapped_column(TS)
     policy_hours: Mapped[int] = mapped_column(Integer)
     last_error: Mapped[str | None] = mapped_column(Text)
+    # Who supplies the data, when it is an external provider ("credibl"). Null for our own feeds. A marker, never a name match.
+    provider: Mapped[str | None] = mapped_column(String(40))
 
 
 class SourceCommodity(Base):
@@ -572,6 +574,78 @@ class Observation(Base):
     source_refreshed_at: Mapped[datetime | None] = mapped_column(TS)
     staleness_flag: Mapped[str | None] = mapped_column(String(20))
     completeness_flag: Mapped[str | None] = mapped_column(String(20))
+
+
+# ---- Credibl (the data supplier): every answer kept with what answered it, and the figures read from it ----
+
+
+class CreditblResponse(Base):
+    """One answer (one page of one read) from Credibl: what was asked, which version answered, and where the original bytes are."""
+
+    __tablename__ = "credibl_response"
+    __table_args__ = (
+        _check("mode", MODES, "ck_credibl_response_mode"),
+        Index("ix_credibl_response_lookup", "source_id", "path", "params_key", "fetched_at"),
+        Index("ix_credibl_response_dataset", "source_id", "dataset_version"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("source.id"))
+    product: Mapped[str] = mapped_column(String(40))
+    path: Mapped[str] = mapped_column(String(300))
+    params: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    params_key: Mapped[str] = mapped_column(String(500))  # the parameters in a fixed order, so the same question always has the same key
+    pin_kind: Mapped[str | None] = mapped_column(String(20))  # version, dataset_version, release or as_of when the read was pinned
+    pin_value: Mapped[str | None] = mapped_column(String(100))
+    read_id: Mapped[str] = mapped_column(String(40))  # the pages of one read share it
+    page: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    dataset_version: Mapped[str | None] = mapped_column(String(100))
+    methodology_version: Mapped[str | None] = mapped_column(String(60))
+    etag: Mapped[str | None] = mapped_column(String(200))
+    response_date: Mapped[datetime | None] = mapped_column(TS)  # the HTTP Date header, or empty when the answer carried none
+    header_note: Mapped[str | None] = mapped_column(Text)  # says so when ETag or Date is not the supplier's own (saved answers carry no headers)
+    checksum: Mapped[str] = mapped_column(String(64))
+    status_code: Mapped[int] = mapped_column(Integer)
+    request_id: Mapped[str | None] = mapped_column(String(100))
+    unavailable_reason: Mapped[str | None] = mapped_column(String(60))
+    stale: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    degraded: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    mode: Mapped[str] = mapped_column(String(20))
+    ingestion_id: Mapped[str] = mapped_column(ForeignKey("ingestion.id"))
+    fetched_at: Mapped[datetime] = mapped_column(TS)
+    last_checked_at: Mapped[datetime] = mapped_column(TS)
+
+
+class CreditblFigure(Base):
+    """One figure read from an answer. A missing figure has no value and says why; it is never 0."""
+
+    __tablename__ = "credibl_figure"
+    __table_args__ = (
+        CheckConstraint("value_text IS NOT NULL OR missing_reason IS NOT NULL OR unavailable_reason IS NOT NULL", name="ck_credibl_figure_reason"),
+        CheckConstraint("value_num IS NULL OR value_text IS NOT NULL", name="ck_credibl_figure_text"),
+        Index("ix_credibl_figure_ingestion", "ingestion_id"),
+        Index("ix_credibl_figure_subject", "subject", "field"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    ingestion_id: Mapped[str] = mapped_column(ForeignKey("ingestion.id"))
+    path: Mapped[str] = mapped_column(String(300))  # where in the answer the figure sits, for example /data/0/mined
+    subject: Mapped[str | None] = mapped_column(String(100))  # the country, site, series or form the figure belongs to
+    field: Mapped[str] = mapped_column(String(80))
+    value_num: Mapped[Decimal | None] = mapped_column(Numeric)  # exact: no rounding, no float
+    value_text: Mapped[str | None] = mapped_column(Text)  # the text as sent ("0.000" keeps its scale); null only when the figure is missing
+    unit: Mapped[str | None] = mapped_column(String(40))
+    currency: Mapped[str | None] = mapped_column(String(10))
+    per: Mapped[str | None] = mapped_column(String(40))
+    method: Mapped[str | None] = mapped_column(String(20))
+    confidence: Mapped[str | None] = mapped_column(String(40))
+    missing_reason: Mapped[str | None] = mapped_column(String(60))
+    unavailable_reason: Mapped[str | None] = mapped_column(String(60))  # the answer's own reason, when the whole answer is empty
+    stale: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    source_id: Mapped[str | None] = mapped_column(String(60))
+    source_release: Mapped[str | None] = mapped_column(String(60))
+    source_as_of: Mapped[str | None] = mapped_column(String(40))
+    licence: Mapped[str | None] = mapped_column(String(40))
+    display: Mapped[str | None] = mapped_column(String(30))
+    attribution: Mapped[str | None] = mapped_column(Text)
 
 
 # ---- People ----

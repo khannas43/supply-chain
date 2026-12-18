@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .. import clock, sources as source_health
 from .. import scope
 from ..access_rule import require_access
+from ..config import get_settings
 from ..auth import Actor, maybe_actor
 from ..deps import get_session
 from ..models import Action, Alert, Assessment, Source, SourceCommodity
@@ -29,8 +30,10 @@ def _sources(session: Session, now: datetime, commodity: str | None) -> list[Sou
     by_source: dict[str, list[str]] = {}
     for sc in session.scalars(select(SourceCommodity).order_by(SourceCommodity.commodity)):
         by_source.setdefault(sc.source_id, []).append(sc.commodity)
-    rows = session.scalars(select(Source).order_by(Source.name))
-    return [source_out(s, by_source.get(s.id, []), now) for s in rows if commodity is None or commodity in by_source.get(s.id, [])]
+    query = select(Source).order_by(Source.name)
+    if get_settings().credibl_mode == "off":  # with Credibl off the list is exactly what it was: the product rows are marked by their provider
+        query = query.where(Source.provider.is_(None) | (Source.provider != "credibl"))
+    return [source_out(s, by_source.get(s.id, []), now) for s in session.scalars(query) if commodity is None or commodity in by_source.get(s.id, [])]
 
 
 @router.get("/sources", response_model=list[SourceOut])

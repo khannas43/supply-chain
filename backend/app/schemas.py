@@ -11,7 +11,7 @@ from pydantic.alias_generators import to_camel
 Num = Annotated[Decimal, PlainSerializer(lambda v: float(v), return_type=float, when_used="json")]
 
 Commodity = Literal["tungsten"]
-Mode = Literal["live", "replay", "simulated"]
+Mode = Literal["live", "replay", "simulated", "sample"]
 Severity = Literal["low", "medium", "high", "critical"]
 Level = Literal["low", "medium", "high"]
 AssessmentStatus = Literal["unassessed", "partial", "complete", "awaiting_validation"]

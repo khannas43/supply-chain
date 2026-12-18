@@ -1,0 +1,41 @@
+"""Builds the client for the configured mode. No request is sent here, and http mode refuses to start without its address and secret."""
+
+import httpx
+
+from ..config import Settings, get_settings
+from . import redact
+from .auth import TokenProvider
+from .client import CreditblClient
+from .errors import ConfigError
+from .replay import REPLAY_HEADER_NOTE, ReplayTransport, load_mock, load_saved
+from .transport import Requester
+
+MODES = ("off", "mock", "replay", "http")
+REPLAY_BASE = "http://credibl-replay.invalid"
+MOCK_BASE = "http://credibl-mock.invalid"
+
+
+def get_client(settings: Settings | None = None, *, sleep=None) -> CreditblClient | None:
+    s = settings or get_settings()
+    mode = s.credibl_mode
+    if mode not in MODES:
+        raise ConfigError(f"CREDIBL_MODE must be one of {', '.join(MODES)}, not {mode!r}")
+    if mode == "off":
+        return None
+    kw = {} if sleep is None else {"sleep": sleep}
+    if mode in ("mock", "replay"):
+        answers, token = load_mock() if mode == "mock" else load_saved(s.credibl_samples_dir or None)
+        base = MOCK_BASE if mode == "mock" else REPLAY_BASE
+        req = Requester(httpx.Client(transport=ReplayTransport(answers, token)), **kw)
+        tokens = TokenProvider(req, base + "/oauth/token", "replay", "replay-not-a-secret", auth=s.credibl_token_auth)
+        # mock answers are invented (simulated); replay answers are the data supplier's saved samples (sample): never live
+        return CreditblClient(base, req, tokens, mode="simulated" if mode == "mock" else "sample", derive_etag=True,
+                              header_note=REPLAY_HEADER_NOTE if mode == "replay" else "ETag derived from the checksum and Date left empty: invented answers carry no headers.")
+    missing = [n for n, v in (("CREDIBL_BASE_URL", s.credibl_base_url), ("CREDIBL_CLIENT_ID", s.credibl_client_id), ("CREDIBL_CLIENT_SECRET", s.credibl_client_secret)) if not v]
+    if missing:
+        raise ConfigError(f"CREDIBL_MODE=http needs {', '.join(missing)}; no request was sent")
+    redact.register(s.credibl_client_secret)
+    base = s.credibl_base_url.rstrip("/")
+    req = Requester(httpx.Client(timeout=s.credibl_timeout_seconds), **kw)
+    tokens = TokenProvider(req, s.credibl_token_url or base + "/oauth/token", s.credibl_client_id, s.credibl_client_secret, auth=s.credibl_token_auth)
+    return CreditblClient(base, req, tokens, mode="live")

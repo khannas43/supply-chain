@@ -1,0 +1,154 @@
+{
+ "data": [
+  {
+   "commodity": "tungsten",
+   "country": "XA",
+   "name": "Northland",
+   "note_text": null,
+   "reserves": {
+    "confidence": null,
+    "method": "reported",
+    "source": {
+     "as_of": "2025",
+     "attribution": "Invented survey (mock, not real data)",
+     "display": "free",
+     "id": "mock_survey",
+     "licence": "public_domain",
+     "name": "Invented survey 2026",
+     "published_at": "2026-01-15",
+     "refresh": null,
+     "release": "MOCK2026",
+     "retrieved_at": null
+    },
+    "stale": false,
+    "unit": "t_w",
+    "value": "610000"
+   },
+   "residual": false,
+   "years_left": {
+    "confidence": null,
+    "formula": "mock.years_left",
+    "formula_version": "mock.1",
+    "method": "derived",
+    "source": {
+     "as_of": "2025",
+     "attribution": "Invented survey (mock, not real data)",
+     "display": "free",
+     "id": "mock_survey",
+     "licence": "public_domain",
+     "name": "Invented survey 2026",
+     "published_at": "2026-01-15",
+     "refresh": null,
+     "release": "MOCK2026",
+     "retrieved_at": null
+    },
+    "stale": false,
+    "unit": "years",
+    "value": "14.9"
+   }
+  },
+  {
+   "commodity": "tungsten",
+   "country": "XB",
+   "name": "Southmark",
+   "note_text": null,
+   "reserves": {
+    "confidence": null,
+    "method": null,
+    "missing_reason": "not_available",
+    "source": {
+     "as_of": "2025",
+     "attribution": "Invented survey (mock, not real data)",
+     "display": "free",
+     "id": "mock_survey",
+     "licence": "public_domain",
+     "name": "Invented survey 2026",
+     "published_at": "2026-01-15",
+     "refresh": null,
+     "release": "MOCK2026",
+     "retrieved_at": null
+    },
+    "stale": false,
+    "unit": "t_w",
+    "value": null
+   },
+   "residual": false,
+   "years_left": {
+    "confidence": null,
+    "formula": "mock.years_left",
+    "formula_version": "mock.1",
+    "method": "derived",
+    "missing_reason": "not_available",
+    "source": {
+     "as_of": "2025",
+     "attribution": "Invented survey (mock, not real data)",
+     "display": "free",
+     "id": "mock_survey",
+     "licence": "public_domain",
+     "name": "Invented survey 2026",
+     "published_at": "2026-01-15",
+     "refresh": null,
+     "release": "MOCK2026",
+     "retrieved_at": null
+    },
+    "stale": false,
+    "unit": "years",
+    "value": null
+   }
+  }
+ ],
+ "meta": {
+  "commodity": "tungsten",
+  "coverage": {
+   "from": 2025,
+   "to": 2025
+  },
+  "dataset_version": "mock_c02_country_supply@1",
+  "degraded": false,
+  "edition": "mock-2026",
+  "methodology_version": "mock.1",
+  "sources": [
+   {
+    "attribution": "Invented survey (mock, not real data)",
+    "detail": null,
+    "display": "free",
+    "id": "mock_survey",
+    "latest_release": "MOCK2026",
+    "latest_release_date": "2026-01-15",
+    "licence": "public_domain",
+    "name": "Invented survey 2026",
+    "refresh": null,
+    "stale": false,
+    "state": "ok"
+   }
+  ],
+  "stale": false,
+  "unavailable_reason": null,
+  "unit": "t_w",
+  "world_reserves": {
+   "confidence": null,
+   "lower_bound": true,
+   "method": "reported",
+   "source": {
+    "as_of": "2025",
+    "attribution": "Invented survey (mock, not real data)",
+    "display": "free",
+    "id": "mock_survey",
+    "licence": "public_domain",
+    "name": "Invented survey 2026",
+    "published_at": "2026-01-15",
+    "refresh": null,
+    "release": "MOCK2026",
+    "retrieved_at": null
+   },
+   "stale": false,
+   "unit": "t_w",
+   "value": "610000"
+  },
+  "year": 2025
+ },
+ "pagination": {
+  "limit": 100,
+  "next_cursor": ""
+ }
+}

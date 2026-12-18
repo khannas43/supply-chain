@@ -19,16 +19,35 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 1.0
     worker_max_attempts: int = 3
 
-    # Credibl: "off" (default), "mock" (replays seed/credibl_mock.json, labelled simulated) or "http" (the real API).
-    # The endpoint paths and payload shape are assumptions until Credibl sends its specification.
+    # Credibl (the data supplier). CREDIBL_MODE is one of:
+    #   off     (default) nothing is fetched and no Credibl source is shown
+    #   mock    a few invented answers in the real shape, labelled simulated
+    #   replay  the saved sample answers served through the same client code, labelled sample
+    #   http    the real API (needs the base address, client id and secret; no request is sent without them)
     credibl_mode: str = "off"
     credibl_base_url: str = ""
-    credibl_token_url: str = ""
+    credibl_token_url: str = ""  # empty: <base address>/oauth/token
     credibl_client_id: str = ""
     credibl_client_secret: str = ""
-    credibl_api_key: str = ""
-    credibl_poll_minutes: int = 60
+    credibl_token_auth: str = "form"  # how the client id and secret are sent: form body or basic
     credibl_timeout_seconds: float = 30.0
+    credibl_samples_dir: str = ""  # empty: backend/seed/credibl-samples (copied from docs/ by scripts/sync-credibl-backend-samples.sh)
+    # Per product: an on/off switch (every product is off by default) and how often to poll, in minutes.
+    # Until the supplier states its refresh periods: health and the other data products daily, C-01 reference data weekly.
+    credibl_health_enabled: bool = False
+    credibl_health_minutes: int = 1440
+    credibl_c01_enabled: bool = False
+    credibl_c01_minutes: int = 10080
+    credibl_c02_enabled: bool = False
+    credibl_c02_minutes: int = 1440
+    credibl_c03_enabled: bool = False
+    credibl_c03_minutes: int = 1440
+    credibl_c04_enabled: bool = False
+    credibl_c04_minutes: int = 1440
+    credibl_c05_enabled: bool = False
+    credibl_c05_minutes: int = 1440
+    credibl_c07_enabled: bool = False
+    credibl_c07_minutes: int = 1440
 
     database_url: str = "postgresql+psycopg://supplychain:change-me@db:5432/supplychain"
     # POST /api/test/reset exists only when this is on. It is for the browser suites, never a deployment.

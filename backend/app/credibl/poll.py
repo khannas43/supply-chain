@@ -1,0 +1,110 @@
+"""Polling: for each product that is switched on and due, read its plan, keep the answers, and record the run on the product's source row."""
+
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+
+from sqlalchemy.orm import Session
+
+from .. import clock
+from ..collect import add_run
+from ..config import Settings, get_settings
+from ..models import Source, SourceCommodity
+from .client import CreditblClient
+from .errors import CreditblError, NotLicensed
+from .products import BY_KEY, COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes
+from .store import latest_body, latest_page1, params_key, store_read
+
+log = logging.getLogger("credibl")
+
+
+@dataclass
+class PollResult:
+    product: str
+    stored: int = 0
+    unchanged: int = 0
+    errors: list[str] = field(default_factory=list)
+    status: str = "ok"
+
+
+def ensure_source(session: Session, product: Product, mode: str) -> Source:
+    src = session.get(Source, product.source_id)
+    if src is None:
+        src = Source(id=product.source_id, name=product.name, mode=mode, enabled=False, policy_hours=product.policy_hours, provider=PROVIDER)
+        session.add(src)
+        session.flush()
+    src.provider, src.mode = PROVIDER, mode  # a poll relabels the source with the mode it ran in
+    if session.get(SourceCommodity, (src.id, COMMODITY)) is None:
+        session.add(SourceCommodity(source_id=src.id, commodity=COMMODITY))
+        session.flush()
+    return src
+
+
+def ensure_sources(session: Session) -> None:
+    """The product rows exist (migration 0013 adds them; this restores them after a reset). Disabled, hidden while the mode is off."""
+    for p in PRODUCTS:
+        if session.get(Source, p.source_id) is None:
+            session.add(Source(id=p.source_id, name=p.name, mode="sample", enabled=False, policy_hours=p.policy_hours, provider=PROVIDER))
+    session.flush()
+
+
+def poll_product(session: Session, client: CreditblClient, product: Product) -> PollResult | None:
+    """One poll of one product. Returns None when its source is paused."""
+    src = ensure_source(session, product, client.mode)
+    if src.last_attempt is None and not src.enabled:
+        src.enabled = True  # the first poll of a product that is switched on in the settings; a later pause by an admin is respected
+    if not src.enabled:
+        return None
+    res, queue = PollResult(product.key), list(product.plan)
+    src.last_attempt = clock.now()
+    while queue:
+        req = queue.pop(0)
+        params = {**req.p, **({"limit": req.limit} if req.limit else {})}
+        prior = latest_page1(session, src.id, req.path, params_key(params))
+        try:
+            pages = client.read(req.path, req.p, limit=req.limit, stop_after=req.pages, if_none_match=prior.etag if prior else None)
+        except NotLicensed as exc:
+            res.errors.append(f"{req.path}: this credential does not include {product.name} ({exc.code}, request {exc.request_id})")
+            break
+        except CreditblError as exc:
+            res.errors.append(f"{req.path}: {exc}")
+            continue
+        out = store_read(session, client, src.id, product.key, pages)
+        res.stored += out.stored
+        res.unchanged += out.unchanged
+        if product.follow is not None:
+            if pages[0].status == 200:
+                doc = pages[0].json
+            else:  # unchanged: the follow-up reads the copy already stored
+                body = latest_body(session, src.id, req.path, params_key(params))
+                doc = json.loads(body) if body else None
+            if doc:
+                queue.extend(product.follow(req.path, doc))
+    now = clock.now()
+    done = res.stored + res.unchanged
+    res.status = "ok" if not res.errors else ("partial" if done else "failed")
+    if done:
+        src.last_usable = now
+    src.last_error = res.errors[0][:300] if res.errors else None
+    add_run(session, src.id, res.status, res.stored, res.unchanged, 0, "; ".join(res.errors)[:500] or f"{product.name}: {res.stored} new, {res.unchanged} unchanged")
+    log.info("credibl %s: %s, %d new, %d unchanged%s", product.key, res.status, res.stored, res.unchanged, f", {len(res.errors)} failed" if res.errors else "")
+    return res
+
+
+def poll_due(session: Session, client: CreditblClient, settings: Settings | None = None, next_at: dict[str, float] | None = None, *, now: float | None = None) -> dict[str, float]:
+    """Poll every product that is switched on and due. Returns when each is next due (monotonic seconds)."""
+    s = settings or get_settings()
+    t = time.monotonic() if now is None else now
+    nxt = dict(next_at or {})
+    for p in PRODUCTS:
+        if not enabled(s, p) or t < nxt.get(p.key, 0.0):
+            continue
+        try:
+            poll_product(session, client, p)
+            session.commit()
+        except Exception:  # a failing product must not stop the others
+            session.rollback()
+            log.exception("credibl poll of %s failed", p.key)
+        nxt[p.key] = t + minutes(s, p) * 60
+    return nxt

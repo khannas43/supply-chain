@@ -1,0 +1,32 @@
+{
+ "data": {
+  "products": [
+   {
+    "commodity": "tungsten",
+    "current": {
+     "dataset_version": "mock_c02_country_supply@1",
+     "number": 1,
+     "published_on": "2026-01-16"
+    },
+    "product": "c02_country_supply",
+    "sources": [
+     {
+      "id": "mock_survey",
+      "latest_release": "MOCK2026",
+      "latest_release_date": "2026-01-15",
+      "stale": false,
+      "state": "ok"
+     }
+    ],
+    "waiting_candidate": null
+   }
+  ]
+ },
+ "meta": {
+  "dataset_version": null,
+  "degraded": false,
+  "sources": [],
+  "stale": false,
+  "unavailable_reason": null
+ }
+}
