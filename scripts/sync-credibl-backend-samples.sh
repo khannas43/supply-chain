@@ -1,0 +1,27 @@
+#!/bin/bash
+# Copies what the backend's replay mode and contract tests read from docs/ (local only, gitignored) into
+# backend/seed/credibl-samples/ (also gitignored, never committed). It only READS docs/ and never writes there.
+# Usage: scripts/sync-credibl-backend-samples.sh [10dec-folder] [13dec-folder]
+#   defaults: docs/Credibl-10Dec and docs/Credibl-13Dec
+# Result:   samples/<every saved answer>, postman-10dec.json, postman-13dec.json, openapi.json
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+D10="${1:-$ROOT/docs/Credibl-10Dec}"
+D13="${2:-$ROOT/docs/Credibl-13Dec}"
+DEST="$ROOT/backend/seed/credibl-samples"
+
+need() { [ -e "$1" ] || { echo "sync-credibl-backend-samples: missing $1" >&2; echo "  It comes from the data supplier's draft pack and sandbox collection. Put them under docs/ (or pass the folders), then run this again." >&2; exit 1; }; }
+need "$D10/samples"; need "$D10/openapi/credibl-api-v1-draft.json"
+need "$D10/postman/credibl-api-v1-draft.postman_collection.json"
+need "$D13/Credibl API - C-01 and C-02 (sandbox).postman_collection.json"
+
+# the destination must be ignored by git before anything is copied into it
+if ! git -C "$ROOT" check-ignore -q "$DEST/probe.json"; then echo "sync-credibl-backend-samples: $DEST is not gitignored; refusing to copy" >&2; exit 1; fi
+
+mkdir -p "$DEST/samples"
+rm -rf "$DEST/samples"; mkdir -p "$DEST/samples"
+cp -R "$D10/samples/." "$DEST/samples/"
+cp "$D10/openapi/credibl-api-v1-draft.json" "$DEST/openapi.json"
+cp "$D10/postman/credibl-api-v1-draft.postman_collection.json" "$DEST/postman-10dec.json"
+cp "$D13/Credibl API - C-01 and C-02 (sandbox).postman_collection.json" "$DEST/postman-13dec.json"
+echo "sync-credibl-backend-samples: $(find "$DEST/samples" -type f | wc -l | tr -d ' ') answer files, the draft API file and 2 request collections in $DEST"

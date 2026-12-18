@@ -1,5 +1,5 @@
 export type Commodity = 'tungsten'
-export type Mode = 'live' | 'replay' | 'simulated'
+export type Mode = 'live' | 'replay' | 'simulated' | 'sample'
 export type Severity = 'low' | 'medium' | 'high' | 'critical'
 export type Confidence = 'low' | 'medium' | 'high'
 export type AssessmentStatus = 'unassessed' | 'partial' | 'complete' | 'awaiting_validation'

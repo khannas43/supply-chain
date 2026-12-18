@@ -21,3 +21,6 @@ frontend/src/auth/demo-passwords.local.ts
 
 # Credibl sample answers are copied from docs/ by scripts/sync-credibl-samples.sh and never committed
 frontend/src/data/credibl/samples/
+
+# Credibl answers and the draft API file are copied from docs/ by scripts/sync-credibl-backend-samples.sh and never committed
+backend/seed/credibl-samples/

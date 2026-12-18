@@ -4,6 +4,7 @@ const MODE: Record<Mode, [string, string]> = {
   live: ['b-live', 'Live'],
   replay: ['b-replay', 'Replay'],
   simulated: ['b-sim', 'Simulated'],
+  sample: ['b-neutral', 'Sample'],
 }
 export const ModeBadge = ({ mode }: { mode: Mode }) => (
   <span className={`badge ${MODE[mode][0]}`} title="Data mode">{MODE[mode][1]}</span>
