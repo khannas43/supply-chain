@@ -64,11 +64,15 @@ export async function demoKeycloakSignIn(page, user, password = process.env.DEMO
     }
   }
   if (lastErr) throw lastErr
-  const loginVisible = await page.locator('#login-user').waitFor({ state: 'visible', timeout: 20000 }).then(() => true).catch(() => false)
-  if (!loginVisible) {
-    if (await page.locator('.commodity-trigger, .user-trigger').first().isVisible().catch(() => false)) return false
-    throw new Error('Keycloak sign-in form did not appear')
-  }
+  // Dev AUTH_MODE already has an identity; do not wait a minute for a Keycloak form that will never appear.
+  const login = page.locator('#login-user')
+  const inApp = page.locator('.commodity-trigger, .user-trigger').first()
+  await Promise.race([
+    login.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {}),
+    inApp.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {}),
+  ])
+  if (await inApp.isVisible().catch(() => false) && !(await login.isVisible().catch(() => false))) return false
+  if (!(await login.isVisible().catch(() => false))) throw new Error('Keycloak sign-in form did not appear')
   await page.fill('#login-user', user)
   await page.fill('#login-pass', password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()

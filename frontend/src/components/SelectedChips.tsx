@@ -16,7 +16,7 @@ export function SelectedChips({ ids, onRemove }: { ids: string[]; onRemove: (id:
         return (
           <span key={id} className="chip">
             {s.name}{isEmerging(s) && ' (emerging)'}
-            <button type="button" aria-label={`Remove from selection: ${s.name}`} onClick={() => onRemove(id)}>×</button>
+            <button type="button" aria-label={`Remove ${s.name} from the selection`} onClick={() => onRemove(id)}>×</button>
           </span>
         )
       })}

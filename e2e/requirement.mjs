@@ -173,7 +173,7 @@ const COMBOS = [
   // CHANGED (expected, not loosened): product default is no cap; count reads "6 selected (no cap)" (slice D).
   ok('D the default selection is the six shortlisted suppliers (A to F), highlighted, with no comparison cap', sel0 === 6 && /6 selected \(no cap\)/.test(await body()))
   // take the sanctions-flagged supplier out so the counts below stay "of 5" (a flag does not drop it, so it would otherwise count as a sixth that is fine)
-  await p.locator('[data-testid="rq-row-D"]').getByRole('button', { name: 'Remove Dnepr Metallurgical' }).click(); await p.waitForTimeout(150)
+  await p.getByRole('button', { name: 'Remove Dnepr Metallurgical', exact: true }).click(); await p.waitForTimeout(150)
   ok('D with the default requirement (APT Standard) none of the five is excluded, so there is no warning line', (await p.getByTestId('rq-dropped').count()) === 0)
   await set({ form: 'WO3', grade: 'Standard' })
   const line = await p.getByTestId('rq-dropped').innerText()
@@ -248,7 +248,7 @@ const COMBOS = [
   await p.getByRole('button', { name: 'Add Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
   ok('F Add: Meseta is selected, highlighted and the count goes to 7 of 10', (await p.locator('[data-testid="rq-row-O"].sel').count()) === 1 && /7 of 10/.test(await body()))
   await p.fill('#rq-search', 'meseta'); await p.waitForTimeout(100)
-  await p.locator('[data-testid="rq-row-O"]').getByRole('button', { name: 'Remove Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
+  await p.getByRole('button', { name: 'Remove Meseta Tungsten Works', exact: true }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
   ok('F Remove: back to 6 of 10', /6 of 10/.test(await body()) && (await p.locator('[data-testid="rq-row-O"].sel').count()) === 0)
   for (const n of ['Gannan Smelting', 'Huye Highlands Mining', 'Illimani Resources', 'Jackson Ridge Project']) { await p.locator('#rq-search').fill(n.split(' ')[0]); await p.waitForTimeout(80); await p.getByRole('button', { name: `Add ${n}` }).click() }
   await p.fill('#rq-search', ''); await p.waitForTimeout(100)
