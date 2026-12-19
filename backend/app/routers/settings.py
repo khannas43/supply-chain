@@ -9,7 +9,7 @@ from .. import chain, clock, docstore
 from ..access_rule import require_access
 from ..auth import Actor, current_actor, require_capability
 from ..deps import get_session
-from ..settings_rules import change_entries, normalize, tunables_of, validate_change
+from ..settings_rules import change_entries, migrate_settings_doc, normalize, tunables_of, validate_change
 
 router = APIRouter(prefix="/api/settings", tags=["settings"], dependencies=[Depends(require_access("api"))])
 KEY = "settings"
@@ -28,6 +28,10 @@ def _view(value: dict | None, version: int) -> dict[str, Any]:
 @router.get("")
 def get_settings(session: Session = Depends(get_session), _actor: Actor = Depends(current_actor)) -> dict:
     value, version = docstore.read(session, KEY)
+    value, migrated = migrate_settings_doc(value)
+    if migrated and value is not None:
+        version = docstore.write(session, KEY, value, "migration")
+        session.commit()
     return _view(value, version)
 
 
@@ -53,6 +57,8 @@ def put_settings(body: dict, session: Session = Depends(get_session), actor: Act
         log = [{**entry, "at": at, "by": actor.name} for entry in entries] + log
         log = log[:200]
     saved = {**proposed, "log": log}
+    if current and "capRule" in current:
+        saved["capRule"] = current["capRule"]
     if isinstance(seq, int):
         saved["clientSeq"] = max(seq, stored_seq if isinstance(stored_seq, int) else seq)
     elif isinstance(stored_seq, int):

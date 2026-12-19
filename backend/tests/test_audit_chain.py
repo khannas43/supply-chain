@@ -58,7 +58,7 @@ def test_a_settings_write_adds_one_event_and_a_refusal_adds_none(client):
     body = client.get("/api/audit/log", headers=ANALYST).json()
     assert body["total"] == 1
     row = body["rows"][0]
-    assert row["area"] == "Settings" and row["action"] == "Comparison limit" and row["detail"] == "10 → 12" and row["by"] == "Analyst"
+    assert row["area"] == "Settings" and row["action"] == "Comparison cap" and row["detail"] == "No cap → 12" and row["by"] == "Analyst"
     assert client.get("/api/audit/verify", headers=ANALYST).json()["ok"] is True
 
 

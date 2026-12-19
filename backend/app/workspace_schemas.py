@@ -32,7 +32,8 @@ class Profile(_Strict):
 
 
 class SettingsDoc(_Strict):
-    comparisonLimit: int = Field(ge=2, le=25)
+    comparisonLimit: int | None = None
+    capRule: int | None = None
     greenBelow: float = Field(ge=1, le=5)
     redAbove: float = Field(ge=1, le=5)
     minCoverage: float = Field(ge=0.5, le=1)
@@ -43,6 +44,15 @@ class SettingsDoc(_Strict):
     weights: Weights
     profiles: list[Profile] = Field(max_length=20)
     worldMonitorTier: Literal["unconfirmed", "business"]
+
+    @field_validator("comparisonLimit")
+    @classmethod
+    def cap_bounds(cls, v: int | None) -> int | None:
+        if v is None:
+            return v
+        if v < 2 or v > 1000:
+            raise ValueError("comparison cap out of range")
+        return v
 
     @model_validator(mode="after")
     def consistent(self) -> "SettingsDoc":
