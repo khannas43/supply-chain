@@ -26,7 +26,7 @@ await other.page.locator('section:has(#cfg-cap-on)').getByText('Current: 16 supp
 ok('a setting saved by one user is visible to the other', /Current: 16 suppliers/.test(await other.page.locator('section:has(#cfg-cap-on)').innerText()))
 
 await other.page.goto(as('/audit', B))
-await other.page.getByRole('cell', { name: 'Comparison cap' }).waitFor()
+await other.page.locator('tbody').getByText('Comparison cap').waitFor()
 ok('an audit event recorded in one browser appears in the other', /Comparison cap/.test(await other.page.locator('tbody').innerText()) && /No cap → 16/.test(await other.page.locator('tbody').innerText()))
 
 // ---- a quote file loaded in one browser, as the original bytes, is in the other ----

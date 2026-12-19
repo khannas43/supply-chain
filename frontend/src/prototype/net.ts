@@ -122,6 +122,8 @@ export function markAnswered(store: string) {
 export function storeReady(store: string): boolean {
   if (OFFLINE_PROTOTYPE || answered.has(store)) return true
   if (scopeHydrating) return false
+  // One shared settings document on the server; a per-scope session copy can be behind other users' saves.
+  if (store === 'settings') return false
   if (!heldAtStart.has(store)) heldAtStart.set(store, scope !== 'none' && sessionGet(liveKey(store)) !== null)
   return heldAtStart.get(store) === true
 }

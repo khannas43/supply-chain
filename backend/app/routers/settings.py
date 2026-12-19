@@ -59,6 +59,7 @@ def put_settings(body: dict, session: Session = Depends(get_session), actor: Act
     saved = {**proposed, "log": log}
     if current and "capRule" in current:
         saved["capRule"] = current["capRule"]
+    saved, _cap_migrated = migrate_settings_doc(saved)
     if isinstance(seq, int):
         saved["clientSeq"] = max(seq, stored_seq if isinstance(stored_seq, int) else seq)
     elif isinstance(stored_seq, int):
