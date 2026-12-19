@@ -201,8 +201,9 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   await p.waitForSelector('[data-testid="panel-title"]'); t = await text(p, '[data-testid="network-detail"]')
   ok('C link panel (supplies): Representative, "Not a licensed source", source, date, licence, confidence and validity (Not supplied)', /Representative/.test(t) && /Not a licensed source/.test(t) && /Source/.test(t) && /As of/.test(t) && /Licence/.test(t) && /Confidence/.test(t) && /Valid.*Not supplied/.test(t), t.slice(0, 200))
   await p.evaluate(() => document.querySelector('.react-flow__edge.link-located .react-flow__edge-interaction, .react-flow__edge.link-located path')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-  await p.waitForTimeout(150)
-  ok('C link panel (same country): says context only and that it says nothing about who supplies whom or owns what', /context only/.test(await text(p, '[data-testid="panel-context"]')) && /does not say who supplies whom or who owns what/.test(await text(p, '[data-testid="panel-context"]')))
+  await p.waitForFunction(() => !!document.querySelector('.react-flow__edge.link-located.picked'))
+  await p.waitForSelector('[data-testid="panel-context"]')
+  ok('C link panel (same country): says context only and that it says nothing about who supplies whom or who owns what', /context only/.test(await text(p, '[data-testid="panel-context"]')) && /does not say who supplies whom or who owns what/.test(await text(p, '[data-testid="panel-context"]')))
   await ctx.close()
 }
 
