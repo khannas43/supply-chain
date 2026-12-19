@@ -62,7 +62,21 @@ const DEFAULTS: Tunables = {
 export const proposedDefaults = (): Tunables => clone(DEFAULTS)
 
 const KEY = 'proto.settings.v2'
+const BROADCAST = 'proto.settings.server.v1' // same-tab copy of the shared server doc (dev persona switches)
 const STORE = 'settings'
+const readBroadcast = (): SavedSettings | null => {
+  if (OFFLINE_PROTOTYPE) return null
+  try {
+    const raw = sessionStorage.getItem(BROADCAST)
+    if (!raw) return null
+    const v = JSON.parse(raw) as SavedSettings
+    return typeof v.version === 'number' ? v : null
+  } catch { return null }
+}
+const writeBroadcast = (saved: SavedSettings) => {
+  if (OFFLINE_PROTOTYPE) return
+  try { sessionStorage.setItem(BROADCAST, JSON.stringify(saved)) } catch { /* quota or private mode */ }
+}
 const fresh = (): Settings => ({ ...clone(DEFAULTS), log: [] })
 const load = (): Settings => {
   if (OFFLINE_PROTOTYPE) {
@@ -115,11 +129,26 @@ function show(next: Settings) {
 }
 const sameTunables = (remote: SavedSettings) => (Object.keys(tunablesOf(state)) as (keyof Tunables)[]).every((k) => JSON.stringify(remote[k]) === JSON.stringify(state[k]))
 registerStore<SavedSettings>(STORE, { getPath: '/settings', reflects: sameTunables, resend: () => true })
-onRescope(() => { state = load(); baseline = clone(state); applyToEngine(state); listeners.forEach((l) => l()) })
+onRescope(() => {
+  const shared = readBroadcast()
+  if (shared && shared.version > 0) {
+    const next = fromSaved(shared)
+    state = next
+    baseline = clone(next)
+    applyToEngine(state)
+    saveLive(STORE, state)
+  } else {
+    state = load()
+    baseline = clone(state)
+    applyToEngine(state)
+  }
+  listeners.forEach((l) => l())
+})
 
 export async function refreshSettings() {
   await syncStore<SavedSettings>(STORE, '/settings', sameTunables, (remote) => {
     if (remote.version === 0) return
+    writeBroadcast(remote)
     const next = fromSaved(remote)
     baseline = clone(next)
     show(next)
@@ -197,6 +226,7 @@ function commit(next: Tunables, entries: Omit<ChangeLogEntry, 'at' | 'by'>[], by
   show(optimistic)
   enqueue<SavedSettings>(STORE, id, { method: 'PUT', path: '/settings', body: { ...next, clientSeq: id } }, '/settings', {
     adopt: (saved) => {
+      writeBroadcast(saved)
       const got = fromSaved(saved)
       baseline = clone(got)
       if (latest(STORE, id)) show(got)

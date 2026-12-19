@@ -80,6 +80,7 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
   await p.selectOption('#cfg-tier', 'business')
   await p.locator('section:has(#cfg-tier)').getByRole('button', { name: 'Save', exact: true }).click()
+  await p.waitForTimeout(600)
   await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('table.rank')
   const riskCells2 = await p.locator('table.rank td.heat').allInnerTexts()
   ok('Numeric scores show once the Business tier is selected', riskCells2.every((t) => /^\d\.\d$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))
