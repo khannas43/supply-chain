@@ -16,6 +16,8 @@ import { useSelection } from '../prototype/selection'
 import { saveComparison, usePackForSave } from '../prototype/saved'
 import { useMyCustomer } from './Portfolio'
 import { useAuth } from '../auth/AuthContext'
+import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, ANY, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useScreenFilters } from '../prototype/filters'
+import { bestChoice } from '../prototype/best'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
   const v = a.dims[dim]
@@ -62,9 +64,19 @@ export function Comparison() {
   const defaultRank = useMemo(() => compare(paused ? [] : selected, DEFAULT_WEIGHTS, requirement, undefined, priceBasis).ranked.map((a) => a.supplier.id), [selected, requirement, paused, qv, priceBasis, dataBasis])
   const robust = useMemo(() => (paused ? null : robustness(selected, requirement, applied, scenario, priceBasis)), [selected, requirement, applied, scenario, overLimit, qv, priceBasis, dataBasis])
   // rank is the position in the default order; the table sorts any column and the rank numbers stay as they are
-  const rows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
+  const [flt, patchFlt, resetFlt] = useScreenFilters('comparison', NO_LIST)  // kept for the session, cleared at sign-out
+  // the best choice is worked out on every ranked supplier of the selection, never on the rows the filters leave; it also never changes the ranking
+  const best = useMemo(() => bestChoice(paused ? [] : selected, applied, requirement, priceBasis), [selected, applied, requirement, paused, qv, priceBasis, dataBasis])
+  // the registry's best choice, to say when it is not in this selection
+  const registryBest = useMemo(() => (paused ? null : bestChoice(SUPPLIERS.map((s) => s.id), applied, requirement, priceBasis)), [applied, requirement, paused, qv, priceBasis, dataBasis])
+  const allRows = result.ranked.map((a, i) => ({ a, rank: i + 1 }))
+  const shown = (a: Assessment) => (flt.country === ANY || a.supplier.country === flt.country) && (flt.stage === ANY || a.supplier.stage === flt.stage)
+    && passesShared(flt, { rating: ratingKeyOf(a.status, ratingOf(a.overall)), sanctions: sanctionsKeyOf(a.supplier), isBest: best.ids.includes(a.supplier.id) })
+  const rows = allRows.filter(({ a }) => shown(a))  // rank numbers stay those of the full ranking
+  const fltOn = sharedActive(flt) || flt.country !== ANY || flt.stage !== ANY
   // every selected supplier is in the one table: the ranked ones in rank order, then the others (never sorted, always last) with their status, reason and missing items
-  const unranked = [...result.excluded, ...result.insufficient]
+  const allUnranked = [...result.excluded, ...result.insufficient]
+  const unranked = allUnranked.filter(shown)
   // what the last add or remove did, said in words below the chips and highlighted in the table for a moment
   const [action, setAction] = useState<{ kind: 'added' | 'removed'; id: string; n: number } | null>(null)
   const [flash, setFlash] = useState<string | null>(null)
@@ -84,11 +96,11 @@ export function Comparison() {
     if (paused) return { text: `${name} added. The comparison is paused, so it is not ranked yet.`, id: null }
     const i = result.ranked.findIndex((a) => a.supplier.id === action.id)
     if (i >= 0) return { text: `${name} added: ranked ${i + 1} of ${result.ranked.length}.`, id: action.id }
-    const a = unranked.find((x) => x.supplier.id === action.id)
+    const a = allUnranked.find((x) => x.supplier.id === action.id)
     if (!a) return null
     const why = a.status === 'insufficient' ? `missing data (${coverageOf(a.supplier).withData} of ${coverageOf(a.supplier).applicable} metrics)` : `cannot supply this requirement: ${a.reasons.join('; ')}`
     return { text: `${name} added, listed but not scored: ${why}.`, id: action.id }
-  }, [action, result, selected, paused])
+  }, [action, result, selected, paused, allUnranked])
   const showRow = (id: string) => {
     const el = document.getElementById(`cmp-row-${id}`)
     if (!el) return
@@ -207,7 +219,20 @@ export function Comparison() {
         )}
 
         {!enough && <div className="empty">{reqIssues.length ? 'The comparison is paused until the requirement is complete.' : overLimit ? 'The comparison is paused until the selection is within the limit.' : 'No supplier can be ranked yet. Select at least two eligible suppliers with enough data.'}</div>}
-        {rows.length + unranked.length > 0 && (
+        {allRows.length + allUnranked.length > 0 && (
+          <>
+            <div className="filters" data-testid="cmp-filters" style={{ marginBottom: 6 }}>
+              <ListFilterFields f={flt} set={patchFlt} countries={[...new Set(selected.map((id) => SUPPLIER_BY_ID[id]?.country).filter(Boolean))].sort()} />
+            </div>
+            <Showing shown={rows.length + unranked.length} total={allRows.length + allUnranked.length} active={fltOn} onReset={resetFlt} />
+            <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of your ${selected.length} selected`} visibleIds={rows.map(({ a }) => a.supplier.id)} onReset={resetFlt}>
+              {registryBest && registryBest.ids.length > 0 && !registryBest.ids.some((id) => selected.includes(id)) && (
+                <div className="small" data-testid="best-registry-note">The registry's best choice, {registryBest.winners.map((a) => a.supplier.name).join(' and ')}, is not in this selection.</div>
+              )}
+            </BestBanner>
+          </>
+        )}
+        {allRows.length + allUnranked.length > 0 && (
           <div className="table-wrap table-scroll">
             <DataTable className="rank">
               <thead>
@@ -222,6 +247,7 @@ export function Comparison() {
                     <td><strong>{rank}</strong></td>
                     <td>
                       <Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link>
+                      {best.ids.includes(a.supplier.id) && <> <BestBadge best={best} id={a.supplier.id} /></>}
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
                       <SanctionsFlagChip s={a.supplier} />
                       <div className="muted small">Data {Math.round(a.coverage * 100)}% ({coverageOf(a.supplier).withData} of {coverageOf(a.supplier).applicable}) · Confidence {confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx)}</div>
@@ -256,6 +282,7 @@ export function Comparison() {
                     {DIMS.map((d) => <td key={d.id}>–</td>)}
                   </tr>
                 ))}
+                {rows.length + unranked.length === 0 && <tr><td colSpan={4 + DIMS.length} className="empty">No supplier matches these filters.</td></tr>}
               </tbody>
             </DataTable>
           </div>

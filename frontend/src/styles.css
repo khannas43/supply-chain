@@ -604,3 +604,7 @@ a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; d
 /* Supplier dashboard: the Headline column (chip, Why? and its reason) sits right after the Supplier name, so the reason is in view without sideways scrolling */
 .col-headline { width: 280px; min-width: 280px; max-width: 280px; }
 .col-headline .why-line { max-width: none; }
+
+/* Best choice: a marker and a banner, in the accent colours so they read in Light and Dark and are not mistaken for a green rating */
+.b-best { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+.best-banner { border: 1px solid var(--accent); border-left-width: 4px; background: var(--accent-soft); color: var(--text); border-radius: 8px; padding: 10px 14px; margin: 8px 0; display: grid; gap: 4px; }

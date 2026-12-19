@@ -15,6 +15,7 @@ import { useSelection } from '../prototype/selection'
 import { enforce } from '../prototype/access'
 import { useActiveCommodity } from '../prototype/commodity'
 import type { Rating } from '../prototype/data'
+import { BestBadge } from '../prototype/filters'
 
 const rating = (r: string) => r as Rating
 
@@ -35,8 +36,9 @@ export function csvOf(p: PackData, version?: number, c07Numbers = true) {
   L.push(row('Rationale', p.recommendation.rationale))
   L.push('')
   L.push(row('2. Suppliers considered'))
-  L.push(row('Supplier', 'Country', 'Status', 'Sanctions flag', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
-  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, c.sanctions ?? 'Not recorded', c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
+  L.push(row('Best choice', p.bestChoice ? p.bestChoice.line : 'Not recorded'))
+  L.push(row('Supplier', 'Country', 'Status', 'Best choice', 'Sanctions flag', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
+  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? (p.bestChoice.joint ? 'Joint best choice' : 'Best choice') : '') : 'Not recorded', c.sanctions ?? 'Not recorded', c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
   L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
@@ -109,11 +111,13 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       </Section>
 
       <Section n={2} title="Suppliers considered">
-        <div className="table-wrap"><DataTable>
-          <thead><tr><th>Supplier</th><th>Status</th><th>Sanctions flag</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
+        <p className="small" style={{ margin: '0 0 6px' }} data-testid="pack-best-line"><strong>Best choice:</strong> {p.bestChoice ? p.bestChoice.line : 'Not recorded: this pack was issued before the best choice was kept.'}{p.bestChoice && p.bestChoice.ids.length > 0 && !p.bestChoice.ids.includes(p.recommendation.id) && <> The recommended supplier is not the best choice; the recommendation and its recorded rationale stand.</>}</p>
+        <div className="table-wrap"><DataTable hidePagerUpTo={10}>
+          <thead><tr><th>Supplier</th><th>Status</th><th>Best choice</th><th>Sanctions flag</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
               <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === STATUS_LABEL.excluded || c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
+              <td className="small" data-testid={`pack-best-${c.id}`}>{p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? <BestBadge best={p.bestChoice} id={`pack-${c.id}`} /> : '–') : <span className="muted">Not recorded</span>}</td>
               <td className="small">{c.sanctions ?? 'Not recorded'}</td>
               <td className="small">{c.reasons.length ? c.reasons.join('. ') : '–'}{c.missing.length > 0 && <div className="muted">Missing: {c.missing.join('; ')}</div>}</td>
               <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td>

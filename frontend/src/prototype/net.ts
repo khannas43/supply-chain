@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { ApiError, api } from '../api/client'
+import { clearScreenFilters } from './filterStore'
 
 // localStorage is the store only for the offline prototype build. Otherwise the server is the source of truth.
 export const OFFLINE_PROTOTYPE = import.meta.env.VITE_OFFLINE_PROTOTYPE === '1'
@@ -82,7 +83,7 @@ export function setScope(next: string): boolean {
   return true
 }
 /** The session ends (sign-out, expiry, another person signing in): nothing of it stays shown or counted as ready. */
-export function endSession() { clearSessionCopies(); setScope('none') }
+export function endSession() { clearSessionCopies(); clearScreenFilters(); setScope('none') }
 /** At sign-out: remove every copy of server data this tab holds, for every scope. Unacknowledged writes stay under their own scope and are replayed only for that person. */
 export function clearSessionCopies() {
   try {
