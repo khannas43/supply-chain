@@ -45,41 +45,6 @@ export async function resetStores() {
   if (!res.ok) throw new Error(`test reset failed: ${res.status}`)
 }
 
-/** Real Keycloak sign-in when the API is not in dev auth mode. Returns false if the app opened on the dev identity switch instead. */
-export async function demoKeycloakSignIn(page, user, password = process.env.DEMO_USER_PASSWORD) {
-  if (!password) return false
-  let lastErr
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    try {
-      await page.goto(`${APP}/market`, { waitUntil: 'domcontentloaded', timeout: 60000 })
-      lastErr = null
-      break
-    } catch (e) {
-      lastErr = e
-      if (attempt < 5 && /ERR_ABORTED|ERR_CONNECTION|NS_ERROR/.test(String(e))) {
-        await page.waitForTimeout(1500 + attempt * 500)
-        continue
-      }
-      throw e
-    }
-  }
-  if (lastErr) throw lastErr
-  // Dev AUTH_MODE already has an identity; do not wait a minute for a Keycloak form that will never appear.
-  const login = page.locator('#login-user')
-  const inApp = page.locator('.commodity-trigger, .user-trigger').first()
-  await Promise.race([
-    login.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {}),
-    inApp.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {}),
-  ])
-  if (await inApp.isVisible().catch(() => false) && !(await login.isVisible().catch(() => false))) return false
-  if (!(await login.isVisible().catch(() => false))) throw new Error('Keycloak sign-in form did not appear')
-  await page.fill('#login-user', user)
-  await page.fill('#login-pass', password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await page.locator('.commodity-trigger').waitFor({ timeout: 60000 })
-  return true
-}
-
 export async function clearProtoClientState(page, persona = 'u-admin') {
   await page.goto(`${APP}/market?as=${persona}`)
   await page.waitForSelector('.page, .center-card', { timeout: 30000 }).catch(() => {})

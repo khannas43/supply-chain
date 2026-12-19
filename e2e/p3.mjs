@@ -2,7 +2,7 @@
 // its pack (PF-01, NFR-09, PF-05), customers and entitlements that are honoured (PF-04, PF-06, NFR-09), saved comparisons scoped to
 // the commodity (SC-10).
 // Usage:  APP_URL=http://127.0.0.1:5180 DEMO_USER_PASSWORD=... node p3.mjs   (the password is only needed for the last block)
-import { APP, as, demoKeycloakSignIn, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -88,9 +88,8 @@ const PW = process.env.DEMO_USER_PASSWORD
 if (PW) {
   const c2 = await browser.newContext({ viewport: { width: 1360, height: 900 } })
   const q = await c2.newPage()
-  if (!(await demoKeycloakSignIn(q, 'platform.admin', PW))) {
-    console.log('SKIP  the honoured-assignment check (API is in dev auth mode; run with Keycloak for the last block)')
-  } else {
+  const signIn = async (user) => { await q.goto(`${APP}/market`); await q.fill('#login-user', user); await q.fill('#login-pass', PW); await q.getByRole('button', { name: 'Sign in', exact: true }).click(); await q.locator('.commodity-trigger').waitFor() }
+  await signIn('platform.admin')
   await q.goto(`${APP}/commodities`); await q.getByRole('button', { name: 'Open Wheat (proposed)' }).click(); await q.locator('#pk-note').fill('Basic wheat pack'); await q.getByRole('button', { name: /^Publish as v1/ }).click()
   await q.goto(`${APP}/access`); await q.getByRole('checkbox', { name: 'Wheat for Pilot client' }).check(); await q.getByRole('button', { name: 'Save entitlement for Pilot client' }).click()
   await q.getByLabel('Commodity scope of data.steward').selectOption('tungsten')
@@ -101,7 +100,6 @@ if (PW) {
   ok('(real sign-in) a user scoped to tungsten sees only tungsten, because the assignment is honoured', (await q.locator('tbody tr').count()) === 1 && /Tungsten/.test(await q.locator('tbody').innerText()))
   await q.locator('.commodity-trigger').click()
   ok('(real sign-in) and the commodity menu lists only tungsten', (await q.getByRole('menuitemradio').count()) === 1)
-  }
   await c2.close()
 } else console.log('SKIP  the honoured-assignment check (set DEMO_USER_PASSWORD to run it with a real sign-in)')
 await finish(browser)

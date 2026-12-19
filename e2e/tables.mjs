@@ -1,6 +1,6 @@
 // Every table pages (10, 20, 50 or 100 rows) and sorts from any header. Checked on each screen that has tables.
 // Usage:  APP_URL=http://127.0.0.1:5180 node tables.mjs
-import { APP, as, demoKeycloakSignIn, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
 
 await resetStores()
 
@@ -168,15 +168,15 @@ const PW = process.env.DEMO_USER_PASSWORD
 if (PW) {
   const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const q = await c2.newPage()
-  if (await demoKeycloakSignIn(q, 'platform.admin', PW)) {
-    await q.goto(`${APP}/sources`)
-    await q.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
-    for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
-      await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
-      const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
-      ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
-    }
-  } else console.log('SKIP  Source health tables (API is in dev auth mode; run with Keycloak for the signed-in block)')
+  await q.goto(`${APP}/sources`)
+  await q.fill('#login-user', 'platform.admin'); await q.fill('#login-pass', PW)
+  await q.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await q.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
+  for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
+    await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
+    const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
+    ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
+  }
   await c2.close()
 } else console.log('SKIP  Source health tables (set DEMO_USER_PASSWORD to check them with a real sign-in)')
 await finish(browser)
