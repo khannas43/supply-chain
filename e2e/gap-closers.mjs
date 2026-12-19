@@ -1,7 +1,9 @@
 // Excel quote upload (SC-03) and the feed-loss demonstration (NFR-08).
 // Usage:  APP_URL=http://127.0.0.1:5180 node gap-closers.mjs
 import { fileURLToPath } from 'node:url'
-import { APP, as, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()

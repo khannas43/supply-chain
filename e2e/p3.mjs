@@ -2,7 +2,9 @@
 // its pack (PF-01, NFR-09, PF-05), customers and entitlements that are honoured (PF-04, PF-06, NFR-09), saved comparisons scoped to
 // the commodity (SC-10).
 // Usage:  APP_URL=http://127.0.0.1:5180 DEMO_USER_PASSWORD=... node p3.mjs   (the password is only needed for the last block)
-import { APP, as, devPage, launch, reporter } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()

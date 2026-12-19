@@ -1,6 +1,8 @@
 // The left menu: grouped with sub-items, and shaped by the signed-in persona.
 // Usage:  APP_URL=http://127.0.0.1:5180 node menu.mjs
-import { as, devPage, launch, reporter } from './lib.mjs'
+import { as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()
