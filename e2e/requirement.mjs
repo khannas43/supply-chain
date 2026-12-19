@@ -170,9 +170,10 @@ const COMBOS = [
 {
   await open()
   const sel0 = await p.locator('[data-testid^="rq-row-"].sel').count()
-  ok('D the default selection is the six shortlisted suppliers (A to F), highlighted, and the limit is the product default 10', sel0 === 6 && /6 of 10 selected/.test(await body()))
+  // CHANGED (expected, not loosened): product default is no cap; count reads "6 selected (no cap)" (slice D).
+  ok('D the default selection is the six shortlisted suppliers (A to F), highlighted, with no comparison cap', sel0 === 6 && /6 selected \(no cap\)/.test(await body()))
   // take the sanctions-flagged supplier out so the counts below stay "of 5" (a flag does not drop it, so it would otherwise count as a sixth that is fine)
-  await p.getByRole('button', { name: 'Remove Dnepr Metallurgical' }).click(); await p.waitForTimeout(150)
+  await p.locator('[data-testid="rq-row-D"]').getByRole('button', { name: 'Remove Dnepr Metallurgical' }).click(); await p.waitForTimeout(150)
   ok('D with the default requirement (APT Standard) none of the five is excluded, so there is no warning line', (await p.getByTestId('rq-dropped').count()) === 0)
   await set({ form: 'WO3', grade: 'Standard' })
   const line = await p.getByTestId('rq-dropped').innerText()
@@ -237,6 +238,9 @@ const COMBOS = [
 
 // ===== F. Add, Remove, the limit, sorting and paging still work =====
 {
+  await p.goto(`${APP}/configuration?as=u-steward`); await p.waitForSelector('#cfg-cap-on')
+  await p.locator('#cfg-cap-on').check(); await p.fill('#cfg-cap', '10')
+  await p.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(400)
   await p.evaluate(() => sessionStorage.clear()); await open(); // section D removed a supplier from the shortlist: start again from the default six
   await set({ form: 'APT', grade: 'Standard', vol: 50, tf: '12 months' })
   await p.fill('#rq-search', 'meseta'); await p.waitForTimeout(100)

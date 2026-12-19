@@ -130,7 +130,7 @@ ok('9 Saved: the comparison saved in step 6 is there for the manager', /Rehearsa
 await become('risk.analyst.a'); await open('/taxonomy'); await shot(10)
 ok('10 Taxonomy: the analyst can start a draft', await can(p.getByRole('button', { name: /Start a draft/ })))
 await become('data.steward'); await open('/configuration'); await shot(11)
-ok('11 Configuration: the steward can edit the limit', await can(p.locator('#cfg-limit')))
+ok('11 Configuration: the steward can edit the cap', await can(p.locator('#cfg-cap-on')))
 ok('11 Configuration: the performance check is there and runs', await can(p.getByRole('button', { name: 'Run the check' })))
 await open('/master'); await shot(12)
 ok('12 Supplier master: opens for the steward', /Supplier master/.test(await p.locator('.page-head h1').innerText()))
