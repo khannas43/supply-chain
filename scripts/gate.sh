@@ -22,6 +22,10 @@ suite() { # e2e suite: pass only if it prints "N/N checks passed" with no FAIL
 }
 echo "gate $LABEL $TS on $(git branch --show-current) $(git rev-parse --short HEAD), $(git status --short | grep -vc codex-design) changed files" >"$LOG"
 
+# the saved Credibl answers are copied (read-only from docs/) into the gitignored backend folder the tests read; a missing pack fails the gate
+run "credibl samples copied" scripts/sync-credibl-backend-samples.sh
+if [ -n "$(git ls-files backend/seed/credibl-samples)" ]; then row "credibl samples untracked" FAIL "a file under backend/seed/credibl-samples is tracked by git"; else row "credibl samples untracked" PASS "none tracked"; fi
+
 # pip inside the container times out on a slow network; give it time (it is passed into the container, an outer variable would not reach it)
 run "pytest" docker compose run --rm --no-deps -T -u root -e PIP_DEFAULT_TIMEOUT=300 -v "$PWD/backend:/srv" -w /srv api sh -c "pip install -q -r requirements-dev.txt && python -m pytest -q"
 run "tsc" bash -c 'cd frontend && npx tsc -b --noEmit'

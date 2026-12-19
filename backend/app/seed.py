@@ -25,6 +25,7 @@ from sqlalchemy import Date, DateTime, Engine, Numeric, Table, text
 from sqlalchemy.dialects.postgresql import insert
 
 from . import clock
+from .credibl.products import PRODUCTS
 from .db import get_engine
 from .models import Base
 from .storage import get_store, sha256
@@ -32,7 +33,7 @@ from .storage import get_store, sha256
 SEED_FILE = Path(__file__).resolve().parent.parent / "seed" / "demo.json"
 LOAD_ONLY_IF_EMPTY = {"audit_event", "action_status_history"}
 # Tables the application fills while it runs. They are emptied by --reset along with the seeded ones.
-RUNTIME_TABLES = ("sim_log", "sim_run", "import_record", "option_shortlist", "outbox")
+RUNTIME_TABLES = ("sim_log", "sim_run", "import_record", "option_shortlist", "outbox", "credibl_figure", "credibl_response")
 
 
 def canonical(body: object) -> bytes:
@@ -96,6 +97,10 @@ def load(engine: Engine | None = None, path: Path = SEED_FILE, reset: bool = Fal
                 conn.execute(insert(table).on_conflict_do_nothing(), converted[start:start + 2000])
             after = conn.execute(text(f'SELECT count(*) FROM "{name}"')).scalar_one()
             inserted[name] = after - before
+        # the Credibl product rows (migration 0013 adds them; a reset empties the source table), disabled and hidden while the mode is off
+        for p in PRODUCTS:
+            conn.execute(text("INSERT INTO source (id, name, mode, enabled, policy_hours, provider) VALUES (:id, :name, 'sample', false, :hours, 'credibl') ON CONFLICT (id) DO NOTHING"),
+                         {"id": p.source_id, "name": p.name, "hours": p.policy_hours})
         # keep the id sequences ahead of the rows just inserted
         for name in LOAD_ONLY_IF_EMPTY:
             conn.execute(text(f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), COALESCE((SELECT MAX(id) FROM \"{name}\"), 1))"))

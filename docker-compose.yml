@@ -36,6 +36,7 @@ services:
       KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-supplychain-api}
       KEYCLOAK_ADMIN_MODE: ${KEYCLOAK_ADMIN_MODE:-}
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      CREDIBL_MODE: ${CREDIBL_MODE:-off}  # the source list hides the Credibl rows while this is off
     volumes:
       - evidence:/data/evidence
     extra_hosts:
@@ -98,8 +99,14 @@ services:
       CREDIBL_TOKEN_URL: ${CREDIBL_TOKEN_URL:-}
       CREDIBL_CLIENT_ID: ${CREDIBL_CLIENT_ID:-}
       CREDIBL_CLIENT_SECRET: ${CREDIBL_CLIENT_SECRET:-}
-      CREDIBL_API_KEY: ${CREDIBL_API_KEY:-}
-      CREDIBL_POLL_MINUTES: ${CREDIBL_POLL_MINUTES:-60}
+      CREDIBL_TOKEN_AUTH: ${CREDIBL_TOKEN_AUTH:-form}
+      CREDIBL_HEALTH_ENABLED: ${CREDIBL_HEALTH_ENABLED:-false}
+      CREDIBL_C01_ENABLED: ${CREDIBL_C01_ENABLED:-false}
+      CREDIBL_C02_ENABLED: ${CREDIBL_C02_ENABLED:-false}
+      CREDIBL_C03_ENABLED: ${CREDIBL_C03_ENABLED:-false}
+      CREDIBL_C04_ENABLED: ${CREDIBL_C04_ENABLED:-false}
+      CREDIBL_C05_ENABLED: ${CREDIBL_C05_ENABLED:-false}
+      CREDIBL_C07_ENABLED: ${CREDIBL_C07_ENABLED:-false}
     volumes:
       - evidence:/data/evidence
     depends_on:

@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from . import alerting, audit, clock
 from .collect import add_run
+from .credibl import processing as credibl_processing
+from .credibl.errors import FigureError
 from .envelope import RawObjectEnvelope
 from .ids import next_id
 from .models import Country, CountryAlias, Ingestion, Observation, QuarantineItem, Source
@@ -47,20 +49,6 @@ class Normalized:
     headline: str
     published_at: datetime
     confidence_pct: int
-    provenance: "Provenance | None" = None  # external providers only
-
-
-class Provenance(BaseModel):
-    """What Credibl says about each value: when it is true for, when it was refreshed, and under what terms."""
-
-    model_config = ConfigDict(extra="ignore")
-    asOf: AwareDatetime
-    lastRefreshed: AwareDatetime
-    source: str = Field(min_length=1)
-    licenceClass: str = Field(min_length=1, max_length=40)
-    attribution: str = Field(min_length=1)
-    staleness: Literal["fresh", "stale", "unknown"]
-    completeness: Literal["complete", "partial", "estimated", "absent"]
 
 
 class _Base(BaseModel):
@@ -102,23 +90,11 @@ def _price(r: PriceRecord) -> Normalized:
     return Normalized(r.recordId, r.commodity, "price", r.indicator, "Global", r.value, r.headline, r.observedAt, r.confidencePct)
 
 
-class CreditblRecord(_Base):
-    indicator: str = Field(min_length=1, max_length=60)
-    country: str = Field(default="Global", min_length=1)
-    value: Decimal | None = None
-    provenance: Provenance  # required: a value without its source, date and terms is not accepted
-
-
-def _credibl(r: CreditblRecord) -> Normalized:
-    return Normalized(r.recordId, r.commodity, "indicator", r.indicator, r.country, r.value, r.headline, r.provenance.asOf, r.confidencePct, r.provenance)
-
-
 # source id -> (record model, mapper, mapping version)
 ADAPTERS: dict[str, tuple[type[BaseModel], Callable, str]] = {
     "src-policy": (PolicyRecord, _policy, "sim-policy v1"),
     "src-logistics": (LogisticsRecord, _logistics, "sim-logistics v1"),
     "src-price": (PriceRecord, _price, "sim-price v1"),
-    "src-credibl": (CreditblRecord, _credibl, "credibl v1 (assumed shape)"),
 }
 
 
@@ -156,13 +132,6 @@ def _quarantine(session: Session, ing: Ingestion, index: int, rej: RecordRejecte
     session.flush()
 
 
-def _provenance_columns(p: Provenance | None) -> dict:
-    if p is None:
-        return {}
-    return dict(origin_source=p.source, licence_class=p.licenceClass, attribution_text=p.attribution, source_refreshed_at=p.lastRefreshed,
-                staleness_flag=p.staleness, completeness_flag=p.completeness)
-
-
 def process_record(session: Session, ing: Ingestion, record: object, index: int, *, reject: Literal["quarantine", "raise"] = "quarantine") -> str:
     """Process one record. Returns accepted, duplicate or quarantined.
 
@@ -191,16 +160,12 @@ def process_record(session: Session, ing: Ingestion, record: object, index: int,
         _quarantine(session, ing, index, rej, text)
         return "quarantined"
 
-    newest_q = select(func.max(Observation.published_at)).where(Observation.source_id == ing.source_id, Observation.country == country, Observation.kind == n.kind)
-    if n.provenance is not None:  # indicators are separate series: only the same indicator can make a value late
-        newest_q = newest_q.where(Observation.event_type == n.event_type)
-    newest = session.scalar(newest_q)
+    newest = session.scalar(select(func.max(Observation.published_at)).where(Observation.source_id == ing.source_id, Observation.country == country, Observation.kind == n.kind))
     obs = Observation(
         id=next_id(session, Observation.id, "OB-", 6), ingestion_id=ing.id, source_id=ing.source_id, record_id=n.record_id,
         record_sha256=digest, commodity=n.commodity, kind=n.kind, event_type=n.event_type, country=country, value=n.value,
         headline=n.headline, published_at=n.published_at, confidence_pct=n.confidence_pct, mode=ing.mode,
         scenario_run=ing.scenario_run, mapping_version=ADAPTERS[ing.source_id][2], ingested_at=clock.now(), outcome="late",
-        **_provenance_columns(n.provenance),
     )
     session.add(obs)
     session.flush()
@@ -217,11 +182,19 @@ def process_raw(session: Session, env: RawObjectEnvelope) -> None:
         raise PermanentError(f"Unknown ingestion {env.ingestion_id}")
     if ing.status == "processed":
         return
-    if env.source_id not in ADAPTERS:
+    credibl_source = credibl_processing.is_credibl_source(env.source_id)
+    if env.source_id not in ADAPTERS and not credibl_source:
         raise PermanentError(f"No mapping is configured for source {env.source_id}")
     body = get_store().get(env.object_key)  # a missing object is retried: storage may recover
     if sha256(body) != env.sha256:
         raise PermanentError("Checksum mismatch: the stored object differs from what was collected")
+    if credibl_source:  # a Credibl answer is read as an envelope of figures; a broken one is dead-lettered with its reason, never repaired
+        try:
+            n = credibl_processing.process_ingestion(session, ing, body)
+        except (ValueError, FigureError) as exc:
+            raise PermanentError(f"Credibl answer not accepted: {exc}") from None
+        ing.status, ing.records, ing.mapping_version = "processed", n, credibl_processing.MAPPING_VERSION
+        return
 
     counts = {"accepted": 0, "duplicate": 0, "quarantined": 0}
     try:

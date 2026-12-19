@@ -1,0 +1,12 @@
+{
+ "_note": "Invented answers in the real shape, labelled simulated. Nothing here comes from the data supplier's samples. Used by CREDIBL_MODE=mock and by tests that must run without the supplier's files.",
+ "token": "token.json",
+ "answers": {
+  "GET /v1/health": "health.json",
+  "GET /v1/commodities/tungsten/countries?year=2025": "c02-countries-2025.json",
+  "GET /v1/commodities/tungsten/production?from=2021&to=2025": "c02-production.json",
+  "GET /v1/commodities/tungsten/concentration?from=2021&to=2025": "c02-concentration.json",
+  "GET /v1/commodities/tungsten/reserves": "c02-reserves.json",
+  "GET /v1/commodities/tungsten/editions": "c02-editions.json"
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "GET /v1/commodities/{commodity}/scores/history": [
+  "/data/months/[]/inputs/*/missing_reason"
+ ],
+ "GET /v1/commodities/{commodity}/sites": [
+  "/data/[]/capacity/as_reported/basis",
+  "/data/[]/capacity/as_reported/basis_text",
+  "/data/[]/capacity/as_reported/nameplate_text",
+  "/data/[]/capacity/as_reported/statement_text",
+  "/data/[]/capacity/as_reported/unit",
+  "/data/[]/capacity/as_reported/value",
+  "/data/[]/location/as_reported/basis",
+  "/data/[]/location/as_reported/unit",
+  "/data/[]/location/as_reported/value",
+  "/data/[]/location/value/lat",
+  "/data/[]/location/value/lon",
+  "/data/[]/location/value/precision",
+  "/data/[]/mine_life_years/as_reported/basis",
+  "/data/[]/mine_life_years/as_reported/statement_text",
+  "/data/[]/mine_life_years/as_reported/unit",
+  "/data/[]/mine_life_years/as_reported/value"
+ ],
+ "GET /v1/commodities/{commodity}/sites/{site_id}": [
+  "/data/capacity/as_reported/basis",
+  "/data/capacity/as_reported/basis_text",
+  "/data/capacity/as_reported/nameplate_text",
+  "/data/capacity/as_reported/unit",
+  "/data/capacity/as_reported/value",
+  "/data/location/as_reported/basis",
+  "/data/location/as_reported/unit",
+  "/data/location/as_reported/value",
+  "/data/location/value/lat",
+  "/data/location/value/lon",
+  "/data/location/value/precision",
+  "/data/ore_capacity/as_reported/basis",
+  "/data/ore_capacity/as_reported/unit",
+  "/data/ore_capacity/as_reported/value"
+ ]
+}
