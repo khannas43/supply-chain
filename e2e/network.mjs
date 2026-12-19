@@ -552,8 +552,8 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     let prev = null
     for (const id of ids) {
       await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id)
-      await p.locator(`.react-flow__edge[data-id="${id}"].picked`).waitFor({ state: 'attached' })
-      if (prev) await p.locator(`.react-flow__edge[data-id="${prev}"].picked`).waitFor({ state: 'detached' })
+      await p.waitForFunction((cur) => document.querySelector(`.react-flow__edge[data-id="${cur}"]`)?.classList.contains('picked'), id)
+      if (prev) await p.waitForFunction((old) => { const el = document.querySelector(`.react-flow__edge[data-id="${old}"]`); return !!el && !el.classList.contains('picked') }, prev)
       prev = id
       const vis = await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).map((e) => e.textContent))
       const all2 = await visibleLabels(p)
@@ -563,8 +563,8 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     ok(`J ${name}: picking any of the ${ids.length} corridors shows exactly one "derived" label, overlapping nothing (worst case ${worst} overlapping pairs)`, oneAtATime && worst === 0)
     // hovering shows it too
     await p.keyboard.press('Escape')
-    await p.locator('.react-flow__edge.link-corridor.picked').waitFor({ state: 'detached' })
-    await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').waitFor({ state: 'attached' })
+    await p.waitForFunction(() => !document.querySelector('.react-flow__edge.link-corridor.picked'))
+    await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').first().waitFor({ state: 'attached' })
     const mid = await p.evaluate(() => { const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path'); const m = path.getScreenCTM(); const pt = path.getPointAtLength(path.getTotalLength() / 2); return [m.a * pt.x + m.e, m.d * pt.y + m.f] })
     await p.mouse.move(mid[0], mid[1]); await p.waitForTimeout(200)
     ok(`J ${name}: hovering a corridor shows its "derived" label`, (await p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 1)
