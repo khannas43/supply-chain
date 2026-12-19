@@ -552,7 +552,12 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     let prev = null
     for (const id of ids) {
       await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id)
-      await p.waitForFunction((cur) => document.querySelector(`.react-flow__edge[data-id="${cur}"]`)?.classList.contains('picked'), id)
+      await p.waitForFunction((cur) => {
+        const edge = document.querySelector(`.react-flow__edge[data-id="${cur}"]`)
+        if (!edge?.classList.contains('picked')) return false
+        const vis = [...document.querySelectorAll('text.edge-label-hover')].filter((e) => Number(getComputedStyle(e).opacity) > 0.01)
+        return vis.length === 1 && vis[0].textContent === 'derived'
+      }, id)
       if (prev) await p.waitForFunction((old) => { const el = document.querySelector(`.react-flow__edge[data-id="${old}"]`); return !!el && !el.classList.contains('picked') }, prev)
       prev = id
       const vis = await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).map((e) => e.textContent))
@@ -566,7 +571,8 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     await p.waitForFunction(() => !document.querySelector('.react-flow__edge.link-corridor.picked'))
     await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').first().waitFor({ state: 'attached' })
     const mid = await p.evaluate(() => { const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path'); const m = path.getScreenCTM(); const pt = path.getPointAtLength(path.getTotalLength() / 2); return [m.a * pt.x + m.e, m.d * pt.y + m.f] })
-    await p.mouse.move(mid[0], mid[1]); await p.waitForTimeout(200)
+    await p.mouse.move(mid[0], mid[1])
+    await p.waitForFunction(() => [...document.querySelectorAll('.react-flow__edge.link-corridor:hover text.edge-label-hover')].filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length === 1)
     ok(`J ${name}: hovering a corridor shows its "derived" label`, (await p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 1)
     // the CSV and the panel keep the basis label
     const rowsNow = (await rows(p)).filter((c) => c[2] === 'trade corridor')
