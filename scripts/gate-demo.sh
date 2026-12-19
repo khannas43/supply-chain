@@ -5,6 +5,10 @@
 # It starts the preview server on port 5190 only if nothing is listening there, and stops only the one it started.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
+unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
+# shellcheck source=scripts/gate-lock.sh
+. "$ROOT/scripts/gate-lock.sh"
+gate_lock_acquire "demo"
 SUITES="${GATE_DEMO_SUITES:-standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo}"
 PORT=5190; FAILED=0; STARTED=""
 tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command

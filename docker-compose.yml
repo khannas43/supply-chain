@@ -22,7 +22,9 @@ services:
     restart: unless-stopped
 
   api:
-    build: ./backend
+    build:
+      context: ./backend
+      target: runtime
     image: supplychain-api:dev
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-supplychain}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-supplychain}
@@ -52,6 +54,26 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+
+  # pytest: requirements-dev baked in; source is mounted so app edits do not rebuild the image.
+  api-test:
+    image: supplychain-api:test
+    build:
+      context: ./backend
+      target: test
+    profiles: ["test"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-supplychain}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-supplychain}
+    volumes:
+      - ./backend:/srv
+    working_dir: /srv
+    user: "0:0"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "-q"]
 
   # Sign-in. Imports the `supplychain` realm on first start; keycloak-setup then gives the seed users a password.
   keycloak:

@@ -1,7 +1,9 @@
 // The signed-out page at the root URL: a user name and password box on a plain page (white in the Light theme), and a collapsible table of demo users.
 // The sign-in mode is stubbed to Keycloak so the page shows without a session and without reaching Keycloak.
 // Usage:  APP_URL=http://127.0.0.1:5180 node signin.mjs
-import { APP, OUT, launch, reporter } from './lib.mjs'
+import { APP, OUT, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()

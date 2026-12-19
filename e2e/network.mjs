@@ -200,9 +200,13 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   await p.evaluate(() => document.querySelector('.react-flow__edge.link-supplies[data-id="B>P1"] .react-flow__edge-interaction, .react-flow__edge.link-supplies[data-id="B>P1"] path')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
   await p.waitForSelector('[data-testid="panel-title"]'); t = await text(p, '[data-testid="network-detail"]')
   ok('C link panel (supplies): Representative, "Not a licensed source", source, date, licence, confidence and validity (Not supplied)', /Representative/.test(t) && /Not a licensed source/.test(t) && /Source/.test(t) && /As of/.test(t) && /Licence/.test(t) && /Confidence/.test(t) && /Valid.*Not supplied/.test(t), t.slice(0, 200))
-  await p.evaluate(() => document.querySelector('.react-flow__edge.link-located .react-flow__edge-interaction, .react-flow__edge.link-located path')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-  await p.waitForTimeout(150)
-  ok('C link panel (same country): says context only and that it says nothing about who supplies whom or owns what', /context only/.test(await text(p, '[data-testid="panel-context"]')) && /does not say who supplies whom or who owns what/.test(await text(p, '[data-testid="panel-context"]')))
+  await p.waitForFunction(() => {
+    if (document.querySelector('.react-flow__edge.link-located.picked')) return true
+    document.querySelector('.react-flow__edge.link-located path.react-flow__edge-path')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    return false
+  }, { polling: 200 })
+  await p.waitForSelector('[data-testid="panel-context"]')
+  ok('C link panel (same country): says context only and that it says nothing about who supplies whom or who owns what', /context only/.test(await text(p, '[data-testid="panel-context"]')) && /does not say who supplies whom or who owns what/.test(await text(p, '[data-testid="panel-context"]')))
   await ctx.close()
 }
 
@@ -223,6 +227,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   ok('D the corridor panel shows the coverage limit (US imports of APT and China imports of concentrate, 2025) and that nothing is extrapolated', /US imports of APT and China imports of concentrate/.test(cov) && /Nothing is extrapolated/.test(cov), cov)
   ok('D the corridor panel shows derived tonnes and share (never a trade weight or value), with the Comtrade note', /Tungsten \(derived\)/.test(await text(p, '[data-testid="network-detail"]')) && /Comtrade weights and values are not shown/.test(await text(p, '[data-testid="network-detail"]')))
   const noPartner = partners.flatMap((e) => e.data.filter((x) => !x.partner || !countryCodes.has(x.partner)))
+  await p.waitForFunction((n) => document.querySelectorAll('.react-flow__edge.link-corridor').length === n, corridorCount)
   ok('D partners that are not in the network (or have no country) get no line', noPartner.length > 0 && (await p.locator('.react-flow__edge.link-corridor').count()) === corridorCount)
   await ctx.close()
 }
@@ -546,10 +551,20 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     const shown = await visibleLabels(p)
     ok(`J ${name}: no corridor label is on screen until a line is hovered or picked, so none overlaps another (${overlaps(shown)} overlapping pairs of ${shown.length} visible labels)`, overlaps(shown) === 0 && (await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 0)
     // pick each corridor in turn: exactly one label shows, it says derived, and it overlaps no other visible label
+    await p.mouse.move(2, 2)
     let worst = 0, oneAtATime = true
     const ids = await p.locator('.react-flow__edge.link-corridor').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))
+    let prev = null
     for (const id of ids) {
-      await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id); await p.waitForTimeout(60)
+      await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id)
+      await p.waitForFunction((cur) => {
+        const edge = document.querySelector(`.react-flow__edge[data-id="${cur}"]`)
+        if (!edge?.classList.contains('picked')) return false
+        const vis = [...document.querySelectorAll('text.edge-label-hover')].filter((e) => Number(getComputedStyle(e).opacity) > 0.01)
+        return vis.length === 1 && vis[0].textContent === 'derived'
+      }, id)
+      if (prev) await p.waitForFunction((old) => { const el = document.querySelector(`.react-flow__edge[data-id="${old}"]`); return !!el && !el.classList.contains('picked') }, prev)
+      prev = id
       const vis = await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).map((e) => e.textContent))
       const all2 = await visibleLabels(p)
       if (vis.length !== 1 || vis[0] !== 'derived') oneAtATime = false
@@ -557,10 +572,30 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     }
     ok(`J ${name}: picking any of the ${ids.length} corridors shows exactly one "derived" label, overlapping nothing (worst case ${worst} overlapping pairs)`, oneAtATime && worst === 0)
     // hovering shows it too
-    await p.keyboard.press('Escape'); await p.waitForTimeout(700); await p.waitForSelector('.react-flow__edge.link-corridor path.react-flow__edge-path', { state: 'attached' })
-    const mid = await p.evaluate(() => { const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path'); const m = path.getScreenCTM(); const pt = path.getPointAtLength(path.getTotalLength() / 2); return [m.a * pt.x + m.e, m.d * pt.y + m.f] })
-    await p.mouse.move(mid[0], mid[1]); await p.waitForTimeout(200)
-    ok(`J ${name}: hovering a corridor shows its "derived" label`, (await p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 1)
+    await p.keyboard.press('Escape')
+    await p.waitForFunction(() => !document.querySelector('.react-flow__edge.link-corridor.picked'))
+    await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').first().waitFor({ state: 'attached' })
+    const hoverDerived = () => p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)
+    const pathPts = () => p.evaluate(() => {
+      const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path')
+      if (!path || !path.getScreenCTM()) return []
+      const len = path.getTotalLength()
+      const out = []
+      for (let i = 1; i <= 9; i++) {
+        const pt = path.getPointAtLength(len * i / 10)
+        const sp = new DOMPoint(pt.x, pt.y).matrixTransform(path.getScreenCTM())
+        out.push([sp.x, sp.y])
+      }
+      return out
+    })
+    const tHover = Date.now()
+    while (await hoverDerived() !== 1 && Date.now() - tHover < 25000) {
+      for (const [x, y] of await pathPts()) {
+        await p.mouse.move(x, y)
+        if (await hoverDerived() === 1) break
+      }
+    }
+    ok(`J ${name}: hovering a corridor shows its "derived" label`, (await hoverDerived()) === 1)
     // the CSV and the panel keep the basis label
     const rowsNow = (await rows(p)).filter((c) => c[2] === 'trade corridor')
     ok(`J ${name}: every corridor row in the table still reads Derived`, rowsNow.length === nCor && rowsNow.every((c) => c[3] === 'Derived'))
