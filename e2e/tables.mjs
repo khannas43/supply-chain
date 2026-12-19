@@ -103,7 +103,10 @@ ok('Comparison: sorting by landed cost keeps every supplier on its own rank numb
 await p.goto(as('/decision', A)); await p.waitForSelector('#rec')
 await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest overall score with an acceptable landed cost.'); await p.waitForTimeout(400)
 const packTables = await p.evaluate(() => ({ t: document.querySelectorAll('.pack table').length, pagers: document.querySelectorAll('.pack .pager').length }))
-ok('Decision pack preview: every table pages and sorts', packTables.t >= 5 && packTables.t === packTables.pagers, `${packTables.t} tables, ${packTables.pagers} pagers`)
+// CHANGED (expected, not loosened): the client's "Suppliers considered" table has 6 rows, and "Rows per page" on 6 rows was a fault (Slice C): its pager is now hidden
+// when the rows fit on one page. Every other pack table still pages; the one without a pager is that table, and it holds no more than ten rows.
+const noPager = await p.evaluate(() => [...document.querySelectorAll('.pack table')].filter((t) => !t.closest('.table-wrap')?.querySelector('.pager') && !t.parentElement?.querySelector('.pager')).map((t) => ({ rows: t.querySelectorAll('tbody tr').length, head: t.querySelector('thead')?.innerText.replace(/\s+/g, ' ').slice(0, 40) })))
+ok('Decision pack preview: every table pages and sorts, except the six-row "Suppliers considered" table, which fits on one page and shows no pager', packTables.t >= 5 && packTables.pagers === packTables.t - 1 && noPager.length === 1 && noPager[0].rows === 6 && /^Supplier\W*Status\W*Best choice/.test(noPager[0].head), `${packTables.t} tables, ${packTables.pagers} pagers, none on ${JSON.stringify(noPager)}`)
 await p.goto(as('/sources', A)); await p.getByRole('tab', { name: 'Credibl readiness' }).click(); await p.waitForTimeout(300)
 ok('Credibl readiness table pages and sorts', (await p.locator('.pager').count()) >= 1 && (await p.locator('thead th button.thbtn').count()) >= 5)
 await p.getByRole('tab', { name: 'Licences' }).click(); await p.waitForTimeout(300)

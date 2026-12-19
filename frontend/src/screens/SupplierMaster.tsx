@@ -8,6 +8,8 @@ import { SUPPLIERS, SUPPLIER_BY_ID, fmtDate, qualFor, siteOf, type AssetType, ty
 import { ALL_FORMS, createSupplier, currentVersion, nameCollision, recordOf, recordQualification, saveSupplier, useMaster, validateLei, type MasterRecord } from '../prototype/master'
 import { QualBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
+import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useBest, useScreenFilters, ANY } from '../prototype/filters'
+import { headline } from '../prototype/data'
 
 const tick = (on: boolean, label: string) => <span className={`badge ${on ? 'b-ok' : 'b-neutral'}`} title={on ? `${label} recorded` : `${label} not recorded`}>{label}</span>
 const QUAL_OPTIONS: [Qualification, string][] = [['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]
@@ -214,12 +216,17 @@ export function SupplierMaster() {
   useMaster()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
+  const [f, patch, reset] = useScreenFilters('supplier-master', NO_LIST)  // kept for the session, cleared at sign-out
+  const { best, status } = useBest(SUPPLIERS.map((s) => s.id))  // worked out on every supplier, never on the rows the filters leave
+  const filtersOn = sharedActive(f) || f.country !== ANY || f.stage !== ANY || q !== ''
   const editable = can('master.edit')
   const sel = params.get('s')
   const adding = params.get('new') === '1'
   const open = (id: string | null) => setParams(id ? { s: id } : {})
 
-  const rows = SUPPLIERS.filter((s) => !q || `${s.name} ${s.country} ${recordOf(s.id).aliases.join(' ')}`.toLowerCase().includes(q.toLowerCase()))
+  const rows = SUPPLIERS.filter((s) => (!q || `${s.name} ${s.country} ${recordOf(s.id).aliases.join(' ')}`.toLowerCase().includes(q.toLowerCase()))
+    && (f.country === ANY || s.country === f.country) && (f.stage === ANY || s.stage === f.stage)
+    && passesShared(f, { rating: ratingKeyOf(status.get(s.id) ?? 'insufficient', headline(s)), sanctions: sanctionsKeyOf(s), isBest: best.ids.includes(s.id) }))
 
   return (
     <div className="page">
@@ -233,9 +240,12 @@ export function SupplierMaster() {
       <section className="card">
         <div className="row" style={{ marginBottom: 10 }}>
           <div className="field"><label htmlFor="ms-q">Search</label><input id="ms-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, country or alias" /></div>
+          <ListFilterFields f={f} set={patch} countries={[...new Set(SUPPLIERS.map((s) => s.country))].sort()} />
           <span style={{ flex: 1 }} />
           {editable && <button className="btn primary" onClick={() => setParams({ new: '1' })}>Add supplier</button>}
         </div>
+        <div className="row" style={{ marginBottom: 6 }}><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={() => { reset(); setQ('') }} /></div>
+        <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={() => { reset(); setQ('') }} />
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Supplier</th><th>Country</th><th>Identifiers</th><th>Aliases</th><th>Registry link</th><th>Forms</th><th>Qualification ({requirement.form})</th><th>Version</th></tr></thead>
@@ -244,7 +254,7 @@ export function SupplierMaster() {
                 const r = recordOf(s.id)
                 return (
                   <tr key={s.id} className={sel === s.id ? 'sel' : ''}>
-                    <td><button className="linkbtn" onClick={() => open(s.id)}>{s.name}</button>{r.created && <> <span className="badge b-live">Added</span></>}</td>
+                    <td><button className="linkbtn" onClick={() => open(s.id)}>{s.name}</button>{best.ids.includes(s.id) && <> <BestBadge best={best} id={s.id} /></>}{r.created && <> <span className="badge b-live">Added</span></>}</td>
                     <td>{s.country}</td>
                     <td><span className="row" style={{ gap: 4 }}>{tick(!!r.lei, 'LEI')}{tick(!!r.regNo, 'Reg.')}{tick(!!r.duns, 'DUNS')}</span></td>
                     <td>{r.aliases.length || <span className="muted">0</span>}</td>

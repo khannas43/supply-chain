@@ -1,3 +1,4 @@
+import { bestChoice } from './best'
 import { REPRESENTATIVE_SOURCE, isRepresentativeMetric } from './provenance'
 import { isC07Derived } from './c07'
 import { useSyncExternalStore } from 'react'
@@ -24,6 +25,8 @@ export interface PackData {
   requirement: Requirement
   recommendation: { id: string; name: string; rationale: string; reasons: string[]; sanctionsFlag?: string }
   considered: PackSupplier[]
+  /** The best choice among the suppliers considered, worked out when the pack was built (never from a filter). Absent on packs issued before this existed. */
+  bestChoice?: { ids: string[]; joint: boolean; line: string }
   ranked: PackRanked[]
   weights: Record<Dim, number>
   differsFromDefault: boolean
@@ -62,6 +65,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
   const rec = SUPPLIER_BY_ID[recommendId]
   const differs = DIMS.some((d) => weights[d.id] !== DEFAULT_WEIGHTS[d.id])
   const all = [...res.ranked, ...res.excluded, ...res.insufficient]
+  const best = bestChoice(ids, weights, req, priceBasis)
 
   const ranked: PackRanked[] = res.ranked.map((a, i) => ({
     rank: i + 1, id: a.supplier.id, name: a.supplier.name, overall: a.overall!,
@@ -114,6 +118,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     generatedAt: new Date().toISOString(),
     requirement: req,
     recommendation: { id: recommendId, name: rec?.name ?? recommendId, rationale, reasons, sanctionsFlag: rec && isSanctionsFlagged(rec) ? SANCTIONS_FLAG_LABEL[sanctionsFlagOf(rec)] : undefined },
+    bestChoice: { ids: best.ids, joint: best.joint, line: best.line },
     considered: all.map((a) => ({
       id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, emerging: isEmergingStage(a.supplier.stage),
       status: STATUS_LABEL[a.status], sanctions: SANCTIONS_FLAG_LABEL[sanctionsFlagOf(a.supplier)],

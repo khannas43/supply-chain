@@ -14,11 +14,13 @@ import { WhyButton, WhyLine, SupplierWhyPanel, supplierWhy } from '../prototype/
 import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
+import { BestBadge, BestBanner, SharedFilterFields, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, useScreenFilters } from '../prototype/filters'
+import { useBest } from '../prototype/filters'
 
 
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
 const ANY = 'any'
-
+const INITIAL = { q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY, best: false }
 function Filter({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
     <div className="field">
@@ -35,8 +37,11 @@ export function SupplierDashboard() {
   const { selected, limit, toggle, clear, atLimit, requirement } = useSelection()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
-  const [f, setF] = useState({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY })
-  const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }))
+  const [f, patch, reset] = useScreenFilters('supplier-dashboard', INITIAL)  // kept for the session, cleared at sign-out
+  const set = (k: keyof typeof INITIAL) => (v: string) => patch({ [k]: v })
+  // the best choice and each supplier's status come from every supplier in the registry, never from the rows the filters leave
+  const { best, status } = useBest(SUPPLIERS.map((s) => s.id))
+  const filtersOn = (Object.keys(INITIAL) as (keyof typeof INITIAL)[]).some((k) => f[k] !== INITIAL[k])
 
   const rows = useMemo(() => {
     const list = SUPPLIERS.filter((s) => {
@@ -46,8 +51,7 @@ export function SupplierDashboard() {
       if (f.emerging !== ANY && (f.emerging === 'yes') !== isEmerging(s)) return false
       if (f.form !== ANY && !s.forms.includes(f.form)) return false
       if (f.asset !== ANY && s.assetType !== f.asset) return false
-      if (f.rating !== ANY && headline(s) !== f.rating) return false
-      if (f.sanctions !== ANY && s.sanctions !== f.sanctions) return false
+      if (!passesShared(f, { rating: ratingKeyOf(status.get(s.id) ?? 'insufficient', headline(s)), sanctions: sanctionsKeyOf(s), isBest: best.ids.includes(s.id) })) return false
       if (f.qual !== ANY && qualFor(s, requirement.form) !== f.qual) return false
       if (f.data === 'enough' && completeness(s) < CONFIG.minCoverage) return false
       if (f.data === 'short' && completeness(s) >= CONFIG.minCoverage) return false
@@ -57,7 +61,7 @@ export function SupplierDashboard() {
       return true
     })
     return [...list].sort((a, b) => a.name.localeCompare(b.name)) // the table sorts any column from here
-  }, [f, requirement.volumeT, requirement.form])
+  }, [f, requirement.volumeT, requirement.form, best, status])
 
   const flagged = SUPPLIERS.filter((s) => s.sanctions !== 'clear' || s.rmi === 'not_conformant').length
   const emerging = SUPPLIERS.filter(isEmerging)
@@ -94,16 +98,16 @@ export function SupplierDashboard() {
           <Filter label="Emerging" value={f.emerging} onChange={set('emerging')} options={[['yes', 'Emerging only'], ['no', 'Established only']]} />
           <Filter label="Product form" value={f.form} onChange={set('form')} options={uniq(SUPPLIERS.flatMap((s) => s.forms)).map((c) => [c, c])} />
           <Filter label="Asset type" value={f.asset} onChange={set('asset')} options={['Mine', 'Refinery', 'Project'].map((c) => [c, c])} />
-          <Filter label="Headline rating" value={f.rating} onChange={set('rating')} options={[['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['insufficient', 'Insufficient data'], ['unknown', 'Unknown']]} />
-          <Filter label="Sanctions" value={f.sanctions} onChange={set('sanctions')} options={[['clear', 'Clear'], ['review', 'Possible match or not yet screened'], ['match', 'Match']]} />
+          <SharedFilterFields f={f} set={patch} />
           <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
           <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
           <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
-          <div className="field"><label>&nbsp;</label><button className="btn" onClick={() => setF({ q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY })}>Reset filters</button></div>
+          <div className="field"><label>&nbsp;</label><button className="btn" onClick={reset}>Reset filters</button></div>
         </div>
       </section>
 
-      <div className="row"><Tabs tabs={[{ id: 'list', label: 'List' }, { id: 'map', label: 'Map' }]} value={view} onChange={setView} /><span className="muted small">{rows.length} of {SUPPLIERS.length} suppliers, following the filters above</span></div>
+      <div className="row"><Tabs tabs={[{ id: 'list', label: 'List' }, { id: 'map', label: 'Map' }]} value={view} onChange={setView} /><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={reset} withReset={false} /></div>
+      <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={reset} />
 
       {view === 'map' && (
         <section className="card">
@@ -143,6 +147,7 @@ export function SupplierDashboard() {
                     </td>
                     <td>
                       <Link to={`/suppliers/${s.id}`}>{s.name}</Link>
+                      {best.ids.includes(s.id) && <> <BestBadge best={best} id={s.id} /></>}
                       {isEmerging(s) && <> <span className="badge b-live" title="Emerging supplier">Emerging</span></>}
                       <SanctionsFlagChip s={s} />
                     </td>
