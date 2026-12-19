@@ -45,7 +45,11 @@ ok('a protected API call works with the token', s1.overview === 200, JSON.string
 // a settings change is logged under the name in the token
 await page.goto(APP + '/configuration'); await page.waitForSelector('#cfg-cap-on')
 await page.locator('#cfg-cap-on').check(); await page.fill('#cfg-cap', '9')
-await page.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exact: true }).click()
+await Promise.all([
+  page.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT' && r.ok()),
+  page.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exact: true }).click(),
+])
+await page.locator('section:has(h2:text("Change log"))').getByText('Risk Analyst A').waitFor()
 ok('a settings change is logged under the signed-in name', (await page.locator('section:has(h2:text("Change log")) tbody').innerText()).includes('Risk Analyst A'))
 await page.reload(); await page.getByRole('heading', { name: 'Configuration' }).waitFor()
 ok('the session survives a reload', (await page.locator('.devrole').innerText()).includes('Risk Analyst A'))

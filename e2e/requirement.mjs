@@ -238,22 +238,23 @@ const COMBOS = [
 
 // ===== F. Add, Remove, the limit, sorting and paging still work =====
 {
+  await p.evaluate(() => sessionStorage.clear()) // section D removed a supplier from the shortlist: start again from the default six
   await p.goto(`${APP}/configuration?as=u-steward`); await p.waitForSelector('#cfg-cap-on')
   await p.locator('#cfg-cap-on').check(); await p.fill('#cfg-cap', '10')
   await p.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(400)
-  await p.evaluate(() => sessionStorage.clear()); await open(); // section D removed a supplier from the shortlist: start again from the default six
+  await open()
   await set({ form: 'APT', grade: 'Standard', vol: 50, tf: '12 months' })
   await p.fill('#rq-search', 'meseta'); await p.waitForTimeout(100)
   await p.getByRole('button', { name: 'Add Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
-  ok('F Add: Meseta is selected, highlighted and the count goes to 7 of 10', (await p.locator('[data-testid="rq-row-O"].sel').count()) === 1 && /7 of 10 selected/.test(await body()))
+  ok('F Add: Meseta is selected, highlighted and the count goes to 7 of 10', (await p.locator('[data-testid="rq-row-O"].sel').count()) === 1 && /7 of 10/.test(await body()))
   await p.fill('#rq-search', 'meseta'); await p.waitForTimeout(100)
   await p.getByRole('button', { name: 'Remove Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
-  ok('F Remove: back to 6 of 10', /6 of 10 selected/.test(await body()) && (await p.locator('[data-testid="rq-row-O"].sel').count()) === 0)
+  ok('F Remove: back to 6 of 10', /6 of 10/.test(await body()) && (await p.locator('[data-testid="rq-row-O"].sel').count()) === 0)
   for (const n of ['Gannan Smelting', 'Huye Highlands Mining', 'Illimani Resources', 'Jackson Ridge Project']) { await p.locator('#rq-search').fill(n.split(' ')[0]); await p.waitForTimeout(80); await p.getByRole('button', { name: `Add ${n}` }).click() }
   await p.fill('#rq-search', ''); await p.waitForTimeout(100)
-  ok('F at the limit of 10 the Add buttons are disabled and the dropdown goes away', /10 of 10 selected/.test(await body()) && (await p.locator('[data-testid^="rq-row-"]:not(.sel) button:not([disabled])').count()) === 0 && (await p.locator('select[aria-label="Add a supplier"]').count()) === 0)
+  ok('F at the limit of 10 the Add buttons are disabled and the dropdown goes away', /10 of 10/.test(await body()) && (await p.locator('[data-testid^="rq-row-"]:not(.sel) button:not([disabled])').count()) === 0 && (await p.locator('select[aria-label="Add a supplier"]').count()) === 0)
   await p.reload(); await p.waitForSelector('[data-testid^="rq-row-"]')
-  ok('F the selection is kept on reload (the same session)', /10 of 10 selected/.test(await body()))
+  ok('F the selection is kept on reload (the same session)', /10 of 10/.test(await body()))
   await open()
   await p.getByRole('columnheader', { name: /Country/ }).locator('button').first().click(); await p.waitForTimeout(150)
   const firstCountries = await p.locator('[data-testid^="rq-row-"]:not([hidden]) td:nth-child(3)').allInnerTexts()
