@@ -13,7 +13,7 @@ from ..config import Settings, get_settings
 from ..models import Source, SourceCommodity
 from .client import CreditblClient
 from .errors import CreditblError, NotLicensed
-from .products import BY_KEY, COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes
+from .products import COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes, stop_after
 from .store import latest_body, latest_page1, params_key, store_read
 
 log = logging.getLogger("credibl")
@@ -25,6 +25,7 @@ class PollResult:
     stored: int = 0
     unchanged: int = 0
     errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
     status: str = "ok"
 
 
@@ -63,13 +64,15 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
         params = {**req.p, **({"limit": req.limit} if req.limit else {})}
         prior = latest_page1(session, src.id, req.path, params_key(params))
         try:
-            pages = client.read(req.path, req.p, limit=req.limit, stop_after=req.pages, if_none_match=prior.etag if prior else None)
+            pages = client.read(req.path, req.p, limit=req.limit, stop_after=stop_after(req, client.mode), if_none_match=prior.etag if prior else None)
         except NotLicensed as exc:
             res.errors.append(f"{req.path}: this credential does not include {product.name} ({exc.code}, request {exc.request_id})")
             break
         except CreditblError as exc:
             res.errors.append(f"{req.path}: {exc}")
             continue
+        if stop_after(req, client.mode) and pages[-1].next_cursor:
+            res.notes.append(f"replay: page 2 of {req.path.split(COMMODITY + '/', 1)[-1]} not saved")
         out = store_read(session, client, src.id, product.key, pages)
         res.stored += out.stored
         res.unchanged += out.unchanged
@@ -87,7 +90,7 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
     if done:
         src.last_usable = now
     src.last_error = res.errors[0][:300] if res.errors else None
-    add_run(session, src.id, res.status, res.stored, res.unchanged, 0, "; ".join(res.errors)[:500] or f"{product.name}: {res.stored} new, {res.unchanged} unchanged")
+    add_run(session, src.id, res.status, res.stored, res.unchanged, 0, "; ".join(res.errors + res.notes)[:500] or f"{product.name}: {res.stored} new, {res.unchanged} unchanged")
     log.info("credibl %s: %s, %d new, %d unchanged%s", product.key, res.status, res.stored, res.unchanged, f", {len(res.errors)} failed" if res.errors else "")
     return res
 

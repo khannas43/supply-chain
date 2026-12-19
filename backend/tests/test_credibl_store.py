@@ -197,3 +197,27 @@ def test_the_followup_reads_the_checks_of_the_current_version(seeded):
     s = Server(data)
     poll(seeded, build(s, mode="sample")[0], BY_KEY["c01"].__class__(**{**BY_KEY["c01"].__dict__, "plan": (Req(f"{C}/versions"),)}))
     assert any(c.url.path.endswith("/versions/1.1.0/checks") for c in s.calls)
+
+
+def test_in_http_mode_no_request_in_the_poll_plan_carries_stop_after():
+    from app.credibl.products import PRODUCTS, stop_after
+
+    assert all(stop_after(r, "live") is None for p in PRODUCTS for r in p.plan)
+    assert any(stop_after(r, "sample") for p in PRODUCTS for r in p.plan)  # replay is limited where page 2 was never saved
+
+
+def test_a_live_poll_of_the_dependency_list_follows_every_page_and_replay_notes_the_gap(seeded):
+    dep = Product("c03", "src-credibl-c03_trade_flows", "Credibl C-03 Trade flows", 72, 1440, BY_KEY["c03"].plan[3:4])
+    assert dep.plan[0].pages == 1 and dep.plan[0].limit == 8
+
+    def data(r):
+        return ok(rows(("XA", "1"), next_cursor="c2" if "cursor" not in r.url.params else ""))
+
+    s = Server(data)
+    poll(seeded, build(s, mode="live")[0], dep)
+    assert len(s.paths(dep.plan[0].path)) == 2  # live: followed to the end
+    s2 = Server(data)
+    poll(seeded, build(s2, mode="sample")[0], dep)
+    assert len(s2.paths(dep.plan[0].path)) == 1
+    note = q(seeded, "SELECT note FROM ingestion_run WHERE source_id = 'src-credibl-c03_trade_flows' ORDER BY started_at DESC, id DESC LIMIT 1")[0][0]
+    assert "replay: page 2 of trade/dependency not saved" in note

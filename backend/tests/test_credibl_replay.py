@@ -8,7 +8,7 @@ from app.config import Settings
 from app.credibl import get_client
 from app.credibl.errors import ConfigError, CreditblProblem, ReplayMiss
 from app.credibl.parse import parse_envelope
-from app.credibl.products import BY_KEY, C
+from app.credibl.products import BY_KEY, C, stop_after
 from app.credibl.replay import MOCK, SAMPLES, ReplayTransport, load_mock, load_saved
 
 
@@ -87,7 +87,7 @@ def test_every_poll_request_of_every_supported_product_has_a_saved_answer():
     c = replay()
     for key in ("health", "c01", "c02", "c03", "c04", "c05", "c07"):
         for req in BY_KEY[key].plan:
-            pages = c.read(req.path, req.p, limit=req.limit, stop_after=req.pages)
+            pages = c.read(req.path, req.p, limit=req.limit, stop_after=stop_after(req, 'sample'))
             assert pages and all(p.status == 200 for p in pages), (key, req.path)
 
 

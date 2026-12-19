@@ -19,7 +19,7 @@ class Req:
     path: str
     params: tuple[tuple[str, str], ...] = ()
     limit: int | None = None
-    pages: int | None = None  # read only this many pages (the first page of a ranked list is the headline)
+    pages: int | None = None  # replay only: the saved answers hold just this many pages of the list; in http mode every read follows next_cursor to the end
 
     @property
     def p(self) -> dict:
@@ -30,6 +30,11 @@ def _checks_of_current(answer_json: dict) -> list[Req]:
     """After the version list: the checks of the current version."""
     cur = next((v for v in answer_json.get("data", []) if isinstance(v, dict) and v.get("status") == "current"), None)
     return [Req(f"{C}/versions/{cur['version']}/checks")] if cur and cur.get("version") else []
+
+
+def stop_after(req: Req, mode: str) -> int | None:
+    """Pages to read before stopping. Only replay (mode sample) is limited, because page 2 was never saved; a live read always goes to the end."""
+    return req.pages if mode == "sample" else None
 
 
 @dataclass(frozen=True)
