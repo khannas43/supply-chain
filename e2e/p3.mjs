@@ -88,7 +88,9 @@ const PW = process.env.DEMO_USER_PASSWORD
 if (PW) {
   const c2 = await browser.newContext({ viewport: { width: 1360, height: 900 } })
   const q = await c2.newPage()
-  await demoKeycloakSignIn(q, 'platform.admin', PW)
+  if (!(await demoKeycloakSignIn(q, 'platform.admin', PW))) {
+    console.log('SKIP  the honoured-assignment check (API is in dev auth mode; run with Keycloak for the last block)')
+  } else {
   await q.goto(`${APP}/commodities`); await q.getByRole('button', { name: 'Open Wheat (proposed)' }).click(); await q.locator('#pk-note').fill('Basic wheat pack'); await q.getByRole('button', { name: /^Publish as v1/ }).click()
   await q.goto(`${APP}/access`); await q.getByRole('checkbox', { name: 'Wheat for Pilot client' }).check(); await q.getByRole('button', { name: 'Save entitlement for Pilot client' }).click()
   await q.getByLabel('Commodity scope of data.steward').selectOption('tungsten')
@@ -99,6 +101,7 @@ if (PW) {
   ok('(real sign-in) a user scoped to tungsten sees only tungsten, because the assignment is honoured', (await q.locator('tbody tr').count()) === 1 && /Tungsten/.test(await q.locator('tbody').innerText()))
   await q.locator('.commodity-trigger').click()
   ok('(real sign-in) and the commodity menu lists only tungsten', (await q.getByRole('menuitemradio').count()) === 1)
+  }
   await c2.close()
 } else console.log('SKIP  the honoured-assignment check (set DEMO_USER_PASSWORD to run it with a real sign-in)')
 await finish(browser)

@@ -46,9 +46,9 @@ export async function resetStores() {
 }
 
 /** Drop client-side prototype state the many-supplier suite touches (selection, cap, pager size). */
-/** Real Keycloak sign-in (gate sets DEMO_USER_PASSWORD). Retries navigation while the API is restarting. */
+/** Real Keycloak sign-in when the API is not in dev auth mode. Returns false if the app opened on the dev identity switch instead. */
 export async function demoKeycloakSignIn(page, user, password = process.env.DEMO_USER_PASSWORD) {
-  if (!password) throw new Error('DEMO_USER_PASSWORD is required')
+  if (!password) return false
   let lastErr
   for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
@@ -65,11 +65,16 @@ export async function demoKeycloakSignIn(page, user, password = process.env.DEMO
     }
   }
   if (lastErr) throw lastErr
-  await page.locator('#login-user').waitFor({ state: 'visible', timeout: 60000 })
+  const loginVisible = await page.locator('#login-user').waitFor({ state: 'visible', timeout: 20000 }).then(() => true).catch(() => false)
+  if (!loginVisible) {
+    if (await page.locator('.commodity-trigger, .user-trigger').first().isVisible().catch(() => false)) return false
+    throw new Error('Keycloak sign-in form did not appear')
+  }
   await page.fill('#login-user', user)
   await page.fill('#login-pass', password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.locator('.commodity-trigger').waitFor({ timeout: 60000 })
+  return true
 }
 
 export async function clearProtoClientState(page, persona = 'u-admin') {

@@ -59,7 +59,7 @@ ok('the checkbox column header is not a sort button', (await p.locator('thead th
 ok('the page size choices are 10, 20, 50 and 100', (await p.locator('.pager select option').allInnerTexts()).join(',') === '10,20,50,100')
 ok('10 rows show by default', (await vis()) === 10)
 // CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added); there is now a third page of one row
-ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('.pager [role=status]').innerText()))
+ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('.pager [role=status]').first().innerText()))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
 ok('Next shows the next 10 suppliers', (await vis()) === 10 && /11 to 20 of 21/.test(await p.locator('.pager [role=status]').innerText()))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
@@ -168,14 +168,15 @@ const PW = process.env.DEMO_USER_PASSWORD
 if (PW) {
   const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const q = await c2.newPage()
-  await demoKeycloakSignIn(q, 'platform.admin', PW)
-  await q.goto(`${APP}/sources`)
-  await q.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
-  for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
-    await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
-    const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
-    ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
-  }
+  if (await demoKeycloakSignIn(q, 'platform.admin', PW)) {
+    await q.goto(`${APP}/sources`)
+    await q.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
+    for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
+      await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
+      const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
+      ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
+    }
+  } else console.log('SKIP  Source health tables (API is in dev auth mode; run with Keycloak for the signed-in block)')
   await c2.close()
 } else console.log('SKIP  Source health tables (set DEMO_USER_PASSWORD to check them with a real sign-in)')
 await finish(browser)

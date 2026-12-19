@@ -248,7 +248,7 @@ const COMBOS = [
   await p.getByRole('button', { name: 'Add Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
   ok('F Add: Meseta is selected, highlighted and the count goes to 7 of 10', (await p.locator('[data-testid="rq-row-O"].sel').count()) === 1 && /7 of 10/.test(await body()))
   await p.fill('#rq-search', 'meseta'); await p.waitForTimeout(100)
-  await p.getByRole('button', { name: 'Remove Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
+  await p.locator('[data-testid="rq-row-O"]').getByRole('button', { name: 'Remove Meseta Tungsten Works' }).click(); await p.waitForTimeout(100); await p.fill('#rq-search', ''); await p.waitForTimeout(100)
   ok('F Remove: back to 6 of 10', /6 of 10/.test(await body()) && (await p.locator('[data-testid="rq-row-O"].sel').count()) === 0)
   for (const n of ['Gannan Smelting', 'Huye Highlands Mining', 'Illimani Resources', 'Jackson Ridge Project']) { await p.locator('#rq-search').fill(n.split(' ')[0]); await p.waitForTimeout(80); await p.getByRole('button', { name: `Add ${n}` }).click() }
   await p.fill('#rq-search', ''); await p.waitForTimeout(100)
