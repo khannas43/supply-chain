@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { auditRecord } from '../prototype/audit'
-import { DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, SUPPLIERS, SUPPLIER_BY_ID, compare } from '../prototype/data'
-import { LIMIT_MAX } from '../prototype/settings'
+import { DEFAULT_REQUIREMENT, DEFAULT_WEIGHTS, compare } from '../prototype/data'
+import { registerSimulatedSuppliers, unregisterSimulatedSuppliers } from '../prototype/simulated'
 import { DataTable } from './DataTable'
 import { formatTime } from './ui'
 
@@ -10,14 +10,13 @@ import { formatTime } from './ui'
 // against the target. Prototype: the data is the nine representative suppliers, copied to reach each size; the build repeats this on the
 // agreed dataset and live feeds (CQ-02), which is what sets the final limit.
 const TARGET_MS = 3000
-const SIZES = [2, 5, 10, 15, 20, LIMIT_MAX]
+const SIZES = [2, 5, 10, 20, 50, 100]
 const KEY = 'proto.perf.v1'
 interface Run { at: string; by: string; page: number | null; rows: { n: number; ms: number }[] }
 const load = (): Run | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null } }
 
 function measure(n: number): number {
-  const ids = Array.from({ length: n }, (_, i) => `perf-${i}`)
-  ids.forEach((id, i) => { SUPPLIER_BY_ID[id] = SUPPLIERS[i % SUPPLIERS.length] })
+  const ids = registerSimulatedSuppliers(n)
   try {
     const times: number[] = []
     for (let r = 0; r < 15; r++) {
@@ -27,7 +26,7 @@ function measure(n: number): number {
       times.push(performance.now() - t)
     }
     return times.sort((a, b) => a - b)[Math.floor(times.length / 2)]
-  } finally { ids.forEach((id) => { delete SUPPLIER_BY_ID[id] }) }
+  } finally { unregisterSimulatedSuppliers(ids) }
 }
 
 export function PerformanceCheck() {
@@ -45,7 +44,7 @@ export function PerformanceCheck() {
   return (
     <section className="card">
       <header><h2>Performance check</h2><span className="muted small">Target: ready within {TARGET_MS / 1000} seconds</span></header>
-      <p className="muted small" style={{ marginTop: 0 }}>Runs the comparison on this device at each size up to the ceiling and shows how long it takes. This is the test that settles the comparison limit. Prototype: it uses the nine representative suppliers, repeated to reach each size, not live data, so the build repeats it on the agreed dataset (CQ-02).</p>
+      <p className="muted small" style={{ marginTop: 0 }}>Runs the comparison on this device at each size and shows how long it takes. Prototype: it uses simulated suppliers in memory only, not live data, so the build repeats it on the agreed dataset (CQ-02).</p>
       <div className="row"><button className="btn primary" onClick={go} disabled={!can('config.edit')}>Run the check</button>{run && <span className="muted small">Last run {formatTime(run.at)} by {run.by}</span>}</div>
       {run && (
         <>
@@ -59,7 +58,7 @@ export function PerformanceCheck() {
             </DataTable>
           </div>
           <p className={pass ? 'ok-text' : 'bad-text'} role="status" id="perf-verdict" style={{ margin: '8px 0 0' }}>
-            <strong>{pass ? `Every size, up to ${LIMIT_MAX} suppliers, is within the 3-second target on this device.` : 'At least one size is over the 3-second target: lower the ceiling.'}</strong> The ceiling of {LIMIT_MAX} stays a proposal until the same check passes on live data.
+            <strong>{pass ? 'Every size up to 100 suppliers is within the 3-second target on this device.' : 'At least one size is over the 3-second target on this device.'}</strong> The build repeats this check on live data.
           </p>
         </>
       )}

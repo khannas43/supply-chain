@@ -81,7 +81,7 @@ export function SupplierProfile() {
           : <button className="btn" onClick={() => watch(s.id, user.name)}>Watch this supplier</button>)}
         {on
           ? <button className="btn" onClick={() => remove(s.id)}>Remove from comparison</button>
-          : <button className="btn primary" onClick={() => add(s.id)} disabled={atLimit} title={atLimit ? `Limit of ${limit} suppliers reached` : undefined}>Add to comparison</button>}
+          : <button className="btn primary" onClick={() => add(s.id)} disabled={atLimit} title={atLimit ? `Cap of ${limit} suppliers reached` : undefined}>Add to comparison</button>}
         {on && <Link to="/comparison" className="btn">Open comparison</Link>}
       </div>
 

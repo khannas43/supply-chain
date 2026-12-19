@@ -27,7 +27,7 @@ export const DEFAULT_WEIGHTS: Record<Dim, number> = { price: 30, security: 30, l
 
 // Settings the delivery team maintains (Configuration screen, later); not hard-coded in the build.
 export const CONFIG = {
-  comparisonLimit: 10,
+  comparisonLimit: null as number | null,
   greenBelow: 2.5,
   redAbove: 3.5,
   minCoverage: 0.7,

@@ -17,6 +17,7 @@ import { LOSABLE_FEEDS, loseFeed, lossOf, restoreFeed, useFeedLoss } from '../pr
 import { auditRecord } from '../prototype/audit'
 import { queueRejections, useReview } from '../prototype/review'
 import { useSelection } from '../prototype/selection'
+import { formatSelectionCount } from '../prototype/settings'
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
@@ -34,7 +35,7 @@ const isStale = (product: string, asOf: string, own?: FreshnessRule) => { const 
 
 export function DataQuotes() {
   const { user, can } = useAuth()
-  const { selected, requirement, priceBasis } = useSelection()
+  const { selected, requirement, priceBasis, limit } = useSelection()
   const priceRef = priceReference(selected, requirement.volumeT, priceBasis, requirement.referencePrice)
   const { meta, log, version } = useQuotes()
   const { items: reviewItems } = useReview()
@@ -173,7 +174,7 @@ export function DataQuotes() {
       </section>
 
       <section className="card">
-        <header><h2>Quotes for the selected suppliers</h2><span className="muted small">{selected.length} selected · {requirement.volumeT} t {requirement.form}</span></header>
+        <header><h2>Quotes for the selected suppliers</h2><span className="muted small">{formatSelectionCount(selected.length, limit)} · {requirement.volumeT} t {requirement.form}</span></header>
         {selected.length === 0 ? <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div> : (
           <div className="table-wrap">
             <DataTable>

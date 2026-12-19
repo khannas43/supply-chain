@@ -15,7 +15,7 @@ export function StressTest() {
   const { version: qv } = useQuotes()
   const fx = scenarioEffects(scenario)
   const china = SHARES.find((s) => s.country === 'China')!.share
-  const overLimit = selected.length > limit
+  const overLimit = limit != null && selected.length > limit
 
   const { base, stress } = useMemo(() => ({
     base: compare(overLimit || requirementIssues(requirement).length ? [] : selected, weights, requirement, undefined, priceBasis),
@@ -68,7 +68,7 @@ export function StressTest() {
         <div className="tile"><h3>Suppliers moving down</h3><div className="big">{moved}</div><div className="sub">of {stress.ranked.length} ranked in the baseline</div></div>
       </div>
 
-      {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the limit is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link> to run the scenario.</div>}
+      {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit!}</Link> to run the scenario.</div>}
 
       <section className="card">
         <header><h2>Baseline and scenario ranking</h2><span className="muted small">Weightings as set on the comparison</span></header>

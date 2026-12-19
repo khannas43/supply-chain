@@ -14,6 +14,7 @@ import { WhyButton, WhyLine, SupplierWhyPanel, supplierWhy } from '../prototype/
 import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
+import { formatSelectionCount } from '../prototype/settings'
 import { BestBadge, BestBanner, SharedFilterFields, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, useScreenFilters } from '../prototype/filters'
 import { useBest } from '../prototype/filters'
 
@@ -34,9 +35,10 @@ function Filter({ label, value, onChange, options }: { label: string; value: str
 }
 
 export function SupplierDashboard() {
-  const { selected, limit, toggle, clear, atLimit, requirement } = useSelection()
+  const { selected, limit, toggle, clear, atLimit, addMany, requirement } = useSelection()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
+  const [addMsg, setAddMsg] = useState<string | null>(null)
   const [f, patch, reset] = useScreenFilters('supplier-dashboard', INITIAL)  // kept for the session, cleared at sign-out
   const set = (k: keyof typeof INITIAL) => (v: string) => patch({ [k]: v })
   // the best choice and each supplier's status come from every supplier in the registry, never from the rows the filters leave
@@ -61,7 +63,7 @@ export function SupplierDashboard() {
       return true
     })
     return [...list].sort((a, b) => a.name.localeCompare(b.name)) // the table sorts any column from here
-  }, [f, requirement.volumeT, requirement.form, best, status])
+  }, [f, requirement.volumeT, requirement.form, best, status, SUPPLIERS.length])
 
   const flagged = SUPPLIERS.filter((s) => s.sanctions !== 'clear' || s.rmi === 'not_conformant').length
   const emerging = SUPPLIERS.filter(isEmerging)
@@ -80,13 +82,25 @@ export function SupplierDashboard() {
         <div className="tile"><h3>Sanctions or RMI flags</h3><div className="big">{flagged}</div><div className="sub">Shown as a flag. A flagged supplier stays in the ranking</div></div>
         <div className="tile">
           <h3>Selected for comparison</h3>
-          <div className={selected.length > limit ? 'big bad-text' : 'big'}>{selected.length} <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>of {limit}</span></div>
-          {selected.length > limit && <div className="small bad-text" role="alert">Over the limit by {selected.length - limit}; remove suppliers to compare.</div>}
+          <div className={limit != null && selected.length > limit ? 'big bad-text' : 'big'} data-testid="dash-selected-count">{formatSelectionCount(selected.length, limit)}</div>
+          {limit != null && selected.length > limit && <div className="small bad-text" role="alert">Over the cap by {selected.length - limit}; remove suppliers to compare.</div>}
           <div className="row">
             <Link to="/requirement" className="btn primary">Continue</Link>
             <button className="btn" onClick={clear} disabled={!selected.length}>Clear</button>
-            <Link to="/configuration" className="small" title="The limit is a setting">Change limit</Link>
+            <button
+              className="btn"
+              data-testid="add-all-shown"
+              disabled={!rows.filter((s) => !selected.includes(s.id)).length}
+              onClick={() => {
+                const r = addMany(rows.filter((s) => !selected.includes(s.id)).map((s) => s.id))
+                setAddMsg(r.leftOut > 0 ? `${r.added} added; ${r.leftOut} left out because the cap was reached.` : r.added ? `${r.added} added.` : null)
+              }}
+            >
+              Add all shown ({rows.filter((s) => !selected.includes(s.id)).length})
+            </button>
+            <Link to="/configuration" className="small" title="The cap is a setting">Change cap</Link>
           </div>
+          {addMsg && <div className="small muted" role="status">{addMsg}</div>}
         </div>
       </div>
 
@@ -143,7 +157,7 @@ export function SupplierDashboard() {
                   <tr key={s.id} className={on ? 'sel' : ''}>
                     <td>
                       <input type="checkbox" checked={on} disabled={blocked} onChange={() => toggle(s.id)}
-                        aria-label={`Select ${s.name} for comparison`} title={blocked ? `Limit of ${limit} suppliers reached` : undefined} />
+                        aria-label={`Select ${s.name} for comparison`} title={blocked ? `Cap of ${limit} suppliers reached` : undefined} />
                     </td>
                     <td>
                       <Link to={`/suppliers/${s.id}`}>{s.name}</Link>

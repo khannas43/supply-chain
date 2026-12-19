@@ -7,8 +7,8 @@ import { PageHead, formatTime } from '../components/ui'
 import { joinParts } from '../data/text'
 import { CONFIG, DIMS, type Dim } from '../prototype/data'
 import {
-  LIMIT_MAX, LIMIT_MIN, TIER_OPTIONS, proposedDefaults, setBands, setComparisonLimit, setDefaultWeights, setMinCoverage, setPriceScale, setProfiles, setWeightRange, setWorldMonitorTier,
-  useSettings, validateBands, validateCoverage, validateLimit, validatePriceScale, validateProfiles, validateWeightRange, validateWeights,
+  CAP_MAX, CAP_MIN, TIER_OPTIONS, proposedDefaults, setBands, setComparisonCap, setDefaultWeights, setMinCoverage, setPriceScale, setProfiles, setWeightRange, setWorldMonitorTier,
+  useSettings, validateBands, validateCap, validateCoverage, validatePriceScale, validateProfiles, validateWeightRange, validateWeights,
   type Profile, type Weights, type WorldMonitorTier,
 } from '../prototype/settings'
 import { useSelection } from '../prototype/selection'
@@ -63,7 +63,8 @@ export function Configuration() {
   const P = proposedDefaults()
 
   // drafts, seeded from the saved values; each group compares its draft to the saved value
-  const [limit, setLimit] = useState(String(s.comparisonLimit))
+  const [capOn, setCapOn] = useState(s.comparisonLimit != null)
+  const [capVal, setCapVal] = useState(String(s.comparisonLimit ?? CAP_MIN))
   const [green, setGreen] = useState(String(s.greenBelow))
   const [red, setRed] = useState(String(s.redAbove))
   const [cov, setCov] = useState(String(Math.round(s.minCoverage * 100)))
@@ -75,7 +76,10 @@ export function Configuration() {
   const [tier, setTier] = useState<WorldMonitorTier>(s.worldMonitorTier)
   const [profiles, setProf] = useState<Profile[]>(() => JSON.parse(JSON.stringify(s.profiles)))
 
-  const nLimit = num(limit), nGreen = num(green), nRed = num(red), nCov = num(cov), nGood = num(good), nBad = num(bad), nLo = num(wLo), nHi = num(wHi)
+  const nCap = num(capVal), nGreen = num(green), nRed = num(red), nCov = num(cov), nGood = num(good), nBad = num(bad), nLo = num(wLo), nHi = num(wHi)
+  const draftCap: number | null = capOn ? (Number.isFinite(nCap) ? nCap : NaN) : null
+  const capErr = capOn ? validateCap(Number.isInteger(draftCap as number) ? (draftCap as number) : NaN) : null
+  const capDirty = capOn !== (s.comparisonLimit != null) || (capOn && draftCap !== s.comparisonLimit)
   const lo = Number.isFinite(nLo) ? nLo : s.weightMin
   const hi = Number.isFinite(nHi) ? nHi : s.weightMax
 
@@ -91,17 +95,23 @@ export function Configuration() {
 
       <PerformanceCheck />
 
-      <Group title="Comparison limit" current={`${s.comparisonLimit} suppliers`} editable={editable}
-        error={validateLimit(nLimit)} dirty={nLimit !== s.comparisonLimit}
-        onSave={() => setComparisonLimit(nLimit, by)} onProposed={() => setLimit(String(P.comparisonLimit))} atProposed={limit === String(P.comparisonLimit)}
-        note={<>Ten is proposed. The dashboard stops further selection at the limit. The ceiling of {LIMIT_MAX} is a placeholder until the 3-second performance test is run at the limit.</>}>
-        <div className="field">
-          <label htmlFor="cfg-limit">Most suppliers in one comparison ({LIMIT_MIN} to {LIMIT_MAX})</label>
-          <input id="cfg-limit" type="number" min={LIMIT_MIN} max={LIMIT_MAX} value={limit} disabled={!editable} aria-invalid={!!validateLimit(nLimit)}
-            onChange={(e) => setLimit(e.target.value)} style={{ width: 120 }} />
-        </div>
-        {selected.length > s.comparisonLimit && (
-          <div className="notice" role="alert">{selected.length} suppliers are currently selected, above the limit of {s.comparisonLimit}. The comparison stays paused until <Link to="/requirement">{selected.length - s.comparisonLimit} are removed</Link>.</div>
+      <Group title="Comparison cap" current={s.comparisonLimit == null ? 'No cap' : `${s.comparisonLimit} suppliers`} editable={editable}
+        error={capErr} dirty={capDirty}
+        onSave={() => setComparisonCap(capOn ? (draftCap as number) : null, by)} onProposed={() => { setCapOn(false); setCapVal(String(CAP_MIN)) }} atProposed={!capOn && s.comparisonLimit == null}
+        note={<>By default there is no cap on how many suppliers may be compared. Turn on a cap to stop further selection at a whole number from {CAP_MIN} to {CAP_MAX}.</>}>
+        <label className="row" style={{ gap: 8, marginBottom: 8 }}>
+          <input id="cfg-cap-on" type="checkbox" checked={capOn} disabled={!editable} onChange={(e) => setCapOn(e.target.checked)} />
+          Set a cap
+        </label>
+        {capOn && (
+          <div className="field">
+            <label htmlFor="cfg-cap">Most suppliers in one comparison ({CAP_MIN} to {CAP_MAX})</label>
+            <input id="cfg-cap" type="number" min={CAP_MIN} max={CAP_MAX} value={capVal} disabled={!editable} aria-invalid={!!capErr}
+              onChange={(e) => setCapVal(e.target.value)} style={{ width: 120 }} />
+          </div>
+        )}
+        {s.comparisonLimit != null && selected.length > s.comparisonLimit && (
+          <div className="notice" role="alert">{selected.length} suppliers are currently selected, above the cap of {s.comparisonLimit}. The comparison stays paused until <Link to="/requirement">{selected.length - s.comparisonLimit} are removed</Link>.</div>
         )}
       </Group>
 
