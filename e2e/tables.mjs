@@ -49,6 +49,10 @@ for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External 
 
 // ---- behaviour on the supplier dashboard (20 suppliers: CHANGED from 14, six invented suppliers were added in the Requirement slice) ----
 await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
+await p.evaluate(() => { try { localStorage.setItem('proto.pageSize', '10') } catch { /* ignore */ } })
+await p.reload(); await p.waitForSelector('tbody tr'); await p.waitForTimeout(200)
+const toFirstPage = p.getByRole('button', { name: 'Previous page' })
+while (await toFirstPage.isEnabled()) { await toFirstPage.click(); await p.waitForTimeout(100) }
 const vis = () => p.locator('tbody tr:not([hidden])').count()
 const col = async (n) => (await p.locator(`tbody tr:not([hidden]) td:nth-child(${n})`).allInnerTexts())
 ok('the checkbox column header is not a sort button', (await p.locator('thead th').first().locator('button').count()) === 0)

@@ -1,5 +1,5 @@
 // Many suppliers: simulated registry on the dev server (5180), no default cap, paging and timing (slice D).
-import { APP, as, devPage, injectSimulatedSuppliers, launch, reporter, resetStores, unregisterSimulatedSuppliers } from './lib.mjs'
+import { APP, as, clearProtoClientState, devPage, injectSimulatedSuppliers, launch, reporter, resetStores, unregisterSimulatedSuppliers } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -149,7 +149,22 @@ try {
 
   ok('no page or console errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 } finally {
-  if (simIds.length) await unregisterSimulatedSuppliers(p, simIds)
+  try {
+    if (simIds.length) await unregisterSimulatedSuppliers(p, simIds)
+    await p.goto(as('/configuration', 'u-steward'))
+    await p.waitForSelector('#cfg-cap-on', { timeout: 10000 }).catch(() => {})
+    if (await p.locator('#cfg-cap-on').isChecked()) {
+      await p.locator('#cfg-cap-on').uncheck()
+      await Promise.all([
+        p.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT' && r.ok()),
+        p.locator('section:has(#cfg-cap-on)').getByRole('button', { name: 'Save', exact: true }).click(),
+      ]).catch(() => {})
+    }
+    await p.goto(as('/suppliers', A))
+    await p.getByRole('button', { name: 'Clear' }).click().catch(() => {})
+    await clearProtoClientState(p, A)
+    await resetStores()
+  } catch { /* leave the gate a clean failure if cleanup itself breaks */ }
 }
 
 await ctx.close()

@@ -215,7 +215,7 @@ const table = []
 const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, name, ...m, min }); return m.ratio >= min }
 {
   for (const theme of ['light', 'dark']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/network')
@@ -239,7 +239,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
 {
   // labels that carry meaning, read from the screens that show them
   const grab = async (theme, path, loc, name, as = 'u-admin', before) => {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme]); await ctx.addInitScript(MEASURE)
     const p = await open(ctx, path, as)
     if (before) await before(p)
@@ -270,7 +270,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   }
   // the dashed and dotted line styles, the minimap and hover states read in dark
   for (const theme of ['light', 'dark']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme]); await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/network?cap=200', 'u-admin')
     await p.locator('#net-whole').check(); await p.locator('[data-layer="corridors"]').check(); await p.waitForTimeout(700)
@@ -352,7 +352,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
 // ===== 7b. the Requirement table: Enough, Tight and Short carry a shape and the word; greyed (excluded) rows stay readable, in both themes =====
 {
   for (const theme of ['light', 'dark']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/requirement', 'u-analyst-a')
@@ -384,7 +384,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
 // ===== 7c. the Comparison table: unranked rows (greyed, with status chip, reason, missing items) and a just-added row, in both themes =====
 {
   for (const theme of ['light', 'dark']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/comparison', 'u-analyst-a')
@@ -412,7 +412,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
 // ===== 7e. the sanctions flag: the chips (match, possible match, screening not available) and the red line on a flagged recommendation, in both themes =====
 {
   for (const theme of ['light', 'dark']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/comparison', 'u-analyst-a')
@@ -441,7 +441,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
 // ===== 7f. the reason under a rating chip, the Why? link and the Why panel, in both themes =====
 {
   for (const theme of ['light', 'dark']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
     await ctx.addInitScript(MEASURE)
     const T = theme[0].toUpperCase() + theme.slice(1)
@@ -470,7 +470,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
 // ===== 7d. Story mode: the bar, the three basis chips, the buttons, the Explore menu, the dialogs and the dock, in both themes =====
 {
   for (const theme of ['dark', 'light']) {
-    const { ctx } = await newCtx({ colorScheme: 'light' })
+    const { ctx } = await newCtx({ colorScheme: theme })
     await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, theme])
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/market', 'u-analyst-a')

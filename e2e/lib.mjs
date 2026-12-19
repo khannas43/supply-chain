@@ -45,6 +45,17 @@ export async function resetStores() {
   if (!res.ok) throw new Error(`test reset failed: ${res.status}`)
 }
 
+/** Drop client-side prototype state the many-supplier suite touches (selection, cap, pager size). */
+export async function clearProtoClientState(page, persona = 'u-admin') {
+  await page.goto(`${APP}/market?as=${persona}`)
+  await page.waitForSelector('.page, .center-card', { timeout: 30000 }).catch(() => {})
+  await page.evaluate(() => {
+    for (const store of [sessionStorage, localStorage]) {
+      for (const k of [...Object.keys(store)]) if (k.startsWith('proto.')) store.removeItem(k)
+    }
+  })
+}
+
 // Dev server only: add simulated suppliers through the app's own prototype modules (same pattern as bestchoice.mjs section I).
 export async function injectSimulatedSuppliers(page, count, persona = 'u-analyst-a') {
   if (!page.url().includes('/suppliers')) {
