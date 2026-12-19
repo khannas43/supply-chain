@@ -546,10 +546,15 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     const shown = await visibleLabels(p)
     ok(`J ${name}: no corridor label is on screen until a line is hovered or picked, so none overlaps another (${overlaps(shown)} overlapping pairs of ${shown.length} visible labels)`, overlaps(shown) === 0 && (await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 0)
     // pick each corridor in turn: exactly one label shows, it says derived, and it overlaps no other visible label
+    await p.mouse.move(2, 2)
     let worst = 0, oneAtATime = true
     const ids = await p.locator('.react-flow__edge.link-corridor').evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))
+    let prev = null
     for (const id of ids) {
-      await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id); await p.waitForTimeout(60)
+      await p.evaluate((i) => document.querySelector(`.react-flow__edge[data-id="${i}"] path`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })), id)
+      await p.locator(`.react-flow__edge[data-id="${id}"].picked`).waitFor({ state: 'attached' })
+      if (prev) await p.locator(`.react-flow__edge[data-id="${prev}"].picked`).waitFor({ state: 'detached' })
+      prev = id
       const vis = await p.locator('text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).map((e) => e.textContent))
       const all2 = await visibleLabels(p)
       if (vis.length !== 1 || vis[0] !== 'derived') oneAtATime = false
@@ -557,7 +562,9 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
     }
     ok(`J ${name}: picking any of the ${ids.length} corridors shows exactly one "derived" label, overlapping nothing (worst case ${worst} overlapping pairs)`, oneAtATime && worst === 0)
     // hovering shows it too
-    await p.keyboard.press('Escape'); await p.waitForTimeout(700); await p.waitForSelector('.react-flow__edge.link-corridor path.react-flow__edge-path', { state: 'attached' })
+    await p.keyboard.press('Escape')
+    await p.locator('.react-flow__edge.link-corridor.picked').waitFor({ state: 'detached' })
+    await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').waitFor({ state: 'attached' })
     const mid = await p.evaluate(() => { const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path'); const m = path.getScreenCTM(); const pt = path.getPointAtLength(path.getTotalLength() / 2); return [m.a * pt.x + m.e, m.d * pt.y + m.f] })
     await p.mouse.move(mid[0], mid[1]); await p.waitForTimeout(200)
     ok(`J ${name}: hovering a corridor shows its "derived" label`, (await p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)) === 1)
