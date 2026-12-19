@@ -92,7 +92,7 @@ try {
   ok('chips: "and N more" when more than 12 selected', (await T(p, 'chips-more').count()) === 1)
   await T(p, 'chips-more').click(); await p.waitForTimeout(200)
   ok('chips: Show fewer', (await T(p, 'chips-fewer').count()) === 1)
-  await p.locator('[data-testid="cmp-chips"] button[aria-label^="Remove Simulated"]').first().click()
+  await p.locator('[data-testid="cmp-chips"] button[aria-label^="Remove from selection: Simulated"]').first().click()
   await p.waitForTimeout(200)
   ok('chips: Remove works', !(await p.evaluate((id) => JSON.parse(sessionStorage.getItem('proto.selection.v4') ?? '{}').selected.includes(id), simIds[0])))
 

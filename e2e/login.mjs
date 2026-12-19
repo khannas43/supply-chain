@@ -8,7 +8,19 @@ const { ok, finish } = reporter()
 const browser = await launch()
 
 async function login(page, user, path = '/market') {
-  await page.goto(APP + path)
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await page.goto(APP + path, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      break
+    } catch (e) {
+      if (attempt < 5 && /ERR_ABORTED|ERR_CONNECTION|NS_ERROR/.test(String(e))) {
+        await page.waitForTimeout(1500 + attempt * 500)
+        continue
+      }
+      throw e
+    }
+  }
+  await page.locator('#login-user').waitFor({ state: 'visible', timeout: 60000 })
   await page.fill('#login-user', user); await page.fill('#login-pass', PW)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForFunction(() => !document.querySelector('.login-page'))
@@ -82,8 +94,19 @@ await page.evaluate(() => { window.addEventListener('pagehide', () => { try { lo
 await page.locator('.user-trigger').click()
 await page.getByRole('menuitem', { name: 'Sign out' }).click()
 await page.waitForURL(/localhost:8180|127\.0\.0\.1/)
-await page.goto(APP + '/market', { waitUntil: 'domcontentloaded' })
-await page.locator('#login-user').waitFor({ timeout: 30000 })
+for (let attempt = 0; attempt < 6; attempt += 1) {
+  try {
+    await page.goto(APP + '/market', { waitUntil: 'domcontentloaded', timeout: 60000 })
+    break
+  } catch (e) {
+    if (attempt < 5 && /ERR_ABORTED|ERR_CONNECTION|NS_ERROR/.test(String(e))) {
+      await page.waitForTimeout(1500 + attempt * 500)
+      continue
+    }
+    throw e
+  }
+}
+await page.locator('#login-user').waitFor({ state: 'visible', timeout: 60000 })
 ok('after signing out the sign-in box returns', true)
 const atSignout = await page.evaluate(() => localStorage.getItem('__live_at_signout'))
 if (atSignout === null) throw new Error('cannot run: the tab did not record what it held when it unloaded for sign-out')

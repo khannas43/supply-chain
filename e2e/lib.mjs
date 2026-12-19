@@ -46,6 +46,32 @@ export async function resetStores() {
 }
 
 /** Drop client-side prototype state the many-supplier suite touches (selection, cap, pager size). */
+/** Real Keycloak sign-in (gate sets DEMO_USER_PASSWORD). Retries navigation while the API is restarting. */
+export async function demoKeycloakSignIn(page, user, password = process.env.DEMO_USER_PASSWORD) {
+  if (!password) throw new Error('DEMO_USER_PASSWORD is required')
+  let lastErr
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await page.goto(`${APP}/market`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      lastErr = null
+      break
+    } catch (e) {
+      lastErr = e
+      if (attempt < 5 && /ERR_ABORTED|ERR_CONNECTION|NS_ERROR/.test(String(e))) {
+        await page.waitForTimeout(1500 + attempt * 500)
+        continue
+      }
+      throw e
+    }
+  }
+  if (lastErr) throw lastErr
+  await page.locator('#login-user').waitFor({ state: 'visible', timeout: 60000 })
+  await page.fill('#login-user', user)
+  await page.fill('#login-pass', password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.locator('.commodity-trigger').waitFor({ timeout: 60000 })
+}
+
 export async function clearProtoClientState(page, persona = 'u-admin') {
   await page.goto(`${APP}/market?as=${persona}`)
   await page.waitForSelector('.page, .center-card', { timeout: 30000 }).catch(() => {})
