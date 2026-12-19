@@ -83,13 +83,17 @@ await p.goto(as('/suppliers', ADMIN)); await p.waitForSelector('tbody tr')
 {
   const t = await flat()
   ok('D the tile says the flags stay in the ranking, not "excluded or held"', /Sanctions or RMI flags/i.test(t) && /Shown as a flag\. A flagged supplier stays in the ranking/.test(t) && !BANNED.test(t))
-  ok('D the sanctions filter offers Clear, "Possible match or not yet screened" and Match', (await p.locator('select', { hasText: 'Possible match or not yet screened' }).count()) >= 1)
-  const filter = p.locator('.field', { has: p.locator('label', { hasText: /^Sanctions$/ }) }).locator('select')
-  await filter.selectOption('match'); await p.waitForTimeout(250)
+  // CHANGED (expected, not loosened): the client asked for one clear "flagged" filter (answer N24, Slice C): the old options "Clear, Possible match or not yet screened, Match"
+  // became Flagged (a match or a possible match), Clear and Not screened; the row chip still tells a match from a possible match
+  ok('D the sanctions filter offers All, Flagged, Clear and Not screened', (await p.getByTestId('flt-sanctions').locator('option').allInnerTexts()).map((x) => x.trim()).join() === 'All,Flagged,Clear,Not screened')
+  const filter = p.getByTestId('flt-sanctions')
+  await filter.selectOption('flagged'); await p.waitForTimeout(250)
   const matches = (await p.locator('tbody tr td:nth-child(2) a').allInnerTexts()).map((x) => x.trim())
-  ok('D filtering Sanctions = Match lists Dnepr and Orvane Quillon, each with the flag chip', matches.join() === 'Dnepr Metallurgical,Orvane Quillon Refining' && (await p.getByTestId('sanc-flag-D').count()) === 1 && (await p.getByTestId('sanc-flag-U').count()) === 1, matches.join())
-  await filter.selectOption('review'); await p.waitForTimeout(250)
-  ok('D filtering to "Possible match or not yet screened" lists Nay Pyi with "Possible sanctions match"', (await p.locator('tbody tr td:nth-child(2) a').allInnerTexts()).map((x) => x.trim()).join() === 'Nay Pyi Ore Traders' && /Possible sanctions match/.test(await p.getByTestId('sanc-flag-N').innerText()))
+  // CHANGED (expected, not loosened): "Match" listed Dnepr and Orvane Quillon only; Flagged adds Nay Pyi (a possible match), because Flagged covers both
+  ok('D filtering Sanctions = Flagged lists Dnepr, Nay Pyi and Orvane Quillon, each with its own flag chip', matches.join() === 'Dnepr Metallurgical,Nay Pyi Ore Traders,Orvane Quillon Refining' && (await p.getByTestId('sanc-flag-D').count()) === 1 && (await p.getByTestId('sanc-flag-U').count()) === 1 && (await p.getByTestId('sanc-flag-N').count()) === 1, matches.join())
+  ok('D the chips tell the two matches from the possible match: "Sanctions match" on Dnepr and Orvane Quillon, "Possible sanctions match" on Nay Pyi', /^.?\s*Sanctions match/.test((await p.getByTestId('sanc-flag-D').innerText()).trim()) && /Possible sanctions match/.test(await p.getByTestId('sanc-flag-N').innerText()))
+  await filter.selectOption('unscreened'); await p.waitForTimeout(250)
+  ok('D Not screened lists no supplier here, and says so (no supplier was added without screening)', (await p.locator('tbody tr td:nth-child(2) a').count()) === 0 && /No supplier matches these filters/.test(await p.locator('tbody').innerText()))
 }
 
 // ===== E. the Supplier profile =====
@@ -143,7 +147,8 @@ await p.goto(as('/decision', ADMIN)); await p.waitForSelector('#rec')
   })
   ok('H the pack data carries the flag on the recommendation (Dnepr) and none for a clear supplier', pk.flagD === 'Sanctions match' && pk.flagA === null, JSON.stringify([pk.flagD, pk.flagA]))
   ok('H the pack lists each supplier with its status and its sanctions flag; Dnepr is "Ranked" with "Sanctions match", Fergana is "Not scored: missing data"', JSON.stringify(pk.cons.find((c) => c[0] === 'Dnepr Metallurgical')) === JSON.stringify(['Dnepr Metallurgical', 'Ranked', 'Sanctions match']) && pk.cons.find((c) => c[0] === 'Fergana Minerals')[1] === 'Not scored: missing data', JSON.stringify(pk.cons))
-  ok('H the CSV has a "Sanctions flag" column and a "Sanctions flag on the recommended supplier" row; a clear recommendation has no such row', /"?Supplier"?,"?Country"?,"?Status"?,"?Sanctions flag"?/.test(pk.csv) && /Sanctions flag on the recommended supplier/.test(pk.csv) && !/Sanctions flag on the recommended supplier/.test(pk.csvA) && /Dnepr Metallurgical[^\n]*Sanctions match/.test(pk.csv), pk.csv.split('\n').slice(0, 14).join(' / ').slice(0, 300))
+  // CHANGED (expected, not loosened): the pack's "Suppliers considered" CSV table gained a "Best choice" column (Slice C), between Status and Sanctions flag
+  ok('H the CSV has a "Sanctions flag" column and a "Sanctions flag on the recommended supplier" row; a clear recommendation has no such row', /"?Supplier"?,"?Country"?,"?Status"?,"?Best choice"?,"?Sanctions flag"?/.test(pk.csv) && /Sanctions flag on the recommended supplier/.test(pk.csv) && !/Sanctions flag on the recommended supplier/.test(pk.csvA) && /Dnepr Metallurgical[^\n]*Sanctions match/.test(pk.csv), pk.csv.split('\n').slice(0, 14).join(' / ').slice(0, 300))
   ok('H the pack and the CSV never call a supplier Excluded, Held or Review required', !/Excluded|Held for review|Review required/.test(pk.csv) && !BANNED.test(await flat()))
 }
 
