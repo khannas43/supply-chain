@@ -42,9 +42,11 @@ def put_settings(body: dict, session: Session = Depends(get_session), actor: Act
     proposed = normalize({key: body.get(key) for key in FIELDS})
     current, version = docstore.read(session, KEY)
     # A slow save from an earlier click must not overwrite a newer one that already landed.
+    # clientSeq is per tab and starts at 1 in each new session, so only ignore an older click from the same person.
     seq = body.get("clientSeq")
     stored_seq = current.get("clientSeq") if current else None
-    if isinstance(seq, int) and isinstance(stored_seq, int) and seq <= stored_seq:
+    stored_actor = current.get("clientSeqActor") if current else None
+    if isinstance(seq, int) and isinstance(stored_seq, int) and seq <= stored_seq and stored_actor == actor.id:
         return _view(current, version)
     old = tunables_of(current)
     err = validate_change(old, proposed)
@@ -61,9 +63,12 @@ def put_settings(body: dict, session: Session = Depends(get_session), actor: Act
         saved["capRule"] = current["capRule"]
     saved, _cap_migrated = migrate_settings_doc(saved)
     if isinstance(seq, int):
-        saved["clientSeq"] = max(seq, stored_seq if isinstance(stored_seq, int) else seq)
+        saved["clientSeq"] = max(seq, stored_seq if isinstance(stored_seq, int) and stored_actor == actor.id else seq)
+        saved["clientSeqActor"] = actor.id
     elif isinstance(stored_seq, int):
         saved["clientSeq"] = stored_seq
+        if stored_actor:
+            saved["clientSeqActor"] = stored_actor
     if entries or version == 0 or saved.get("clientSeq") != (current or {}).get("clientSeq"):
         if entries:
             for entry in reversed(entries):

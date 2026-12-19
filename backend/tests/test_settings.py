@@ -71,6 +71,11 @@ def test_an_older_save_does_not_overwrite_a_newer_one(client):
     older["clientSeq"] = 1
     assert client.put("/api/settings", json=older, headers=ADMIN).status_code == 200
     assert client.get("/api/settings", headers=ADMIN).json()["comparisonLimit"] == 10
+    # A later session starts clientSeq at 1 again; that is not an older click from the same person.
+    later = payload(comparisonLimit=9)
+    later["clientSeq"] = 1
+    assert client.put("/api/settings", json=later, headers=ANALYST).status_code == 200
+    assert client.get("/api/settings", headers=ADMIN).json()["comparisonLimit"] == 9
 
 
 def test_null_and_boundary_caps_are_accepted(client):
