@@ -102,7 +102,10 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 
 type SavedSettings = Settings & { version: number }
 const tunablesOf = (s: Settings): Tunables => { const { log: _log, ...rest } = s; return rest }
-const fromSaved = (saved: SavedSettings): Settings => { const { version: _version, ...rest } = saved; return rest }
+const fromSaved = (saved: SavedSettings): Settings => {
+  const { version: _version, ...rest } = saved
+  return migrateCap({ ...clone(DEFAULTS), ...rest })
+}
 function show(next: Settings) {
   state = next
   applyToEngine(state)
