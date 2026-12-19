@@ -1,0 +1,2840 @@
+/* ============================================================
+   SUPPLY CHAIN RISK
+   PREMIUM ENTERPRISE INTELLIGENCE PLATFORM
+   Complete Landing Page Stylesheet
+   ============================================================ */
+
+
+/* ============================================================
+   01. DESIGN SYSTEM
+   ============================================================ */
+
+.scr-page {
+  --scr-bg: #171717;
+  --scr-secondary: #202020;
+  --scr-card: #242424;
+
+  --scr-gold: #c6a45b;
+  --scr-gold-light: #e0bd75;
+  --scr-gold-dark: #9d7d3e;
+
+  --scr-white: #ffffff;
+  --scr-muted: #a3a3a3;
+  --scr-muted-dark: #777777;
+
+  --scr-border: #383838;
+  --scr-border-light: #454545;
+
+  --scr-radius-sm: 8px;
+  --scr-radius-md: 12px;
+  --scr-radius-lg: 18px;
+
+  --scr-transition: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: relative;
+
+  min-height: 100vh;
+  width: 100%;
+
+  margin: 0;
+  padding: 0;
+
+  background: var(--scr-bg);
+  color: var(--scr-white);
+
+  font-family:
+    "Inter",
+    "Manrope",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+
+  overflow-x: clip;
+}
+
+.scr-page *,
+.scr-page *::before,
+.scr-page *::after {
+  box-sizing: border-box;
+}
+
+.scr-page a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.scr-page button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.scr-page button:disabled {
+  cursor: not-allowed;
+}
+
+.scr-page button:focus-visible,
+.scr-page a:focus-visible,
+.scr-page input:focus-visible {
+  outline: 2px solid var(--scr-gold-light);
+  outline-offset: 4px;
+}
+
+.scr-page ::selection {
+  background: var(--scr-gold);
+  color: #171717;
+}
+
+
+/* ============================================================
+   02. NAVIGATION BAR
+   ============================================================ */
+
+.scr-navbar {
+  position: fixed;
+
+  top: 0;
+  left: 0;
+  right: 0;
+
+  height: 88px;
+  width: 100%;
+
+  z-index: 100;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 0 6%;
+
+  background: rgba(23, 23, 23, 0.88);
+
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
+  transition:
+    background var(--scr-transition),
+    border-color var(--scr-transition);
+}
+
+
+/* Brand */
+
+.scr-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+
+  flex-shrink: 0;
+
+  font-size: 12px;
+  font-weight: 500;
+
+  letter-spacing: 2.4px;
+  line-height: 1.5;
+
+  color: var(--scr-white);
+}
+
+.scr-logo strong {
+  display: block;
+
+  color: var(--scr-gold);
+
+  font-weight: 600;
+  letter-spacing: 5px;
+}
+
+.scr-logo-symbol {
+  width: 40px;
+  height: 40px;
+
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  color: var(--scr-gold);
+
+  border: 1px solid rgba(198, 164, 91, 0.45);
+  border-radius: 50%;
+
+  transition:
+    border-color var(--scr-transition),
+    transform var(--scr-transition);
+}
+
+.scr-logo:hover .scr-logo-symbol {
+  border-color: var(--scr-gold-light);
+  transform: rotate(12deg);
+}
+
+
+/* Navigation links */
+
+.scr-navbar nav {
+  display: flex;
+  align-items: center;
+  gap: 42px;
+}
+
+.scr-navbar nav a {
+  position: relative;
+
+  padding: 10px 0;
+
+  color: #c4c4c4;
+
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+
+  transition: color var(--scr-transition);
+}
+
+.scr-navbar nav a::after {
+  content: "";
+
+  position: absolute;
+  bottom: 3px;
+  left: 0;
+
+  width: 0;
+  height: 1px;
+
+  background: var(--scr-gold);
+
+  transition: width var(--scr-transition);
+}
+
+.scr-navbar nav a:hover {
+  color: var(--scr-gold-light);
+}
+
+.scr-navbar nav a:hover::after {
+  width: 100%;
+}
+
+
+/* Navigation sign-in button */
+
+.scr-nav-signin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+
+  min-height: 42px;
+
+  padding: 11px 21px;
+
+  background: transparent;
+
+  border: 1px solid var(--scr-gold);
+  border-radius: 5px;
+
+  color: var(--scr-gold-light);
+
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.7px;
+
+  transition:
+    background var(--scr-transition),
+    color var(--scr-transition),
+    border-color var(--scr-transition),
+    transform var(--scr-transition);
+}
+
+.scr-nav-signin:hover {
+  background: var(--scr-gold);
+  color: #171717;
+
+  transform: translateY(-1px);
+}
+
+.scr-nav-signin svg {
+  transition: transform var(--scr-transition);
+}
+
+.scr-nav-signin:hover svg {
+  transform: translate(2px, -2px);
+}
+
+
+/* ============================================================
+   03. CINEMATIC SCROLL EXPERIENCE
+   ============================================================ */
+
+.scr-scroll-experience {
+  position: relative;
+
+  width: 100%;
+  height: 300vh;
+
+  background: var(--scr-bg);
+}
+
+.scr-sticky-stage {
+  position: sticky;
+
+  top: 0;
+  left: 0;
+
+  z-index: 3;
+
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+
+  overflow: hidden;
+
+  background: transparent;
+}
+
+
+/* Atmospheric lighting */
+
+.scr-background-glow {
+  position: absolute;
+  inset: 0;
+
+  z-index: 0;
+
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      rgba(36, 36, 36, 0.55) 0%,
+      rgba(27, 27, 27, 0.42) 40%,
+      rgba(23, 23, 23, 0.3) 78%
+    ),
+    radial-gradient(
+      ellipse at 45% 48%,
+      rgba(198, 164, 91, 0.035) 0%,
+      rgba(198, 164, 91, 0.012) 35%,
+      transparent 65%
+    );
+}
+
+
+/* Subtle cinematic vignette */
+
+.scr-sticky-stage::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  z-index: 1;
+
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 35%,
+      rgba(0, 0, 0, 0.12) 75%,
+      rgba(0, 0, 0, 0.28) 100%
+    );
+}
+
+
+/* ============================================================
+   04. THREE.JS PARTICLE CANVAS
+   ============================================================ */
+
+.scr-canvas-container {
+  position: fixed;
+
+  inset: 0;
+
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+
+  z-index: 2;
+
+  overflow: hidden;
+
+  pointer-events: auto;
+}
+
+.scr-canvas-container canvas {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  outline: none;
+
+  touch-action: pan-y;
+}
+
+
+/* ============================================================
+   05. HERO SECTION
+   ============================================================ */
+
+.scr-hero-content {
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 3;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 clamp(16px, 3vw, 48px);
+
+  text-align: center;
+
+  pointer-events: none;
+
+  will-change: transform, opacity;
+}
+
+
+/* Hero eyebrow */
+
+.scr-hero-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+
+  margin-bottom: clamp(16px, 2.5vh, 25px);
+
+  color: var(--scr-gold);
+
+  font-size: 10px;
+  font-weight: 500;
+
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+
+.scr-gold-line {
+  display: block;
+
+  width: 28px;
+  height: 1px;
+
+  background: var(--scr-gold);
+
+  opacity: 0.65;
+}
+
+
+/* Main golden headline */
+
+.scr-hero-content h1 {
+  margin: 0;
+
+  color: var(--scr-gold);
+
+  font-size: clamp(40px, min(7.5vw, 11vh), 124px);
+  font-weight: 300;
+
+  line-height: 1.05;
+  letter-spacing: 0.095em;
+
+  text-transform: uppercase;
+
+  text-shadow:
+    0 0 50px rgba(198, 164, 91, 0.12);
+
+  white-space: nowrap;
+}
+
+.scr-hero-content h1 span {
+  display: block;
+
+  padding-left: 0.32em;
+
+  color: var(--scr-gold-light);
+
+  font-weight: 500;
+  letter-spacing: 0.32em;
+
+  text-shadow:
+    0 0 45px rgba(224, 189, 117, 0.11);
+}
+
+
+/* Supporting text */
+
+.scr-hero-content p {
+  max-width: 650px;
+
+  margin: clamp(18px, 3vh, 29px) 0 0;
+
+  color: #c0c0c0;
+
+  font-size: clamp(13px, 1.05vw, 16px);
+  font-weight: 300;
+
+  line-height: 1.9;
+  letter-spacing: 0.35px;
+}
+
+
+/* ============================================================
+   06. SCROLL INDICATOR
+   ============================================================ */
+
+.scr-scroll-indicator {
+  position: absolute;
+
+  bottom: 40px;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  z-index: 4;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+
+  color: var(--scr-gold);
+
+  pointer-events: none;
+}
+
+.scr-scroll-indicator span {
+  font-size: 9px;
+  font-weight: 500;
+
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+
+.scr-scroll-indicator svg {
+  opacity: 0.8;
+}
+
+
+/* ============================================================
+   07. GLOBE AND SIGN-IN COMPOSITION
+   ============================================================ */
+
+.scr-login-container {
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 5;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  width: 100%;
+  height: 100%;
+
+  padding:
+    100px
+    6%
+    35px
+    48%;
+
+  opacity: 0;
+
+  /*
+   * The canvas must continue receiving pointer events
+   * while the sign-in overlay is hidden.
+   *
+   * The card itself becomes interactive when revealed.
+   */
+  pointer-events: none;
+
+  will-change: transform, opacity;
+}
+
+.scr-login-container:focus-within {
+  pointer-events: auto;
+}
+
+.scr-login-container[style*="opacity: 1"] {
+  pointer-events: auto;
+}
+
+
+/* Globe caption */
+
+.scr-globe-caption {
+  position: absolute;
+
+  left: 12%;
+  bottom: 15%;
+
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  color: var(--scr-gold);
+
+  font-size: 9px;
+  font-weight: 500;
+
+  letter-spacing: 2.5px;
+  white-space: nowrap;
+
+  pointer-events: none;
+}
+
+.scr-caption-line {
+  width: 35px;
+  height: 1px;
+
+  background: var(--scr-gold);
+}
+
+
+/* ============================================================
+   08. PREMIUM SIGN-IN CARD
+   ============================================================ */
+
+.scr-login-card {
+  position: relative;
+
+  width: 100%;
+  max-width: 640px;
+
+  padding: 24px clamp(24px, 2.4vw, 36px) 18px;
+
+  background: var(--scr-card);
+
+  border: 1px solid #393939;
+  border-radius: var(--scr-radius-lg);
+
+  box-shadow:
+    0 28px 75px rgba(0, 0, 0, 0.32),
+    0 0 1px rgba(255, 255, 255, 0.1);
+
+  overflow: hidden;
+
+  pointer-events: auto;
+
+  transform: translateZ(0);
+}
+
+
+/* Thin golden accent */
+
+.scr-card-topline {
+  position: absolute;
+
+  top: 0;
+  left: 25%;
+  right: 25%;
+
+  height: 1px;
+
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      var(--scr-gold),
+      transparent
+    );
+}
+
+
+/* ============================================================
+   09. CARD BRAND
+   ============================================================ */
+
+.scr-card-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  color: var(--scr-gold);
+
+  font-size: 10px;
+  font-weight: 500;
+
+  letter-spacing: 2px;
+}
+
+.scr-brand-icon {
+  display: grid;
+  place-items: center;
+
+  width: 34px;
+  height: 34px;
+
+  flex-shrink: 0;
+
+  color: var(--scr-gold);
+
+  border: 1px solid rgba(198, 164, 91, 0.3);
+  border-radius: 8px;
+}
+
+
+/* ============================================================
+   10. CARD HEADING
+   ============================================================ */
+
+.scr-card-heading {
+  margin-top: 20px;
+}
+
+.scr-eyebrow {
+  display: inline-block;
+
+  color: var(--scr-gold);
+
+  font-size: 10px;
+  font-weight: 500;
+
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.scr-card-heading h2 {
+  margin: 8px 0 6px;
+
+  color: var(--scr-white);
+
+  font-size: clamp(27px, 2.4vw, 34px);
+  font-weight: 400;
+
+  line-height: 1.1;
+  letter-spacing: -1.3px;
+}
+
+.scr-card-heading h2 span {
+  color: var(--scr-gold);
+}
+
+.scr-card-heading p {
+  margin: 0;
+
+  color: var(--scr-muted);
+
+  font-size: 12px;
+  font-weight: 400;
+
+  line-height: 1.5;
+}
+
+
+/* ============================================================
+   11. ENTERPRISE AUTHENTICATION PANEL
+   ============================================================ */
+
+.scr-security-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+
+  margin-top: 16px;
+  padding: 12px;
+
+  background: var(--scr-secondary);
+
+  border: 1px solid var(--scr-border);
+  border-radius: 10px;
+
+  transition: border-color var(--scr-transition);
+}
+
+.scr-security-panel:hover {
+  border-color: #4a4233;
+}
+
+.scr-security-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: var(--scr-gold);
+}
+
+.scr-security-panel strong {
+  display: block;
+
+  color: #eeeeee;
+
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.scr-security-panel p {
+  margin: 4px 0 0;
+
+  color: #999999;
+
+  font-size: 11px;
+  font-weight: 400;
+
+  line-height: 1.45;
+}
+
+
+/* ============================================================
+   12. AUTHENTICATION ERROR
+   ============================================================ */
+
+.scr-auth-error {
+  margin-top: 18px;
+  padding: 13px 14px;
+
+  color: #f1b7b7;
+
+  background: rgba(150, 50, 50, 0.1);
+
+  border: 1px solid #9d5555;
+  border-radius: 8px;
+
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+
+/* ============================================================
+   13. PRIMARY SIGN-IN BUTTON
+   ============================================================ */
+
+.scr-signin-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+
+  width: 100%;
+  min-height: 45px;
+
+  margin-top: 14px;
+  padding: 0 20px;
+
+  background: var(--scr-gold);
+
+  color: #171717;
+
+  border: 1px solid var(--scr-gold);
+  border-radius: var(--scr-radius-sm);
+
+  font-size: 13px;
+  font-weight: 600;
+
+  letter-spacing: 0.5px;
+
+  transition:
+    background var(--scr-transition),
+    color var(--scr-transition),
+    transform var(--scr-transition),
+    box-shadow var(--scr-transition);
+}
+
+.scr-signin-button:hover:not(:disabled) {
+  background: var(--scr-gold-light);
+
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 8px 25px rgba(198, 164, 91, 0.15);
+}
+
+.scr-signin-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.scr-signin-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.scr-signin-button svg {
+  flex-shrink: 0;
+
+  transition: transform var(--scr-transition);
+}
+
+.scr-signin-button:hover:not(:disabled) svg {
+  transform: translateX(4px);
+}
+
+
+/* ============================================================
+   14. CARD DIVIDER
+   ============================================================ */
+
+.scr-card-divider {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+
+  margin: 15px 0;
+}
+
+.scr-card-divider span:first-child,
+.scr-card-divider span:last-child {
+  flex: 1;
+
+  height: 1px;
+
+  background: #393939;
+}
+
+.scr-card-divider span:nth-child(2) {
+  color: #777777;
+
+  font-size: 9px;
+  font-weight: 500;
+
+  letter-spacing: 1.7px;
+
+  white-space: nowrap;
+}
+
+
+/* ============================================================
+   15. SECURITY NOTE
+   ============================================================ */
+
+.scr-secure-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  color: #999999;
+
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.scr-secure-note svg {
+  flex-shrink: 0;
+
+  color: var(--scr-gold);
+}
+
+
+/* ============================================================
+   16. ADMINISTRATOR AND ENVIRONMENT NOTES
+   ============================================================ */
+
+.scr-admin-note {
+  margin: 12px 0 0;
+
+  color: #999999;
+
+  text-align: center;
+
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.scr-admin-note span {
+  color: var(--scr-gold-light);
+}
+
+.scr-environment-note {
+  margin: 8px 0 0;
+
+  color: #777777;
+
+  font-size: 9px;
+  line-height: 1.45;
+
+  text-align: center;
+}
+
+
+/* ============================================================
+   17. PLATFORM INTRODUCTION SECTION
+   ============================================================ */
+
+.scr-platform-section {
+  position: relative;
+
+  width: 100%;
+
+  padding: 130px 6% 145px;
+
+  background: var(--scr-bg);
+
+  border-top: 1px solid #303030;
+}
+
+.scr-section-inner {
+  position: relative;
+
+  z-index: 3;
+
+  width: 100%;
+  max-width: 1300px;
+
+  margin: 0 auto;
+}
+
+.scr-section-heading {
+  max-width: 760px;
+}
+
+.scr-section-heading h2 {
+  margin: 25px 0;
+
+  color: var(--scr-white);
+
+  font-size: clamp(44px, 6.6vw, 96px);
+  font-weight: 300;
+
+  line-height: 1.12;
+  letter-spacing: -2px;
+}
+
+.scr-section-heading h2 span {
+  color: var(--scr-gold);
+}
+
+.scr-section-heading p {
+  max-width: 550px;
+
+  margin: 0;
+
+  color: var(--scr-muted);
+
+  font-size: 15px;
+  font-weight: 400;
+
+  line-height: 1.9;
+}
+
+
+/* ============================================================
+   18. FEATURE CARD GRID
+   ============================================================ */
+
+.scr-feature-grid {
+  display: grid;
+
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  gap: 22px;
+
+  margin-top: 75px;
+}
+
+.scr-feature-card {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  min-height: 315px;
+
+  padding: 33px;
+
+  background: var(--scr-card);
+
+  border: 1px solid #363636;
+  border-radius: var(--scr-radius-md);
+
+  overflow: hidden;
+
+  transition:
+    border-color var(--scr-transition),
+    background var(--scr-transition),
+    transform var(--scr-transition),
+    box-shadow var(--scr-transition);
+}
+
+.scr-feature-card:hover {
+  border-color: rgba(198, 164, 91, 0.5);
+
+  background: #272727;
+
+  transform: translateY(-5px);
+
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.18);
+}
+
+
+/* Subtle top highlight */
+
+.scr-feature-card::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+  left: 0;
+
+  width: 100%;
+  height: 1px;
+
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(198, 164, 91, 0.35),
+      transparent
+    );
+
+  opacity: 0;
+
+  transition: opacity var(--scr-transition);
+}
+
+.scr-feature-card:hover::before {
+  opacity: 1;
+}
+
+
+/* Feature card top */
+
+.scr-feature-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  color: var(--scr-gold);
+}
+
+.scr-feature-top svg {
+  transition: transform var(--scr-transition);
+}
+
+.scr-feature-card:hover .scr-feature-top svg {
+  transform: translateY(-3px);
+}
+
+.scr-feature-top span {
+  color: #666666;
+
+  font-size: 11px;
+  font-weight: 500;
+
+  letter-spacing: 1px;
+}
+
+
+/* Feature card content */
+
+.scr-feature-card h3 {
+  margin: 38px 0 15px;
+
+  color: #f0f0f0;
+
+  font-size: 19px;
+  font-weight: 500;
+
+  line-height: 1.4;
+  letter-spacing: -0.3px;
+}
+
+.scr-feature-card p {
+  margin: 0;
+
+  color: var(--scr-muted);
+
+  font-size: 12px;
+  font-weight: 400;
+
+  line-height: 1.9;
+}
+
+
+/* Feature card bottom */
+
+.scr-feature-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-top: auto;
+  padding-top: 30px;
+
+  color: var(--scr-gold);
+}
+
+.scr-feature-bottom span {
+  width: 38px;
+  height: 1px;
+
+  background: var(--scr-gold);
+
+  transition: width var(--scr-transition);
+}
+
+.scr-feature-card:hover .scr-feature-bottom span {
+  width: 60px;
+}
+
+.scr-feature-bottom svg {
+  transition: transform var(--scr-transition);
+}
+
+.scr-feature-card:hover .scr-feature-bottom svg {
+  transform: translate(3px, -3px);
+}
+
+
+/* ============================================================
+   19. FOOTER
+   ============================================================ */
+
+.scr-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 24px;
+
+  min-height: 105px;
+
+  padding: 25px 6%;
+
+  background: #171717;
+
+  border-top: 1px solid #303030;
+}
+
+.scr-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  color: var(--scr-gold);
+
+  font-size: 11px;
+  font-weight: 500;
+
+  letter-spacing: 2px;
+}
+
+.scr-footer > span {
+  color: #777777;
+
+  font-size: 9px;
+  font-weight: 500;
+
+  letter-spacing: 2px;
+
+  text-align: right;
+}
+
+/* ============================================================
+   20. LARGE DESKTOP
+   ============================================================ */
+
+@media (min-width: 1600px) {
+  .scr-navbar {
+    padding-left: 8%;
+    padding-right: 8%;
+  }
+
+  .scr-hero-content {
+    padding-left: clamp(24px, 4vw, 64px);
+    padding-right: clamp(24px, 4vw, 64px);
+  }
+
+  .scr-login-container {
+    padding-right: 12%;
+  }
+
+  .scr-login-card {
+    max-width: 640px;
+    padding: 26px 36px 20px;
+  }
+
+  .scr-platform-section {
+    padding-top: 160px;
+    padding-bottom: 170px;
+  }
+}
+
+
+/* ============================================================
+   21. SMALL DESKTOP AND TABLET LANDSCAPE
+   ============================================================ */
+
+@media (max-width: 1100px) {
+  .scr-navbar {
+    padding: 0 4%;
+  }
+
+  .scr-navbar nav {
+    gap: 22px;
+  }
+
+  .scr-hero-content h1 {
+    font-size: clamp(38px, min(7.2vw, 10vh), 92px);
+  }
+
+  .scr-login-container {
+    padding-left: 45%;
+    padding-right: 3%;
+  }
+
+  .scr-login-card {
+    padding: 20px 22px 16px;
+  }
+
+  .scr-globe-caption {
+    left: 7%;
+  }
+
+  .scr-feature-card {
+    padding: 25px;
+  }
+
+  .scr-feature-card h3 {
+    font-size: 17px;
+  }
+
+}
+
+
+/* ============================================================
+   22. TABLET PORTRAIT
+   ============================================================ */
+
+@media (min-width: 768px) and (max-width: 900px) {
+  .scr-navbar {
+    height: 78px;
+  }
+
+  .scr-navbar nav {
+    gap: 18px;
+  }
+
+  .scr-navbar nav a {
+    font-size: 11px;
+  }
+
+  .scr-nav-signin {
+    padding: 10px 15px;
+  }
+
+  .scr-hero-content h1 {
+    font-size: clamp(38px, min(7vw, 10vh), 68px);
+  }
+
+  .scr-login-container {
+    padding-left: 44%;
+    padding-right: 3%;
+  }
+
+  .scr-login-card {
+    padding: 18px 20px 14px;
+  }
+
+  .scr-card-heading {
+    margin-top: 25px;
+  }
+
+  .scr-card-heading h2 {
+    font-size: 30px;
+  }
+
+  .scr-security-panel {
+    margin-top: 24px;
+    padding: 15px;
+  }
+
+  .scr-feature-grid {
+    gap: 15px;
+  }
+
+  .scr-feature-card {
+    padding: 22px;
+  }
+
+  .scr-feature-card h3 {
+    margin-top: 30px;
+    font-size: 16px;
+  }
+
+  .scr-feature-card p {
+    font-size: 11px;
+  }
+}
+
+
+/* ============================================================
+   23. MOBILE
+   ============================================================ */
+
+@media (max-width: 767px) {
+  .scr-navbar {
+    height: 72px;
+
+    padding: 0 20px;
+  }
+
+  .scr-logo {
+    gap: 10px;
+
+    font-size: 10px;
+    letter-spacing: 1.7px;
+  }
+
+  .scr-logo strong {
+    letter-spacing: 3.5px;
+  }
+
+  .scr-logo-symbol {
+    width: 35px;
+    height: 35px;
+  }
+
+  .scr-navbar nav {
+    gap: 0;
+  }
+
+  .scr-navbar nav a {
+    display: none;
+  }
+
+  .scr-nav-signin {
+    min-height: 39px;
+
+    padding: 10px 14px;
+
+    font-size: 11px;
+  }
+
+  /* Keep the mobile sign-in card in the normal page flow. */
+
+  .scr-scroll-experience {
+    height: auto;
+  }
+
+  .scr-sticky-stage {
+    position: relative;
+    top: auto;
+    left: auto;
+
+    display: flex;
+    flex-direction: column;
+
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    padding-top: 72px;
+  }
+
+  /* Mobile world map */
+
+  .scr-canvas-container {
+    position: fixed;
+
+    inset: 0;
+
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  /* Mobile hero */
+
+  .scr-hero-content {
+    position: relative;
+    inset: auto;
+    width: 100%;
+
+    margin: 40px 0 24px;
+
+    padding: 0 20px;
+  }
+
+  .scr-hero-eyebrow {
+    gap: 10px;
+
+    margin-bottom: 20px;
+
+    font-size: 8px;
+    letter-spacing: 2px;
+  }
+
+  .scr-gold-line {
+    width: 18px;
+  }
+
+  .scr-hero-content h1 {
+    font-size: clamp(38px, 10vw, 64px);
+
+    letter-spacing: 0.045em;
+    line-height: 1.15;
+
+    white-space: normal;
+  }
+
+  .scr-hero-content h1 span {
+    padding-left: 0.22em;
+    letter-spacing: 0.22em;
+  }
+
+  .scr-hero-content p {
+    max-width: 340px;
+
+    margin-top: 22px;
+
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  /* Mobile scroll indicator */
+
+  .scr-scroll-indicator {
+    display: none;
+  }
+
+  /* Mobile sign-in */
+
+  .scr-login-container {
+    position: relative;
+    inset: auto;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: auto;
+
+    padding: 20px 12px 32px;
+
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .scr-login-card {
+    width: 100%;
+    max-width: 640px;
+
+    max-height: none;
+
+    padding: 22px 20px;
+
+    border-radius: 15px;
+
+    overflow: visible;
+  }
+
+  .scr-card-heading {
+    margin-top: 16px;
+  }
+
+  .scr-card-heading h2 {
+    margin-top: 11px;
+    margin-bottom: 10px;
+
+    font-size: 30px;
+  }
+
+  .scr-card-heading p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .scr-security-panel {
+    margin-top: 16px;
+    padding: 12px;
+  }
+
+  .scr-security-panel p {
+    font-size: 10px;
+  }
+
+  .scr-signin-button {
+    min-height: 49px;
+    margin-top: 20px;
+  }
+
+  .scr-card-divider {
+    margin: 22px 0;
+  }
+
+  .scr-admin-note {
+    margin-top: 16px;
+  }
+
+  .scr-environment-note {
+    margin-top: 10px;
+  }
+
+  .scr-globe-caption {
+    display: none;
+  }
+
+  /* Platform section */
+
+  .scr-platform-section {
+    padding: 85px 22px;
+  }
+
+  .scr-section-heading h2 {
+    margin: 20px 0;
+
+    font-size: clamp(38px, 9.5vw, 54px);
+
+    line-height: 1.2;
+    letter-spacing: -1px;
+  }
+
+  .scr-section-heading p {
+    font-size: 13px;
+    line-height: 1.9;
+  }
+
+  /* Feature cards */
+
+  .scr-feature-grid {
+    grid-template-columns: 1fr;
+
+    gap: 16px;
+
+    margin-top: 45px;
+  }
+
+  .scr-feature-card {
+    min-height: 250px;
+
+    padding: 27px;
+  }
+
+  .scr-feature-card h3 {
+    margin-top: 28px;
+
+    font-size: 18px;
+  }
+
+  .scr-feature-card p {
+    font-size: 12px;
+  }
+
+  /* Footer */
+
+  .scr-footer {
+    flex-direction: column;
+    justify-content: center;
+
+    gap: 18px;
+
+    padding: 35px 20px;
+
+    text-align: center;
+  }
+
+  .scr-footer > span {
+    text-align: center;
+    line-height: 1.7;
+  }
+}
+
+
+/* ============================================================
+   24. SMALL MOBILE DEVICES
+   ============================================================ */
+
+@media (max-width: 390px) {
+  .scr-navbar {
+    padding: 0 15px;
+  }
+
+  .scr-logo {
+    font-size: 9px;
+  }
+
+  .scr-logo-symbol {
+    width: 32px;
+    height: 32px;
+  }
+
+  .scr-nav-signin {
+    padding: 9px 11px;
+  }
+
+  .scr-hero-content h1 {
+    font-size: 36px;
+  }
+
+  .scr-hero-content p {
+    font-size: 11px;
+  }
+
+  .scr-login-container {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-bottom: 12px;
+  }
+
+  .scr-login-card {
+    padding: 18px 16px;
+  }
+
+  .scr-card-heading h2 {
+    font-size: 28px;
+  }
+
+  .scr-card-brand {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+  }
+
+  .scr-platform-section {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+
+/* ============================================================
+   25. SHORT DESKTOP VIEWPORTS
+   ============================================================ */
+
+@media (min-width: 768px) and (max-height: 750px) {
+  .scr-hero-content h1 {
+    font-size: clamp(36px, min(7vw, 10vh), 92px);
+  }
+
+  .scr-login-container {
+    padding-top: 72px;
+    padding-bottom: 12px;
+  }
+
+  .scr-login-card {
+    padding: 16px 22px 14px;
+  }
+
+  .scr-card-heading {
+    margin-top: 18px;
+  }
+
+  .scr-security-panel {
+    margin-top: 16px;
+    padding: 12px;
+  }
+
+  .scr-signin-button {
+    min-height: 45px;
+    margin-top: 16px;
+  }
+
+  .scr-card-divider {
+    margin: 16px 0;
+  }
+
+  .scr-admin-note {
+    margin-top: 14px;
+  }
+
+  .scr-environment-note {
+    margin-top: 10px;
+  }
+
+  .scr-scroll-indicator {
+    bottom: 20px;
+  }
+}
+
+
+/* ============================================================
+   26. TOUCH DEVICE OPTIMIZATIONS
+   ============================================================ */
+
+@media (hover: none) {
+  .scr-feature-card:hover {
+    transform: none;
+  }
+
+  .scr-signin-button:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .scr-nav-signin:hover {
+    transform: none;
+  }
+
+  .scr-logo:hover .scr-logo-symbol {
+    transform: none;
+  }
+}
+
+
+/* ============================================================
+   27. REDUCED MOTION ACCESSIBILITY
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .scr-page *,
+  .scr-page *::before,
+  .scr-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+
+    transition-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+  }
+
+  .scr-scroll-experience {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .scr-login-container {
+    opacity: 1 !important;
+    transform: none !important;
+
+    pointer-events: auto;
+  }
+
+  .scr-hero-content,
+  .scr-scroll-indicator {
+    display: none;
+  }
+
+  .scr-feature-card:hover,
+  .scr-signin-button:hover,
+  .scr-nav-signin:hover {
+    transform: none;
+  }
+
+}
+
+
+/* ============================================================
+   28. ACCESSIBILITY AND FOCUS
+   ============================================================ */
+
+.scr-page :focus-visible {
+  outline-color: var(--scr-gold-light);
+}
+
+.scr-page button:disabled {
+  opacity: 0.65;
+}
+
+.scr-page input,
+.scr-page button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+
+/* ============================================================
+   29. SCROLL TARGET OFFSETS
+   ============================================================ */
+
+#scr-home,
+#scr-platform,
+#scr-intelligence,
+#scr-about,
+#scr-signin {
+  scroll-margin-top: 88px;
+}
+
+
+/* ============================================================
+   30. FINAL INTERACTION OVERRIDES
+   ============================================================ */
+
+/*
+ * Keep the sign-in card interactive once it appears.
+ *
+ * GSAP controls opacity and position.
+ * The overlay itself should not intercept particle hover
+ * outside the actual card.
+ */
+
+.scr-login-container {
+  pointer-events: none;
+}
+
+.scr-login-card {
+  pointer-events: auto;
+}
+
+/*
+ * Keep the card above the particle canvas.
+ */
+
+.scr-login-container {
+  z-index: 6;
+}
+
+.scr-login-card {
+  z-index: 7;
+}
+
+/*
+ * Prevent particle canvas from covering navigation.
+ */
+
+.scr-navbar {
+  z-index: 100;
+}
+
+@media (max-width: 767px) {
+  .scr-scroll-experience {
+    height: auto;
+  }
+}
+
+/* ============================================================
+   31. PREMIUM MIDNIGHT BLUE + CHAMPAGNE GOLD THEME
+   ============================================================ */
+
+.scr-page {
+  --scr-bg: #081522;
+  --scr-secondary: #101f2e;
+  --scr-card: #132130;
+
+  --scr-gold: #d5ad68;
+  --scr-gold-light: #f0cd87;
+  --scr-gold-dark: #a9854d;
+
+  --scr-white: #f7f8fa;
+  --scr-muted: #b8c2cd;
+  --scr-muted-dark: #8493a3;
+
+  --scr-border: rgba(213, 173, 104, 0.15);
+  --scr-border-light: rgba(213, 173, 104, 0.3);
+
+  background: #081522;
+}
+
+/* Cinematic background */
+
+.scr-scroll-experience {
+  background:
+    radial-gradient(
+      ellipse at 50% 38%,
+      #172d40 0%,
+      #0d1d2c 42%,
+      #081522 80%
+    );
+}
+
+.scr-background-glow {
+  background:
+    radial-gradient(
+      ellipse at 30% 48%,
+      rgba(48, 94, 122, 0.18),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 70% 55%,
+      rgba(213, 173, 104, 0.07),
+      transparent 50%
+    );
+
+  animation: scrAmbientGlow 12s ease-in-out infinite alternate;
+}
+
+@keyframes scrAmbientGlow {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+/* ============================================================
+   32. PREMIUM NAVIGATION
+   ============================================================ */
+
+.scr-navbar {
+  background: rgba(8, 21, 34, 0.72);
+
+  border-bottom: 1px solid rgba(213, 173, 104, 0.12);
+
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.scr-logo-symbol {
+  border-color: rgba(213, 173, 104, 0.5);
+
+  box-shadow:
+    0 0 25px rgba(213, 173, 104, 0.06);
+}
+
+.scr-navbar nav a {
+  color: #c4cdd6;
+}
+
+.scr-nav-signin {
+  border-radius: 8px;
+
+  background: rgba(213, 173, 104, 0.04);
+}
+
+.scr-nav-signin:hover {
+  box-shadow:
+    0 0 24px rgba(213, 173, 104, 0.16);
+}
+
+/* ============================================================
+   33. HERO TYPOGRAPHY
+   ============================================================ */
+
+.scr-hero-content h1 {
+  color: #e0b96f;
+
+  text-shadow:
+    0 0 45px rgba(213, 173, 104, 0.12),
+    0 0 100px rgba(213, 173, 104, 0.04);
+}
+
+.scr-hero-content h1 span {
+  color: #f0cd87;
+}
+
+.scr-hero-content p {
+  color: #bdc8d3;
+}
+
+/* ============================================================
+   34. GLOBE ATMOSPHERE
+   ============================================================ */
+
+.scr-canvas-container {
+  isolation: isolate;
+}
+
+/* Atmospheric lighting behind the particle scene */
+
+.scr-canvas-container::before {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  pointer-events: none;
+
+  background:
+    radial-gradient(
+      circle at 35% 50%,
+      rgba(213, 173, 104, 0.055),
+      transparent 38%
+    );
+
+  z-index: -1;
+}
+
+/* ============================================================
+   35. FLOATING INTELLIGENCE LABELS
+   ============================================================ */
+
+.scr-intelligence-labels {
+  position: absolute;
+  inset: 0;
+
+  z-index: 4;
+
+  pointer-events: none;
+
+  opacity: 0;
+}
+
+.scr-intelligence-connections {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: visible;
+  pointer-events: none;
+}
+
+.scr-intelligence-connection-track,
+.scr-intelligence-connection-flow {
+  fill: none;
+  stroke: #d5ad68;
+  stroke-linecap: round;
+}
+
+.scr-intelligence-connection-track {
+  stroke-width: 1;
+  opacity: 0.3;
+}
+
+.scr-intelligence-connection-flow {
+  stroke-width: 1.8;
+  stroke-dasharray: 12 88;
+  stroke-dashoffset: 100;
+  opacity: 0.95;
+  filter: drop-shadow(0 0 4px rgba(213, 173, 104, 0.75));
+  animation: scr-connection-flow 3.6s linear infinite;
+}
+
+.scr-intelligence-connection-flow--2 {
+  animation-delay: 1.2s;
+}
+
+.scr-intelligence-connection-flow--3 {
+  animation-delay: 2.4s;
+}
+
+@keyframes scr-connection-flow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.scr-intelligence-label {
+  position: absolute;
+  z-index: 1;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  min-width: 185px;
+
+  padding: 13px 16px;
+
+  background: rgba(16, 31, 46, 0.76);
+
+  border: 1px solid rgba(213, 173, 104, 0.22);
+  border-radius: 12px;
+
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  color: #f0cd87;
+}
+
+.scr-intelligence-label span {
+  color: #f3f5f7;
+
+  font-size: 11px;
+  font-weight: 500;
+
+  line-height: 1.5;
+  letter-spacing: 0.2px;
+}
+
+.scr-intelligence-label--one {
+  top: 28%;
+  left: 8%;
+}
+
+.scr-intelligence-label--two {
+  top: 42%;
+  left: 32%;
+}
+
+.scr-intelligence-label--three {
+  bottom: 20%;
+  left: 12%;
+}
+
+/* ============================================================
+   36. PREMIUM GLASS SIGN-IN CARD
+   ============================================================ */
+
+.scr-login-card {
+  position: relative;
+
+  background:
+    linear-gradient(
+      145deg,
+      rgba(28, 47, 63, 0.94),
+      rgba(12, 25, 38, 0.96)
+    );
+
+  border: 1px solid rgba(213, 173, 104, 0.25);
+
+  border-radius: 22px;
+
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+
+  box-shadow:
+    0 35px 100px rgba(0, 0, 0, 0.48),
+    0 0 60px rgba(213, 173, 104, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  overflow: hidden;
+}
+
+/* Soft golden light across the top edge */
+
+.scr-login-card::before {
+  content: "";
+
+  position: absolute;
+
+  top: -150px;
+  left: -120px;
+
+  width: 320px;
+  height: 320px;
+
+  background: radial-gradient(
+    circle,
+    rgba(240, 205, 135, 0.12),
+    transparent 70%
+  );
+
+  pointer-events: none;
+}
+
+/* Decorative golden wave */
+
+.scr-login-card::after {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+  right: 0;
+
+  width: 55%;
+  height: 130px;
+
+  background:
+    repeating-radial-gradient(
+      ellipse at 100% 0%,
+      transparent 0,
+      transparent 13px,
+      rgba(213, 173, 104, 0.11) 14px,
+      transparent 15px
+    );
+
+  opacity: 0.65;
+
+  pointer-events: none;
+
+  mask-image: linear-gradient(
+    to bottom,
+    black,
+    transparent
+  );
+}
+
+.scr-card-topline {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #f0cd87,
+    transparent
+  );
+
+  box-shadow:
+    0 0 20px rgba(240, 205, 135, 0.3);
+}
+
+.scr-card-brand {
+  position: relative;
+  z-index: 1;
+
+  color: #e4bc76;
+}
+
+.scr-brand-icon {
+  background: rgba(213, 173, 104, 0.06);
+
+  border-color: rgba(213, 173, 104, 0.3);
+}
+
+.scr-card-heading {
+  position: relative;
+  z-index: 1;
+}
+
+.scr-card-heading h2 {
+  color: #f7f8fa;
+
+  font-weight: 500;
+  letter-spacing: -1.2px;
+}
+
+.scr-card-heading h2 span {
+  color: #f0cd87;
+}
+
+.scr-card-heading p {
+  color: #b8c2cd;
+}
+
+/* ============================================================
+   37. ENTERPRISE AUTHENTICATION PANEL
+   ============================================================ */
+
+.scr-security-panel {
+  position: relative;
+  z-index: 1;
+
+  background: rgba(8, 21, 34, 0.52);
+
+  border: 1px solid rgba(213, 173, 104, 0.15);
+
+  border-radius: 12px;
+}
+
+.scr-security-panel:hover {
+  border-color: rgba(213, 173, 104, 0.35);
+
+  background: rgba(8, 21, 34, 0.7);
+}
+
+.scr-security-panel strong {
+  color: #f2f4f6;
+}
+
+.scr-security-panel p {
+  color: #aab8c6;
+}
+
+/* ============================================================
+   38. GOLD GRADIENT SIGN-IN BUTTON
+   ============================================================ */
+
+.scr-signin-button {
+  position: relative;
+  z-index: 1;
+
+  min-height: 52px;
+
+  background: linear-gradient(
+    110deg,
+    #f0cd87 0%,
+    #d5ad68 48%,
+    #b98b43 100%
+  );
+
+  border: 1px solid rgba(240, 205, 135, 0.6);
+
+  border-radius: 10px;
+
+  color: #101820;
+
+  font-weight: 600;
+
+  box-shadow:
+    0 8px 25px rgba(213, 173, 104, 0.12);
+}
+
+.scr-signin-button:hover:not(:disabled) {
+  background: linear-gradient(
+    110deg,
+    #f8dba2,
+    #e8bd76,
+    #c99a4d
+  );
+
+  box-shadow:
+    0 12px 35px rgba(213, 173, 104, 0.25),
+    0 0 25px rgba(213, 173, 104, 0.12);
+
+  transform: translateY(-2px);
+}
+
+/* ============================================================
+   39. SIGN-IN SUPPORTING CONTENT
+   ============================================================ */
+
+.scr-card-divider span:first-child,
+.scr-card-divider span:last-child {
+  background: rgba(213, 173, 104, 0.18);
+}
+
+.scr-card-divider span:nth-child(2) {
+  color: #91a1b0;
+}
+
+.scr-secure-note {
+  color: #aab8c6;
+}
+
+.scr-admin-note {
+  color: #aab8c6;
+}
+
+.scr-admin-note span {
+  color: #f0cd87;
+}
+
+.scr-environment-note {
+  color: #8192a2;
+}
+
+/* ============================================================
+   40. PLATFORM INTRODUCTION
+   ============================================================ */
+
+.scr-platform-section {
+  background:
+    radial-gradient(
+      ellipse at 85% 20%,
+      rgba(33, 65, 86, 0.18),
+      transparent 45%
+    ),
+    #081522;
+
+  border-top: 1px solid rgba(213, 173, 104, 0.12);
+}
+
+.scr-section-heading h2 {
+  color: #f7f8fa;
+}
+
+.scr-section-heading h2 span {
+  color: #d5ad68;
+}
+
+.scr-section-heading p {
+  color: #b8c2cd;
+}
+
+/* ============================================================
+   41. PREMIUM FEATURE CARDS
+   ============================================================ */
+
+.scr-feature-card {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(26, 44, 60, 0.88),
+      rgba(13, 28, 42, 0.96)
+    );
+
+  border: 1px solid rgba(213, 173, 104, 0.14);
+
+  border-radius: 16px;
+
+  box-shadow:
+    0 15px 40px rgba(0, 0, 0, 0.12);
+}
+
+.scr-feature-card:hover {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(32, 53, 70, 0.96),
+      rgba(16, 34, 49, 0.98)
+    );
+
+  border-color: rgba(213, 173, 104, 0.42);
+
+  box-shadow:
+    0 25px 55px rgba(0, 0, 0, 0.25),
+    0 0 25px rgba(213, 173, 104, 0.04);
+}
+
+.scr-feature-card h3 {
+  color: #f4f6f8;
+}
+
+.scr-feature-card p {
+  color: #b8c2cd;
+}
+
+/* ============================================================
+   42. FOOTER
+   ============================================================ */
+
+.scr-footer {
+  background: #07111d;
+
+  border-top: 1px solid rgba(213, 173, 104, 0.12);
+}
+
+/* ============================================================
+   43. RESPONSIVE FLOATING LABELS
+   ============================================================ */
+
+@media (max-width: 1100px) {
+  .scr-intelligence-label {
+    min-width: 145px;
+    padding: 10px 12px;
+  }
+
+  .scr-intelligence-label span {
+    font-size: 10px;
+  }
+
+  .scr-intelligence-label--one {
+    left: 4%;
+  }
+
+  .scr-intelligence-label--two {
+    left: 27%;
+  }
+
+  .scr-intelligence-label--three {
+    left: 5%;
+  }
+}
+
+@media (max-width: 767px) {
+  .scr-intelligence-labels {
+    display: none;
+  }
+
+  .scr-login-card {
+    border-radius: 18px;
+  }
+
+  .scr-login-card::after {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scr-background-glow {
+    animation: none;
+  }
+
+  .scr-intelligence-labels {
+    display: none;
+  }
+}
+
+
+
+/* ============================================================
+   44. ANIMATED DIGITAL LANDSCAPE
+   ============================================================ */
+
+.scr-digital-landscape {
+  position: absolute;
+
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  height: 25%;
+
+  z-index: 1;
+
+  overflow: hidden;
+  pointer-events: none;
+
+  opacity: 0.65;
+
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 70%
+  );
+
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 70%
+  );
+}
+
+/* Animated golden landscape layer */
+
+.scr-digital-landscape-layer {
+  position: absolute;
+
+  inset: -20%;
+
+  background:
+    radial-gradient(
+      ellipse at 50% 100%,
+      rgba(213, 173, 104, 0.11),
+      transparent 65%
+    ),
+    repeating-linear-gradient(
+      100deg,
+      transparent 0,
+      transparent 24px,
+      rgba(213, 173, 104, 0.045) 25px,
+      transparent 26px
+    );
+
+  transform:
+    perspective(500px)
+    rotateX(58deg);
+
+  transform-origin: center bottom;
+
+  animation:
+    scrLandscapeDrift 14s ease-in-out infinite alternate;
+
+  will-change: transform;
+}
+
+/* Gentle landscape movement */
+
+@keyframes scrLandscapeDrift {
+  from {
+    transform:
+      perspective(500px)
+      rotateX(58deg)
+      translateX(-2%);
+  }
+
+  to {
+    transform:
+      perspective(500px)
+      rotateX(58deg)
+      translateX(2%);
+  }
+}
+
+
+/* ============================================================
+   45. SIGN-IN INTERACTION STATE
+   ============================================================ */
+
+/*
+   Keep the sign-in overlay from blocking interaction
+   with the animated world map.
+*/
+
+.scr-login-container {
+  pointer-events: none;
+}
+
+/*
+   The sign-in card becomes interactive only
+   when the sign-in stage is visible.
+*/
+
+.scr-login-container[data-interactive="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.scr-login-container[data-interactive="true"] {
+  visibility: visible;
+  pointer-events: none;
+}
+
+/*
+   Enable interaction only on the actual card,
+   allowing globe interactions outside it.
+*/
+
+.scr-login-container[data-interactive="true"]
+.scr-login-card {
+  pointer-events: auto;
+}
+
+/*
+   Ensure the card appears above decorative elements.
+*/
+
+.scr-login-container {
+  z-index: 6;
+}
+
+.scr-login-card {
+  position: relative;
+  z-index: 7;
+}
+
+
+/* ============================================================
+   46. MOBILE OPTIMIZATION
+   ============================================================ */
+
+@media (max-width: 767px) {
+
+  /* Reduce decorative background intensity */
+
+  .scr-digital-landscape {
+    height: 18%;
+    opacity: 0.35;
+  }
+
+  .scr-digital-landscape-layer {
+    animation-duration: 20s;
+  }
+
+  /* Keep mobile sign-in accessible */
+
+  .scr-login-container {
+    visibility: visible !important;
+    opacity: 1 !important;
+    transform: none !important;
+
+    pointer-events: none;
+  }
+
+  .scr-login-card {
+    pointer-events: auto;
+  }
+}
+
+
+/* ============================================================
+   47. REDUCED MOTION ACCESSIBILITY
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+
+  /* Disable decorative landscape movement */
+
+  .scr-digital-landscape-layer {
+    animation: none !important;
+    will-change: auto;
+  }
+
+  /* Keep authentication accessible */
+
+  .scr-login-container {
+    visibility: visible !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .scr-login-card {
+    pointer-events: auto;
+  }
+}
+
+/* ============================================================
+   FIX 1: SCROLL INDICATOR POSITION
+   ============================================================ */
+
+.scr-cinematic-scroll {
+  position: absolute;
+
+  bottom: 35px;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  z-index: 8;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 12px;
+
+  pointer-events: none;
+}
+
+.scr-scroll-label {
+  color: #d5ad68;
+
+  font-size: 10px;
+  font-weight: 500;
+
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+
+.scr-scroll-track {
+  position: relative;
+
+  width: 1px;
+  height: 55px;
+
+  overflow: hidden;
+
+  background: rgba(213, 173, 104, 0.25);
+}
+
+.scr-scroll-light {
+  position: absolute;
+
+  top: -40%;
+  left: 0;
+
+  width: 100%;
+  height: 40%;
+
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    #f0cd87
+  );
+
+  animation: scrScrollFlow 2.2s ease-in-out infinite;
+}
+
+.scr-scroll-index {
+  color: rgba(213, 173, 104, 0.55);
+
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+@keyframes scrScrollFlow {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(210px);
+  }
+}
+
+@media (max-width: 767px) {
+  .scr-cinematic-scroll {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scr-scroll-light {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   FIX 4: SIGN-IN CARD VISUAL SEPARATION
+   ============================================================ */
+
+.scr-login-container {
+  z-index: 10;
+}
+
+.scr-login-card {
+  position: relative;
+
+  z-index: 11;
+
+  isolation: isolate;
+
+  background:
+    linear-gradient(
+      145deg,
+      rgba(24, 42, 58, 0.98),
+      rgba(10, 24, 38, 0.99)
+    );
+
+  border: 1px solid rgba(213, 173, 104, 0.28);
+
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+
+  box-shadow:
+    0 35px 100px rgba(0, 0, 0, 0.5),
+    0 0 45px rgba(213, 173, 104, 0.05);
+}
