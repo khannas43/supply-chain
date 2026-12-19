@@ -13,6 +13,8 @@ import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/wh
 import { Coverage, RagBadge, RepresentativeBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
+import { formatSelectionCount } from '../prototype/settings'
+import { SelectedChips } from '../components/SelectedChips'
 import { saveComparison, usePackForSave } from '../prototype/saved'
 import { useMyCustomer } from './Portfolio'
 import { useAuth } from '../auth/AuthContext'
@@ -56,7 +58,7 @@ export function Comparison() {
   const reset = () => { setDraft({ ...DEFAULT_WEIGHTS }); setApplied({ ...DEFAULT_WEIGHTS }) }
   const isDefault = DIMS.every((d) => applied[d.id] === DEFAULT_WEIGHTS[d.id])
 
-  const overLimit = selected.length > limit
+  const overLimit = limit != null && selected.length > limit
   const reqIssues = requirementIssues(requirement)
   // an incomplete requirement or a selection over the limit never produces a result
   const paused = overLimit || reqIssues.length > 0
@@ -124,22 +126,17 @@ export function Comparison() {
       <section className="card">
         <header>
           <h2>Requirement and suppliers</h2>
-          <span className={overLimit ? 'bad-text small' : 'muted small'}>{selected.length} of {limit} suppliers (<Link to="/configuration">limit is a setting</Link>)</span>
+          <span className={overLimit ? 'bad-text small' : 'muted small'} data-testid="cmp-count">{formatSelectionCount(selected.length, limit, ' suppliers')} (<Link to="/configuration">cap is a setting</Link>)</span>
         </header>
         <div className="row small" style={{ marginBottom: 10 }}>
           <span><strong>{requirement.commodity}</strong> · {requirement.form} · grade {requirement.grade}</span>
           <span>· {requirement.volumeT} t over {requirement.timeframe}</span>
           <span>· Delivery: {requirement.delivery || '(missing)'}</span> <span className="badge b-neutral">{DECISION_LABEL[requirement.decision]}</span> <Link to="/requirement" className="small">Edit requirement</Link>
         </div>
-        <div className="row">
-          {selected.map((id) => (
-            <span key={id} className="chip">
-              {SUPPLIER_BY_ID[id].name}{isEmerging(SUPPLIER_BY_ID[id]) && ' (emerging)'}
-              <button aria-label={`Remove ${SUPPLIER_BY_ID[id].name}`} onClick={() => removeSupplier(id)}>×</button>
-            </span>
-          ))}
+        <div className="row" data-testid="cmp-chips">
+          <SelectedChips ids={selected} onRemove={removeSupplier} />
           {!selected.length && <span className="muted">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</span>}
-          {selected.length < limit && notSelected.length > 0 && (
+          {(limit == null || selected.length < limit) && notSelected.length > 0 && (
             <select aria-label="Add a supplier" value="" onChange={(e) => e.target.value && addSupplier(e.target.value)}>
               <option value="">+ Add supplier…</option>
               {notSelected.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}
@@ -165,7 +162,7 @@ export function Comparison() {
       </section>
 
       {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete, so no comparison is shown: {reqIssues.join(' ')} <Link to="/requirement">Complete the requirement</Link>.</div>}
-      {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the configured limit is {limit}. Remove {selected.length - limit} to run the comparison.</div>}
+      {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the configured cap is {limit}. Remove {selected.length - limit!} to run the comparison.</div>}
 
       <section className="card">
         <header>

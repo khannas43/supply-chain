@@ -191,7 +191,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         <strong className="small">Rules in force when this pack was built</strong>
         <p className="small" style={{ margin: '2px 0 0' }}>
           Green below {p.rules.greenBelow}, red above {p.rules.redAbove}; minimum data {p.rules.minCoveragePct}%; price score 1 at {p.rules.priceGoodPct}% of the price reference or less, 5 at {p.rules.priceBadPct}% or more;
-          taxonomy {p.rules.taxonomyVersion != null ? `version ${p.rules.taxonomyVersion}` : 'version not recorded'}; default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison limit {p.rules.limit}.
+          taxonomy {p.rules.taxonomyVersion != null ? `version ${p.rules.taxonomyVersion}` : 'version not recorded'}; default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison cap: {p.rules.limit == null ? 'none' : p.rules.limit}.
           Last configuration change: {p.rules.lastChange.includes('T') ? formatTime(p.rules.lastChange) : p.rules.lastChange}.
         </p>
       </Section>
@@ -228,7 +228,7 @@ export function Decision() {
   const [viewing, setViewing] = useState<IssuedPack | null>(null)
   const [comment, setComment] = useState('')
   const reqIssues = requirementIssues(requirement)
-  const overLimit = selected.length > limit || reqIssues.length > 0 // an incomplete requirement pauses the comparison, so nothing can be recommended
+  const overLimit = (limit != null && selected.length > limit) || reqIssues.length > 0 // an incomplete requirement pauses the comparison, so nothing can be recommended
 
   const res = useMemo(() => compare(overLimit ? [] : selected, weights, requirement, undefined, priceBasis), [selected, weights, requirement, overLimit, qv, priceBasis, dataBasis])
   const rankedIds = res.ranked.map((a) => a.supplier.id)
@@ -252,7 +252,7 @@ export function Decision() {
       <section className="card">
         <header><h2>Recommendation</h2><span className={`badge ${status[0]}`}>{status[1]}</span></header>
         {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete: {reqIssues.join(' ')} <Link to="/requirement">Complete it</Link>.</div>}
-        {selected.length > limit && <div className="notice" role="alert">{selected.length} suppliers are selected but the limit is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
+        {limit != null && selected.length > limit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
         {rankedIds.length === 0 ? <div className="empty">No supplier is ranked yet. Check the <Link to="/comparison">comparison</Link>.</div> : (
           <>
             <div className="row" style={{ alignItems: 'flex-end' }}>

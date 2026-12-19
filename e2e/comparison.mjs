@@ -85,9 +85,9 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
   ok('C a supplier that cannot supply the requirement says why: "Andean Peak Resources added, listed but not scored: cannot supply this requirement: …"', /^Andean Peak Resources added, listed but not scored: cannot supply this requirement: /.test(await status()) && /Material not qualified for APT/.test(await status()), await status())
 
   // remove
-  await p.getByRole('button', { name: 'Remove Andean Peak Resources' }).click(); await p.waitForTimeout(250)
+  await p.getByRole('button', { name: 'Remove Andean Peak Resources from the selection' }).click(); await p.waitForTimeout(250)
   ok('C removing says "Andean Peak Resources removed." and the row is gone', (await status()) === 'Andean Peak Resources removed.' && (await rowsOf().count()) === 8 - 0 && !(await names()).includes('Andean Peak Resources'))
-  await p.getByRole('button', { name: 'Remove Siam Carbide Powders' }).click(); await p.waitForTimeout(250)
+  await p.getByRole('button', { name: 'Remove Siam Carbide Powders from the selection' }).click(); await p.waitForTimeout(250)
   ok('C and removing another: seven rows, "of 7"', (await status()) === 'Siam Carbide Powders removed.' && (await rowsOf().count()) === 7 && (await pager()) === '1 to 7 of 7')
   ok('C no row is highlighted after a removal', (await p.locator('table.rank tbody tr.just-added').count()) === 0)
 }

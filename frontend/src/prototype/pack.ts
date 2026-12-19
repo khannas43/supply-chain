@@ -44,7 +44,7 @@ export interface PackData {
   dataBasis?: { basis: DataBasis; label: string; notice: string; standIns: string[]; leftOut: string[] }
   priceReference?: { basis: PriceBasis; used: PriceUsed; usdPerT: number; label: string; detail: string; quotes: number; notice: string; asOf?: string; source?: string }
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
-  rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number; lastChange: string }
+  rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number | null; lastChange: string }
 }
 
 const priceBasisOf = (indicative: boolean, quotedOn: string | undefined, reference: string) =>

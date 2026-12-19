@@ -51,13 +51,24 @@ ok('1 Market overview: sources and dates under the cards, Annual baseline on Con
 }
 ok('1 Market overview: each tile shows its as-of date, how often it is published and how far behind it usually is', (t.match(/As of \d+ \w+ \d{4} · (Annual|Monthly)(, lagged)?, (no usual delay|usually \d+ months? behind)/g) ?? []).length >= 4)
 
+await become('data.steward')
+await open('/configuration')
+await p.locator('#cfg-cap-on').check()
+await p.fill('#cfg-cap', '14')
+await p.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exact: true }).click()
+await p.waitForTimeout(300)
+await become('risk.analyst.a')
 await open('/suppliers'); await p.waitForSelector('table'); await shot(2)
 ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test(await p.locator('.filters').innerText()))
 await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.getByRole('tab', { name: 'List' }).click()
-let unchecked = p.locator('tbody input[type=checkbox]:not(:checked)')
+await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
+let unchecked = p.locator('tbody tr:not([hidden]) input[type=checkbox]:not(:checked)')
 for (let i = 0; i < 14 && (await unchecked.count()) && !(await unchecked.first().isDisabled()); i++) await unchecked.first().check()
 ok('2 Dashboard: ticking past the limit is stopped', await unchecked.first().isDisabled())
-for (const c of await p.locator('tbody input[type=checkbox]:checked').all()) { if ((await p.locator('tbody input[type=checkbox]:checked').count()) <= 6) break; await c.uncheck() }
+while ((await p.locator('tbody tr:not([hidden]) input[type=checkbox]:checked').count()) > 6) {
+  await p.locator('tbody tr:not([hidden]) input[type=checkbox]:checked').first().uncheck()
+  await p.waitForTimeout(100)
+}
 
 await p.goto(`${APP}/suppliers/E`); await p.waitForSelector('h1'); await shot(3)
 ok('3 Profile: Supplied-by badges, unknown fields and the risk metrics', (await p.getByText(/Supplied by/i).count()) >= 1 && /unknown|not supplied|Unknown/i.test(await text()))
@@ -130,7 +141,7 @@ ok('9 Saved: the comparison saved in step 6 is there for the manager', /Rehearsa
 await become('risk.analyst.a'); await open('/taxonomy'); await shot(10)
 ok('10 Taxonomy: the analyst can start a draft', await can(p.getByRole('button', { name: /Start a draft/ })))
 await become('data.steward'); await open('/configuration'); await shot(11)
-ok('11 Configuration: the steward can edit the limit', await can(p.locator('#cfg-limit')))
+ok('11 Configuration: the steward can edit the cap', await can(p.locator('#cfg-cap-on')))
 ok('11 Configuration: the performance check is there and runs', await can(p.getByRole('button', { name: 'Run the check' })))
 await open('/master'); await shot(12)
 ok('12 Supplier master: opens for the steward', /Supplier master/.test(await p.locator('.page-head h1').innerText()))

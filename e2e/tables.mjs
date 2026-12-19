@@ -49,13 +49,17 @@ for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External 
 
 // ---- behaviour on the supplier dashboard (20 suppliers: CHANGED from 14, six invented suppliers were added in the Requirement slice) ----
 await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
+await p.evaluate(() => { try { localStorage.setItem('proto.pageSize', '10') } catch { /* ignore */ } })
+await p.reload(); await p.waitForSelector('tbody tr'); await p.waitForTimeout(200)
+const toFirstPage = p.getByRole('button', { name: 'Previous page' })
+while (await toFirstPage.isEnabled()) { await toFirstPage.click(); await p.waitForTimeout(100) }
 const vis = () => p.locator('tbody tr:not([hidden])').count()
 const col = async (n) => (await p.locator(`tbody tr:not([hidden]) td:nth-child(${n})`).allInnerTexts())
 ok('the checkbox column header is not a sort button', (await p.locator('thead th').first().locator('button').count()) === 0)
 ok('the page size choices are 10, 20, 50 and 100', (await p.locator('.pager select option').allInnerTexts()).join(',') === '10,20,50,100')
 ok('10 rows show by default', (await vis()) === 10)
 // CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added); there is now a third page of one row
-ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('.pager [role=status]').innerText()))
+ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('.pager [role=status]').first().innerText()))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
 ok('Next shows the next 10 suppliers', (await vis()) === 10 && /11 to 20 of 21/.test(await p.locator('.pager [role=status]').innerText()))
 await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)

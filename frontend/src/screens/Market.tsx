@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
@@ -8,6 +9,7 @@ import { SourceEditions } from '../components/SourceEditions'
 import { reserveYears } from '../data/credibl/supply'
 import { COMTRADE_NOTE, allPartners, countryName, importDependency, productLabel } from '../data/credibl/trade'
 import { useC07Numbers } from '../prototype/c07'
+import { refreshSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
 import { CONFIG, RATING_LABEL, fmtDate, ratingOf } from '../prototype/data'
@@ -69,6 +71,7 @@ const METHOD = methodologyRecord()
 const num = (f: CFigure) => { const v = shownValue(f); return v == null ? null : Number(v) }
 
 function TungstenMarket() {
+  useEffect(() => { void refreshSettings() }, [])
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
   const world = num(CONC.worldTotal)
   const top = RY.rows.find((r) => !r.residual)

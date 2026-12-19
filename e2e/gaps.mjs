@@ -28,13 +28,7 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.fill('#r-del', 'Rotterdam'); await p.waitForTimeout(200)
   ok('Requirement: completing it re-enables "Continue"', await p.getByRole('link', { name: /Continue to data/ }).isVisible())
 
-  // ---- Comparison at the limit: all 20 suppliers (the limit is raised to 25 here only, through the Configuration screen; the product default stays 10), timing, sorting, sticky header ----
-  await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-limit')
-  await p.fill('#cfg-limit', '25')
-  await Promise.all([
-    p.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT' && r.ok()),
-    p.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click(),
-  ])
+  // ---- Comparison at 20 suppliers (no cap by default; CHANGED expected, not loosened: product default is no cap, so the suite no longer raises the limit in Configuration) ----
   await p.evaluate((ids) => {
     sessionStorage.setItem('proto.selection.v4', JSON.stringify({ selected: ids, requirement: { commodity: 'Tungsten', form: 'APT', grade: 'Standard', volumeT: 50, timeframe: '12 months', delivery: 'Rotterdam', decision: 'renewal' }, weights: { price: 30, security: 30, logistics: 15, geo: 25 }, scenario: { severity: 50, durationMonths: 6, destination: 'Netherlands' } }))
   }, ALL)
@@ -86,6 +80,7 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
   await p.selectOption('#cfg-tier', 'business')
   await p.locator('section:has(#cfg-tier)').getByRole('button', { name: 'Save', exact: true }).click()
+  await p.waitForTimeout(600)
   await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('table.rank')
   const riskCells2 = await p.locator('table.rank td.heat').allInnerTexts()
   ok('Numeric scores show once the Business tier is selected', riskCells2.every((t) => /^\d\.\d$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))

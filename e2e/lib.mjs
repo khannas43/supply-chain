@@ -44,3 +44,35 @@ export async function resetStores() {
   const res = await fetch(`${APP}/api/test/reset`, { method: 'POST' })
   if (!res.ok) throw new Error(`test reset failed: ${res.status}`)
 }
+
+export async function clearProtoClientState(page, persona = 'u-admin') {
+  await page.goto(`${APP}/market?as=${persona}`)
+  await page.waitForSelector('.page, .center-card', { timeout: 30000 }).catch(() => {})
+  await page.evaluate(() => {
+    for (const store of [sessionStorage, localStorage]) {
+      for (const k of [...Object.keys(store)]) if (k.startsWith('proto.')) store.removeItem(k)
+    }
+  })
+}
+
+// Dev server only: add simulated suppliers through the app's own prototype modules (same pattern as bestchoice.mjs section I).
+export async function injectSimulatedSuppliers(page, count, persona = 'u-analyst-a') {
+  if (!page.url().includes('/suppliers')) {
+    await page.goto(`${APP}/suppliers?as=${persona}`)
+    await page.waitForSelector('.page', { timeout: 30000 })
+    await page.waitForTimeout(400)
+  }
+  return page.evaluate(async (n) => {
+    const url = (name) => (performance.getEntriesByType('resource').map((e) => e.name).find((u) => new RegExp('/src/prototype/' + name + '\\.ts(\\?|$)').test(u)) ?? '/src/prototype/' + name + '.ts')
+    const { registerSimulatedSuppliers } = await import(url('simulated'))
+    return registerSimulatedSuppliers(n)
+  }, count)
+}
+
+export async function unregisterSimulatedSuppliers(page, ids) {
+  await page.evaluate(async (list) => {
+    const url = (name) => (performance.getEntriesByType('resource').map((e) => e.name).find((u) => new RegExp('/src/prototype/' + name + '\\.ts(\\?|$)').test(u)) ?? '/src/prototype/' + name + '.ts')
+    const { unregisterSimulatedSuppliers } = await import(url('simulated'))
+    unregisterSimulatedSuppliers(list)
+  }, ids)
+}

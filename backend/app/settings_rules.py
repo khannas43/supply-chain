@@ -14,8 +14,10 @@ TIER_OPTIONS = {
     "business": "Business tier: show numeric scores",
 }
 
+CAP_RULE = 2  # once this marker is stored, a comparisonLimit of 10 is never auto-coerced to null
+
 DEFAULTS: dict = {
-    "comparisonLimit": 10,
+    "comparisonLimit": None,
     "greenBelow": 2.5,
     "redAbove": 3.5,
     "minCoverage": 0.7,
@@ -45,14 +47,46 @@ def _whole(v: object) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def cap_text(n: object) -> str:
+    return "No cap" if n is None else str(n)
+
+
+def deliberate_cap_ten(log: object) -> bool:
+    if not isinstance(log, list):
+        return False
+    for entry in log:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("setting") in ("Comparison limit", "Comparison cap") and entry.get("to") == "10":
+            return True
+    return False
+
+
+def migrate_settings_doc(value: dict | None) -> tuple[dict | None, bool]:
+    """Coerce a stored default 10 to no cap once, then remember that in capRule."""
+    if not value:
+        return value, False
+    out = dict(value)
+    cap_rule = int(out.get("capRule") or 0)
+    if cap_rule >= CAP_RULE:
+        return out, False
+    if out.get("comparisonLimit") == 10 and not deliberate_cap_ten(out.get("log")):
+        out["comparisonLimit"] = None
+        out["capRule"] = CAP_RULE
+        return out, True
+    return out, False
+
+
 def validate_limit(n: object) -> str | None:
+    if n is None:
+        return None
     if not _whole(n):
         return "Enter a whole number."
     assert isinstance(n, int)
     if n < 2:
         return "The limit must be at least 2: a comparison needs two suppliers."
-    if n > 25:
-        return "The limit cannot exceed 25, the proposed ceiling until performance is tested."
+    if n > 1000:
+        return "The cap cannot exceed 1000."
     return None
 
 
@@ -218,7 +252,7 @@ def change_entries(old: dict, new: dict) -> list[dict]:
         entries.append({"setting": setting, "from": frm, "to": to})
 
     if old["comparisonLimit"] != new["comparisonLimit"]:
-        add("Comparison limit", str(old["comparisonLimit"]), str(new["comparisonLimit"]))
+        add("Comparison cap", cap_text(old["comparisonLimit"]), cap_text(new["comparisonLimit"]))
     if old["greenBelow"] != new["greenBelow"]:
         add("Green below", str(old["greenBelow"]), str(new["greenBelow"]))
     if old["redAbove"] != new["redAbove"]:
@@ -252,6 +286,8 @@ def tunables_of(value: dict | None) -> dict:
     base = defaults()
     if not value:
         return base
+    migrated, _ = migrate_settings_doc(value)
+    value = migrated if migrated is not None else value
     for key in base:
         if key in value:
             base[key] = value[key]

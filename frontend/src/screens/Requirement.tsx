@@ -5,6 +5,8 @@ import { PageHead } from '../components/ui'
 import { DECISION_LABEL, FORMS, GRADES, TIGHT_SHARE, capacityFor, capacityVerdict, isEmerging, knockOutReasons, monthsOf, offerCheck, qualFor, requiredPerYear, requirementIssues, SUPPLIERS, TIMEFRAMES, type CapacityVerdict, type ClientReference, type Qualification, type Requirement as Req, type Supplier } from '../prototype/data'
 import { QualBadge, RepresentativeBadge, SanctionsFlagChip } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
+import { formatSelectionCount } from '../prototype/settings'
+import { SelectedChips } from '../components/SelectedChips'
 
 export function Requirement() {
   const { requirement, setRequirement, selected, limit, add, remove } = useSelection()
@@ -20,7 +22,7 @@ export function Requirement() {
     const check = offerCheck(s, requirement.form, grade)
     const cap = capacityFor(s, requirement.form)
     return { s, check, cap, verdict: capacityVerdict(cap, requirement.volumeT, requirement.timeframe), qual: qualFor(s, requirement.form), out: knockOutReasons(s, { form: requirement.form, grade }) }
-  }), [requirement.form, grade, requirement.volumeT, requirement.timeframe])
+  }), [requirement.form, grade, requirement.volumeT, requirement.timeframe, SUPPLIERS.length])
   const shown = rows.filter((r) => {
     if (f.q.trim() && !`${r.s.name} ${r.s.country}`.toLowerCase().includes(f.q.trim().toLowerCase())) return false
     if (f.country && r.s.country !== f.country) return false
@@ -32,7 +34,7 @@ export function Requirement() {
   })
   const notSelected = shown.filter((r) => !selected.includes(r.s.id)).map((r) => r.s)
   const countries = [...new Set(SUPPLIERS.map((s) => s.country))].sort()
-  const atLimit = selected.length >= limit
+  const atLimit = limit != null && selected.length >= limit
   // the selected suppliers a comparison would drop, and why
   const chosen = rows.filter((r) => selected.includes(r.s.id))
   const dropped = chosen.filter((r) => r.out.length > 0)
@@ -46,7 +48,7 @@ export function Requirement() {
     if (notOffer === dropped.length && dropped.every((r) => r.out.length === 1)) return `${dropped.length} of ${chosen.length} selected suppliers do not offer ${offerWord}.`
     return `${dropped.length} of ${chosen.length} selected suppliers will be listed but not scored in the comparison: ${[...new Set(dropped.flatMap((r) => r.out))].join('; ')}.`
   })()
-  const overLimit = selected.length > limit
+  const overLimit = limit != null && selected.length > limit
   const issues = requirementIssues(requirement)
   // the client's own reference price for APT: the first thing the price score is measured against. It may be left empty.
   const ref = requirement.referencePrice ?? { usdPerT: null, asOf: '', source: '' }
@@ -121,8 +123,13 @@ export function Requirement() {
       <section className="card">
         <header>
           <h2>Suppliers to compare</h2>
-          <span className="muted small">{selected.length} of {limit} selected. Add or remove at any stage.</span>
+          <span className="muted small" data-testid="rq-selected-count">{formatSelectionCount(selected.length, limit)}. Add or remove at any stage.</span>
         </header>
+        {selected.length > 0 && (
+          <div className="row" style={{ marginBottom: 8 }} data-testid="rq-chips">
+            <SelectedChips ids={selected} onRemove={remove} />
+          </div>
+        )}
         <p className="small" style={{ margin: '0 0 8px' }} data-testid="rq-need">
           {perYear == null
             ? <span className="muted">Enter a volume above zero to compare each supplier’s capacity with the requirement.</span>
@@ -173,7 +180,7 @@ export function Requirement() {
         </div>
         {shown.length === 0 && <div className="empty">No supplier matches these filters.</div>}
         <div className="row" style={{ marginTop: 12 }}>
-          {selected.length < limit && (
+          {(limit == null || selected.length < limit) && (
             <select aria-label="Add a supplier" value="" onChange={(e) => e.target.value && add(e.target.value)}>
               <option value="">+ Add supplier… ({notSelected.length} match the filters)</option>
               {notSelected.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}
@@ -182,7 +189,7 @@ export function Requirement() {
           <Link to="/suppliers" className="small">Back to dashboard</Link>
           <span className="spacer" style={{ flex: 1 }} />
           {selected.length < 2 && <span className="muted small">Select at least two suppliers to compare.</span>}
-          {overLimit && <span className="bad-text small" role="alert">{selected.length} selected; the limit is {limit}. Remove {selected.length - limit}.</span>}
+          {overLimit && <span className="bad-text small" role="alert">{selected.length} selected; the cap is {limit}. Remove {selected.length - limit!}.</span>}
           {canCompare
             ? <Link to="/data" className="btn primary">Continue to data & quotes</Link>
             : <button className="btn primary" disabled title={issues[0] ?? (selected.length < 2 ? 'Select at least two suppliers' : 'Remove suppliers above the limit')}>Continue to data & quotes</button>}

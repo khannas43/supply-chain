@@ -4,15 +4,15 @@ import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepar
 
 // Settings the delivery team maintains without a code change, with every change logged.
 // The scoring engine reads CONFIG, DEFAULT_WEIGHTS and PROFILES, so saving here applies them in place.
-export const LIMIT_MIN = 2
-export const LIMIT_MAX = 25 // proposed ceiling: to be confirmed by the 3-second performance test (CQ-02)
+export const CAP_MIN = 2
+export const CAP_MAX = 1000
 
 export interface ChangeLogEntry { at: string; by: string; setting: string; from: string; to: string }
 export type Weights = Record<Dim, number>
 export interface Profile { id: string; label: string; weights: Weights }
 
 export interface Tunables {
-  comparisonLimit: number
+  comparisonLimit: number | null
   greenBelow: number
   redAbove: number
   minCoverage: number // 0..1
@@ -27,7 +27,23 @@ export interface Tunables {
 }
 export type WorldMonitorTier = 'unconfirmed' | 'business'
 export const TIER_OPTIONS: Record<WorldMonitorTier, string> = { unconfirmed: 'Not confirmed: show ratings only', business: 'Business tier: show numeric scores' }
-interface Settings extends Tunables { log: ChangeLogEntry[] }
+interface Settings extends Tunables { log: ChangeLogEntry[]; capRule?: number }
+
+const CAP_RULE = 2
+
+const capText = (n: number | null) => (n == null ? 'No cap' : String(n))
+
+const deliberateCapTen = (log: ChangeLogEntry[]) =>
+  log.some((e) => (e.setting === 'Comparison limit' || e.setting === 'Comparison cap') && e.to === '10')
+
+function migrateCap(s: Settings): Settings {
+  if ((s.capRule ?? 0) >= CAP_RULE) return s
+  if (s.comparisonLimit === 10 && !deliberateCapTen(s.log)) return { ...s, comparisonLimit: null, capRule: CAP_RULE }
+  return s
+}
+
+export const formatSelectionCount = (n: number, cap: number | null, suffix = '') =>
+  cap == null ? `${n} selected (no cap)${suffix}` : `${n} of ${cap}${suffix}`
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
 const DEFAULTS: Tunables = {
@@ -46,7 +62,21 @@ const DEFAULTS: Tunables = {
 export const proposedDefaults = (): Tunables => clone(DEFAULTS)
 
 const KEY = 'proto.settings.v2'
+const BROADCAST = 'proto.settings.server.v1' // same-tab copy of the shared server doc (dev persona switches)
 const STORE = 'settings'
+const readBroadcast = (): SavedSettings | null => {
+  if (OFFLINE_PROTOTYPE) return null
+  try {
+    const raw = sessionStorage.getItem(BROADCAST)
+    if (!raw) return null
+    const v = JSON.parse(raw) as SavedSettings
+    return typeof v.version === 'number' ? v : null
+  } catch { return null }
+}
+const writeBroadcast = (saved: SavedSettings) => {
+  if (OFFLINE_PROTOTYPE) return
+  try { sessionStorage.setItem(BROADCAST, JSON.stringify(saved)) } catch { /* quota or private mode */ }
+}
 const fresh = (): Settings => ({ ...clone(DEFAULTS), log: [] })
 const load = (): Settings => {
   if (OFFLINE_PROTOTYPE) {
@@ -54,13 +84,17 @@ const load = (): Settings => {
       const raw = localStorage.getItem(KEY)
       if (raw) {
         const v = JSON.parse(raw)
-        if (v && typeof v.comparisonLimit === 'number' && Array.isArray(v.log) && v.weights && Array.isArray(v.profiles)) return { ...clone(DEFAULTS), ...v }
+        if (v && (v.comparisonLimit === null || typeof v.comparisonLimit === 'number') && Array.isArray(v.log) && v.weights && Array.isArray(v.profiles)) {
+          return migrateCap({ ...clone(DEFAULTS), ...v })
+        }
       }
     } catch { /* storage unavailable: defaults */ }
     return fresh()
   }
   const live = loadLive<Settings>(STORE)
-  if (live && typeof live.comparisonLimit === 'number' && Array.isArray(live.log) && live.weights && Array.isArray(live.profiles)) return { ...clone(DEFAULTS), ...live }
+  if (live && (live.comparisonLimit === null || typeof live.comparisonLimit === 'number') && Array.isArray(live.log) && live.weights && Array.isArray(live.profiles)) {
+    return migrateCap({ ...clone(DEFAULTS), ...live })
+  }
   return fresh()
 }
 
@@ -82,7 +116,10 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 
 type SavedSettings = Settings & { version: number }
 const tunablesOf = (s: Settings): Tunables => { const { log: _log, ...rest } = s; return rest }
-const fromSaved = (saved: SavedSettings): Settings => { const { version: _version, ...rest } = saved; return rest }
+const fromSaved = (saved: SavedSettings): Settings => {
+  const { version: _version, ...rest } = saved
+  return migrateCap({ ...clone(DEFAULTS), ...rest })
+}
 function show(next: Settings) {
   state = next
   applyToEngine(state)
@@ -92,25 +129,43 @@ function show(next: Settings) {
 }
 const sameTunables = (remote: SavedSettings) => (Object.keys(tunablesOf(state)) as (keyof Tunables)[]).every((k) => JSON.stringify(remote[k]) === JSON.stringify(state[k]))
 registerStore<SavedSettings>(STORE, { getPath: '/settings', reflects: sameTunables, resend: () => true })
-onRescope(() => { state = load(); baseline = clone(state); applyToEngine(state); listeners.forEach((l) => l()) })
+onRescope(() => {
+  const shared = readBroadcast()
+  if (shared && shared.version > 0) {
+    const next = fromSaved(shared)
+    state = next
+    baseline = clone(next)
+    applyToEngine(state)
+    saveLive(STORE, state)
+  } else {
+    state = load()
+    baseline = clone(state)
+    applyToEngine(state)
+  }
+  listeners.forEach((l) => l())
+})
 
 export async function refreshSettings() {
   await syncStore<SavedSettings>(STORE, '/settings', sameTunables, (remote) => {
     if (remote.version === 0) return
+    writeBroadcast(remote)
     const next = fromSaved(remote)
     baseline = clone(next)
     show(next)
   })
 }
 
-export const getLimit = () => state.comparisonLimit
+export const getLimit = (): number | null => state.comparisonLimit
 
-export function validateLimit(n: number): string | null {
+export function validateCap(n: number): string | null {
   if (!Number.isInteger(n)) return 'Enter a whole number.'
-  if (n < LIMIT_MIN) return `The limit must be at least ${LIMIT_MIN}: a comparison needs two suppliers.`
-  if (n > LIMIT_MAX) return `The limit cannot exceed ${LIMIT_MAX}, the proposed ceiling until performance is tested.`
+  if (n < CAP_MIN) return `The limit must be at least ${CAP_MIN}: a comparison needs two suppliers.`
+  if (n > CAP_MAX) return `The cap cannot exceed ${CAP_MAX}.`
   return null
 }
+
+/** @deprecated use validateCap when a number cap is enabled */
+export const validateLimit = validateCap
 
 const wTotal = (w: Weights) => DIMS.reduce((a, d) => a + (Number.isFinite(w[d.id]) ? w[d.id] : 0), 0)
 const wText = (w: Weights) => DIMS.map((d) => `${d.short} ${w[d.id]}%`).join(' · ')
@@ -165,12 +220,13 @@ function commit(next: Tunables, entries: Omit<ChangeLogEntry, 'at' | 'by'>[], by
   const refused = prepareWrite()
   if (refused) return refused
   const at = new Date().toISOString()
-  const optimistic: Settings = { ...next, log: [...entries.map((e) => ({ at, by, ...e })), ...state.log].slice(0, 200) }
+  const optimistic: Settings = { ...next, capRule: state.capRule, log: [...entries.map((e) => ({ at, by, ...e })), ...state.log].slice(0, 200) }
   if (OFFLINE_PROTOTYPE) { show(optimistic); baseline = clone(state); return null }
   const id = nextId(STORE)
   show(optimistic)
   enqueue<SavedSettings>(STORE, id, { method: 'PUT', path: '/settings', body: { ...next, clientSeq: id } }, '/settings', {
     adopt: (saved) => {
+      writeBroadcast(saved)
       const got = fromSaved(saved)
       baseline = clone(got)
       if (latest(STORE, id)) show(got)
@@ -184,11 +240,21 @@ function commit(next: Tunables, entries: Omit<ChangeLogEntry, 'at' | 'by'>[], by
   return null
 }
 
+export function setComparisonCap(next: number | null, by: string): string | null {
+  if (next != null) {
+    const err = validateCap(next)
+    if (err) return err
+  }
+  if (next === state.comparisonLimit) return null
+  return commit(
+    { ...state, comparisonLimit: next },
+    [{ setting: 'Comparison cap', from: capText(state.comparisonLimit), to: capText(next) }],
+    by,
+  )
+}
+
 export function setComparisonLimit(n: number, by: string): string | null {
-  const err = validateLimit(n)
-  if (err) return err
-  if (n === state.comparisonLimit) return null
-  return commit({ ...state, comparisonLimit: n }, [{ setting: 'Comparison limit', from: String(state.comparisonLimit), to: String(n) }], by)
+  return setComparisonCap(n, by)
 }
 
 export function setBands(green: number, red: number, by: string): string | null {

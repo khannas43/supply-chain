@@ -5,7 +5,7 @@ import { getLimit, useSettings } from './settings'
 // Suppliers selected for comparison. Kept while moving between the dashboard and the comparison.
 interface SelectionState {
   selected: string[]
-  limit: number // the configured comparison limit (Configuration screen)
+  limit: number | null // optional comparison cap (Configuration screen)
   requirement: Requirement
   setRequirement: (r: Requirement) => void
   weights: Record<Dim, number> // applied weightings (total 100)
@@ -20,10 +20,13 @@ interface SelectionState {
   applyInputs: (p: Partial<{ selected: string[]; requirement: Requirement; weights: Record<Dim, number>; scenario: Scenario; priceBasis: PriceBasis; dataBasis: DataBasis }>) => void
   toggle: (id: string) => void
   add: (id: string) => void
+  addMany: (ids: string[]) => { added: number; leftOut: number }
   remove: (id: string) => void
   clear: () => void
   atLimit: boolean
 }
+
+const atCap = (n: number, cap: number | null) => cap != null && n >= cap
 
 const Ctx = createContext<SelectionState | null>(null)
 const KEY = 'proto.selection.v4'
@@ -51,9 +54,29 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
     try { sessionStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 
-  const add = useCallback((id: string) => setState((s) => (s.selected.includes(id) || s.selected.length >= getLimit() ? s : { ...s, selected: [...s.selected, id] })), [])
+  const canAdd = useCallback((selected: string[], id: string) => {
+    const cap = getLimit()
+    return !selected.includes(id) && !atCap(selected.length, cap)
+  }, [])
+
+  const add = useCallback((id: string) => setState((s) => (canAdd(s.selected, id) ? { ...s, selected: [...s.selected, id] } : s)), [canAdd])
+  const addMany = useCallback((ids: string[]) => {
+    const result = { added: 0, leftOut: 0 }
+    setState((s) => {
+      const cap = getLimit()
+      const next = [...s.selected]
+      for (const id of ids) {
+        if (next.includes(id)) continue
+        if (atCap(next.length, cap)) { result.leftOut += 1; continue }
+        next.push(id)
+        result.added += 1
+      }
+      return result.added ? { ...s, selected: next } : s
+    })
+    return result
+  }, [])
   const remove = useCallback((id: string) => setState((s) => ({ ...s, selected: s.selected.filter((x) => x !== id) })), [])
-  const toggle = useCallback((id: string) => setState((s) => (s.selected.includes(id) ? { ...s, selected: s.selected.filter((x) => x !== id) } : s.selected.length >= getLimit() ? s : { ...s, selected: [...s.selected, id] })), [])
+  const toggle = useCallback((id: string) => setState((s) => (s.selected.includes(id) ? { ...s, selected: s.selected.filter((x) => x !== id) } : canAdd(s.selected, id) ? { ...s, selected: [...s.selected, id] } : s)), [canAdd])
   const clear = useCallback(() => setState((s) => ({ ...s, selected: [] })), [])
   const setWeights = useCallback((weights: Record<Dim, number>) => setState((s) => ({ ...s, weights })), [])
   const setScenario = useCallback((scenario: Scenario) => setState((s) => ({ ...s, scenario })), [])
@@ -63,7 +86,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   const applyInputs = useCallback((p: Partial<Stored>) => setState((s) => ({ ...s, ...p })), [])
 
   return (
-    <Ctx.Provider value={{ applyInputs, selected: state.selected, limit, requirement: state.requirement, setRequirement, weights: state.weights, setWeights, scenario: state.scenario, setScenario, priceBasis: state.priceBasis, setPriceBasis, dataBasis: state.dataBasis, setDataBasis: setDataBasisChoice, toggle, add, remove, clear, atLimit: state.selected.length >= limit }}>
+    <Ctx.Provider value={{ applyInputs, selected: state.selected, limit, requirement: state.requirement, setRequirement, weights: state.weights, setWeights, scenario: state.scenario, setScenario, priceBasis: state.priceBasis, setPriceBasis, dataBasis: state.dataBasis, setDataBasis: setDataBasisChoice, toggle, add, addMany, remove, clear, atLimit: atCap(state.selected.length, limit) }}>
       {children}
     </Ctx.Provider>
   )

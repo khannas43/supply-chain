@@ -52,7 +52,7 @@ def test_a_stale_save_is_refused_instead_of_overwriting(client):
 
 @pytest.mark.parametrize("bad, fragment", [
     (settings(comparisonLimit=1), "comparisonLimit"),
-    (settings(comparisonLimit=26), "comparisonLimit"),
+    (settings(comparisonLimit=1001), "comparisonLimit"),
     (settings(greenBelow=3.6), "green must be below red"),
     (settings(minCoverage=0.4), "minCoverage"),
     (settings(priceGoodPct=1.2), "price level"),

@@ -8,7 +8,19 @@ const { ok, finish } = reporter()
 const browser = await launch()
 
 async function login(page, user, path = '/market') {
-  await page.goto(APP + path)
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await page.goto(APP + path, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      break
+    } catch (e) {
+      if (attempt < 5 && /ERR_ABORTED|ERR_CONNECTION|NS_ERROR/.test(String(e))) {
+        await page.waitForTimeout(1500 + attempt * 500)
+        continue
+      }
+      throw e
+    }
+  }
+  await page.locator('#login-user').waitFor({ state: 'visible', timeout: 60000 })
   await page.fill('#login-user', user); await page.fill('#login-pass', PW)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForFunction(() => !document.querySelector('.login-page'))
@@ -43,8 +55,13 @@ const s1 = await apiStatus(page, { overview: '/overview?commodity=tungsten' })
 ok('a protected API call works with the token', s1.overview === 200, JSON.stringify(s1))
 
 // a settings change is logged under the name in the token
-await page.goto(APP + '/configuration'); await page.waitForSelector('#cfg-limit')
-await page.fill('#cfg-limit', '9'); await page.locator('section:has(#cfg-limit)').getByRole('button', { name: 'Save', exact: true }).click()
+await page.goto(APP + '/configuration'); await page.waitForSelector('#cfg-cap-on')
+await page.locator('#cfg-cap-on').check(); await page.fill('#cfg-cap', '9')
+await Promise.all([
+  page.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT' && r.ok()),
+  page.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exact: true }).click(),
+])
+await page.locator('section:has(h2:text("Change log"))').getByText('Risk Analyst A').waitFor()
 ok('a settings change is logged under the signed-in name', (await page.locator('section:has(h2:text("Change log")) tbody').innerText()).includes('Risk Analyst A'))
 await page.reload(); await page.getByRole('heading', { name: 'Configuration' }).waitFor()
 ok('the session survives a reload', (await page.locator('.devrole').innerText()).includes('Risk Analyst A'))
@@ -77,8 +94,19 @@ await page.evaluate(() => { window.addEventListener('pagehide', () => { try { lo
 await page.locator('.user-trigger').click()
 await page.getByRole('menuitem', { name: 'Sign out' }).click()
 await page.waitForURL(/localhost:8180|127\.0\.0\.1/)
-await page.goto(APP + '/market')
-await page.locator('#login-user').waitFor()
+for (let attempt = 0; attempt < 6; attempt += 1) {
+  try {
+    await page.goto(APP + '/market', { waitUntil: 'domcontentloaded', timeout: 60000 })
+    break
+  } catch (e) {
+    if (attempt < 5 && /ERR_ABORTED|ERR_CONNECTION|NS_ERROR/.test(String(e))) {
+      await page.waitForTimeout(1500 + attempt * 500)
+      continue
+    }
+    throw e
+  }
+}
+await page.locator('#login-user').waitFor({ state: 'visible', timeout: 60000 })
 ok('after signing out the sign-in box returns', true)
 const atSignout = await page.evaluate(() => localStorage.getItem('__live_at_signout'))
 if (atSignout === null) throw new Error('cannot run: the tab did not record what it held when it unloaded for sign-out')
@@ -112,7 +140,7 @@ ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); page
 await login(page, 'platform.admin', '/configuration')
 await page.getByRole('heading', { name: 'Configuration' }).waitFor()
 ok('a deep link survives the login', new URL(page.url()).pathname === '/configuration', page.url())
-ok('an admin can change the comparison limit', await page.locator('#cfg-limit').isEnabled())
+ok('an admin can change the comparison cap', await page.locator('#cfg-cap-on').isEnabled())
 await page.goto(APP + '/sources'); await page.getByRole('heading', { name: /Source and pipeline health/ }).waitFor(); await page.waitForSelector('text=Pause')
 ok('an admin can pause sources', (await page.getByRole('button', { name: 'Pause' }).count()) > 0)
 await ctx.close()

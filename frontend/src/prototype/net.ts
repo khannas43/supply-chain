@@ -76,6 +76,7 @@ export const onRescope = (fn: () => void) => { rescopers.push(fn) }
 export function setScope(next: string): boolean {
   if (OFFLINE_PROTOTYPE || next === scope) return false // the offline prototype keeps everything local, in the browser, by design
   scope = next
+  scopeHydrating = true
   answered.clear()
   heldAtStart.clear()
   rescopers.forEach((fn) => fn())
@@ -106,6 +107,12 @@ function sessionSet(key: string, value: string) {
 const answered = new Set<string>()
 const heldAtStart = new Map<string, boolean>()
 const readyListeners = new Set<() => void>()
+let scopeHydrating = false
+/** The shared stores are being reloaded after a scope change; screens must wait rather than trust a per-scope session copy. */
+export function endScopeHydration() {
+  scopeHydrating = false
+  readyListeners.forEach((l) => l())
+}
 export const STORE_LABEL: Record<string, string> = { master: 'the supplier master', quotes: 'the quotes', settings: 'the configuration', readiness: 'data readiness', decision: 'the decision pack', review: 'the review queue' }
 export function markAnswered(store: string) {
   if (answered.has(store)) return
@@ -114,6 +121,9 @@ export function markAnswered(store: string) {
 }
 export function storeReady(store: string): boolean {
   if (OFFLINE_PROTOTYPE || answered.has(store)) return true
+  if (scopeHydrating) return false
+  // One shared settings document on the server; a per-scope session copy can be behind other users' saves.
+  if (store === 'settings') return false
   if (!heldAtStart.has(store)) heldAtStart.set(store, scope !== 'none' && sessionGet(liveKey(store)) !== null)
   return heldAtStart.get(store) === true
 }

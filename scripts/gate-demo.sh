@@ -5,7 +5,7 @@
 # It starts the preview server on port 5190 only if nothing is listening there, and stops only the one it started.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
-SUITES="${GATE_DEMO_SUITES:-standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters}"
+SUITES="${GATE_DEMO_SUITES:-standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo}"
 PORT=5190; FAILED=0; STARTED=""
 tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command
 
