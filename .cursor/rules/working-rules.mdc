@@ -1,0 +1,31 @@
+---
+description: How work is run on this repo - task briefs in, reports out, and the rules that never change
+alwaysApply: true
+---
+
+# How we work
+- A reviewer writes each task as a brief in `docs/agent-tasks/`. You do the work. The reviewer checks your report and the code, then gives a go or no-go.
+- The reviewer reads your report from the file, not from chat. So every task ends with a report file (see Reports). In chat, print only a 5-line summary and the report's path.
+- Do exactly what the brief scopes. If something outside it needs changing, stop and ask; list it under "Outside scope" in the report.
+- If a brief says PLAN FIRST: read, write the plan as a report file, and change no code until the reviewer approves.
+
+# Rules that never change
+1. Never push, open a PR, or merge into main unless the brief says so. Work on the branch the brief names, cut from the commit it names.
+2. Never run `scripts/web-rebuild.sh` unless the brief says so. For reviews, rebuild only the 5190 demo.
+3. `scripts/gate.sh <label>` is the gate. A failing run is real: never loosen, skip or delete a check to make it pass. If an expected number changes, put a `CHANGED (expected, not loosened): <reason>` comment beside it and list it in the report.
+4. Forced failures: for each new rule the brief lists, break it on purpose, show the test goes red, restore the file, and record the file hash before and after.
+5. Secrets: never print, log, paste or commit a value from `.env`, a token, the Credibl secret or a demo password. Never send the 5190 or 8095 builds outside the team (they contain the demo sign-in password).
+6. Confidentiality: never name the consulting firm or any real client in code, comments, tests, commits or reports. Write "the client". Credibl may be named. "Tungsten" is a commodity.
+7. Data rules: sanctions are a flag, never a withhold. A missing figure is null with a reason, never 0. Data labels: Real, Representative, Simulated, and Sample for replayed Credibl answers (never Real). Quotes are in USD. APT minimum specification 0.885 (from Credibl C-01).
+8. Credibl: the connector in `backend/app/credibl/` follows draft v0.1 (OAuth client credentials, `data`/`meta`/`pagination` envelope, `next_cursor` paging, figures as text parsed to Decimal). Make no network call to Credibl unless the brief says so. The demo builds (5190 and the single-file build) never call the network.
+
+# Reports
+Write `docs/agent-reports/<YYYYMMDD-HHMM>-<label>.md` using `docs/agent-reports/TEMPLATE.md`. Keep it factual and short: no narration of steps. Paste gate rows and counts as they are; do not round or summarise failures away.
+
+The reviewer approves from the report alone and opens code only when the report gives a reason to. So the report must carry the evidence:
+- **Acceptance table:** one row per item in the brief's "What to build" and "Tests" sections: done / not done / changed, and where it is proven (test name, gate row, screenshot path).
+- **Every file changed** with one line on why. Anything outside the brief's scope is listed separately with the reason.
+- **Numbers as measured:** test counts before and after, timings, sizes. No "about", no "all green" without the rows.
+- **Self-review:** before writing the report, re-read your own `git diff main...HEAD` against the brief and the rules. List anything you are unsure of under "Questions for the reviewer"; do not hide doubts.
+- **Screen check:** when the brief asks for a screen review, take the screenshots it lists (Light and Dark) into `e2e/out/`, give their paths, and fill the brief's screen checklist with what you saw. The reviewer looks at a screenshot only when a row looks wrong.
+- Keep the report under about 150 lines. Long logs stay in the gate report; quote only the failing lines.
