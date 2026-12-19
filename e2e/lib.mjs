@@ -45,7 +45,6 @@ export async function resetStores() {
   if (!res.ok) throw new Error(`test reset failed: ${res.status}`)
 }
 
-/** Drop client-side prototype state the many-supplier suite touches (selection, cap, pager size). */
 /** Real Keycloak sign-in when the API is not in dev auth mode. Returns false if the app opened on the dev identity switch instead. */
 export async function demoKeycloakSignIn(page, user, password = process.env.DEMO_USER_PASSWORD) {
   if (!password) return false
