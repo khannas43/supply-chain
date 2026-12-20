@@ -12,6 +12,7 @@ from .. import clock, docstore
 from ..models import CreditblFigure, CreditblResponse, Ingestion
 from ..settings_rules import migrate_settings_doc, tunables_of
 from ..storage import get_store
+from .adapt import adapt_envelope
 from .products import BY_KEY, C, live_plan, path_allowed
 from .store import params_key
 
@@ -47,10 +48,11 @@ def _concat(pages: list[dict]) -> dict:
 
 def envelope_of(session: Session, row: CreditblResponse) -> dict:
     pages = _pages(session, row)
-    doc = _concat([p[1] for p in pages])
+    doc = adapt_envelope(row.product, _concat([p[1] for p in pages]))
     meta = doc.get("meta") if isinstance(doc.get("meta"), dict) else {}
     sources = meta.get("sources") if isinstance(meta.get("sources"), list) else []
     first_src = sources[0] if sources and isinstance(sources[0], dict) else {}
+    licence = first_src.get("licence")
     return {
         "product": row.product,
         "path": row.path,
@@ -65,7 +67,7 @@ def envelope_of(session: Session, row: CreditblResponse) -> dict:
         "mode": row.mode,
         "source": {
             "id": first_src.get("id"),
-            "licence": first_src.get("licence"),
+            "licence": "Licence not stated" if licence is None else licence,
             "attribution": first_src.get("attribution"),
             "display": first_src.get("display"),
         },
@@ -111,6 +113,11 @@ def question_ok(product: str, path: str, key: str | None) -> bool:
     if key is None:
         return True
     allowed = {params_key(r.p) for r in p.plan} | {params_key(r.p) for r in live_plan(p, now=clock.now())}
+    try:
+        from .replay import replay_plan
+        allowed |= {params_key(r.p) for r in replay_plan(p)}
+    except Exception:
+        pass
     if product == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
         return True
     return key in allowed or key == ""

@@ -38,8 +38,8 @@ def ingest_replay_samples(session: Session, settings: Settings | None = None) ->
     s = settings or get_settings()
     if not should_seed(s):
         return 0
-    if not (SAMPLES / "postman-10dec.json").exists():
-        log.warning("saved Credibl answers are missing; screens will have nothing stored")
+    if not (SAMPLES / "live" / "index.json").exists():
+        log.warning("live Credibl fixtures are missing; screens will have nothing stored")
         return 0
     from ..config import Settings as S
     replay = get_client(S(credibl_mode="replay", credibl_samples_dir=s.credibl_samples_dir, credibl_token_auth=s.credibl_token_auth))

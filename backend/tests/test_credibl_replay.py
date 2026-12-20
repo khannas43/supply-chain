@@ -8,8 +8,9 @@ from app.config import Settings
 from app.credibl import get_client
 from app.credibl.errors import ConfigError, CreditblProblem, ReplayMiss
 from app.credibl.parse import parse_envelope
-from app.credibl.products import BY_KEY, C, stop_after
-from app.credibl.replay import MOCK, SAMPLES, ReplayTransport, load_mock, load_saved
+from app.credibl.products import BY_KEY, C, live_plan, stop_after
+from datetime import UTC, datetime
+from app.credibl.replay import MOCK, SAMPLES, ReplayTransport, load_live, load_mock, load_saved, load_v01
 
 
 def replay(**kw):
@@ -52,7 +53,7 @@ def test_replay_wants_a_token_like_the_real_thing():
     c.tokens._expires = float("inf")
     a = c.get(f"{C}/reserves")  # one renewal, then it works
     assert a.status == 200
-    t = ReplayTransport(*load_saved())
+    t = ReplayTransport(*load_live())
     import httpx
 
     r = httpx.Client(transport=t).get("http://x/v1/commodities")
@@ -67,15 +68,22 @@ def test_health_needs_no_token_in_replay():
 def test_replay_answers_a_wrong_token_request_like_the_server_does():
     import httpx
 
-    t = ReplayTransport(*load_saved())
+    t = ReplayTransport(*load_live())
     assert httpx.Client(transport=t).post("http://x/oauth/token", data={"grant_type": "password"}).status_code == 400
 
 
 def test_the_13_dec_answers_win_over_the_10_dec_draft_where_both_exist():
-    answers, _ = load_saved()
-    ten = {k: v for k, v in load_saved(SAMPLES)[0].items()}
+    answers, _ = load_v01()
+    ten = {k: v for k, v in load_v01(SAMPLES)[0].items()}
     assert answers == ten and ("GET", "/v1/health", "") in answers
     assert b"c02_country_supply" in answers[("GET", "/v1/health", "")]  # the sandbox health, not the draft's
+
+
+def test_replay_defaults_to_the_live_fixtures():
+    answers, token = load_saved()
+    live, live_token = load_live()
+    assert answers == live and token == live_token
+    assert b"replay-live-not-a-secret" in token
 
 
 def test_a_missing_samples_folder_says_how_to_get_it(tmp_path):
@@ -86,7 +94,7 @@ def test_a_missing_samples_folder_says_how_to_get_it(tmp_path):
 def test_every_poll_request_of_every_supported_product_has_a_saved_answer():
     c = replay()
     for key in ("health", "c01", "c02", "c03", "c04", "c05", "c07"):
-        for req in BY_KEY[key].plan:
+        for req in live_plan(BY_KEY[key], now=datetime.now(UTC)):
             pages = c.read(req.path, req.p, limit=req.limit, stop_after=stop_after(req, 'sample'))
             assert pages and all(p.status == 200 for p in pages), (key, req.path)
 

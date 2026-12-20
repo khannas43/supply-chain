@@ -35,11 +35,11 @@ def test_a_decimal_is_never_rounded_through_a_float():
     assert a.figures[0].value_num == Decimal("0.1000000000000000055511151231257827")
 
 
-def test_a_json_number_where_text_is_required_is_refused():
-    with pytest.raises(FigureError, match="not a JSON number"):
-        parse({"x": fig(41000)})
-    with pytest.raises(FigureError, match="not a JSON number"):
-        parse({"x": fig(0.5)})
+def test_a_json_number_is_accepted_as_an_exact_decimal():
+    a = parse({"x": fig(41000)})
+    assert a.figures[0].value_num == Decimal("41000") and a.figures[0].value_text == "41000"
+    b = parse({"x": fig(0.5)})
+    assert b.figures[0].value_num == Decimal("0.5")
 
 
 def test_a_missing_figure_is_null_with_its_reason_and_is_not_zero():

@@ -83,8 +83,7 @@ PRODUCTS: tuple[Product, ...] = (
     Product("c07", "src-credibl-c07_risk_scores", "Credibl C-07 Risk scores", 72, 1440,
             (Req(f"{C}/scores/countries"), Req(f"{C}/scores/methodology"), Req(f"{C}/scores/producers"),
              Req(f"{C}/scores/history", (("subject", "country:CN"),)), Req(f"{C}/scores/history", (("subject", "country:RU"),)),
-             Req(f"{C}/scores/countries/CN"), Req(f"{C}/scores/countries/RU"), Req(f"{C}/scores/countries/KR"),  # built to draft v0.1, check on first live call
-             Req(f"{C}/scores/producers/gb-hemerdon"), Req(f"{C}/scores/producers/cn-xinglukeng"))),
+             Req(f"{C}/scores/countries/CN"), Req(f"{C}/scores/countries/RU"), Req(f"{C}/scores/countries/KR"))),  # live answered 404 for the two producer-score detail paths
     Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, supported=False),
     Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440, supported=False),
 )
@@ -162,16 +161,18 @@ def live_plan(product: Product, *, now: datetime, editions: dict | None = None) 
 
 
 def plan_for(product: Product, mode: str, *, now: datetime, editions: dict | None = None) -> tuple[Req, ...]:
-    """Replay and mock keep the saved-sample plan; http uses the live plan.
+    """Replay and http use the live plan; mock keeps the saved-sample plan.
 
     A stub product used by a test keeps the plan the test gave it.
     """
-    if mode != "live":
+    if mode == "simulated":
         return product.plan
     registered = BY_KEY.get(product.key)
     if registered is None or product.plan != registered.plan:
         return product.plan
-    return live_plan(product, now=now, editions=editions)
+    if mode in ("sample", "live"):
+        return live_plan(product, now=now, editions=editions)
+    return product.plan
 
 
 def known_paths(product: Product, *, now: datetime) -> set[str]:

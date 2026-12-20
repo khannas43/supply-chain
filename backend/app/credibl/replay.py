@@ -46,8 +46,8 @@ def _collection(path: Path) -> dict[tuple[str, str], bytes]:
     return out
 
 
-def load_saved(samples_dir: str | Path | None = None) -> tuple[dict, bytes]:
-    """The saved answers: the 10 Dec draft pack, with the 13 Dec sandbox answers over it where both exist. Returns (answers, token answer)."""
+def load_v01(samples_dir: str | Path | None = None) -> tuple[dict, bytes]:
+    """The 10 Dec draft pack, with the 13 Dec sandbox answers over it where both exist. Used by the old sample tests."""
     d = Path(samples_dir) if samples_dir else SAMPLES
     first, second = d / "postman-10dec.json", d / "postman-13dec.json"
     for f in (first, second):
@@ -59,6 +59,59 @@ def load_saved(samples_dir: str | Path | None = None) -> tuple[dict, bytes]:
     if token is None:
         raise CreditblError("The saved answers hold no token answer")
     return answers, token
+
+
+def load_live(live_dir: str | Path | None = None) -> tuple[dict, bytes]:
+    """The 20 Dec live fixtures. Replay serves these by default. The token is a local dummy, never the live token."""
+    d = Path(live_dir) if live_dir else SAMPLES / "live"
+    index_path = d / "index.json"
+    if not index_path.exists():
+        raise CreditblError("The live Credibl fixtures are missing (live/index.json). Run scripts/credibl-capture-live.py, then scripts/sync-credibl-backend-samples.sh.")
+    index = json.loads(index_path.read_text())
+    answers: dict[tuple[str, str, str], bytes] = {}
+    for row in index.get("answers") or []:
+        answers[("GET",) + canon(row["path"], row.get("query") or "")] = (d / row["file"]).read_bytes()
+    token_name = index.get("token") or "token.json"
+    token_path = d / token_name
+    if not token_path.exists():
+        raise CreditblError("The live fixtures hold no dummy token answer")
+    return answers, token_path.read_bytes()
+
+
+def replay_plan(product) -> tuple:
+    """The questions the live fixtures actually saved for this product, so replay does not depend on today's clock."""
+    from datetime import UTC, datetime
+
+    from .products import Req, path_allowed
+
+    answers, _ = load_live()
+    now = datetime.now(UTC)
+    out = []
+    seen = set()
+    for method, path, query in answers:
+        if method != "GET" or not path_allowed(product, path, now=now):
+            continue
+        mark = (path, query)
+        if mark in seen:
+            continue
+        seen.add(mark)
+        params = tuple(parse_qsl(query, keep_blank_values=True))
+        out.append(Req(path, params))
+    return tuple(out)
+
+
+def load_saved(samples_dir: str | Path | None = None) -> tuple[dict, bytes]:
+    """Replay answers: the live fixtures by default. An explicit folder with the old collections still loads those."""
+    if samples_dir:
+        d = Path(samples_dir)
+        if (d / "index.json").exists():
+            return load_live(d)
+        if (d / "live" / "index.json").exists():
+            return load_live(d / "live")
+        return load_v01(d)
+    if (SAMPLES / "live" / "index.json").exists():
+        return load_live(SAMPLES / "live")
+    raise CreditblError("The live Credibl fixtures are missing. Run scripts/credibl-capture-live.py, then scripts/sync-credibl-backend-samples.sh.")
 
 
 def load_mock(mock_dir: str | Path | None = None) -> tuple[dict, bytes]:
