@@ -64,3 +64,26 @@ def test_c01_replay_plan_includes_the_apt_form():
     assert c.get(f"{C}/forms/apt").status == 200
     load_saved()
     load_mock()
+
+
+def test_item5_paths_are_on_the_replay_and_live_plans():
+    """Built to draft v0.1, check on first live call: convert, one country, site detail, producer and country scores."""
+    replay_c01 = {r.path for r in BY_KEY["c01"].plan}
+    live_c01 = {r.path for r in live_plan(BY_KEY["c01"], now=NOW)}
+    assert f"{C}/convert" in replay_c01 and f"{C}/convert" in live_c01
+    assert f"{C}/countries/CN" in {r.path for r in BY_KEY["c02"].plan}
+    assert f"{C}/countries/CN" in {r.path for r in live_plan(BY_KEY["c02"], now=NOW)}
+    for site in ("gb-hemerdon", "kr-sangdong", "cn-shizhuyuan", "vn-nui-phao-refinery"):
+        assert f"{C}/sites/{site}" in {r.path for r in BY_KEY["c05"].plan}
+    for site in ("gb-hemerdon", "cn-xinglukeng"):
+        assert f"{C}/scores/producers/{site}" in {r.path for r in BY_KEY["c07"].plan}
+    for cc in ("CN", "RU", "KR"):
+        assert f"{C}/scores/countries/{cc}" in {r.path for r in BY_KEY["c07"].plan}
+
+
+def test_item5_replay_paths_have_saved_answers():
+    c = get_client(Settings(credibl_mode="replay"))
+    for key in ("c01", "c02", "c05", "c07"):
+        for req in BY_KEY[key].plan:
+            pages = c.read(req.path, req.p, limit=req.limit, stop_after=stop_after(req, "sample"))
+            assert pages and pages[0].status == 200, (key, req.path, req.p)

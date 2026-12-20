@@ -1,0 +1,55 @@
+{
+  "data": {
+    "commodity": "tungsten",
+    "country": "CN",
+    "name": "Northland",
+    "mined": {
+      "confidence": null,
+      "method": "estimated",
+      "source": {
+        "as_of": "2025",
+        "attribution": "Invented survey (mock, not real data)",
+        "display": "free",
+        "id": "mock_survey",
+        "licence": "public_domain",
+        "name": "Invented survey 2026",
+        "published_at": "2026-01-15",
+        "refresh": null,
+        "release": "MOCK2026",
+        "retrieved_at": null
+      },
+      "stale": false,
+      "unit": "t_w",
+      "value": "41000"
+    },
+    "reserves": {
+      "confidence": null,
+      "method": "reported",
+      "source": {
+        "as_of": "2025",
+        "attribution": "Invented survey (mock, not real data)",
+        "display": "free",
+        "id": "mock_survey",
+        "licence": "public_domain",
+        "name": "Invented survey 2026",
+        "published_at": "2026-01-15",
+        "refresh": null,
+        "release": "MOCK2026",
+        "retrieved_at": null
+      },
+      "stale": false,
+      "unit": "t_w",
+      "value": "120000"
+    }
+  },
+  "meta": {
+    "commodity": "tungsten",
+    "coverage": { "from": 2025, "to": 2025 },
+    "dataset_version": "c02_country_supply@mock",
+    "degraded": false,
+    "methodology_version": null,
+    "sources": [],
+    "stale": false,
+    "unavailable_reason": null
+  }
+}

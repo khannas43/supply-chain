@@ -87,6 +87,19 @@ def main() -> int:
         except CreditblError as exc:
             rows.append({"product": key, "path": req.path, "error": str(exc)})
 
+    # Extra draft v0.1 paths: built to draft v0.1, check on first live call. Screens do not switch to these in this slice.
+    extras = [
+        ("c01", next(r for r in live_plan(BY_KEY["c01"], now=now) if r.path.endswith("/convert"))),
+        ("c02", next(r for r in live_plan(BY_KEY["c02"], now=now) if r.path.endswith("/countries/CN"))),
+    ]
+    for key, req in extras:
+        try:
+            pages = client.read(req.path, req.p, limit=req.limit, stop_after=1)
+            body = pages[0].json if pages else {}
+            rows.append({"product": key, **_check("GET", req.path, body if isinstance(body, dict) else {})})
+        except CreditblError as exc:
+            rows.append({"product": key, "path": req.path, "error": str(exc)})
+
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
     out = ROOT / "docs" / "agent-reports" / f"{stamp}-credibl-first-live.md"
     lines = [
