@@ -21,8 +21,14 @@ export const BENCHMARK_VOLATILITY_NOTE = 'Not covered (no APT benchmark licensed
 
 interface VolData { series: string; volatility: CFigure; change: CFigure; window: { from: string; to: string; months_with_price: number } }
 export interface VolatilityWindow { series: string; volatility: CFigure; change: CFigure; from: string; to: string; months: number; meta: Meta }
+const missingVol = (reason: string | null): CFigure => ({ value: null, method: null, confidence: null, source: null, stale: false, missing_reason: reason ?? 'not_available' })
+
 export function ferroVolatility(): VolatilityWindow {
-  const e = answer(`${C}/prices/eu_import_uv_ferro_tungsten/volatility`, 'to=2026-09') as Envelope<VolData>
+  const e = answer(`${C}/prices/eu_import_uv_ferro_tungsten/volatility`, 'to=2026-09') as Envelope<VolData | null>
+  if (!e.data) {
+    const miss = missingVol(e.meta.unavailable_reason)
+    return { series: 'eu_import_uv_ferro_tungsten', volatility: miss, change: miss, from: '', to: '', months: 0, meta: e.meta }
+  }
   return { series: e.data.series, volatility: e.data.volatility, change: e.data.change, from: e.data.window.from, to: e.data.window.to, months: e.data.window.months_with_price, meta: e.meta }
 }
 export function benchmarkVolatilityCovered(): boolean {
@@ -31,7 +37,7 @@ export function benchmarkVolatilityCovered(): boolean {
 }
 
 // ---- the series catalogue: every series the supplier lists, including the benchmarks it does not cover ----
-interface SeriesRecord { series: string; kind: 'proxy' | 'benchmark'; status: string; display: SourceBlock['display']; licence: string; attribution: string | null; form: string; basis: string; fit_for: string[]; currency: string; per: string; coverage: { from: string; to: string } | null }
+interface SeriesRecord { series: string; kind: 'proxy' | 'benchmark'; status: string; display: SourceBlock['display']; licence: string | null; attribution: string | null; form: string; basis: string; fit_for: string[]; currency: string; per: string; coverage: { from: string; to: string } | null }
 export interface CatalogueRow {
   id: string; kind: 'proxy' | 'benchmark'; status: string; basis: string; fitFor: string[]; coverage: { from: string; to: string } | null
   /** The price a reader would see for the series: a figure object, so the one display rule decides what is shown. A series the supplier does not cover has none. */

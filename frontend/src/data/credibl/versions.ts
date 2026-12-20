@@ -15,6 +15,13 @@ interface HealthProduct { product: string; current: { dataset_version: string; n
 /** What a check says, in words. "unknown" means the check has not run: that is not a pass. */
 export const CHECK_LABEL: Record<ChecksData['status'], string> = { unknown: 'Not yet checked', ok: 'Checked: no findings', needs_review: 'Needs review' }
 export const SOURCE_STATE_LABEL: Record<string, string> = { ok: 'OK', stale: 'Stale', failed: 'Failed', rejected: 'Newer release rejected', awaiting_approval: 'Newer release being checked', unknown: 'Unknown' }
+/** Health source ids for products that are published and have no reader yet. */
+export const HEALTH_SOURCE_NAME: Record<string, string> = {
+  us_csl: 'US CSL', uk_sanctions_list: 'UK', eu_fsf: 'EU FSF',
+  thinkhazard: 'ThinkHazard', wri_aqueduct: 'WRI Aqueduct', credibl_hazard_areas: 'Credibl hazard areas',
+}
+const PUBLISHED_NO_READER = 'Published, no reader yet (API documents awaited)'
+const HEALTH_ONLY: Record<string, string> = { 'C-09': 'c09_entities', 'C-12': 'c12_site_hazard' }
 
 export interface CheckResult { status: ChecksData['status']; label: string; lastChecked: string | null; findings: number }
 export interface DatasetRow {
@@ -53,7 +60,16 @@ export function datasetRows(): DatasetRow[] {
   }
   return PRODUCTS.map((p): DatasetRow => {
     const base = { product: p.id, name: p.name, delivered: isDelivered(p.id), checks: null, sources: [], waitingCandidate: null }
-    if (!isDelivered(p.id)) return { ...base, dataset: null, version: null, publishedOn: null, checksum: null, note: 'Not delivered' }
+    if (!isDelivered(p.id)) {
+      const healthId = HEALTH_ONLY[p.id]
+      const listed = healthId ? health.find((h) => h.product === healthId) : undefined
+      if (listed) {
+        return { ...base, dataset: null, version: null, publishedOn: listed.current?.published_on ?? null, checksum: null,
+          sources: listed.sources.map((s) => ({ id: s.id, release: s.latest_release, releaseDate: s.latest_release_date, stale: s.stale, state: s.state })),
+          note: PUBLISHED_NO_READER }
+      }
+      return { ...base, dataset: null, version: null, publishedOn: null, checksum: null, note: 'Not delivered' }
+    }
     if (p.id === 'C-01') {
       return { ...base, dataset: c01.meta.dataset_version, version: cur.version, publishedOn: cur.published_on, checksum: cur.checksum, note: null,
         checks: { status: chk.status, label: CHECK_LABEL[chk.status], lastChecked: chk.last_checked, findings: chk.findings.length } }

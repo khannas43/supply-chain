@@ -199,7 +199,7 @@ function TungstenMarket() {
         <div data-testid="price-volatility" className="small" style={{ marginBottom: 6 }}>
           <strong>Volatility, ferro-tungsten</strong> <span className="badge b-neutral">trend only</span>
           {' '}<FigureLine f={VOL.volatility} />
-          <span className="muted"> Window {VOL.from} to {VOL.to}, {VOL.months} months with a price. Trend and volatility only.</span>
+          <span className="muted"> {VOL.from && VOL.to ? `Window ${VOL.from} to ${VOL.to}, ${VOL.months} months with a price.` : 'Window not stated.'} Trend and volatility only.</span>
           <div className="muted">{BENCHMARK_VOLATILITY_NOTE}.</div>
         </div>
         <SourceNote s={SRC.price} feeds="C-04" />

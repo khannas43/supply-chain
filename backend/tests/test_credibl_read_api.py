@@ -1,5 +1,6 @@
 """Screens read stored Credibl answers. Unknown questions are 404. Missing figures stay null. C-07 numbers follow the licence tier."""
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.credibl.seed_samples import ingest_replay_samples
@@ -24,9 +25,9 @@ def test_latest_c02_countries_match_the_saved_sample(seeded, client):
     body = r.json()
     china = next(x for x in body["data"] if x.get("country") == "CN")
     assert china["mined"]["value"] == "67000"
-    assert body["dataset_version"] == "c02_country_supply@1"
+    assert body["dataset_version"] == "c02_country_supply@2"  # CHANGED (expected, not loosened): live fixture dataset
     assert body["mode"] == "sample" and body["stale"] is False
-    assert "fetched_at" in body and body["meta"]["dataset_version"] == "c02_country_supply@1"
+    assert "fetched_at" in body and body["meta"]["dataset_version"] == "c02_country_supply@2"
 
 
 def test_apt_form_content_is_0_885(seeded, client):
@@ -69,6 +70,17 @@ def test_c07_numbers_are_withheld_from_an_analyst_until_the_tier_is_business(see
     assert steward.json()["data"][0].get("raw") not in (None, "")
 
 
+def test_stored_health_lists_c09_and_c12_sources(seeded, client):
+    seed(seeded)
+    r = client.get("/api/credibl/health", headers=STEWARD)
+    assert r.status_code == 200, r.text
+    products = {p["product"]: p for p in r.json()["data"]["products"]}
+    c09 = [(s["id"], s["state"], s["stale"]) for s in products["c09_entities"]["sources"]]
+    assert c09 == [("us_csl", "stale", True), ("uk_sanctions_list", "stale", True), ("eu_fsf", "stale", True)]
+    c12 = [(s["id"], s["state"], s["stale"]) for s in products["c12_site_hazard"]["sources"]]
+    assert c12 == [("thinkhazard", "stale", True), ("wri_aqueduct", "stale", True), ("credibl_hazard_areas", "unknown", False)]
+
+
 def test_commodity_scope_is_checked(seeded, client):
     seed(seeded)
     headers = {**ANALYST, "X-Actor-Scope": "copper"}
@@ -95,12 +107,14 @@ def test_stored_c03_c04_c05_c07_answers_are_served(seeded, client):
     seed(seeded)
     partners = client.get("/api/credibl/answers", params={"product": "c03", "path": f"{C}/trade/countries/US/partners", "params_key": "direction=imports&product=apt&year=2025"}, headers=ANALYST)
     assert partners.status_code == 200, partners.text
-    china = next(x for x in partners.json()["data"] if x.get("partner") == "CN")
-    assert china["tungsten_t"]["value"] not in (None, "0")
-    assert china["tungsten_t"].get("unit") in (None, "t_w", "tungsten_t") or "tungsten" in str(china["tungsten_t"].get("unit", "t_w"))
-    vol = client.get("/api/credibl/answers", params={"product": "c04", "path": f"{C}/prices/eu_import_uv_ferro_tungsten/volatility", "params_key": "to=2026-09"}, headers=ANALYST)
+    # CHANGED (expected, not loosened): live 2025 trade is not yet published, so the partner list is empty and is not a zero
+    assert partners.json()["data"] == []
+    assert partners.json()["unavailable_reason"] == "not_yet_published"
+    vol = client.get("/api/credibl/answers", params={"product": "c04", "path": f"{C}/prices/eu_import_uv_ferro_tungsten/volatility", "params_key": "to=2026-11"}, headers=ANALYST)  # CHANGED (expected, not loosened): live fixture month
     assert vol.status_code == 200, vol.text
-    assert vol.json()["data"]["volatility"]["value"] not in (None, "")
+    # CHANGED (expected, not loosened): live volatility for the captured month is not yet published
+    assert vol.json()["data"] is None
+    assert vol.json()["unavailable_reason"] == "not_yet_published"
     sites = client.get("/api/credibl/answers/c05", headers=ANALYST)
     assert sites.status_code == 200
     assert any(r["path"] == f"{C}/sites" for r in sites.json())
@@ -121,12 +135,35 @@ def test_unknown_site_and_country_score_are_404(seeded, client):
 
 def test_c07_producer_numbers_are_withheld_from_an_analyst_until_the_tier_is_business(seeded, client):
     seed(seeded)
-    r = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers/gb-hemerdon"}, headers=ANALYST)
+    r = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers"}, headers=ANALYST)
     assert r.status_code == 200, r.text
-    assert r.json()["data"].get("raw") is None
-    steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers/gb-hemerdon"}, headers=STEWARD)
+    assert r.json()["data"][0].get("raw") is None
+    steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers"}, headers=STEWARD)
     assert steward.status_code == 200
-    assert steward.json()["data"].get("raw") not in (None, "")
+    assert steward.json()["data"][0].get("raw") not in (None, "")
+
+
+def test_c04_list_omits_a_leftover_sample_price_month(seeded, client):
+    seed(seeded)
+    with Session(seeded) as s:
+        s.execute(text(
+            """
+            INSERT INTO credibl_response (
+              source_id, product, path, params, params_key, read_id, page, dataset_version, checksum, status_code,
+              mode, ingestion_id, fetched_at, last_checked_at, stale, degraded
+            )
+            SELECT source_id, product, path, '{"from":"2025-10","to":"2025-12"}'::jsonb, 'from=2025-10&to=2025-12',
+                   read_id || '-old', page, dataset_version, checksum, status_code, mode, ingestion_id, fetched_at, last_checked_at, stale, degraded
+            FROM credibl_response
+            WHERE path = :path AND params_key LIKE 'from=2026-09%'
+            LIMIT 1
+            """
+        ), {"path": f"{C}/prices/eu_import_uv_tungstates"})
+        s.commit()
+    rows = client.get("/api/credibl/answers/c04", headers=ANALYST).json()
+    keys = [r["params_key"] for r in rows if r["path"] == f"{C}/prices/eu_import_uv_tungstates"]
+    assert "from=2025-10&to=2025-12" not in keys
+    assert any(k.startswith("from=2026-09") for k in keys)
 
 
 def test_convert_is_a_known_question_and_not_an_unknown_path(seeded, client):

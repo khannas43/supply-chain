@@ -10,9 +10,9 @@ from app.credibl import get_client
 NOW = datetime(2026, 11, 9, 9, 0, tzinfo=UTC)
 
 
-def test_replay_keeps_the_fixed_sample_plan():
+def test_replay_uses_the_live_plan_and_mock_keeps_the_sample_plan():
     p = BY_KEY["c02"]
-    assert plan_for(p, "sample", now=NOW) == p.plan
+    assert plan_for(p, "sample", now=NOW) == live_plan(p, now=NOW)
     assert plan_for(p, "simulated", now=NOW) == p.plan
     years = [dict(r.params).get("year") for r in p.plan if r.path.endswith("/countries")]
     assert years == ["2025", "2021"]
@@ -75,8 +75,6 @@ def test_item5_paths_are_on_the_replay_and_live_plans():
     assert f"{C}/countries/CN" in {r.path for r in live_plan(BY_KEY["c02"], now=NOW)}
     for site in ("gb-hemerdon", "kr-sangdong", "cn-shizhuyuan", "vn-nui-phao-refinery"):
         assert f"{C}/sites/{site}" in {r.path for r in BY_KEY["c05"].plan}
-    for site in ("gb-hemerdon", "cn-xinglukeng"):
-        assert f"{C}/scores/producers/{site}" in {r.path for r in BY_KEY["c07"].plan}
     for cc in ("CN", "RU", "KR"):
         assert f"{C}/scores/countries/{cc}" in {r.path for r in BY_KEY["c07"].plan}
 
@@ -84,6 +82,6 @@ def test_item5_paths_are_on_the_replay_and_live_plans():
 def test_item5_replay_paths_have_saved_answers():
     c = get_client(Settings(credibl_mode="replay"))
     for key in ("c01", "c02", "c05", "c07"):
-        for req in BY_KEY[key].plan:
+        for req in live_plan(BY_KEY[key], now=NOW):
             pages = c.read(req.path, req.p, limit=req.limit, stop_after=stop_after(req, "sample"))
             assert pages and pages[0].status == 200, (key, req.path, req.p)

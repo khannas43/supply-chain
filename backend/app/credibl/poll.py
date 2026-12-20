@@ -13,7 +13,7 @@ from ..config import Settings, get_settings
 from ..models import Source, SourceCommodity
 from .client import CreditblClient
 from .errors import CreditblError, NotLicensed
-from .products import COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes, plan_for, stop_after
+from .products import BY_KEY, COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes, plan_for, stop_after
 from .store import latest_body, latest_page1, params_key, store_read
 
 log = logging.getLogger("credibl")
@@ -57,7 +57,13 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
         src.enabled = True  # the first poll of a product that is switched on in the settings; a later pause by an admin is respected
     if not src.enabled:
         return None
-    res, queue = PollResult(product.key), list(plan_for(product, client.mode, now=clock.now()))
+    registered = BY_KEY.get(product.key)
+    if client.mode == "sample" and registered is not None and product.plan == registered.plan:
+        from .replay import replay_plan
+        queue = list(replay_plan(product))
+    else:
+        queue = list(plan_for(product, client.mode, now=clock.now()))
+    res = PollResult(product.key)
     src.last_attempt = clock.now()
     while queue:
         req = queue.pop(0)
