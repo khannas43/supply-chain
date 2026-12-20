@@ -37,6 +37,7 @@ CLIENT_AREAS = {
     "Saved comparisons": "comparison.save",
     "Watchlist": "watch.edit",
     "Performance check": "config.edit",
+    "Risk event": "event.run",
 }
 
 

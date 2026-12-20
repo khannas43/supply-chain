@@ -274,6 +274,9 @@ CAPABILITY: dict[str, tuple[str, ...]] = {
     "access.manage": ("admin",),
     "comparison.save": ("analyst", "manager", "steward", "admin"),
     "watch.edit": ("analyst", "manager", "steward", "admin"),
+    "event.run": ("analyst", "steward", "manager", "admin"),
+    "mitigation.edit": ("analyst", "steward", "manager", "admin"),
+    "event.configure": ("admin",),
     "feed.simulate": ("admin",),
 }
 
