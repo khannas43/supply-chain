@@ -98,20 +98,25 @@ def drain(engine=None, limit: int = 1000) -> int:
 def poll_credibl(next_at: dict[str, float] | None = None) -> dict[str, float]:
     """Poll the Credibl products that are switched on and due (CREDIBL_MODE mock, replay or http). Returns when each is next due."""
     settings = get_settings()
+    nxt = dict(next_at or {})
     try:
         from .credibl.health_poll import live_health_configured, poll_health_live
         if live_health_configured(settings):
-            with Session(get_engine()) as session:
-                poll_health_live(session, settings)
+            t = time.monotonic()
+            if t >= nxt.get("health", 0.0):
+                with Session(get_engine()) as session:
+                    poll_health_live(session, settings)
+                nxt["health"] = t + settings.credibl_health_minutes * 60
         if settings.credibl_mode == "off":
-            return next_at or {}
+            return nxt
         client = credibl.get_client(settings)
         if client is not None:
             with Session(get_engine()) as session:
-                return credibl.poll_due(session, client, settings, next_at)
+                nxt.update(credibl.poll_due(session, client, settings, nxt))
+                return nxt
     except Exception:  # a failing provider must not stop the worker; the source shows its last error
         log.exception("credibl poll failed")
-    return next_at or {}
+    return nxt
 
 
 def main() -> None:

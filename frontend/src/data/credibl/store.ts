@@ -101,7 +101,8 @@ const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03
 
 function take(rows: StoredAnswer[], product: ProductKey) {
   if (!rows.length) throw new CrediblMissing(LABEL[product])
-  modes[product] = rows[0].mode
+  // A leftover sample key from an earlier plan must not label a live product Sample.
+  modes[product] = rows.some((r) => r.mode === 'live') ? 'live' : rows[0].mode
   for (const r of rows) {
     const meta = (r.meta ?? {}) as Meta
     put(r.path, r.params_key ?? '', { data: r.data, meta }, r.mode, { fetched_at: r.fetched_at, dataset_version: r.dataset_version, stale: r.stale, degraded: r.degraded })
@@ -118,19 +119,28 @@ function productOf(path: string): string {
   return 'C-02'
 }
 
+function newest(rows: StoredAnswer[]): StoredAnswer {
+  return [...rows].sort((a, b) => (b.params_key ?? '').localeCompare(a.params_key ?? ''))[0]
+}
+
 export function answer(path: string, paramsKey = ''): StoredAnswer {
   const exact = cache.get(k(path, paramsKey))
-  if (exact) return exact
   const same = [...cache.values()].filter((x) => x.path === path)
+  const live = same.filter((x) => x.mode === 'live')
+  // A leftover sample pin must not hide the live answer stored for that path.
+  if (live.length && exact?.mode !== 'live') {
+    const keyed = paramsKey ? live.find((x) => x.params_key === paramsKey) : undefined
+    if (keyed) return keyed
+    if (live.length === 1) return live[0]
+    return newest(live)
+  }
+  if (exact) return exact
   const keyed = paramsKey ? same.find((x) => x.params_key === paramsKey) : undefined
   if (keyed) return keyed
   // Replay stores the plan limit on the key (for example dependency limit=8). One stored answer for the path is that question.
   if (same.length === 1) return same[0]
   // Loaders that pin a sample year or month read the stored live answer for that path when the pinned key is absent.
-  if (paramsKey && same.length > 1) {
-    const ranked = [...same].sort((a, b) => (b.params_key ?? '').localeCompare(a.params_key ?? ''))
-    return ranked[0]
-  }
+  if (paramsKey && same.length > 1) return newest(same)
   throw new CrediblMissing(productOf(path))
 }
 
