@@ -7,7 +7,8 @@ import {
 import { type Origin, REPRESENTATIVE_SOURCE } from '../prototype/provenance'
 import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
 import { FigureLine } from '../components/FigureLine'
-import { chainOf, locationText, registryMatch } from '../data/credibl/registry'
+import { chainOf, locationText, registryMatch, siteRecord } from '../data/credibl/registry'
+import { ProducerScoreNote } from '../components/ProducerScore'
 import { DataValue } from '../components/DataValue'
 import { WhyButton, WhyLine, SupplierWhyPanel, dimWhy, supplierWhy } from '../prototype/why'
 import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
@@ -42,7 +43,8 @@ export function SupplierProfile() {
   const edited = siteEditedFields(s)
   // Only a real C-05 record is credited to the firm. A client candidate with no registry match carries representative values, labelled as such.
   const match = registryMatch(s)
-  const chain = match ? chainOf(match) : null
+  const rec = match ? siteRecord(match.site_id, match) : null
+  const chain = rec ? chainOf(rec.asset, rec.detailStored) : null
   const regOrigin: Origin = chain ? 'credibl' : 'representative'
   const reg = (field: 'site' | 'owner' | 'timeline'): Origin => (edited.includes(field) ? 'manual' : regOrigin)
   const regSource = chain ? REGISTRY.source : 'Representative values for a client candidate: no registry match'
@@ -113,6 +115,7 @@ export function SupplierProfile() {
       </section>
 
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
+      {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2></header><ProducerScoreNote s={s} detail /></section>}
 
       <section className="card">
         <header><h2>Risk profile</h2><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>

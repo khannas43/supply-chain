@@ -59,7 +59,12 @@ export interface Meta {
 
 export interface Envelope<T> { data: T; meta: Meta }
 
-const files = import.meta.glob('./samples/*.json', { eager: true, import: 'default' }) as Record<string, unknown>
+import { STANDALONE } from '../../api/standalone'
+
+// Bundled samples load only in the demo builds. The non-demo bundle must not contain a sample file.
+const files: Record<string, unknown> = STANDALONE
+  ? (import.meta.glob('./samples/*.json', { eager: true, import: 'default' }) as Record<string, unknown>)
+  : {}
 
 /** The sample answer in samples/<name>.json. It stops with a message that says what to run when the copy is missing. */
 export function sample(name: string): unknown {

@@ -280,7 +280,7 @@ function NetworkInner() {
             <div className="field"><label htmlFor="net-f-rating">Rating</label>
               <select id="net-f-rating" value={v.rating} onChange={(e) => setView((x) => ({ ...x, rating: e.target.value }))}><option value="">All</option><option value="green">Green</option><option value="amber">Amber</option><option value="red">Red</option><option value="insufficient">Insufficient data</option><option value="unknown">No rating</option></select></div>
             <div className="field"><label htmlFor="net-f-basis">Basis</label>
-              <select id="net-f-basis" value={v.basis} onChange={(e) => setView((x) => ({ ...x, basis: e.target.value }))}><option value="">All</option><option value="real">Real sample</option><option value="representative">Representative</option><option value="inferred">Ends of an inferred link</option></select></div>
+              <select id="net-f-basis" value={v.basis} onChange={(e) => setView((x) => ({ ...x, basis: e.target.value }))}><option value="">All</option><option value="real">Sample</option><option value="representative">Representative</option><option value="inferred">Ends of an inferred link</option></select></div>
           </div>
         </details>
         {preset && (

@@ -10,6 +10,7 @@ import { STAGE_LABELS } from '../data/stage'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { FigureLine } from '../components/FigureLine'
 import { registryMatch } from '../data/credibl/registry'
+import { ProducerScoreNote } from '../components/ProducerScore'
 import { WhyButton, WhyLine, SupplierWhyPanel, supplierWhy } from '../prototype/why'
 import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
@@ -178,6 +179,7 @@ export function SupplierDashboard() {
                       <span className="bar" title={`${Math.round(completeness(s) * 100)}% of metrics have data`}><i style={{ width: `${completeness(s) * 48}px` }} />{Math.round(completeness(s) * 100)}%</span>
                       <div><Coverage {...coverageOf(s)} /></div>
                       <div><span className="muted small">Registry (C-05): </span><RegistryMatch s={s} /></div>
+                      <ProducerScoreNote s={s} />
                     </td>
                   </tr>
                 )

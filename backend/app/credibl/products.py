@@ -58,9 +58,11 @@ PRODUCTS: tuple[Product, ...] = (
     Product("health", "src-credibl-health", "Credibl platform health", 72, 1440, (Req("/v1/health"),)),
     Product("c01", "src-credibl-c01_commodity_reference", "Credibl C-01 Commodity reference", 504, 10080,
             (Req("/v1/commodities"), Req(C), Req(f"{C}/versions"), Req(f"{C}/forms"), Req(f"{C}/forms/apt"),
-             Req(f"{C}/codes", (("system", "hs6"),))), _follow),
+             Req(f"{C}/codes", (("system", "hs6"),)),
+             Req(f"{C}/convert", (("value", "20"), ("from", "t_product"), ("to", "mtu_wo3"), ("grade", "0.65")))), _follow),  # built to draft v0.1, check on first live call
     Product("c02", "src-credibl-c02_country_supply", "Credibl C-02 Country supply", 72, 1440,
             (Req(f"{C}/countries", (("year", "2025"),)), Req(f"{C}/countries", (("year", "2021"),)),
+             Req(f"{C}/countries/CN"),  # built to draft v0.1, check on first live call; Country view still reads the list
              Req(f"{C}/production", (("from", "2021"), ("to", "2025"))),
              Req(f"{C}/concentration", (("from", "2021"), ("to", "2025"))), Req(f"{C}/reserves"), Req(f"{C}/editions"))),
     Product("c03", "src-credibl-c03_trade_flows", "Credibl C-03 Trade flows", 72, 1440,
@@ -74,10 +76,15 @@ PRODUCTS: tuple[Product, ...] = (
             (Req(f"{C}/prices"), Req(f"{C}/prices/eu_import_uv_ferro_tungsten", (("from", "2026-07"), ("to", "2026-09"))),
              Req(f"{C}/prices/eu_import_uv_tungstates", (("from", "2025-10"), ("to", "2025-12"))),
              Req(f"{C}/prices/eu_import_uv_ferro_tungsten/volatility", (("to", "2026-09"),)))),
-    Product("c05", "src-credibl-c05_registry", "Credibl C-05 Producer and asset registry", 72, 1440, (Req(f"{C}/sites"), Req(f"{C}/sites/summary"))),
+    Product("c05", "src-credibl-c05_registry", "Credibl C-05 Producer and asset registry", 72, 1440,
+            (Req(f"{C}/sites"), Req(f"{C}/sites/summary"),
+             Req(f"{C}/sites/gb-hemerdon"), Req(f"{C}/sites/kr-sangdong"),  # built to draft v0.1, check on first live call
+             Req(f"{C}/sites/cn-shizhuyuan"), Req(f"{C}/sites/vn-nui-phao-refinery"))),
     Product("c07", "src-credibl-c07_risk_scores", "Credibl C-07 Risk scores", 72, 1440,
             (Req(f"{C}/scores/countries"), Req(f"{C}/scores/methodology"), Req(f"{C}/scores/producers"),
-             Req(f"{C}/scores/history", (("subject", "country:CN"),)), Req(f"{C}/scores/history", (("subject", "country:RU"),)))),
+             Req(f"{C}/scores/history", (("subject", "country:CN"),)), Req(f"{C}/scores/history", (("subject", "country:RU"),)),
+             Req(f"{C}/scores/countries/CN"), Req(f"{C}/scores/countries/RU"), Req(f"{C}/scores/countries/KR"),  # built to draft v0.1, check on first live call
+             Req(f"{C}/scores/producers/gb-hemerdon"), Req(f"{C}/scores/producers/cn-xinglukeng"))),
     Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, supported=False),
     Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440, supported=False),
 )
@@ -129,6 +136,7 @@ def live_plan(product: Product, *, now: datetime, editions: dict | None = None) 
         years = sorted({year, 2021})
         countries = tuple(Req(f"{C}/countries", (("year", str(yy)),)) for yy in years)
         return countries + (
+            Req(f"{C}/countries/CN"),  # built to draft v0.1, check on first live call
             Req(f"{C}/production", (("from", str(start)), ("to", str(end)))),
             Req(f"{C}/concentration", (("from", str(start)), ("to", str(end)))),
             Req(f"{C}/reserves"),
@@ -177,5 +185,12 @@ def path_allowed(product: Product, path: str, *, now: datetime) -> bool:
     if path in known_paths(product, now=now):
         return True
     if product.key == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
+        return True
+    # Prefixes for draft v0.1 item paths: a stored answer is served; a missing one is 404, never a sample.
+    if product.key == "c02" and path.startswith(f"{C}/countries/") and path != f"{C}/countries":
+        return True
+    if product.key == "c05" and path.startswith(f"{C}/sites/") and path != f"{C}/sites/summary":
+        return True
+    if product.key == "c07" and (path.startswith(f"{C}/scores/countries/") or path.startswith(f"{C}/scores/producers/")):
         return True
     return False

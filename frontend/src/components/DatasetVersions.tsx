@@ -3,6 +3,9 @@ import { NotDelivered } from './NotDelivered'
 import { CHECK_LABEL, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
 import { crediblBadge } from '../data/credibl/store'
+import { tradeCoverage } from '../data/credibl/trade'
+import { FigureLine } from './FigureLine'
+import { freshnessRuleFor, freshnessOf } from '../data/freshness'
 
 const dateText = (d: string | null) => (d ? fmtDate(d.slice(0, 10)) : '–')
 
@@ -39,6 +42,16 @@ export function DatasetVersions() {
         </DataTable>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>“Not yet checked” means the scheduled check has not run: it is not a pass. {evidenceText(['C-01'])}.</p>
+      {(() => {
+        const cov = tradeCoverage()
+        const rule = freshnessRuleFor('C-03')
+        const delay = rule ? freshnessOf(rule, new Date().toISOString()).delay : 'no usual delay'
+        return (
+          <div className="muted small" data-testid="c03-coverage" style={{ marginBottom: 0 }}>
+            C-03 coverage ({cov.country}): latest year {cov.latestYear ?? 'not reported'}{cov.latestMonth ? `, latest month ${cov.latestMonth}` : ''}. Usual delay from the stored answer: <FigureLine f={cov.usualDelay} compact />. Freshness rule: {delay}.
+          </div>
+        )
+      })()}
     </section>
   )
 }

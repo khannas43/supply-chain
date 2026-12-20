@@ -89,3 +89,49 @@ def test_an_unknown_user_is_403_and_writes_an_audit_event(seeded, client):
     assert r.status_code == 403
     after = client.get("/api/audit/log", params={"area": "Access", "text": "Refused"}, headers=ANALYST).json()["rows"]
     assert len(after) == len(before) + 1
+
+
+def test_stored_c03_c04_c05_c07_answers_are_served(seeded, client):
+    seed(seeded)
+    partners = client.get("/api/credibl/answers", params={"product": "c03", "path": f"{C}/trade/countries/US/partners", "params_key": "direction=imports&product=apt&year=2025"}, headers=ANALYST)
+    assert partners.status_code == 200, partners.text
+    china = next(x for x in partners.json()["data"] if x.get("partner") == "CN")
+    assert china["tungsten_t"]["value"] not in (None, "0")
+    assert china["tungsten_t"].get("unit") in (None, "t_w", "tungsten_t") or "tungsten" in str(china["tungsten_t"].get("unit", "t_w"))
+    vol = client.get("/api/credibl/answers", params={"product": "c04", "path": f"{C}/prices/eu_import_uv_ferro_tungsten/volatility", "params_key": "to=2026-09"}, headers=ANALYST)
+    assert vol.status_code == 200, vol.text
+    assert vol.json()["data"]["volatility"]["value"] not in (None, "")
+    sites = client.get("/api/credibl/answers/c05", headers=ANALYST)
+    assert sites.status_code == 200
+    assert any(r["path"] == f"{C}/sites" for r in sites.json())
+    hemerdon = client.get("/api/credibl/answers", params={"product": "c05", "path": f"{C}/sites/gb-hemerdon"}, headers=ANALYST)
+    assert hemerdon.status_code == 200, hemerdon.text
+    scores = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/countries"}, headers=STEWARD)
+    assert scores.status_code == 200
+    assert scores.json()["data"][0].get("raw") not in (None, "")
+
+
+def test_unknown_site_and_country_score_are_404(seeded, client):
+    seed(seeded)
+    site = client.get("/api/credibl/answers", params={"product": "c05", "path": f"{C}/sites/xx-unknown"}, headers=ANALYST)
+    assert site.status_code == 404
+    us = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/countries/US"}, headers=ANALYST)
+    assert us.status_code == 404
+
+
+def test_c07_producer_numbers_are_withheld_from_an_analyst_until_the_tier_is_business(seeded, client):
+    seed(seeded)
+    r = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers/gb-hemerdon"}, headers=ANALYST)
+    assert r.status_code == 200, r.text
+    assert r.json()["data"].get("raw") is None
+    steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers/gb-hemerdon"}, headers=STEWARD)
+    assert steward.status_code == 200
+    assert steward.json()["data"].get("raw") not in (None, "")
+
+
+def test_convert_is_a_known_question_and_not_an_unknown_path(seeded, client):
+    seed(seeded)
+    r = client.get("/api/credibl/answers", params={"product": "c01", "path": f"{C}/convert", "params_key": "from=t_product&grade=0.65&to=mtu_wo3&value=20"}, headers=ANALYST)
+    assert r.status_code == 200, r.text
+    bad = client.get("/api/credibl/answers", params={"product": "c01", "path": f"{C}/convert", "params_key": "from=t_product&to=t_wo3&value=1"}, headers=ANALYST)
+    assert bad.status_code == 404

@@ -1,4 +1,4 @@
-// 5180: screens read stored C-01 and C-02 answers from the API. Same figures as the bundled samples.
+// 5180: screens read stored Credibl answers from the API. Same figures as the bundled samples.
 //   APP_URL=http://127.0.0.1:5180 node credibl-read.mjs
 import { APP, launch, reporter } from './lib.mjs'
 
@@ -15,20 +15,39 @@ await p.waitForSelector('[data-testid="reserve-years"]')
 const t = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 ok('Market reads stored C-02: China reserves 2,500,000 t W and production 67,000 t W', /2,500,000 t W/.test(t) && /67,000 t W/.test(t), t.slice(0, 200))
 ok('Market labels replayed answers Sample, never Real sample answers', /Sample answers/.test(t) && /Sample data: C-02/.test(t) && !/Real sample answers/.test(t) && !/Real data: C-02/.test(t))
+ok('Market reads stored C-03: US imports 2,377.7 t W and Sample data: C-03', /2,377\.7 t W/.test(t) && /Sample data: C-03/.test(t) && !/Real data: C-03/.test(t))
+ok('Market shows ferro-tungsten volatility labelled trend only, and the APT benchmark is not covered', /Volatility, ferro-tungsten/.test(t) && /trend only/.test(await p.locator('[data-testid="price-volatility"]').innerText()) && /Not covered \(no APT benchmark licensed\)/.test(t))
 ok('Kazakhstan reserves stay missing, never 0', /Not available: the source prints NA/.test(await p.locator('[data-testid="reserve-years"] tr', { hasText: 'Kazakhstan' }).innerText()))
-ok('the page called the stored-answer API', calls.some((u) => /\/api\/credibl\/answers\/c0[12]/.test(u)), calls.filter((u) => /credibl/.test(u)).join(' '))
+ok('the page called the stored-answer API for C-01 to C-07', ['c01', 'c02', 'c03', 'c04', 'c05', 'c07'].every((k) => calls.some((u) => u.includes(`/api/credibl/answers/${k}`))), calls.filter((u) => /credibl/.test(u)).join(' '))
 ok('the page did not call Credibl itself', !calls.some((u) => /credibl-replay|\/v1\/commodities/.test(u) && !/\/api\//.test(u)))
+ok('no trade value is shown on Market', !/value share|trade value|net weight/i.test(t))
 
 await goto('/suppliers/A')
 await p.waitForSelector('[data-testid="conversion-working"]')
 const cw = (await p.locator('[data-testid="conversion-working"]').innerText()).replace(/\s+/g, ' ')
 ok('C-01 conversion uses 0.885 from the stored form', /1 t APT × 0.885 = 0.885 t WO3/.test(cw), cw.slice(0, 160))
 ok('C-01 is labelled Sample while replayed', /Sample: C-01/.test(cw) && !/Real: C-01/.test(cw), cw.slice(0, 80))
+ok('an unmatched supplier keeps a headline rating and shows no C-07 producer score', (await p.locator('.rag').count()) > 0 && (await p.locator('[data-testid^="producer-score-"]').count()) === 0)
+
+await goto('/suppliers')
+await p.waitForSelector('table tbody tr')
+const dashRated = await p.locator('table tbody tr .col-headline .rag').count()
+const dashRows = await p.locator('table tbody tr').count()
+ok('dashboard: every listed supplier still has a headline rating', dashRated === dashRows && dashRated > 0, `${dashRated} rated of ${dashRows}`)
+ok('dashboard: unmatched suppliers show no producer score', (await p.locator('[data-testid^="producer-score-"]').count()) === 0)
+
+await goto('/comparison')
+await p.waitForSelector('table.rank')
+const cmpRows = await p.locator('[data-testid^="cmp-row-"]').count()
+const cmpRated = await p.locator('[data-testid^="cmp-row-"] td:nth-child(4) .rag').count()
+ok('dashboard rated-supplier count is unchanged (21 of 21)', dashRated === 21 && dashRows === 21, `${dashRated} of ${dashRows}`)
+ok('comparison rated-supplier count is unchanged (5 of 6 default rows; F stays unranked)', cmpRated === 5 && cmpRows === 6, `${cmpRated} of ${cmpRows}`)
 
 await goto('/sources', 'u-steward')
 await p.waitForSelector('[data-testid="dataset-versions"]')
 const dv = (await p.locator('[data-testid="dataset-versions"]').innerText()).replace(/\s+/g, ' ')
 ok('Source health shows stored dataset versions', /c01_reference@1\.0\.0/.test(dv) && /c02_country_supply@1/.test(dv) && /Sample: C-01, C-02/.test(dv), dv.slice(0, 200))
+ok('Source health shows C-03 coverage and usual delay', /C-03 coverage/.test(await p.locator('[data-testid="c03-coverage"]').innerText()) && /usually 3 months behind/.test(await p.locator('[data-testid="c03-coverage"]').innerText()))
 
 ok('no page error', errors.length === 0, errors.join(' | '))
 await finish(browser)

@@ -251,7 +251,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   const labels = [
     ['Representative badge', '/network', (p) => p.locator('.badge', { hasText: /^Representative$/ })],
     ['Representative network (pilot data pending)', '/network', (p) => p.getByTestId('network-label')],
-    ['Real sample (on a real box)', '/network', (p) => p.locator('.gnode.basis-real .gn-sub').first()],
+    // CHANGED (expected, not loosened): network basis reads Sample while answers are replayed
+    ['Sample (on a real box)', '/network', (p) => p.locator('.gnode.basis-real .gn-sub').first()],
     ['Representative (on a box)', '/network', (p) => p.locator('.gnode.basis-representative .gn-sub').first()],
     ['Same country (basis label in the table)', '/network', (p) => p.locator('[data-testid="network-links"] td', { hasText: /^Same country$/ }).first()],
     ['Not supplied (on a box)', '/network', (p) => p.locator('.gnode .gn-text', { hasText: 'Not supplied' }).first(), null, async (p) => { await p.locator('#net-whole').check(); await p.selectOption('#net-size', 'volume'); await p.waitForTimeout(500) }],

@@ -4,7 +4,7 @@ import { setReferenceLayer } from '../prototype/reference'
 import { aptReferenceLayer } from '../data/credibl/convert'
 import { applyCrediblConversion } from '../prototype/packs'
 
-/** Loads C-01 and C-02 before any screen reads them. Demo builds read bundled samples; others read the API. */
+/** Loads stored Credibl answers before any screen reads them. Demo builds read bundled samples; others read the API. */
 export function CrediblGate({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0)
   useEffect(() => {

@@ -149,7 +149,7 @@ function CountryBody({ node, numbers }: { node: GNode; numbers: boolean }) {
         <dt>Import dependency</dt><dd data-testid="panel-dependency">{dep ? <><FigureLine f={dep.source_share} /><div className="muted small">APT imports, top source {dep.top_source ?? 'not given'}</div></> : <span className="muted">Not in the C-03 sample (it covers only some importing countries)</span>}</dd>
         <dt>Rating</dt><dd><CountryRating code={code} numbers={numbers} /></dd>
       </dl>
-      <p className="muted small">{numbers ? '' : 'World Monitor scores (C-07) show as ratings only for this role. '}Real sample figures (C-02, C-03, C-07), each with its own source and date.</p>
+      <p className="muted small">{numbers ? '' : 'World Monitor scores (C-07) show as ratings only for this role. '}Sample figures (C-02, C-03, C-07), each with its own source and date.</p>
     </div>
   )
 }
