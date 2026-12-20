@@ -60,6 +60,8 @@ def store_read(session: Session, client: CreditblClient, source_id: str, product
             prior = latest_page1(session, source_id, a.path, key)
             if prior is not None:
                 _touch_read(session, prior.read_id)
+                if prior.mode != client.mode:
+                    prior.mode = client.mode
             out.unchanged += 1
             continue
         prior = session.scalars(
@@ -68,6 +70,8 @@ def store_read(session: Session, client: CreditblClient, source_id: str, product
         ).first()
         if prior is not None and prior.checksum == a.checksum:
             prior.last_checked_at = now
+            if prior.mode != client.mode:
+                prior.mode = client.mode
             out.unchanged += 1
             continue
         got = collect(session, source_id, a.body, mode=client.mode, published_at=a.date)

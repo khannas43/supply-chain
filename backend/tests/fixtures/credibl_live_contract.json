@@ -1,0 +1,7 @@
+{
+  "c07_indicators_live": ["mine_share", "reserve_years", "feedstock_reliance", "export_controls", "organised_violence"],
+  "c07_indicators_screens": ["mine_production_share", "reserve_years", "feedstock_import_reliance", "export_controls", "organised_violence"],
+  "c04_series_fields": ["currency", "per", "licence", "newest_month"],
+  "c05_release_field": "sources[].latest_release",
+  "c07_computed_field": "meta.month"
+}

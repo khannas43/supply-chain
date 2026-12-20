@@ -27,7 +27,7 @@ export function figureDetailsText(f: CFigure): string {
   return [
     f.method ? `Method: ${METHOD_LABEL[f.method] ?? humanise(f.method)}` : null,
     s ? `Source: ${s.name}${s.release ? ` (${s.release})` : ''}` : null,
-    s ? `Licence: ${LICENCE_LABEL[s.licence] ?? humanise(s.licence)}` : null,
+    s ? `Licence: ${s.licence == null || s.licence === 'Licence not stated' ? 'Licence not stated' : (LICENCE_LABEL[s.licence] ?? humanise(s.licence))}` : null,
     s ? `Display class: ${DISPLAY_CLASS_LABEL[s.display]}` : null,
     s?.as_of ? `As of: ${s.as_of}` : null,
     `Confidence: ${confidenceText(f.confidence)}`,
@@ -48,7 +48,7 @@ export function FigureLine({ f, format, label }: { f: CFigure; format?: (n: numb
   const line = [s?.name, s?.as_of ? `as of ${s.as_of}` : null].filter(Boolean)
   const details: [string, string][] = [
     ['Method', f.method ? METHOD_LABEL[f.method] ?? humanise(f.method) : 'None given'],
-    ['Licence', s ? LICENCE_LABEL[s.licence] ?? humanise(s.licence) : 'Not given'],
+    ['Licence', s ? (s.licence == null || s.licence === 'Licence not stated' ? 'Licence not stated' : (LICENCE_LABEL[s.licence] ?? humanise(s.licence))) : 'Not given'],
     ['Display class', s ? DISPLAY_CLASS_LABEL[s.display] : 'Not given'],
     ['Confidence', confidenceText(f.confidence)],
     ...(f.formula ? [['Formula', `${f.formula} (${f.formula_version})`] as [string, string]] : []),

@@ -1,6 +1,6 @@
 import { DataTable } from './DataTable'
 import { NotDelivered } from './NotDelivered'
-import { CHECK_LABEL, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
+import { CHECK_LABEL, HEALTH_SOURCE_NAME, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
 import { crediblBadge } from '../data/credibl/store'
 import { countryName, tradeCoverage, tradeCoverages } from '../data/credibl/trade'
@@ -23,7 +23,14 @@ export function DatasetVersions() {
             {rows.map((r) => (
               <tr key={r.product}>
                 <td><strong>{r.product}</strong><div className="muted small">{r.name}</div></td>
-                {!r.delivered ? <td colSpan={5}><NotDelivered product={r.product} text="Not delivered" /></td> : (
+                {!r.delivered && r.note !== 'Published, no reader yet (API documents awaited)' ? <td colSpan={5}><NotDelivered product={r.product} text="Not delivered" /></td> : !r.delivered ? (
+                  <>
+                    <td colSpan={4}>{r.note}</td>
+                    <td>{r.sources.length
+                      ? r.sources.map((s) => <div key={s.id} className="small">{HEALTH_SOURCE_NAME[s.id] ?? s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
+                      : <span className="muted small">{r.note}</span>}</td>
+                  </>
+                ) : (
                   <>
                     <td>{r.dataset}{r.waitingCandidate && <div><span className="badge b-warn">A newer version is waiting: {r.waitingCandidate}</span></div>}</td>
                     <td>{dateText(r.publishedOn)}</td>

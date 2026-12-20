@@ -12,6 +12,7 @@ from .. import clock, docstore
 from ..models import CreditblFigure, CreditblResponse, Ingestion
 from ..settings_rules import migrate_settings_doc, tunables_of
 from ..storage import get_store
+from .adapt import adapt_envelope
 from .products import BY_KEY, C, live_plan, path_allowed
 from .store import params_key
 
@@ -47,10 +48,11 @@ def _concat(pages: list[dict]) -> dict:
 
 def envelope_of(session: Session, row: CreditblResponse) -> dict:
     pages = _pages(session, row)
-    doc = _concat([p[1] for p in pages])
+    doc = adapt_envelope(row.product, _concat([p[1] for p in pages]))
     meta = doc.get("meta") if isinstance(doc.get("meta"), dict) else {}
     sources = meta.get("sources") if isinstance(meta.get("sources"), list) else []
     first_src = sources[0] if sources and isinstance(sources[0], dict) else {}
+    licence = first_src.get("licence")
     return {
         "product": row.product,
         "path": row.path,
@@ -65,7 +67,7 @@ def envelope_of(session: Session, row: CreditblResponse) -> dict:
         "mode": row.mode,
         "source": {
             "id": first_src.get("id"),
-            "licence": first_src.get("licence"),
+            "licence": "Licence not stated" if licence is None else licence,
             "attribution": first_src.get("attribution"),
             "display": first_src.get("display"),
         },
@@ -85,6 +87,26 @@ def latest_for_path(session: Session, product: str, path: str, key: str | None =
     return session.scalars(q.order_by(CreditblResponse.fetched_at.desc(), CreditblResponse.id.desc())).first()
 
 
+def _keys_of(reqs) -> tuple[set[str], set[tuple[str, str]]]:
+    def key_of(r):
+        return params_key({**r.p, **({"limit": r.limit} if r.limit else {})})
+    return {r.path for r in reqs}, {(r.path, key_of(r)) for r in reqs}
+
+
+def _current_plan_keys(product: str, mode: str) -> tuple[set[str], set[tuple[str, str]]]:
+    """Paths and keys the current plan asks. Mock keeps the saved-sample plan; replay and live use the live fixtures."""
+    p = BY_KEY[product]
+    if mode == "simulated":
+        return _keys_of(p.plan)
+    reqs = list(live_plan(p, now=clock.now()))
+    try:
+        from .replay import replay_plan
+        reqs += list(replay_plan(p))
+    except Exception:
+        pass
+    return _keys_of(reqs)
+
+
 def latest_answers(session: Session, product: str) -> list[dict]:
     src = BY_KEY[product].source_id
     rows = session.scalars(
@@ -92,10 +114,16 @@ def latest_answers(session: Session, product: str) -> list[dict]:
         .order_by(CreditblResponse.fetched_at.desc(), CreditblResponse.id.desc())
     ).all()
     seen: set[tuple[str, str]] = set()
+    planned: dict[str, tuple[set[str], set[tuple[str, str]]]] = {}
     out = []
     for r in rows:
         k = (r.path, r.params_key)
         if k in seen:
+            continue
+        if r.mode not in planned:
+            planned[r.mode] = _current_plan_keys(product, r.mode)
+        plan_paths, plan_keys = planned[r.mode]
+        if r.path in plan_paths and k not in plan_keys:
             continue
         seen.add(k)
         out.append(envelope_of(session, r))
@@ -111,6 +139,11 @@ def question_ok(product: str, path: str, key: str | None) -> bool:
     if key is None:
         return True
     allowed = {params_key(r.p) for r in p.plan} | {params_key(r.p) for r in live_plan(p, now=clock.now())}
+    try:
+        from .replay import replay_plan
+        allowed |= {params_key(r.p) for r in replay_plan(p)}
+    except Exception:
+        pass
     if product == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
         return True
     return key in allowed or key == ""

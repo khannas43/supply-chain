@@ -102,16 +102,21 @@ def _subject_of(d: dict, inherited: str | None) -> str | None:
 
 def _figure(o: dict, path: str, subject: str | None, answer_reason: str | None) -> ParsedFigure:
     v = o["value"]
-    if isinstance(v, bool) or isinstance(v, (int, float)):
-        raise FigureError(f"{path}: a figure's value must be text, not a JSON number ({v!r})")
-    if isinstance(v, dict):  # a location: kept as its exact JSON text
+    if isinstance(v, bool):
+        raise FigureError(f"{path}: a figure's value must be text, a number, null or an object")
+    if isinstance(v, int):
+        text, num = str(v), Decimal(v)
+    elif isinstance(v, float):
+        num = Decimal(str(v))
+        text = format(num, "f")
+    elif isinstance(v, dict):  # a location: kept as its exact JSON text
         text, num = json.dumps(v, sort_keys=True, separators=(",", ":")), None
     elif isinstance(v, str):
         text, num = v, decimal_of(v)
     elif v is None:
         text = num = None
     else:
-        raise FigureError(f"{path}: a figure's value must be text, null or an object")
+        raise FigureError(f"{path}: a figure's value must be text, a number, null or an object")
     reason = o.get("missing_reason")
     if "stale" in o and not isinstance(o["stale"], bool):
         raise FigureError(f"{path}: stale must be true or false, not {o['stale']!r}")

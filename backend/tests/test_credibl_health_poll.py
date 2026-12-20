@@ -42,3 +42,19 @@ def test_health_poll_sends_nothing_when_disabled(seeded):
     s = Settings(credibl_health_enabled=False, credibl_base_url="https://credibl.test")
     with Session(seeded) as session:
         assert poll_health_live(session, s, transport=httpx.MockTransport(handler)) == 0
+
+
+def test_live_health_is_not_polled_again_before_its_interval(monkeypatch):
+    calls = {"n": 0}
+
+    def fake_poll(session, settings=None, transport=None):
+        calls["n"] += 1
+        return 0
+
+    s = Settings(credibl_health_enabled=True, credibl_base_url="https://credibl.test", credibl_mode="off", credibl_health_minutes=1440)
+    monkeypatch.setattr("app.worker.get_settings", lambda: s)
+    monkeypatch.setattr("app.credibl.health_poll.poll_health_live", fake_poll)
+    from app.worker import poll_credibl
+    nxt = poll_credibl({})
+    poll_credibl(nxt)
+    assert calls["n"] == 1

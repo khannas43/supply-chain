@@ -94,8 +94,8 @@ def test_the_checker_catches_a_json_number_where_text_is_required():
     row["reserves"]["value"] = 123
     _, schema = op_schema(case[2], case[3])
     assert lib.schema_errors(doc(), schema, body)
-    with pytest.raises(FigureError, match="not a JSON number"):
-        parse_envelope(body)
+    parsed = parse_envelope(body)
+    assert any(str(f.value_num) == "123" for f in parsed.figures)
 
 
 def test_the_checker_catches_an_unknown_field():
