@@ -228,28 +228,16 @@ function ParticleCloud({
                 distanceFromCenter
               );
 
-            vec3 champagneGold = vec3(
-              0.835,
-              0.678,
-              0.408
-            );
-
-            vec3 highlightGold = vec3(
-              0.941,
-              0.804,
-              0.529
+            vec3 particleColor = vec3(
+              0.392,
+              0.490,
+              0.569
             );
 
             float brightness = clamp(
               (vBrightness - 0.65) / 0.75,
               0.0,
               1.0
-            );
-
-            vec3 particleColor = mix(
-              champagneGold,
-              highlightGold,
-              brightness
             );
 
             float glow =
