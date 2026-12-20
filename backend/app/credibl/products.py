@@ -154,8 +154,16 @@ def live_plan(product: Product, *, now: datetime, editions: dict | None = None) 
 
 
 def plan_for(product: Product, mode: str, *, now: datetime, editions: dict | None = None) -> tuple[Req, ...]:
-    """Replay and mock keep the saved-sample plan; http uses the live plan."""
-    return live_plan(product, now=now, editions=editions) if mode == "live" else product.plan
+    """Replay and mock keep the saved-sample plan; http uses the live plan.
+
+    A stub product used by a test keeps the plan the test gave it.
+    """
+    if mode != "live":
+        return product.plan
+    registered = BY_KEY.get(product.key)
+    if registered is None or product.plan != registered.plan:
+        return product.plan
+    return live_plan(product, now=now, editions=editions)
 
 
 def known_paths(product: Product, *, now: datetime) -> set[str]:
