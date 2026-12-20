@@ -148,7 +148,7 @@ See `handover/CREDIBL.md`.
 
 ## Tests
 
-The gate is `scripts/gate.sh <label>`. It is real: never skip, loosen or delete a check to make it pass. A full run writes `docs/gate-reports/<timestamp>-<label>.md` (one row per check) and a log. Exit code 0 only if every row passed.
+The gate is `scripts/gate.sh <label>`. It is real: never skip, loosen or delete a check to make it pass. A full run writes `docs/gate-reports/<timestamp>-<label>.md` (one row per check) and a log. Exit code 0 only if every row passed. The gate talks to Compose and to ports 5180, 5190 and 8100; in a second clone export the same `COMPOSE_PROJECT_NAME` you used to start the stack, and stop any other stack using those ports.
 
 - QUICK (tsc, Vite build, named suites only): `scripts/gate.sh <label> --suites "why credibl-read"`
 - One agent, one gate: the lock is `/tmp/supplychain-gate.lock` so two worktrees cannot share the API and ports. Check `pgrep -f "gate.sh|e2e/"` before starting.
