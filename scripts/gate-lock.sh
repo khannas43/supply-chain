@@ -1,8 +1,9 @@
 # Shared lock for scripts/gate.sh and scripts/gate-demo.sh. Sourced; ROOT must be set.
 # File: PID on line 1, label on line 2. A live PID holds the lock; a dead PID is cleared.
 # GATE_LOCK_HELD=<parent pid> lets gate-demo.sh skip acquire when gate.sh already holds it.
-# One file for the machine so a git worktree cannot start a second gate on the same API and ports.
-GATE_LOCK="${GATE_LOCK:-${TMPDIR:-/tmp}/supplychain-gate.lock}"
+# One file on the machine (/tmp, not the repo folder and not $TMPDIR) so a git worktree
+# cannot start a second gate on the same API, database and ports.
+GATE_LOCK="${GATE_LOCK:-/tmp/supplychain-gate.lock}"
 
 gate_lock_held_by_parent() {
   [ -n "${GATE_LOCK_HELD:-}" ] || return 1
