@@ -199,6 +199,10 @@ await p.goto(as('/risk-event', 'u-manager')); await p.waitForSelector('[data-tes
 
 // ===== K. Taxonomy roll-up: indicator, Level 2 and Level 1 ratings =====
 await p.goto(as('/taxonomy', 'u-analyst-a')); await p.waitForSelector('.page-head h1')
+{
+  const src = await p.locator('[data-testid^="tax-no-source-"]').allInnerTexts()
+  ok('K a no-source taxonomy code reads No source in the Source column', src.length >= 4 && src.every((t) => t.trim() === 'No source'), src.join('|'))
+}
 await p.getByRole('tab', { name: 'Roll-up example' }).click(); await p.waitForSelector('#ru-sup')
 {
   const cells = await p.locator('section:has(h2:text("How a supplier\'s scores roll up")) tbody tr').evaluateAll((trs) => trs.map((tr) => {
@@ -212,6 +216,12 @@ await p.getByRole('tab', { name: 'Roll-up example' }).click(); await p.waitForSe
   await p.selectOption('#ru-sup', 'F'); await p.waitForTimeout(300)
   const unknown = await p.locator('section:has(h2:text("How a supplier\'s scores roll up")) tbody tr').evaluateAll((trs) => trs.flatMap((tr) => [...tr.querySelectorAll('td')].slice(3, 6).filter((td) => /Unknown/.test(td.textContent ?? '')).map((td) => td.querySelector('.why-line')?.textContent ?? '')))
   ok('K an unknown Taxonomy rating has a reason and is never explained as 0', unknown.length >= 1 && unknown.every((l) => /^No rating:/.test(l) && !/\b0\b/.test(l.replace(/\d+ of \d+/, ''))), unknown.slice(0, 4).join(' | '))
+  await p.selectOption('#ru-sup', 'A')
+  const noSrc = await p.locator('section:has(h2:text("How a supplier\'s scores roll up")) tbody tr').evaluateAll((trs) => trs.filter((tr) => /Route and chokepoint|Export-control|Tariff exposure|Site hazard/.test(tr.textContent ?? '')).map((tr) => {
+    const td = tr.querySelectorAll('td')[3]
+    return { hasRag: !!td?.querySelector('.rag'), text: (td?.textContent ?? '').replace(/\s+/g, ' ') }
+  }))
+  ok('K a no-source indicator shows No source, not a rating', noSrc.length >= 4 && noSrc.every((c) => /No source/.test(c.text) && /No source in the MVP/.test(c.text) && !c.hasRag), JSON.stringify(noSrc))
 }
 
 // ===== L. Network panel ratings and graph chips =====

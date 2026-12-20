@@ -38,11 +38,17 @@ export function importDependency(): Dependency {
 export const dependencyFor = (country: string) => importDependency().rows.find((r) => r.country === country) ?? null
 
 interface CoverageRow { country: string; latest_year: { year: number; published: string } | null; latest_month: { month: string; published: string } | null; usual_delay_months: CFigure; stale: boolean }
-export interface TradeCoverage { country: string; latestYear: number | null; latestMonth: string | null; usualDelay: CFigure; meta: Meta }
-export function tradeCoverage(): TradeCoverage {
+export interface TradeCoverage { country: string; latestYear: number | null; latestMonth: string | null; usualDelay: CFigure; stale: boolean; meta: Meta }
+const emptyDelay = (): CFigure => ({ value: null, method: null, confidence: null, source: null, stale: false, missing_reason: 'not_available' })
+export function tradeCoverages(): TradeCoverage[] {
   const e = answer(`${C}/trade/coverage`, 'country=CN') as Envelope<CoverageRow[]>
-  const r = e.data[0]
-  return { country: r?.country ?? 'CN', latestYear: r?.latest_year?.year ?? null, latestMonth: r?.latest_month?.month ?? null, usualDelay: r?.usual_delay_months ?? { value: null, method: null, confidence: null, source: null, stale: false, missing_reason: 'not_available' }, meta: e.meta }
+  return e.data.map((r) => ({
+    country: r.country, latestYear: r.latest_year?.year ?? null, latestMonth: r.latest_month?.month ?? null,
+    usualDelay: r.usual_delay_months ?? emptyDelay(), stale: r.stale, meta: e.meta,
+  }))
+}
+export function tradeCoverage(): TradeCoverage {
+  return tradeCoverages()[0] ?? { country: 'CN', latestYear: null, latestMonth: null, usualDelay: emptyDelay(), stale: false, meta: (answer(`${C}/trade/coverage`, 'country=CN') as Envelope<CoverageRow[]>).meta }
 }
 
 const names = new Intl.DisplayNames(['en'], { type: 'region' })

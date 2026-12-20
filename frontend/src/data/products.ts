@@ -40,6 +40,14 @@ export const undeliveredIn = (label: string): string[] => productIdsIn(label).fi
 /** True when anything the label names has not been delivered. A mixed label such as "C-11 / C-07" counts, because part of its value is invented. */
 export const isStandIn = (label: string) => undeliveredIn(label).length > 0
 
+/** A taxonomy source that a delivered Credibl product or a client quote actually feeds. Empty or stand-in labels are not. */
+export function hasMvpSource(source: string): boolean {
+  if (!source.trim()) return false
+  if (isStandIn(source)) return false
+  if (productIdsIn(source).some(isDelivered)) return true
+  return /client quote/i.test(source)
+}
+
 /** "Stand-in until C-08", or "Stand-in until C-11 and C-12" when more than one is missing. Null when nothing is missing. */
 export function standInLabel(label: string): string | null {
   const ids = undeliveredIn(label)

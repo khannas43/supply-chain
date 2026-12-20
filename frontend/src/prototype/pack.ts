@@ -8,6 +8,7 @@ import { isEmergingStage } from '../data/stage'
 import { SANCTIONS_PRODUCT, standInLabel } from '../data/products'
 import { aptContentStatement } from './reference'
 import { joinParts } from '../data/text'
+import { crediblStamp, type CrediblVersionStamp } from '../data/credibl/versions'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import { packEvents, type PackEvent } from './pilot'
@@ -45,6 +46,8 @@ export interface PackData {
   priceReference?: { basis: PriceBasis; used: PriceUsed; usdPerT: number; label: string; detail: string; quotes: number; notice: string; asOf?: string; source?: string }
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
   rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number | null; lastChange: string }
+  /** Credibl dataset (and C-07 methodology) in force when issued. Absent on packs issued before this existed. */
+  crediblVersions?: CrediblVersionStamp[]
 }
 
 const priceBasisOf = (indicative: boolean, quotedOn: string | undefined, reference: string) =>
@@ -146,6 +149,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: joinParts([STAND_IN_NOTE, basis === 'delivered_only' && SANCTIONS_STAND_IN_NOTE]), standIns, leftOut },
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
+    crediblVersions: crediblStamp(),
   }
 }
 

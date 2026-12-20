@@ -96,7 +96,8 @@ export function stressWhy(s: Supplier, base: ScoreSnap | undefined, after: Score
 }
 
 /** Why an indicator rating is what it is under the rules in force. A missing figure is never a 0. */
-export function indicatorWhy(score: number | null, metric: string): string {
+export function indicatorWhy(score: number | null, metric: string, noSource = false): string {
+  if (noSource) return 'No source in the MVP'
   if (!metric) return 'No rating: this indicator has no scored metric.'
   if (score == null) return 'No rating: unknown, no source figure.'
   const r = ratingOf(score)

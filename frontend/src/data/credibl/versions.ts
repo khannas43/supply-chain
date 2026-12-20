@@ -5,8 +5,8 @@ import { type Envelope } from './envelope'
 import { reserveYears } from './supply'
 import { allPartners } from './trade'
 import { priceSeries } from './price'
-import { countryRisks } from './risk'
-import { C, answer } from './store'
+import { countryRisks, methodologyRecord } from './risk'
+import { C, answer, answerOrNull } from './store'
 
 interface VersionRow { version: string; status: string; checksum: string; published_on: string; change_note: string | null }
 interface ChecksData { version: string; status: 'unknown' | 'ok' | 'needs_review'; last_checked: string | null; findings: { [k: string]: unknown }[] }
@@ -66,6 +66,39 @@ export function datasetRows(): DatasetRow[] {
   })
 }
 export const datasetRow = (product: string) => datasetRows().find((r) => r.product === product) ?? null
+
+const FETCH_PATH: Record<string, [string, string]> = {
+  'C-01': [`${C}/versions`, ''],
+  'C-02': [`${C}/reserves`, ''],
+  'C-03': [`${C}/trade/coverage`, 'country=CN'],
+  'C-04': [`${C}/prices`, ''],
+  'C-05': [`${C}/sites`, ''],
+  'C-07': [`${C}/scores/countries`, ''],
+}
+
+export interface CrediblVersionStamp {
+  product: string
+  dataset: string | null
+  fetchedAt: string | null
+  methodology?: string | null
+}
+
+/** Snapshot of every delivered product that has a stored answer, for an issued pack. Never re-read on Open. */
+export function crediblStamp(): CrediblVersionStamp[] {
+  try {
+    return datasetRows().filter((r) => r.delivered && r.dataset).map((r) => {
+      const a = FETCH_PATH[r.product] ? answerOrNull(...FETCH_PATH[r.product]) : null
+      return {
+        product: r.product,
+        dataset: r.dataset,
+        fetchedAt: a?.fetched_at ?? null,
+        methodology: r.product === 'C-07' ? methodologyRecord().version : undefined,
+      }
+    })
+  } catch {
+    return []
+  }
+}
 
 /** The one line a screen or pack states about the data it rests on. Full text: no abbreviation. */
 export function evidenceText(products: string[]): string {

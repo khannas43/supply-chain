@@ -5,6 +5,7 @@ import { DataTable } from '../components/DataTable'
 import { EditGrid } from '../components/EditGrid'
 import { PageHead, Tabs, formatTime } from '../components/ui'
 import { METRICS, DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf, type Rating } from '../prototype/data'
+import { hasMvpSource } from '../data/products'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { WhyLine, indicatorWhy, rollupWhy } from '../prototype/why'
 import { isC07Derived, useC07Numbers } from '../prototype/c07'
@@ -40,7 +41,9 @@ export function Taxonomy() {
   const volume = requirement.volumeT
   const ref = priceReference(selected, volume, priceBasis, requirement.referencePrice)
   // indicator -> Level 2 -> Level 1: each level is the average of the one beneath it
-  const indicatorScore = (r: TaxRow): number | null => (r.metric === 'price' ? dimensionScore(supplier, 'price', volume, undefined, ref) : r.metric ? metricScore(supplier, r.metric) : null)
+  const indicatorScore = (r: TaxRow): number | null => {
+    return r.metric === 'price' ? dimensionScore(supplier, 'price', volume, undefined, ref) : r.metric ? metricScore(supplier, r.metric) : null
+  }
   const roll = current.rows.map((r) => {
     const l2 = mean(current.rows.filter((x) => x.level1 === r.level1 && x.level2 === r.level2).map(indicatorScore).filter((x): x is number => x != null))
     const l1 = mean([...new Set(current.rows.filter((x) => x.level1 === r.level1).map((x) => x.level2))]
@@ -102,7 +105,7 @@ export function Taxonomy() {
             <div className="table-wrap">
               <DataTable>
                 <thead><tr><th>Code</th><th>Level 1</th><th>Level 2 risk</th><th>Commodity indicator</th><th>Scored metric</th><th>Source</th><th>Owner</th></tr></thead>
-                <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small" title={r.metric || undefined}>{r.metric ? metricLabel(r.metric) || r.metric : <span className="muted">not scored</span>}</td><td className="small">{r.source}</td><td className="small">{r.owner}</td></tr>)}</tbody>
+                <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small" title={r.metric || undefined}>{r.metric ? metricLabel(r.metric) || r.metric : <span className="muted">not scored</span>}</td><td className="small">{hasMvpSource(r.source) ? r.source : <span data-testid={`tax-no-source-${r.code}`}>No source</span>}</td><td className="small">{r.owner}</td></tr>)}</tbody>
               </DataTable>
             </div>
           )}
@@ -141,7 +144,11 @@ export function Taxonomy() {
                   return (
                   <tr key={r.code}>
                     <td>{r.level1}</td><td>{r.level2}</td><td className="small">{r.indicator}</td>
-                    <td>{ind == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(ind)} score={c07Numbers || !isC07Derived(METRICS.find((m) => m.id === r.metric)?.product ?? '') ? ind : undefined} />}<WhyLine text={indicatorWhy(ind, r.metric)} /></td>
+                    <td>{!hasMvpSource(r.source)
+                      ? <><span className="badge b-neutral">No source</span><WhyLine text={indicatorWhy(ind, r.metric, true)} /></>
+                      : ind == null
+                        ? <><span className="badge b-neutral">Unknown</span><WhyLine text={indicatorWhy(ind, r.metric)} /></>
+                        : <><RagBadge rating={ratingOf(ind)} score={c07Numbers || !isC07Derived(METRICS.find((m) => m.id === r.metric)?.product ?? '') ? ind : undefined} /><WhyLine text={indicatorWhy(ind, r.metric)} /></>}</td>
                     <td>{l2 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l2)} score={l2} />}<WhyLine text={rollupWhy(l2, l2Bands)} /></td>
                     <td>{l1 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l1)} score={l1} />}<WhyLine text={rollupWhy(l1, l1Bands)} /></td>
                   </tr>
