@@ -949,15 +949,182 @@
   color: var(--scr-gold-light);
 }
 
-.scr-environment-note {
-  margin: 8px 0 0;
+.scr-demo-access {
+  display: grid;
+  gap: 8px;
 
-  color: #777777;
+  margin-top: 16px;
+  padding: 14px;
 
-  font-size: 9px;
-  line-height: 1.45;
+  border: 1px solid #dfe5ed;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1c2430;
+  text-align: left;
+}
 
-  text-align: center;
+.scr-demo-access-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.scr-demo-access-heading strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.scr-demo-access-heading > span {
+  color: #65748b;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.scr-demo-access > label {
+  color: #526179;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scr-demo-access > input {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+
+  border: 1px solid #d1d9e3;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1c2430;
+  font: inherit;
+  font-size: 12px;
+}
+
+.scr-demo-access > input:focus-visible {
+  outline: 2px solid #1f5fbf;
+  outline-offset: 2px;
+}
+
+.scr-demo-accounts {
+  max-height: 246px;
+  overflow: auto;
+  border-radius: 8px;
+}
+
+.scr-demo-accounts table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.scr-demo-accounts th,
+.scr-demo-accounts td {
+  padding: 8px;
+  border-bottom: 1px solid #dfe5ed;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.scr-demo-accounts th {
+  position: sticky;
+  top: 0;
+  background: #f0f2f5;
+  color: #5d6b7c;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.scr-demo-accounts th:first-child,
+.scr-demo-accounts td:first-child {
+  width: 40%;
+}
+
+.scr-demo-accounts th:last-child,
+.scr-demo-accounts td:last-child {
+  width: 64px;
+  text-align: right;
+}
+
+.scr-demo-accounts td:first-child {
+  color: #263449;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.scr-demo-accounts tbody tr[data-selected="true"] {
+  background: #f0f2f5;
+}
+
+.scr-demo-role {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #edf0f4;
+  color: #526179;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.scr-demo-role--admin {
+  background: #eee7ff;
+  color: #6939c6;
+}
+
+.scr-demo-role--analyst {
+  background: #e0efff;
+  color: #2056a6;
+}
+
+.scr-demo-role--steward {
+  background: #dcf4ea;
+  color: #15734c;
+}
+
+.scr-demo-role--manager {
+  background: #fff0c8;
+  color: #9c4600;
+}
+
+.scr-demo-use {
+  min-width: 48px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #cbd4e0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1f5fbf;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scr-demo-use:hover {
+  border-color: #1f5fbf;
+  background: #f3f7fd;
+}
+
+.scr-demo-use:focus-visible {
+  outline: 2px solid #1f5fbf;
+  outline-offset: 2px;
+}
+
+.scr-demo-credentials-note {
+  margin: 0;
+  color: #65748b;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.scr-demo-credentials-note code {
+  color: #34445a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
 }
 
 
@@ -1574,10 +1741,6 @@
     margin-top: 16px;
   }
 
-  .scr-environment-note {
-    margin-top: 10px;
-  }
-
   .scr-globe-caption {
     display: none;
   }
@@ -1742,10 +1905,6 @@
 
   .scr-admin-note {
     margin-top: 14px;
-  }
-
-  .scr-environment-note {
-    margin-top: 10px;
   }
 
   .scr-scroll-indicator {
@@ -2380,10 +2539,6 @@
 
 .scr-admin-note span {
   color: #f0cd87;
-}
-
-.scr-environment-note {
-  color: #8192a2;
 }
 
 /* ============================================================

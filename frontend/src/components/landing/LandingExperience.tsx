@@ -34,8 +34,13 @@ gsap.registerPlugin(ScrollTrigger)
 // ============================================================
 
 interface LandingExperienceProps {
-  onSignIn: () => void
+  onSignIn: (username?: string) => void
   error?: string | null
+  demoAccounts?: Array<{
+    username: string
+    role: string
+    roleId: string
+  }>
 }
 
 // ============================================================
@@ -73,6 +78,7 @@ const features = [
 export default function LandingExperience({
   onSignIn,
   error,
+  demoAccounts,
 }: LandingExperienceProps) {
   const experienceRef =
     useRef<HTMLDivElement>(null)
@@ -889,6 +895,7 @@ export default function LandingExperience({
               <SignInCard
                 onSignIn={onSignIn}
                 error={error}
+                demoAccounts={demoAccounts}
               />
             </section>
           </div>

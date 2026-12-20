@@ -9,15 +9,22 @@ import {
 } from 'lucide-react'
 
 interface SignInCardProps {
-  onSignIn: () => void
+  onSignIn: (username?: string) => void
   error?: string | null
+  demoAccounts?: Array<{
+    username: string
+    role: string
+    roleId: string
+  }>
 }
 
 export default function SignInCard({
   onSignIn,
   error,
+  demoAccounts,
 }: SignInCardProps) {
   const [loading, setLoading] = useState(false)
+  const [username, setUsername] = useState('')
 
   useEffect(() => {
     if (error) {
@@ -31,7 +38,7 @@ export default function SignInCard({
     setLoading(true)
 
     try {
-      onSignIn()
+      onSignIn(username || undefined)
     } catch (err) {
       setLoading(false)
       console.error('Sign-in initiation failed:', err)
@@ -215,12 +222,69 @@ export default function SignInCard({
         </span>
       </p>
 
-      {/* Environment information */}
+      {demoAccounts && (
+        <div className="scr-demo-access">
+          <div className="scr-demo-access-heading">
+            <strong>Demo accounts</strong>
+            <span>{demoAccounts.length} users, one per role</span>
+          </div>
 
-      <p className="scr-environment-note">
-        Preview environments may contain simulated
-        or replayed data.
-      </p>
+          <label htmlFor="scr-demo-username">
+            Username
+          </label>
+
+          <input
+            id="scr-demo-username"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="Select an account below"
+          />
+
+          <div className="scr-demo-accounts">
+            <table aria-label="Server demo accounts">
+              <thead>
+                <tr>
+                  <th scope="col">User ID</th>
+                  <th scope="col">Role</th>
+                  <th scope="col" aria-label="Select account" />
+                </tr>
+              </thead>
+              <tbody>
+                {demoAccounts.map((account) => (
+                  <tr
+                    key={account.username}
+                    data-selected={username === account.username}
+                  >
+                    <td>{account.username}</td>
+                    <td>
+                      <span className={`scr-demo-role scr-demo-role--${account.roleId}`}>
+                        {account.role}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="scr-demo-use"
+                        aria-label={`Use ${account.username}`}
+                        onClick={() => setUsername(account.username)}
+                      >
+                        Use
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="scr-demo-credentials-note">
+            Passwords are not stored in the repository. Ask the delivery team or set them with
+            <code> keycloak/setup.py </code>
+            using <code>DEMO_USER_PASSWORD</code>.
+          </p>
+        </div>
+      )}
     </motion.div>
   )
 }

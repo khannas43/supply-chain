@@ -62,19 +62,31 @@ function DevAuth({ children }: { children: ReactNode }) {
 function SignInScreen({
   onSignIn,
   error,
+  demoAccounts,
 }: {
-  onSignIn: () => void
+  onSignIn: (username?: string) => void
   error?: string | null
+  demoAccounts?: Array<{ username: string; role: string; roleId: string }>
 }) {
   return (
     <LandingExperience
       onSignIn={onSignIn}
       error={error}
+      demoAccounts={demoAccounts}
     />
   )
 }
 
 // ---- keycloak: Authorization Code with PKCE ----
+
+// These five accounts are seeded in Keycloak for server-backed demos.
+const KEYCLOAK_DEMO_ACCOUNTS = [
+  { username: 'platform.admin', role: 'Platform Admin', roleId: 'admin' },
+  { username: 'risk.analyst.a', role: 'Risk Analyst', roleId: 'analyst' },
+  { username: 'data.steward', role: 'Data Steward', roleId: 'steward' },
+  { username: 'procurement.manager', role: 'Procurement Manager', roleId: 'manager' },
+  { username: 'executive.viewer', role: 'Executive Viewer', roleId: 'viewer' },
+]
 
 function decodeClaims(token: string): Record<string, unknown> {
   const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
@@ -164,7 +176,16 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
 
   if (oidcUser === undefined) return <Centered><div role="status">Signing in…</div></Centered>
   if (!session || !value) {
-    return <SignInScreen error={error} onSignIn={() => void manager.signinRedirect({ state: { returnTo: window.location.pathname + window.location.search } })} />
+    return (
+      <SignInScreen
+        error={error}
+        demoAccounts={KEYCLOAK_DEMO_ACCOUNTS}
+        onSignIn={(username) => void manager.signinRedirect({
+          state: { returnTo: window.location.pathname + window.location.search },
+          ...(username ? { login_hint: username } : {}),
+        })}
+      />
+    )
   }
   if (session.roles.length === 0) {
     return (
