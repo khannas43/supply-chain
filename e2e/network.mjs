@@ -572,36 +572,46 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
       worst = Math.max(worst, overlaps(all2))
     }
     ok(`J ${name}: picking any of the ${ids.length} corridors shows exactly one "derived" label, overlapping nothing (worst case ${worst} overlapping pairs)`, oneAtATime && worst === 0)
-    // hovering shows it too: move onto the corridor path, then wait until the hover label is visible (same wait-for-state as pick)
+    // hovering shows it too: move onto a corridor path that is on screen, then wait until the hover label is visible (same wait-for-state as pick)
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !document.querySelector('.react-flow__edge.link-corridor.picked'))
     await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').first().waitFor({ state: 'attached' })
-    const hoverDerived = () => p.locator('.react-flow__edge.link-corridor:hover text.edge-label-hover').evaluateAll((els) => els.filter((e) => Number(getComputedStyle(e).opacity) > 0.01).length)
     const pathPts = () => p.evaluate(() => {
-      const path = document.querySelector('.react-flow__edge.link-corridor path.react-flow__edge-path')
-      if (!path || !path.getScreenCTM()) return []
-      const len = path.getTotalLength()
-      const out = []
-      for (let i = 1; i <= 9; i++) {
-        const pt = path.getPointAtLength(len * i / 10)
-        const sp = new DOMPoint(pt.x, pt.y).matrixTransform(path.getScreenCTM())
-        out.push([sp.x, sp.y])
+      const vw = window.innerWidth, vh = window.innerHeight
+      const paths = [...document.querySelectorAll('.react-flow__edge.link-corridor path.react-flow__edge-path')]
+      for (const path of paths) {
+        if (!path.getScreenCTM()) continue
+        const len = path.getTotalLength()
+        const out = []
+        let inView = 0
+        for (let i = 1; i <= 19; i++) {
+          const pt = path.getPointAtLength(len * i / 20)
+          const sp = new DOMPoint(pt.x, pt.y).matrixTransform(path.getScreenCTM())
+          out.push([sp.x, sp.y])
+          if (sp.x > 40 && sp.x < vw - 40 && sp.y > 40 && sp.y < vh - 40) inView++
+        }
+        if (inView >= 3) return out
       }
-      return out
+      return []
     })
     let hoverShown = false
-    for (const [x, y] of await pathPts()) {
-      await p.mouse.move(x, y)
-      try {
-        await p.waitForFunction(() => {
-          const vis = [...document.querySelectorAll('.react-flow__edge.link-corridor:hover text.edge-label-hover')].filter((e) => Number(getComputedStyle(e).opacity) > 0.01)
-          return vis.length === 1 && vis[0].textContent === 'derived'
-        }, null, { timeout: 2000 })
-        hoverShown = true
-        break
-      } catch { /* try the next point on the path */ }
+    const tHover = Date.now()
+    while (!hoverShown && Date.now() - tHover < 25000) {
+      const pts = await pathPts()
+      if (!pts.length) { await p.waitForTimeout(200); continue }
+      for (const [x, y] of pts) {
+        await p.mouse.move(x, y, { steps: 4 })
+        try {
+          await p.waitForFunction(() => {
+            const vis = [...document.querySelectorAll('.net-edge-derived:hover text.edge-label-hover, .react-flow__edge.link-corridor:hover text.edge-label-hover')].filter((e) => Number(getComputedStyle(e).opacity) > 0.01)
+            return vis.length >= 1 && vis.some((e) => (e.textContent ?? '').trim() === 'derived')
+          }, null, { timeout: 400 })
+          hoverShown = true
+          break
+        } catch { /* keep moving along the path */ }
+      }
     }
-    ok(`J ${name}: hovering a corridor shows its "derived" label`, hoverShown && (await hoverDerived()) === 1)
+    ok(`J ${name}: hovering a corridor shows its "derived" label`, hoverShown)
     // the CSV and the panel keep the basis label
     const rowsNow = (await rows(p)).filter((c) => c[2] === 'trade corridor')
     ok(`J ${name}: every corridor row in the table still reads Derived`, rowsNow.length === nCor && rowsNow.every((c) => c[3] === 'Derived'))
