@@ -7,8 +7,9 @@ const { ok, finish } = reporter()
 const browser = await launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
 const p = await ctx.newPage()
-const apiCalls = []; const errors = []
+const apiCalls = []; const errors = []; const remote = []
 await p.route('**/api/**', (r) => { apiCalls.push(r.request().url()); r.abort() })
+p.on('request', (r) => { const u = r.url(); if (!u.startsWith(APP) && !u.startsWith('data:') && !u.startsWith('blob:')) remote.push(u) })
 p.on('pageerror', (e) => errors.push(String(e)))
 p.on('console', (m) => m.type() === 'error' && !/favicon|ERR_FAILED|net::/i.test(m.text()) && errors.push(m.text()))
 
@@ -64,5 +65,6 @@ await p.getByRole('group', { name: 'Choose a persona' }).waitFor()
 ok('the menu returns to the persona choice', true)
 
 ok('not a single request went to /api', apiCalls.length === 0, apiCalls.slice(0, 3).join(' '))
+ok('demo builds make no network request', remote.length === 0, remote.slice(0, 3).join(' '))
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 await finish(browser)
