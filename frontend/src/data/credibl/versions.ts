@@ -6,6 +6,7 @@ import { reserveYears } from './supply'
 import { allPartners } from './trade'
 import { priceSeries } from './price'
 import { countryRisks } from './risk'
+import { C, answer } from './store'
 
 interface VersionRow { version: string; status: string; checksum: string; published_on: string; change_note: string | null }
 interface ChecksData { version: string; status: 'unknown' | 'ok' | 'needs_review'; last_checked: string | null; findings: { [k: string]: unknown }[] }
@@ -35,13 +36,12 @@ export interface DatasetRow {
 
 export const shortChecksum = (c: string | null) => (c ? c.replace(/^sha256:/, '').slice(0, 12) + '…' : null)
 
-let cached: DatasetRow[] | null = null
 export function datasetRows(): DatasetRow[] {
-  if (cached) return cached
-  const c01 = (sample('c01-03-list-versions') as Envelope<VersionRow[]>)
+  const c01 = (answer(`${C}/versions`) as Envelope<VersionRow[]>)
   const cur = c01.data.find((v) => v.status === 'current') ?? c01.data[0]
-  const chk = (sample('c01-09-version-checks') as Envelope<ChecksData>).data
-  const health = (sample('health') as { data: { products: HealthProduct[] } }).data.products
+  const checksPath = `${C}/versions/${cur.version}/checks`
+  const chk = (answer(checksPath) as Envelope<ChecksData>).data
+  const health = ((answer('/v1/health') as Envelope<{ products: HealthProduct[] }>).data.products)
   const hp = (id: string) => health.find((h) => h.product.startsWith(id))
   const fromHealth = (id: string) => { const h = hp(id); return h ? { sources: h.sources.map((s) => ({ id: s.id, release: s.latest_release, releaseDate: s.latest_release_date, stale: s.stale, state: s.state })), waiting: h.waiting_candidate ? String(h.waiting_candidate.dataset_version ?? 'a newer version') : null } : null }
   const meta: Record<string, { dataset: string; releaseDate?: string }> = {
@@ -51,7 +51,7 @@ export function datasetRows(): DatasetRow[] {
     'C-05': { dataset: (sample('c05-01-list-assets') as Envelope<unknown>).meta.dataset_version },
     'C-07': { dataset: countryRisks().meta.dataset_version },
   }
-  cached = PRODUCTS.map((p): DatasetRow => {
+  return PRODUCTS.map((p): DatasetRow => {
     const base = { product: p.id, name: p.name, delivered: isDelivered(p.id), checks: null, sources: [], waitingCandidate: null }
     if (!isDelivered(p.id)) return { ...base, dataset: null, version: null, publishedOn: null, checksum: null, note: 'Not delivered' }
     if (p.id === 'C-01') {
@@ -64,7 +64,6 @@ export function datasetRows(): DatasetRow[] {
       sources: h?.sources ?? [], waitingCandidate: h?.waiting ?? null,
       note: m ? (h ? null : 'Not in the health sample') : 'No sample answer for this product' }
   })
-  return cached
 }
 export const datasetRow = (product: string) => datasetRows().find((r) => r.product === product) ?? null
 

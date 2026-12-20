@@ -93,6 +93,17 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 export const usePacks = () => useSyncExternalStore(subscribe, () => state)
 export const publishedPacks = () => state.filter((p) => p.versions.length > 0)
 
+/** After C-01 is hydrated, put the APT conversion on the tungsten pack if the seed ran before the answer was in. */
+export function applyCrediblConversion() {
+  const share = formShare('apt')
+  if (!share) return
+  const p = state.find((x) => x.id === 'tungsten')
+  const content = p?.versions[0]?.content
+  if (!p || !content || content.units.some((u) => u.from === 'APT (t)' && u.to === 'WO3 (t)')) return
+  const units = [...content.units, { from: 'APT (t)', to: 'WO3 (t)', factor: share.fraction }]
+  emit(state.map((x) => (x.id === 'tungsten' ? { ...x, versions: x.versions.map((v, i) => (i === 0 ? { ...v, content: { ...v.content, units } } : v)) } : x)))
+}
+
 const patch = (id: string, fn: (p: Pack) => Pack) => emit(state.map((p) => (p.id === id ? fn(p) : p)))
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
 

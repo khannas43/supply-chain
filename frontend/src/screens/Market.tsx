@@ -27,6 +27,7 @@ import { priceSeries, PRICE_BENCHMARK_NOTE } from '../data/credibl/price'
 import { RISK_INDICATORS, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
 import { formatTime } from '../components/ui'
 import { concentration } from '../data/credibl/supply'
+import { crediblBadge } from '../data/credibl/store'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
 import { useActiveCommodity } from '../prototype/commodity'
 import { usePacks } from '../prototype/packs'
@@ -53,18 +54,9 @@ export function Market() {
   return <TungstenMarket />
 }
 
-const RY = reserveYears()
 const DEP = importDependency()
-const CONC = concentration(RY.year)
 const PRICES = priceSeries()
 const RISK = countryRisks()
-
-// the table's rows: the countries the supply product lists, then any other country the risk product scores. A country the risk sample does not
-// cover keeps its row and says so; it is never given a score.
-const RISK_ROWS: { code: string | null; name: string }[] = [
-  ...RY.rows.map((r) => ({ code: r.code, name: r.name })),
-  ...RISK.rows.filter((r) => !RY.rows.some((x) => x.code === r.code)).map((r) => ({ code: r.code, name: r.name })),
-]
 const monthEnd = (m: string) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)); return d.toISOString().slice(0, 10) }
 const changeText = (f: { value: string | null }) => percentText(f.value ?? '', true) ?? 'no change figure'
 const METHOD = methodologyRecord()
@@ -73,6 +65,12 @@ const num = (f: CFigure) => { const v = shownValue(f); return v == null ? null :
 function TungstenMarket() {
   useEffect(() => { void refreshSettings() }, [])
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
+  const RY = reserveYears()
+  const CONC = concentration(RY.year)
+  const RISK_ROWS: { code: string | null; name: string }[] = [
+    ...RY.rows.map((r) => ({ code: r.code, name: r.name })),
+    ...RISK.rows.filter((r) => !RY.rows.some((x) => x.code === r.code)).map((r) => ({ code: r.code, name: r.name })),
+  ]
   const world = num(CONC.worldTotal)
   const top = RY.rows.find((r) => !r.residual)
   const lastApt = [...PRICES[0].months].reverse().find((m) => shownValue(m.price) != null)
@@ -88,7 +86,7 @@ function TungstenMarket() {
       <PageHead title="Market overview">
         Tungsten supply, trade, price and country risk behind the purchase. Read-only; every figure shows its source and date.
       </PageHead>
-      <div className="row"><span className="badge b-ok">Real sample answers</span><span className="muted small">Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
+      <div className="row"><span className="badge b-ok">{crediblBadge('answers')}</span><span className="muted small">Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
 
       <EvidenceStrip products={['C-02', 'C-03', 'C-04', 'C-07']} />
 
@@ -106,7 +104,7 @@ function TungstenMarket() {
       </div>
 
       <section className="card" data-testid="reserve-years">
-        <header><h2>Years of reserves by country, {RY.year}</h2><span className="badge b-ok" title="Real USGS figures served by the data supplier's country product (C-02)">Real data: C-02</span></header>
+        <header><h2>Years of reserves by country, {RY.year}</h2><span className="badge b-ok" title="USGS figures served by the data supplier's country product (C-02)">{crediblBadge('C-02')}</span></header>
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Country</th><th>Reserves</th><th>Mine production, {RY.year}</th><th>Years of reserves</th></tr></thead>

@@ -12,6 +12,7 @@ import { NavLink as Link } from 'react-router-dom'
 import { useWatch } from '../prototype/watch'
 import { FEEDS, useFeedLoss } from '../prototype/feedloss'
 import { HAS_DATA, useActiveCommodity } from '../prototype/commodity'
+import { CrediblGate } from './CrediblGate'
 
 export function Shell() {
   const { user, canView } = useAuth()
@@ -33,6 +34,7 @@ export function Shell() {
   const isOpen = (id: string) => open[id] ?? (id === current || (!current && id === groups[0]?.id))
 
   return (
+    <CrediblGate>
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <div className="brand">
@@ -73,6 +75,7 @@ export function Shell() {
       </div>
       <EvidenceDrawer />
     </div>
+    </CrediblGate>
   )
 }
 

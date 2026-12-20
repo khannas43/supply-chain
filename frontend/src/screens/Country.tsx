@@ -5,6 +5,7 @@ import { CorrectionNote } from '../components/SourceEditions'
 import { PageHead } from '../components/ui'
 import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
 import { COMTRADE_NOTE, countryName, dependencyFor, importDependency, partnersFor, productLabel } from '../data/credibl/trade'
+import { crediblBadge } from '../data/credibl/store'
 
 // Country view: one country's figures from the data supplier's products, each with its source. Real data: C-02 supply (USGS) and C-03 trade
 // (derived from UN Comtrade). A country a product does not cover says so; nothing is filled in.
@@ -26,7 +27,7 @@ export function Country() {
   }
   return (
     <div className="page">
-      <PageHead title={supply?.name ?? countryName(code)}>Supply and trade figures for this country from the data supplier. Real data: C-02 (USGS) and C-03 (derived from UN Comtrade).</PageHead>
+      <PageHead title={supply?.name ?? countryName(code)}>Supply and trade figures for this country from the data supplier. {crediblBadge('C-02')} (USGS) and C-03 (derived from UN Comtrade).</PageHead>
       <div className="row small"><Link to="/market">Back to Market overview</Link></div>
 
       <section className="card" data-testid="country-reserve-years">
