@@ -1,5 +1,6 @@
 """Screens read stored Credibl answers. Unknown questions are 404. Missing figures stay null. C-07 numbers follow the licence tier."""
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.credibl.seed_samples import ingest_replay_samples
@@ -129,6 +130,29 @@ def test_c07_producer_numbers_are_withheld_from_an_analyst_until_the_tier_is_bus
     steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers"}, headers=STEWARD)
     assert steward.status_code == 200
     assert steward.json()["data"][0].get("raw") not in (None, "")
+
+
+def test_c04_list_omits_a_leftover_sample_price_month(seeded, client):
+    seed(seeded)
+    with Session(seeded) as s:
+        s.execute(text(
+            """
+            INSERT INTO credibl_response (
+              source_id, product, path, params, params_key, read_id, page, dataset_version, checksum, status_code,
+              mode, ingestion_id, fetched_at, last_checked_at, stale, degraded
+            )
+            SELECT source_id, product, path, '{"from":"2025-10","to":"2025-12"}'::jsonb, 'from=2025-10&to=2025-12',
+                   read_id || '-old', page, dataset_version, checksum, status_code, mode, ingestion_id, fetched_at, last_checked_at, stale, degraded
+            FROM credibl_response
+            WHERE path = :path AND params_key LIKE 'from=2026-09%'
+            LIMIT 1
+            """
+        ), {"path": f"{C}/prices/eu_import_uv_tungstates"})
+        s.commit()
+    rows = client.get("/api/credibl/answers/c04", headers=ANALYST).json()
+    keys = [r["params_key"] for r in rows if r["path"] == f"{C}/prices/eu_import_uv_tungstates"]
+    assert "from=2025-10&to=2025-12" not in keys
+    assert any(k.startswith("from=2026-09") for k in keys)
 
 
 def test_convert_is_a_known_question_and_not_an_unknown_path(seeded, client):

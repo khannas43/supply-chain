@@ -87,6 +87,26 @@ def latest_for_path(session: Session, product: str, path: str, key: str | None =
     return session.scalars(q.order_by(CreditblResponse.fetched_at.desc(), CreditblResponse.id.desc())).first()
 
 
+def _keys_of(reqs) -> tuple[set[str], set[tuple[str, str]]]:
+    def key_of(r):
+        return params_key({**r.p, **({"limit": r.limit} if r.limit else {})})
+    return {r.path for r in reqs}, {(r.path, key_of(r)) for r in reqs}
+
+
+def _current_plan_keys(product: str, mode: str) -> tuple[set[str], set[tuple[str, str]]]:
+    """Paths and keys the current plan asks. Mock keeps the saved-sample plan; replay and live use the live fixtures."""
+    p = BY_KEY[product]
+    if mode == "simulated":
+        return _keys_of(p.plan)
+    reqs = list(live_plan(p, now=clock.now()))
+    try:
+        from .replay import replay_plan
+        reqs += list(replay_plan(p))
+    except Exception:
+        pass
+    return _keys_of(reqs)
+
+
 def latest_answers(session: Session, product: str) -> list[dict]:
     src = BY_KEY[product].source_id
     rows = session.scalars(
@@ -98,6 +118,9 @@ def latest_answers(session: Session, product: str) -> list[dict]:
     for r in rows:
         k = (r.path, r.params_key)
         if k in seen:
+            continue
+        plan_paths, plan_keys = _current_plan_keys(product, r.mode)
+        if r.path in plan_paths and k not in plan_keys:
             continue
         seen.add(k)
         out.append(envelope_of(session, r))
