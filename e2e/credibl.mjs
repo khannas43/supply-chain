@@ -7,6 +7,7 @@ const { ok, finish } = reporter()
 const browser = await launch()
 const p = await (await browser.newContext({ viewport: { width: 1440, height: 1000 } })).newPage()
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
+const net = []; p.on('request', (r) => net.push(r.url()))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 const gotoClosed = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1') }
 const openAll = () => p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true }))
@@ -43,7 +44,8 @@ await goto('/market')
 const ry = p.locator('[data-testid="reserve-years"]')
 await ry.waitFor()
 let t = (await ry.innerText()).replace(/\s+/g, ' ')
-ok('1 Market overview: the section names the year and says the figures are real C-02 data', /Years of reserves by country, 2025/.test(t) && /Real data: C-02/.test(t))
+// CHANGED (expected, not loosened): replayed answers are labelled Sample, not Real
+ok('1 Market overview: the section names the year and says the figures are sample C-02 data', /Years of reserves by country, 2025/.test(t) && /Sample data: C-02/.test(t))
 const cn = await rowOf(ry, 'China')
 ok('1 China shows both inputs and the result: reserves 2,500,000 t W, 2025 production 67,000 t W, 37.3 years', /2,500,000 t W/.test(cn) && /67,000 t W/.test(cn) && /37\.3 years/.test(cn), cn.slice(0, 200))
 ok('1 every figure carries its source, licence, display class and as-of', /USGS Mineral Commodity Summaries 2026/.test(cn) && /Public domain/.test(cn) && /Free to show/.test(cn) && /as of 2025/.test(cn), cn.slice(0, 260))
@@ -184,7 +186,8 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('9 then the requirement volume: 50 t APT × 0.885 = 44.25 t WO3', (await g('conv-volume')) === '50 t APT × 0.885 = 44.25 t WO3', await g('conv-volume'))
   ok('9 then landed cost per tonne WO3: USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3, the same figure as the build-up above it', (await g('conv-cost')) === 'USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3' && /46,554/.test(await p.locator('dt', { hasText: 'Per tonne contained WO₃' }).locator('xpath=following-sibling::dd[1]').innerText()), await g('conv-cost'))
   ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: spec minimum \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
-  ok('9 it is marked real (C-01), not a stand-in', /Real: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
+  // CHANGED (expected, not loosened): replayed C-01 is labelled Sample, not Real
+  ok('9 it is marked sample (C-01), not a stand-in', /Sample: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
 }
 
 // ---- Market: the risk table uses the full page width, so Overall is not hidden by a sideways scroll ----
@@ -357,5 +360,6 @@ await goto('/decision', 'u-analyst-a'); await p.waitForSelector('#rec'); await p
   const rep = 'Representative value for a client candidate; no registry match'
   ok('3b the decision page lists those metrics with the representative source line and no real source or licence text', rows.length >= 3 && rows.every((t) => t.includes(rep) && !/USGS|UCDP|Compiled by Credibl|Geological|licen[cs]e|Public domain/i.test(t.replace(rep, ''))), rows.slice(0, 2).join(' | ').slice(0, 400))
 }
+ok('the demo build never calls the API or Credibl for C-01 or C-02', !net.some((u) => /\/api\/credibl|\/v1\/commodities|\/v1\/health/.test(u)), net.filter((u) => /credibl|\/v1\//.test(u)).slice(0, 5).join(' '))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)
