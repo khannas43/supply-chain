@@ -11,7 +11,7 @@ export interface SourceBlock {
   published_at?: string | null
   retrieved_at?: string | null
   refresh: string | null
-  licence: string
+  licence: string | null
   display: DisplayClass
   attribution: string | null
 }

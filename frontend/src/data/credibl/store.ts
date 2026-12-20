@@ -126,6 +126,11 @@ export function answer(path: string, paramsKey = ''): StoredAnswer {
   if (keyed) return keyed
   // Replay stores the plan limit on the key (for example dependency limit=8). One stored answer for the path is that question.
   if (same.length === 1) return same[0]
+  // Loaders that pin a sample year or month read the stored live answer for that path when the pinned key is absent.
+  if (paramsKey && same.length > 1) {
+    const ranked = [...same].sort((a, b) => (b.params_key ?? '').localeCompare(a.params_key ?? ''))
+    return ranked[0]
+  }
   throw new CrediblMissing(productOf(path))
 }
 
