@@ -44,6 +44,8 @@ cd e2e && npm install && cd ..
 
 `frontend/node_modules` is required for `tsc`, Vite and the 5180/5190 servers. `e2e/node_modules` is required for the Playwright suites.
 
+One-click account switching on the sign-in page, and the `login` browser suite, need a gitignored local file that holds the same first-time password as `DEMO_USER_PASSWORD` in `.env`. Create `frontend/src/auth/demo-passwords.local.ts` with `export const DEMO_PASSWORD = "<that value>";`. Never commit it. Without the file, switching a signed-in user returns to the sign-in page with the name filled in.
+
 Start the stack:
 
 ```
@@ -99,6 +101,10 @@ npm run preview:demo    # http://127.0.0.1:5190
 ```
 
 Persona picker on first visit. `e2e/standalone.mjs` blocks every `/api` request.
+
+## Theme (Light, Dark, System)
+
+The theme tokens (every colour in the app, as CSS variables) live at the top of `frontend/src/styles.css`: a light set on `:root`, and a dark set under `:root[data-theme='dark']`. To add a colour, add a token to both sets and use `var(--name)` everywhere else; never write a hex, `rgb()` or named colour in a screen, a component or the rest of the stylesheet. The theme suite (`e2e/theme.mjs`) scans for literal colours and fails on any it finds. The user's choice (Light, Dark or System) is kept in this browser only, under `proto.theme.v1`; `frontend/src/theme.ts` and the small script in `frontend/index.html` apply it.
 
 ## Credibl data
 
