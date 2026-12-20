@@ -53,6 +53,12 @@ ok('Source health shows C-03 coverage and usual delay', /C-03 coverage/.test(awa
 const covList = await p.locator('[data-testid="c03-coverage-list"]').innerText()
 // CHANGED (expected, not loosened): live coverage delay is 7.5 months (was 8.5); latest month stays 2024-12
 ok('Source health lists China latest month from Credibl coverage, with Credibl delay and stale marked', /China: latest month 2024-12/.test(covList) && /7\.5/.test(covList) && /Stale/.test(covList), covList.slice(0, 200))
+const rowOf = async (id) => (await p.locator('[data-testid="dataset-versions"] tr', { hasText: new RegExp(`^\\s*${id}`) }).first().innerText()).replace(/\s+/g, ' ')
+const c09 = await rowOf('C-09')
+ok('Source health C-09 is published with no reader yet, and lists US CSL, UK and EU FSF as stale', /Published, no reader yet \(API documents awaited\)/.test(c09) && /US CSL/.test(c09) && /UK/.test(c09) && /EU FSF/.test(c09) && (c09.match(/Stale/g) || []).length >= 3 && !/Not delivered/.test(c09), c09)
+const c12 = await rowOf('C-12')
+ok('Source health C-12 is published with no reader yet, ThinkHazard and WRI Aqueduct stale, Credibl hazard areas unknown', /Published, no reader yet \(API documents awaited\)/.test(c12) && /ThinkHazard/.test(c12) && /WRI Aqueduct/.test(c12) && /Credibl hazard areas/.test(c12) && /Stale/.test(c12) && /Unknown/.test(c12) && !/Not delivered/.test(c12), c12)
+ok('Source health C-08, C-10 and C-11 stay Not delivered', /Not delivered/.test(await rowOf('C-08')) && /Not delivered/.test(await rowOf('C-10')) && /Not delivered/.test(await rowOf('C-11')))
 
 ok('no page error', errors.length === 0, errors.join(' | '))
 await finish(browser)

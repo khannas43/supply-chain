@@ -70,6 +70,17 @@ def test_c07_numbers_are_withheld_from_an_analyst_until_the_tier_is_business(see
     assert steward.json()["data"][0].get("raw") not in (None, "")
 
 
+def test_stored_health_lists_c09_and_c12_sources(seeded, client):
+    seed(seeded)
+    r = client.get("/api/credibl/health", headers=STEWARD)
+    assert r.status_code == 200, r.text
+    products = {p["product"]: p for p in r.json()["data"]["products"]}
+    c09 = [(s["id"], s["state"], s["stale"]) for s in products["c09_entities"]["sources"]]
+    assert c09 == [("us_csl", "stale", True), ("uk_sanctions_list", "stale", True), ("eu_fsf", "stale", True)]
+    c12 = [(s["id"], s["state"], s["stale"]) for s in products["c12_site_hazard"]["sources"]]
+    assert c12 == [("thinkhazard", "stale", True), ("wri_aqueduct", "stale", True), ("credibl_hazard_areas", "unknown", False)]
+
+
 def test_commodity_scope_is_checked(seeded, client):
     seed(seeded)
     headers = {**ANALYST, "X-Actor-Scope": "copper"}
