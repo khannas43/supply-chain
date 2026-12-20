@@ -189,11 +189,11 @@ await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.wa
   ok('J each overall chip and each of the four dimension ratings on the original and new tiles has a non-empty reason', orig.length >= 5 && neu.length >= 5 && orig.every((l) => l.trim().length > 10) && neu.every((l) => l.trim().length > 10), `orig ${orig.length}, new ${neu.length}`)
   ok('J the re-score says whether the material-change rule fired', all.some((l) => /^(Material change|Not material):/.test(l)), all.join(' | '))
   ok('J no Risk event reason shows a score to an analyst', all.every((l) => !DECIMAL.test(l)), all.filter((l) => DECIMAL.test(l)).join(' | '))
-  ok('J the new-score tile itself carries no decimal (pilot.mjs number rule)', !DECIMAL.test(await flat(p.getByTestId('rescore-new'))), await flat(p.getByTestId('rescore-new')))
+  ok('J the new-score tile itself carries no decimal (pilot.mjs number rule)', !DECIMAL.test(await flat(p.locator('[data-testid="rescore-new"]').first())), await flat(p.locator('[data-testid="rescore-new"]').first()))
 }
 await p.goto(as('/risk-event', 'u-manager')); await p.waitForSelector('[data-testid="rescore-new"]')
 {
-  const tiles = `${await flat(p.getByTestId('rescore-original'))} ${await flat(p.getByTestId('rescore-new'))}`
+  const tiles = `${await flat(p.locator('[data-testid="rescore-original"]').first())} ${await flat(p.locator('[data-testid="rescore-new"]').first())}`
   ok('J the manager sees the re-score tiles as ratings only (no decimal on either tile)', !DECIMAL.test(tiles), tiles.slice(0, 300))
 }
 

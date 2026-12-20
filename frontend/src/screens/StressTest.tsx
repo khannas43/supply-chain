@@ -7,6 +7,7 @@ import { SPARE, shares, totalProduction } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
+import { WhyLine, stressWhy } from '../prototype/why'
 
 const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 
@@ -87,7 +88,7 @@ export function StressTest() {
                       <td><Link to={`/suppliers/${a.supplier.id}`}>{a.supplier.name}</Link><div className="muted small">{a.supplier.country}</div></td>
                       <td>{dep === 0 ? <span className="muted">None known</span> : <span className="bar"><i style={{ width: `${dep * 60}px` }} />{pct(dep)}</span>}</td>
                       <td>{br}{sr > br ? <span className="bad-text"> ▼ {sr - br}</span> : sr < br ? <span className="ok-text"> ▲ {br - sr}</span> : <span className="muted"> =</span>}</td>
-                      <td>{b?.overall?.toFixed(1)} → <RagBadge rating={ratingOf(a.overall)} score={a.overall} /></td>
+                      <td>{b?.overall?.toFixed(1)} → <RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={stressWhy(a.supplier, b, a, scenario)} id={`stress-${a.supplier.id}`} /></td>
                       <td>{b?.dims.security?.toFixed(1)} → {a.dims.security?.toFixed(1)}</td>
                       <td>{b?.dims.geo?.toFixed(1)} → {a.dims.geo?.toFixed(1)}</td>
                       <td className="small">{b && usd(b.landed.total)} → {usd(a.landed.total)}{a.landed.indicative && <> <span className="badge b-warn">Indicative</span></>}</td>

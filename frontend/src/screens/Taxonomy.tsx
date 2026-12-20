@@ -4,8 +4,9 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { EditGrid } from '../components/EditGrid'
 import { PageHead, Tabs, formatTime } from '../components/ui'
-import { METRICS, DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf } from '../prototype/data'
+import { METRICS, DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf, type Rating } from '../prototype/data'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { WhyLine, indicatorWhy, rollupWhy } from '../prototype/why'
 import { isC07Derived, useC07Numbers } from '../prototype/c07'
 import { useSelection } from '../prototype/selection'
 import { useSettings } from '../prototype/settings'
@@ -134,14 +135,18 @@ export function Taxonomy() {
             <DataTable>
               <thead><tr><th>Level 1</th><th>Level 2 risk</th><th>Indicator</th><th>Indicator score</th><th>Level 2 score</th><th>Level 1 score</th></tr></thead>
               <tbody>
-                {roll.map(({ r, ind, l2, l1 }) => (
+                {roll.map(({ r, ind, l2, l1 }) => {
+                  const l2Bands = current.rows.filter((x) => x.level1 === r.level1 && x.level2 === r.level2).map((x) => ratingOf(indicatorScore(x)) as Rating)
+                  const l1Bands = current.rows.filter((x) => x.level1 === r.level1).map((x) => ratingOf(indicatorScore(x)) as Rating)
+                  return (
                   <tr key={r.code}>
                     <td>{r.level1}</td><td>{r.level2}</td><td className="small">{r.indicator}</td>
-                    <td>{ind == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(ind)} score={c07Numbers || !isC07Derived(METRICS.find((m) => m.id === r.metric)?.product ?? '') ? ind : undefined} />}</td>
-                    <td>{l2 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l2)} score={l2} />}</td>
-                    <td>{l1 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l1)} score={l1} />}</td>
+                    <td>{ind == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(ind)} score={c07Numbers || !isC07Derived(METRICS.find((m) => m.id === r.metric)?.product ?? '') ? ind : undefined} />}<WhyLine text={indicatorWhy(ind, r.metric)} /></td>
+                    <td>{l2 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l2)} score={l2} />}<WhyLine text={rollupWhy(l2, l2Bands)} /></td>
+                    <td>{l1 == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(l1)} score={l1} />}<WhyLine text={rollupWhy(l1, l1Bands)} /></td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </DataTable>
           </div>

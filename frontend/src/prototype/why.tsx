@@ -4,8 +4,8 @@ import { DataTable } from '../components/DataTable'
 import { Drawer } from './parts'
 import { isC07Derived, useC07Numbers } from './c07'
 import {
-  CONFIG, DIMS, METRICS, RATING_LABEL, coverageOf, dashboardRatings, excludedByBasis, headline, metricDim, metricScore, quoteOf, ratingOf,
-  type Dim, type Rating, type Supplier,
+  CHINA_DEP, CONFIG, DIMS, METRICS, RATING_LABEL, coverageOf, dashboardRatings, excludedByBasis, headline, metricDim, metricScore, quoteOf, ratingOf,
+  type Dim, type Rating, type Scenario, type Supplier,
 } from './data'
 
 // Why a rating is what it is, in plain words, from the drivers the scoring already has. Words only: a number is shown only where the
@@ -18,16 +18,16 @@ const dimWord = (d: Dim) => (DIMS.find((x) => x.id === d)?.label ?? d).toLowerCa
 export const metricWord = (label: string) => label.replace(/\s*\(.*\)\s*$/, '').toLowerCase()
 
 /** The metric in a dimension that pulls the rating down the most (highest score), with the counts of metrics that have data. */
-export function dimDriver(s: Supplier, dim: Dim) {
+export function dimDriver(s: Supplier, dim: Dim, sc?: Scenario) {
   const ms = METRICS.filter((m) => metricDim(m) === dim && !excludedByBasis(m))
-  const scored = ms.map((m) => ({ m, v: metricScore(s, m.id) })).filter((x): x is { m: (typeof ms)[number]; v: number } => x.v != null)
+  const scored = ms.map((m) => ({ m, v: metricScore(s, m.id, sc) })).filter((x): x is { m: (typeof ms)[number]; v: number } => x.v != null)
   const top = scored.reduce<(typeof scored)[number] | null>((a, b) => (a == null || b.v > a.v ? b : a), null)
   return { driver: top ? metricWord(top.m.label) : null, withData: scored.length, total: ms.length }
 }
 
 /** One short line for one dimension's rating: what drives it and how much of it has data. */
-export function dimWhy(s: Supplier, dim: Dim, full = true): string {
-  const d = dimDriver(s, dim)
+export function dimWhy(s: Supplier, dim: Dim, full = true, sc?: Scenario): string {
+  const d = dimDriver(s, dim, sc)
   if (d.driver == null) return `No rating: ${d.withData} of ${d.total} metrics have data.`
   return full ? `Driven by ${d.driver}; ${d.withData} of ${d.total} metrics have data.` : `Driven by ${d.driver}.`
 }
@@ -71,6 +71,55 @@ export function countryWhy(cells: { label: string; band: number | null }[], raw:
   if (raw == null) return `No rating: ${withData} of ${applicable} indicators have data.`
   const top = cells.filter((c) => c.band != null).reduce<{ label: string; band: number | null } | null>((a, b) => (a == null || b.band! > a.band! ? b : a), null)
   return `${RATING_LABEL[ratingOf(raw)]}${top ? `, driven by ${top.label.toLowerCase()}` : ''}; ${withData} of ${applicable} indicators have data.`
+}
+
+type ScoreSnap = { overall: number | null; dims: Record<Dim, number | null> }
+
+/** Why a supplier's scenario rating is what it is: no exposure, a moved dimension, or a band change. */
+export function stressWhy(s: Supplier, base: ScoreSnap | undefined, after: ScoreSnap, sc: Scenario): string {
+  const dep = CHINA_DEP[s.id] ?? 0
+  if (dep === 0) return 'No change: not exposed to the scenario.'
+  if (after.overall == null) return overallWhy(after.dims, after.overall)
+  const ar = ratingOf(after.overall)
+  const br = base?.overall != null ? ratingOf(base.overall) : null
+  const moved = DIMS.filter((d) => {
+    const a = after.dims[d.id], b = base?.dims[d.id]
+    return a != null && b != null && Math.abs(a - b) > 1e-9
+  })
+  const band = br && br !== ar
+    ? `${RATING_LABEL[ar]}: rating band changed from ${RATING_LABEL[br]} to ${RATING_LABEL[ar]}.`
+    : `${RATING_LABEL[ar]}: no change of rating band.`
+  if (!moved.length) return `${band} No dimension moved under the China export-licence scenario.`
+  const names = moved.length === 1 ? dimWord(moved[0].id) : `${moved.slice(0, -1).map((d) => dimWord(d.id)).join(', ')} and ${dimWord(moved[moved.length - 1].id)}`
+  const driver = dimDriver(s, moved[0].id, sc).driver
+  return `${band} ${names} moved under the China export-licence scenario because of dependence on China${driver ? `, driven by ${driver}` : ''}.`
+}
+
+/** Why an indicator rating is what it is under the rules in force. A missing figure is never a 0. */
+export function indicatorWhy(score: number | null, metric: string): string {
+  if (!metric) return 'No rating: this indicator has no scored metric.'
+  if (score == null) return 'No rating: unknown, no source figure.'
+  const r = ratingOf(score)
+  if (r === 'green') return 'Green: the value falls in the green band, below the green line.'
+  if (r === 'red') return 'Red: the value falls above the red line.'
+  return 'Amber: the value falls between the green and red lines.'
+}
+
+/** Why a Level 2 or Level 1 roll-up has its band: counts of the indicators beneath it. */
+export function rollupWhy(score: number | null, bands: Rating[]): string {
+  const n = (x: Rating) => bands.filter((b) => b === x).length
+  const unknown = n('unknown') + n('insufficient')
+  if (score == null) return `No rating: ${unknown} of ${bands.length} indicators are unknown.`
+  return `${RATING_LABEL[ratingOf(score)]}: ${n('red')} red, ${n('amber')} amber, ${n('green')} green, ${unknown} unknown.`
+}
+
+/** Why a re-score is material or not, from the rule the screen already applied. No decimal. */
+export function rescoreWhy(run: { material: boolean; original: { rating: string }; rescored: { rating: string }; crossed: string[] }): string {
+  const from = RATING_LABEL[run.original.rating as Rating] ?? run.original.rating
+  const to = RATING_LABEL[run.rescored.rating as Rating] ?? run.rescored.rating
+  if (!run.material) return 'Not material: the rating band is the same and the overall score moved by less than the minimum.'
+  if (run.original.rating !== run.rescored.rating) return `Material change: rating band changed from ${from} to ${to}.`
+  return 'Material change: the overall score moved by at least the minimum.'
 }
 
 export const WhyLine = ({ text, id }: { text: string; id?: string }) => <div className="why-line small muted" data-testid={id ? `why-${id}` : undefined}>{text}</div>
