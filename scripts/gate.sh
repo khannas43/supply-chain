@@ -69,6 +69,7 @@ if [ -z "$QUICK" ]; then
 fi
 run "tsc" bash -c 'cd frontend && npx tsc -b --noEmit'
 run "vite build" bash -c 'cd frontend && npm run build'
+run "credibl samples not in non-demo bundle" bash -c '! grep -R -E "c02-01-countries-2025|c03-01-partners-US-imports-apt-2025|c05-01-list-assets|c07-01-country-scores" frontend/dist --include="*.js" >/dev/null'
 
 NEED_DEV=""
 for s in $SUITES; do [ -f "e2e/$s.mjs" ] && NEED_DEV=1 && break; done

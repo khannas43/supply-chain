@@ -74,7 +74,8 @@ ok('1 Country view: an unknown country says there is no record rather than showi
 await goto('/market')
 const dep = p.locator('[data-testid="import-dependency"]'); await dep.waitFor()
 t = (await dep.innerText()).replace(/\s+/g, ' ')
-ok('2 Market overview: import dependency for APT 2025 is marked real C-03 data and says it is derived from UN Comtrade', /Import dependency, APT \(HS 2841\.80\), 2025/.test(t) && /Real data: C-03/.test(t) && /derived from UN Comtrade/.test(t) && /Source: UN Comtrade/.test(t))
+// CHANGED (expected, not loosened): replayed C-03 is labelled Sample, not Real
+ok('2 Market overview: import dependency for APT 2025 is marked sample C-03 data and says it is derived from UN Comtrade', /Import dependency, APT \(HS 2841\.80\), 2025/.test(t) && /Sample data: C-03/.test(t) && /derived from UN Comtrade/.test(t) && /Source: UN Comtrade/.test(t))
 const usd = await rowOf(dep, 'United States')
 ok('2 United States: imports 2,377.7 t W, largest source China, 29.9% share, HHI 2,077', /2,377\.7 t W/.test(usd) && /China/.test(usd) && /29\.9%/.test(usd) && /2,077 HHI points/.test(usd), usd.slice(0, 260))
 ok('2 every figure shows source, licence, display class (derived only), as-of and "Not scaled"', /UN Comtrade/.test(usd) && /UN Comtrade terms/.test(usd) && /Derived only: no raw value/.test(usd) && /Confidence: Not scaled/.test(usd), usd.slice(0, 400))
@@ -107,6 +108,7 @@ ok('10 the production chart is the real 2025 figures in kt (China 67), not the o
 const pp = p.locator('[data-testid="price-proxy"]'); const pt = (await pp.innerText()).replace(/\s+/g, ' ')
 ok('10 price: the thin-trade month has no price and says why (not 0), and the next month has no change figure', /Nov 25[^]*?Too little trade to price/.test(pt) && !/EUR 0\b/.test(pt) && /Too few indicators/.test(pt), pt.slice(0, 500))
 ok('10 price: "Not licensed" benchmark line stays; the proxy is fit for trend only', /APT benchmark price: Not licensed/.test(pt))
+ok('10 volatility is shown for ferro-tungsten, labelled trend only, and the APT benchmark is not covered', /Volatility, ferro-tungsten/.test(pt) && /trend only/.test(await p.locator('[data-testid="price-volatility"]').innerText()) && /Not covered \(no APT benchmark licensed\)/.test(pt) && !/benchmark price: EUR/.test(pt), pt.slice(-400))
 const flows = (await p.locator('[data-testid="trade-flows"]').innerText()).replace(/\s+/g, ' ')
 ok('10 trade flows are real: China to United States APT 712.0 t W, Kazakhstan to China concentrate 3,556.1 t W, and the card says the sample covers two importers', /China United States APT[^]*?712\.0 t W/.test(flows) && /Kazakhstan China concentrate[^]*?3,556\.1 t W/.test(flows) && /covers two importers only/.test(flows), flows.slice(0, 300))
 
