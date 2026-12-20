@@ -24,4 +24,13 @@ cp -R "$D10/samples/." "$DEST/samples/"
 cp "$D10/openapi/credibl-api-v1-draft.json" "$DEST/openapi.json"
 cp "$D10/postman/credibl-api-v1-draft.postman_collection.json" "$DEST/postman-10dec.json"
 cp "$D13/Credibl API - C-01 and C-02 (sandbox).postman_collection.json" "$DEST/postman-13dec.json"
+LIVE="$ROOT/docs/Credibl-20Dec-live"
+if [ -f "$LIVE/index.json" ]; then
+  rm -rf "$DEST/live"; mkdir -p "$DEST/live"
+  cp -R "$LIVE/." "$DEST/live/"
+  echo "sync-credibl-backend-samples: live fixtures copied ($(find "$DEST/live" -type f | wc -l | tr -d ' ') files)"
+else
+  echo "sync-credibl-backend-samples: live fixtures missing at $LIVE; replay needs them" >&2
+  exit 1
+fi
 echo "sync-credibl-backend-samples: $(find "$DEST/samples" -type f | wc -l | tr -d ' ') answer files, the draft API file and 2 request collections in $DEST"
