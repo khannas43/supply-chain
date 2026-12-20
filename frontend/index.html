@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Supply Chain Risk</title>
     <script>
-      /* theme before first paint (same rule as src/theme.ts): saved Light or Dark, else follow the system */
-      (function () { try { var c = localStorage.getItem('proto.theme.v1'); if (c !== 'light' && c !== 'dark') c = 'system'; var d = c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches); var e = document.documentElement; e.dataset.theme = d ? 'dark' : 'light'; e.dataset.themeChoice = c; e.style.colorScheme = d ? 'dark' : 'light' } catch (_) {} })()
+      /* theme before first paint (same rule as src/theme.ts): saved Light, Dark or System, else Dark */
+      (function () { try { var c = localStorage.getItem('proto.theme.v1'); if (c !== 'light' && c !== 'dark' && c !== 'system') c = 'dark'; var d = c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches); var e = document.documentElement; e.dataset.theme = d ? 'dark' : 'light'; e.dataset.themeChoice = c; e.style.colorScheme = d ? 'dark' : 'light' } catch (_) {} })()
     </script>
   </head>
   <body>

@@ -14,8 +14,8 @@ export const THEME_CHOICES: { key: ThemeChoice; label: string }[] = [
 const query = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null)
 
 export function readChoice(): ThemeChoice {
-  try { const v = localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark') return v } catch { /* storage unavailable: System */ }
-  return 'system'
+  try { const v = localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark' || v === 'system') return v } catch { /* storage unavailable: Dark */ }
+  return 'dark'
 }
 export const resolve = (c: ThemeChoice): ThemeResolved => (c === 'system' ? (query()?.matches ? 'dark' : 'light') : c)
 

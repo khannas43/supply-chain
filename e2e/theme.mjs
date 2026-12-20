@@ -43,10 +43,11 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
 {
   const { ctx, reqs } = await newCtx()
   const p = await open(ctx, '/market')
-  ok('1 the first visit (no saved choice) is System, and with a light device that is Light', JSON.stringify(await html(p)) === JSON.stringify({ theme: 'light', choice: 'system', scheme: 'light' }), JSON.stringify(await html(p)))
+  // CHANGED (expected, not loosened): first visit with no saved choice is Dark, not System, so the first paint is dark with no flash.
+  ok('1 the first visit (no saved choice) is Dark', JSON.stringify(await html(p)) === JSON.stringify({ theme: 'dark', choice: 'dark', scheme: 'dark' }), JSON.stringify(await html(p)))
   await p.locator('.user-trigger').click()
   const labels = await p.locator('[data-theme-option]').allInnerTexts()
-  ok('1 the user menu offers Light, Dark and System, with System ticked by default', JSON.stringify(labels.map((l) => l.split('\n')[0])) === JSON.stringify(['Light', 'Dark', 'System']) && (await p.locator('[data-theme-option="system"]').getAttribute('aria-checked')) === 'true')
+  ok('1 the user menu offers Light, Dark and System, with Dark ticked by default', JSON.stringify(labels.map((l) => l.split('\n')[0])) === JSON.stringify(['Light', 'Dark', 'System']) && (await p.locator('[data-theme-option="dark"]').getAttribute('aria-checked')) === 'true')
   await p.keyboard.press('Escape')
   const before = reqs.length
   await pick(p, 'dark')
@@ -57,14 +58,20 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
   ok('1 System applies and is kept as System', (await html(p)).choice === 'system' && (await stored(p)) === 'system')
   ok('1 choosing a theme sends nothing to the server and puts nothing in the address', reqs.length === before && !/theme|dark|light/i.test(p.url()) && !reqs.some((r) => /theme/i.test(r.url + r.body)), `${reqs.length - before} requests`)
   await ctx.close()
+  const { ctx: lightCtx } = await newCtx({ colorScheme: 'dark' })
+  await lightCtx.addInitScript((k) => { localStorage.setItem(k, 'light') }, KEY)
+  const lightPage = await open(lightCtx, '/market')
+  ok('1 a saved Light choice still opens Light, even on a dark device', JSON.stringify(await html(lightPage)) === JSON.stringify({ theme: 'light', choice: 'light', scheme: 'light' }), JSON.stringify(await html(lightPage)))
+  await lightCtx.close()
 }
 
 // ===== 2. System follows the device, live =====
 {
   const { ctx } = await newCtx({ colorScheme: 'light' })
   const p = await open(ctx, '/market')
+  await pick(p, 'system')
   await p.waitForSelector('[data-drawn-theme]')
-  ok('2 System on a light device: light, and the charts are drawn light', (await html(p)).theme === 'light' && (await p.locator('[data-drawn-theme]').first().getAttribute('data-drawn-theme')) === 'light')
+  ok('2 System on a light device: light, and the charts are drawn light', (await html(p)).theme === 'light' && (await html(p)).choice === 'system' && (await p.locator('[data-drawn-theme]').first().getAttribute('data-drawn-theme')) === 'light')
   await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(500)
   ok('2 the device switches to dark: the page follows at once, with no reload, and the charts are drawn again in dark', (await html(p)).theme === 'dark' && (await html(p)).choice === 'system' && (await p.locator('[data-drawn-theme]').first().getAttribute('data-drawn-theme')) === 'dark')
   await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(500)
@@ -104,7 +111,8 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
 
 // ===== 4. no flash =====
 {
-  for (const [saved, os, want] of [['dark', 'light', 'dark'], ['light', 'dark', 'light'], ['system', 'dark', 'dark'], [null, 'dark', 'dark'], [null, 'light', 'light']]) {
+  // CHANGED (expected, not loosened): nothing saved now paints Dark even on a light device (was System → Light).
+  for (const [saved, os, want] of [['dark', 'light', 'dark'], ['light', 'dark', 'light'], ['system', 'dark', 'dark'], [null, 'dark', 'dark'], [null, 'light', 'dark']]) {
     const { ctx } = await newCtx({ colorScheme: os })
     await ctx.addInitScript(([k, v]) => { if (v) localStorage.setItem(k, v) }, [KEY, saved])
     // hold back the application's own script: whatever is on screen now is what a visitor sees first
