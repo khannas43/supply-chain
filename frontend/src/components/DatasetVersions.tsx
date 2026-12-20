@@ -47,9 +47,9 @@ export function DatasetVersions() {
         const rule = freshnessRuleFor('C-03')
         const delay = rule ? freshnessOf(rule, new Date().toISOString()).delay : 'no usual delay'
         return (
-          <p className="muted small" data-testid="c03-coverage" style={{ marginBottom: 0 }}>
+          <div className="muted small" data-testid="c03-coverage" style={{ marginBottom: 0 }}>
             C-03 coverage ({cov.country}): latest year {cov.latestYear ?? 'not reported'}{cov.latestMonth ? `, latest month ${cov.latestMonth}` : ''}. Usual delay from the stored answer: <FigureLine f={cov.usualDelay} compact />. Freshness rule: {delay}.
-          </p>
+          </div>
         )
       })()}
     </section>
