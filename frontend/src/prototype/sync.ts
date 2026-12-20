@@ -3,19 +3,54 @@ import { auditRecord } from './audit'
 import { FEEDS, lostCodes } from './feedloss'
 
 // Credibl connection (PF-02): how each product is pulled, how its fields map onto the platform's own, and what happened on the last pull.
-// Prototype: a pull is simulated with representative counts and illustrative payloads, because the Credibl sandbox, authentication and
-// real payloads are not yet available (CQ-21, CQ-22). A feed marked as lost on Data & quotes fails its pull and keeps its last-known values.
-export interface FeedSpec { endpoint: string; schedule: string; fields: [string, string][]; sample: Record<string, unknown>; records: number; quarantined: number }
+// Delivered products use draft v0.1 paths from backend/app/credibl/products.py. Undelivered products have no path in that draft.
+export interface FeedSpec {
+  endpoint: string | null
+  schedule: string | null
+  fields: [string, string][]
+  sample: Record<string, unknown> | null
+  records: number
+  quarantined: number
+  note?: string
+}
+
+const NONE: FeedSpec = { endpoint: null, schedule: null, fields: [], sample: null, records: 0, quarantined: 0, note: 'Not in draft v0.1 (not delivered)' }
+
 export const SPECS: Record<string, FeedSpec> = {
-  'C-02': { endpoint: '/v1/supply/country-reserves', schedule: 'Monthly', fields: [['iso3', 'Country'], ['year', 'Period'], ['mine_output_t', 'Mine output (t)'], ['reserves_t', 'Reserves (t)']], sample: { iso3: 'CHN', year: 2025, mine_output_t: 67000, reserves_t: 2400000 }, records: 62, quarantined: 1 },
-  'C-03': { endpoint: '/v1/trade/flows', schedule: 'Monthly', fields: [['reporter', 'Importer'], ['partner', 'Exporter'], ['hs6', 'Trade code'], ['qty_kg', 'Quantity (t)'], ['period', 'Month']], sample: { reporter: 'DEU', partner: 'CHN', hs6: '284180', qty_kg: 412000, period: '2025-09' }, records: 1840, quarantined: 12 },
-  'C-04': { endpoint: '/v1/prices/references', schedule: 'Daily', fields: [['series', 'Price series'], ['date', 'Date'], ['usd_per_mtu', 'Price (USD per mtu)']], sample: { series: 'APT-EU', date: '2026-11-28', usd_per_mtu: 428.5 }, records: 31, quarantined: 0 },
-  'C-05': { endpoint: '/v1/registry/producers', schedule: 'Weekly', fields: [['producer_id', 'Producer'], ['site', 'Site'], ['country', 'Country'], ['capacity_t', 'Capacity (t)']], sample: { producer_id: 'P-0412', site: 'Site 3', country: 'VNM', capacity_t: 4800 }, records: 214, quarantined: 4 },
-  'C-07': { endpoint: '/v1/risk/country-scores', schedule: 'Weekly', fields: [['iso3', 'Country'], ['dimension', 'Risk dimension'], ['score', 'Score (1 to 5)']], sample: { iso3: 'RUS', dimension: 'geopolitical', score: 4.2 }, records: 96, quarantined: 0 },
-  'C-08': { endpoint: '/v1/controls/exports', schedule: 'Weekly', fields: [['iso3', 'Country'], ['measure', 'Measure'], ['effective', 'In force from']], sample: { iso3: 'CHN', measure: 'Export licence for tungsten products', effective: '2025-02-04' }, records: 18, quarantined: 0 },
-  'C-10': { endpoint: '/v1/trade/tariffs', schedule: 'Weekly', fields: [['importer', 'Importer'], ['hs6', 'Trade code'], ['rate_pct', 'Duty (%)']], sample: { importer: 'USA', hs6: '284180', rate_pct: 25 }, records: 140, quarantined: 2 },
-  'C-11': { endpoint: '/v1/logistics/routes', schedule: 'Daily', fields: [['route', 'Route'], ['chokepoint', 'Chokepoint'], ['delay_days', 'Delay (days)']], sample: { route: 'Shanghai to Rotterdam', chokepoint: 'Suez Canal', delay_days: 6 }, records: 44, quarantined: 0 },
-  'C-12': { endpoint: '/v1/hazards/sites', schedule: 'Daily', fields: [['site_id', 'Site'], ['hazard', 'Hazard'], ['severity', 'Severity']], sample: { site_id: 'S-0071', hazard: 'Flood', severity: 'moderate' }, records: 57, quarantined: 1 },
+  'C-02': {
+    endpoint: '/v1/commodities/tungsten/countries', schedule: 'Annual',
+    fields: [['country', 'Country'], ['name', 'Name'], ['mined', 'Mine output'], ['reserves', 'Reserves'], ['share', 'Share of world supply']],
+    sample: { country: 'CN', name: 'China', year: 2025, mined: { value: '67000', unit: 't_w' }, reserves: { value: '2500000', unit: 't_w' } },
+    records: 62, quarantined: 1,
+  },
+  'C-03': {
+    endpoint: '/v1/commodities/tungsten/trade/coverage', schedule: 'Monthly (lagged)',
+    fields: [['country', 'Reporter'], ['latest_month', 'Latest reported month'], ['usual_delay_months', 'Usual delay'], ['stale', 'Stale']],
+    sample: { country: 'CN', latest_month: { month: '2024-12' }, usual_delay_months: { value: '8.5', unit: 'months' }, stale: true },
+    records: 1840, quarantined: 12,
+  },
+  'C-04': {
+    endpoint: '/v1/commodities/tungsten/prices', schedule: 'Monthly',
+    fields: [['series', 'Price series'], ['kind', 'Kind'], ['currency', 'Currency'], ['per', 'Per'], ['fit_for', 'Fit for'], ['status', 'Status']],
+    sample: { series: 'eu_import_uv_ferro_tungsten', kind: 'proxy', currency: 'EUR', per: 't_product', fit_for: ['trend', 'volatility'], status: 'available' },
+    records: 31, quarantined: 0,
+  },
+  'C-05': {
+    endpoint: '/v1/commodities/tungsten/sites', schedule: 'Annual',
+    fields: [['site_id', 'Site'], ['name', 'Name'], ['country', 'Country'], ['stage', 'Stage'], ['completeness', 'Completeness']],
+    sample: { site_id: 'gb-hemerdon', name: 'Hemerdon', country: 'GB', stage: 'producing' },
+    records: 214, quarantined: 4,
+  },
+  'C-07': {
+    endpoint: '/v1/commodities/tungsten/scores/countries', schedule: 'Monthly',
+    fields: [['subject', 'Country'], ['rating', 'Rating'], ['methodology_version', 'Methodology'], ['month', 'Month']],
+    sample: { subject: { id: 'CN', name: 'China' }, rating: 'amber', methodology_version: 'c07.1', month: '2026-11' },
+    records: 96, quarantined: 0,
+  },
+  'C-08': NONE,
+  'C-10': NONE,
+  'C-11': NONE,
+  'C-12': NONE,
 }
 
 export interface Pull { at: string; ok: boolean; fetched: number; mapped: number; quarantined: number; note: string }

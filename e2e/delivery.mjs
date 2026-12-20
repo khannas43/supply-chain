@@ -52,6 +52,11 @@ for (const c of DELIVERED) {
 await p.getByRole('button', { name: 'Run a pull now' }).click()
 ok('A pull covers only delivered products', /5 feeds pulled, 0 failed/.test(await p.locator('#sync-result').innerText()))
 ok('the field mapping can still be read for a product that is not delivered (it is the planned mapping)', (await p.locator('#cc-feed option').count()) === 9)
+await p.locator('#cc-feed').selectOption('C-04')
+const map = await conn.innerText()
+ok('C-04 mapping is the draft v0.1 prices list: monthly EUR proxy, trend only, no APT benchmark', /\/v1\/commodities\/tungsten\/prices/.test(map) && /eu_import_uv_ferro_tungsten/.test(map) && /EUR/.test(map) && /t_product/.test(map) && /trend/.test(map) && !/usd_per_mtu|428\.5|prices\/references/.test(map), map.slice(0, 240))
+await p.locator('#cc-feed').selectOption('C-08')
+ok('an undelivered product has no invented endpoint: Not in draft v0.1 (not delivered)', /Not in draft v0.1 \(not delivered\)/.test(await conn.innerText()) && !/\/v1\//.test(await p.getByTestId('cc-undelivered').innerText()))
 
 // ---- the feed-loss demonstration is for delivered products only ----
 const demo = await p.getByRole('group', { name: 'Credibl feeds' }).innerText()

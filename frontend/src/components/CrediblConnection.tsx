@@ -35,7 +35,7 @@ export function CrediblConnection() {
                 // never delivered: no pull has happened, so there are no times and no counts to show
                 return (
                   <tr key={f.code}>
-                    <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule}</td>
+                    <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">–</td>
                     <td className="small">–</td><td className="small">–</td><td>–</td><td>–</td><td>–</td>
                     <td><NotDelivered product={f.code} /></td>
                   </tr>
@@ -43,7 +43,7 @@ export function CrediblConnection() {
               }
               return (
                 <tr key={f.code}>
-                  <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule}</td>
+                    <td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td className="small">{SPECS[f.code].schedule ?? '–'}</td>
                   <td className="small">{formatTime(g.at)}</td><td className="small">{formatTime(a.at)}</td>
                   <td>{a.fetched}</td><td>{a.mapped}</td><td>{a.quarantined}</td>
                   <td><span className={`badge ${a.ok ? 'b-ok' : 'b-bad'}`}>{a.ok ? 'Pulled' : 'Failed'}</span> <span className="small muted">{a.note === 'Pulled and mapped' ? 'All records mapped' : a.note}</span></td>
@@ -58,6 +58,10 @@ export function CrediblConnection() {
           <select id="cc-feed" value={open} onChange={(e) => setOpen(e.target.value)}>{FEEDS.map((f) => <option key={f.code} value={f.code}>{f.code} {f.label}</option>)}</select></div>
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, marginTop: 8 }}>
+        {!spec.endpoint ? (
+          <p className="muted" data-testid="cc-undelivered">{spec.note ?? 'Not in draft v0.1 (not delivered)'}</p>
+        ) : (
+          <>
         <div>
           <h3>{label}: mapping</h3>
           <DataTable aria-label={`Field mapping for ${open}`}><thead><tr><th>Credibl field</th><th>Platform field</th></tr></thead>
@@ -67,6 +71,8 @@ export function CrediblConnection() {
           <h3>Illustrative payload from <span className="mono" style={{ textTransform: 'none' }}>{spec.endpoint}</span></h3>
           <pre className="mono small" style={{ margin: 0, padding: 10, background: 'var(--surface-2)', borderRadius: 8, overflow: 'auto' }}>{JSON.stringify(spec.sample, null, 2)}</pre>
         </div>
+          </>
+        )}
       </div>
     </section>
   )

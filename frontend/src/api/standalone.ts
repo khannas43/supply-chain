@@ -87,7 +87,7 @@ const queue = (): QueueData => ({ workerBacklog: 0, deadMessages: 1, oldestPendi
 const EXTERNAL: { code: string; indicator: string; country: string; value: number; headline: string; conf: number; staleness: 'fresh' | 'stale'; completeness: 'complete' | 'partial' | 'estimated'; origin: string }[] = [
   { code: 'C-02', indicator: 'mine_output_t', country: 'China', value: 67000, headline: 'Mine output 67,000 t (2025)', conf: 82, staleness: 'fresh', completeness: 'complete', origin: 'National statistics' },
   { code: 'C-02', indicator: 'reserves_t', country: 'Vietnam', value: 100000, headline: 'Reserves 100,000 t', conf: 70, staleness: 'fresh', completeness: 'estimated', origin: 'Geological survey' },
-  { code: 'C-04', indicator: 'apt_price_usd_mtu', country: 'Europe', value: 428.5, headline: 'APT 428.5 USD per mtu', conf: 90, staleness: 'fresh', completeness: 'complete', origin: 'Price reporting agency' },
+  { code: 'C-04', indicator: 'eu_import_uv_ferro_tungsten', country: 'EU', value: 41200, headline: 'EU ferro-tungsten import unit value (proxy, trend only)', conf: 90, staleness: 'fresh', completeness: 'complete', origin: 'Eurostat via Credibl' },
   { code: 'C-07', indicator: 'country_risk', country: 'Russia', value: 4.2, headline: 'Geopolitical risk 4.2 of 5', conf: 75, staleness: 'fresh', completeness: 'complete', origin: 'Country risk model' },
   { code: 'C-08', indicator: 'export_control', country: 'China', value: 1, headline: 'Export licence required', conf: 95, staleness: 'stale', completeness: 'partial', origin: 'Government notice' },
   { code: 'C-10', indicator: 'tariff_rate_pct', country: 'United States', value: 25, headline: 'Duty 25%', conf: 88, staleness: 'stale', completeness: 'complete', origin: 'Customs tariff schedule' },
