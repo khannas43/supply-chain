@@ -124,6 +124,116 @@ await p.goto(as('/decision', 'u-analyst-a')); await p.waitForSelector('#rec')
   ok('G the pack preview gives the overall reason under each ranked supplier\'s chip (5), in words', lines.length === 5 && lines.every((l) => /^(Green|Amber|Red): weighted result/.test(l) && !DECIMAL.test(l)), lines.join(' | '))
 }
 
+// ===== H. helpers for Stress test, Risk event, Taxonomy (imported the same way as section A) =====
+await p.goto(as('/suppliers', 'u-admin')); await p.waitForSelector('tbody tr')
+const H = await p.evaluate(async () => {
+  const m = await import('/src/prototype/data.ts'); const w = await import('/src/prototype/why.tsx')
+  const ids = ['A', 'B', 'C', 'D', 'E']
+  const base = m.compare(ids, m.DEFAULT_WEIGHTS, m.DEFAULT_REQUIREMENT, undefined, 'client')
+  const stress = m.compare(ids, m.DEFAULT_WEIGHTS, m.DEFAULT_REQUIREMENT, m.DEFAULT_SCENARIO, 'client')
+  const stressLines = stress.ranked.map((a) => {
+    const b = base.ranked.find((x) => x.supplier.id === a.supplier.id)
+    return { id: a.supplier.id, dep: m.CHINA_DEP[a.supplier.id] ?? 0, line: w.stressWhy(a.supplier, b, a, m.DEFAULT_SCENARIO) }
+  })
+  return {
+    stressLines,
+    noChangeC: w.stressWhy(m.SUPPLIER_BY_ID.C, base.ranked.find((x) => x.supplier.id === 'C'), stress.ranked.find((x) => x.supplier.id === 'C'), m.DEFAULT_SCENARIO),
+    noChangeE: w.stressWhy(m.SUPPLIER_BY_ID.E, base.ranked.find((x) => x.supplier.id === 'E'), stress.ranked.find((x) => x.supplier.id === 'E'), m.DEFAULT_SCENARIO),
+    indUnknown: w.indicatorWhy(null, 'sec_conc'),
+    indNone: w.indicatorWhy(null, ''),
+    indGreen: w.indicatorWhy(2.0, 'sec_cap'),
+    indAmber: w.indicatorWhy(3.0, 'sec_cap'),
+    indRed: w.indicatorWhy(4.0, 'sec_cap'),
+    roll: w.rollupWhy(3.0, ['red', 'amber', 'green', 'unknown']),
+    rollNone: w.rollupWhy(null, ['unknown', 'unknown']),
+    rescoreMat: w.rescoreWhy({ material: true, original: { rating: 'green' }, rescored: { rating: 'amber' }, crossed: ['rating band changed from green to amber'] }),
+    rescoreNot: w.rescoreWhy({ material: false, original: { rating: 'amber' }, rescored: { rating: 'amber' }, crossed: [] }),
+    rescoreMove: w.rescoreWhy({ material: true, original: { rating: 'amber' }, rescored: { rating: 'amber' }, crossed: ['overall moved by at least 0.5'] }),
+    missingCountry: w.countryWhy([{ label: 'Supply share', band: null }], null, 1, 4),
+  }
+})
+ok('H stressWhy for a supplier the scenario does not touch (C, E) is "No change: not exposed to the scenario."', H.noChangeC === 'No change: not exposed to the scenario.' && H.noChangeE === 'No change: not exposed to the scenario.', `${H.noChangeC} | ${H.noChangeE}`)
+ok('H every ranked supplier has a non-empty stressWhy, and no line carries a decimal score', H.stressLines.length === 5 && H.stressLines.every((x) => x.line.trim().length > 10 && !DECIMAL.test(x.line)), H.stressLines.map((x) => x.line).join(' | '))
+ok('H a supplier the scenario does touch names a moved dimension or a band change, not "No change"', H.stressLines.filter((x) => x.dep > 0).every((x) => !/^No change:/.test(x.line) && /(moved|rating band changed)/.test(x.line)), H.stressLines.filter((x) => x.dep > 0).map((x) => x.line).join(' | '))
+ok('H indicatorWhy for a missing figure is a reason, never 0', /^No rating:/.test(H.indUnknown) && !/\b0\b/.test(H.indUnknown), H.indUnknown)
+ok('H indicatorWhy with no scored metric says so, never 0', /^No rating:/.test(H.indNone) && /no scored metric/.test(H.indNone) && !/\b0\b/.test(H.indNone), H.indNone)
+ok('H indicatorWhy names the band against the green and red lines, with no score', /^Green:/.test(H.indGreen) && /below the green line/.test(H.indGreen) && /^Amber:/.test(H.indAmber) && /between the green and red lines/.test(H.indAmber) && /^Red:/.test(H.indRed) && /above the red line/.test(H.indRed) && ![H.indGreen, H.indAmber, H.indRed].some((l) => DECIMAL.test(l)), `${H.indGreen} | ${H.indAmber} | ${H.indRed}`)
+ok('H rollupWhy uses counts of red, amber, green and unknown, with no score', /1 red, 1 amber, 1 green, 1 unknown/.test(H.roll) && !DECIMAL.test(H.roll) && /^No rating:/.test(H.rollNone) && !/\b0\b/.test(H.rollNone.replace(/\d+ of \d+/, '')), `${H.roll} | ${H.rollNone}`)
+ok('H rescoreWhy says whether the material-change rule fired, with no decimal', /^Material change:/.test(H.rescoreMat) && /rating band changed from Green to Amber/.test(H.rescoreMat) && /^Not material:/.test(H.rescoreNot) && /^Material change:/.test(H.rescoreMove) && ![H.rescoreMat, H.rescoreNot, H.rescoreMove].some((l) => DECIMAL.test(l)), `${H.rescoreMat} | ${H.rescoreNot} | ${H.rescoreMove}`)
+ok('H a missing country figure is "No rating: x of y indicators have data", never 0', H.missingCountry === 'No rating: 1 of 4 indicators have data.' && !/\b0\b/.test(H.missingCountry.replace(/\d+ of \d+/, '')), H.missingCountry)
+
+// ===== I. Stress test: every scenario rating has a reason; untouched suppliers say "No change" =====
+await p.goto(as('/stress', 'u-analyst-a')); await p.waitForSelector('text=Baseline and scenario ranking')
+{
+  const rows = await p.locator('section:has(h2:text("Baseline and scenario ranking")) tbody tr').evaluateAll((trs) => trs.map((tr) => {
+    const name = tr.querySelector('td a')?.textContent ?? ''
+    const lines = [...tr.querySelectorAll('.why-line')].map((el) => el.textContent ?? '')
+    return { name, lines }
+  }))
+  ok(`I every Stress test scenario rating has a non-empty reason (${rows.length} rows)`, rows.length >= 4 && rows.every((r) => r.lines.length >= 1 && r.lines.every((l) => l.trim().length > 10)), JSON.stringify(rows.map((r) => ({ name: r.name, n: r.lines.length }))))
+  ok('I no Stress test reason shows a score to an analyst', rows.every((r) => r.lines.every((l) => !DECIMAL.test(l))), rows.flatMap((r) => r.lines).join(' | '))
+  const untouched = rows.filter((r) => /Costa Alta|Eyre Basin/.test(r.name))
+  ok('I Stress test says "No change" for a supplier the scenario does not touch (Costa Alta or Eyre Basin)', untouched.length >= 1 && untouched.every((r) => r.lines.some((l) => /No change: not exposed to the scenario/.test(l))), untouched.map((r) => `${r.name}: ${r.lines.join(' / ')}`).join(' | '))
+}
+
+// ===== J. Risk event: dimension ratings and the re-score against the frozen decision =====
+await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForSelector('#cmp-save')
+await p.fill('#cmp-save', `Reasons check ${Date.now()}`); await p.getByRole('button', { name: 'Save comparison' }).click(); await p.waitForTimeout(300)
+await p.goto(as('/risk-event', 'u-analyst-a')); await p.waitForSelector('#ev-sup')
+await p.selectOption('#ev-sup', 'B'); await p.waitForTimeout(200)
+await p.getByRole('button', { name: 'Run simulated event' }).click(); await p.waitForSelector('[data-testid="rescore-new"]')
+{
+  const orig = await p.locator('[data-testid="rescore-original"] .why-line').allInnerTexts()
+  const neu = await p.locator('[data-testid="rescore-new"] .why-line').allInnerTexts()
+  const all = await p.locator('[data-testid="rescore"] .why-line').allInnerTexts()
+  ok('J each overall chip and each of the four dimension ratings on the original and new tiles has a non-empty reason', orig.length >= 5 && neu.length >= 5 && orig.every((l) => l.trim().length > 10) && neu.every((l) => l.trim().length > 10), `orig ${orig.length}, new ${neu.length}`)
+  ok('J the re-score says whether the material-change rule fired', all.some((l) => /^(Material change|Not material):/.test(l)), all.join(' | '))
+  ok('J no Risk event reason shows a score to an analyst', all.every((l) => !DECIMAL.test(l)), all.filter((l) => DECIMAL.test(l)).join(' | '))
+  ok('J the new-score tile itself carries no decimal (pilot.mjs number rule)', !DECIMAL.test(await flat(p.getByTestId('rescore-new'))), await flat(p.getByTestId('rescore-new')))
+}
+await p.goto(as('/risk-event', 'u-manager')); await p.waitForSelector('[data-testid="rescore-new"]')
+{
+  const tiles = `${await flat(p.getByTestId('rescore-original'))} ${await flat(p.getByTestId('rescore-new'))}`
+  ok('J the manager sees the re-score tiles as ratings only (no decimal on either tile)', !DECIMAL.test(tiles), tiles.slice(0, 300))
+}
+
+// ===== K. Taxonomy roll-up: indicator, Level 2 and Level 1 ratings =====
+await p.goto(as('/taxonomy', 'u-analyst-a')); await p.waitForSelector('.page-head h1')
+await p.getByRole('tab', { name: 'Roll-up example' }).click(); await p.waitForSelector('#ru-sup')
+{
+  const cells = await p.locator('section:has(h2:text("How a supplier\'s scores roll up")) tbody tr').evaluateAll((trs) => trs.map((tr) => {
+    const tds = [...tr.querySelectorAll('td')]
+    return tds.slice(3, 6).map((td) => ({ rating: !!(td.querySelector('.rag, .badge')), line: td.querySelector('.why-line')?.textContent ?? '' }))
+  }))
+  const flatCells = cells.flat()
+  ok(`K every Taxonomy indicator, Level 2 and Level 1 rating has a non-empty reason (${flatCells.length} cells)`, flatCells.length >= 9 && flatCells.every((c) => c.rating && c.line.trim().length > 10), JSON.stringify(flatCells.filter((c) => !c.line).slice(0, 3)))
+  ok('K no Taxonomy reason shows a score to an analyst', flatCells.every((c) => !DECIMAL.test(c.line)), flatCells.filter((c) => DECIMAL.test(c.line)).map((c) => c.line).slice(0, 3).join(' | '))
+  ok('K a Level 2 or Level 1 reason uses counts of red, amber, green or unknown', flatCells.some((c) => /\d+ red, \d+ amber, \d+ green, \d+ unknown/.test(c.line)), flatCells.map((c) => c.line).slice(0, 4).join(' | '))
+  await p.selectOption('#ru-sup', 'F'); await p.waitForTimeout(300)
+  const unknown = await p.locator('section:has(h2:text("How a supplier\'s scores roll up")) tbody tr').evaluateAll((trs) => trs.flatMap((tr) => [...tr.querySelectorAll('td')].slice(3, 6).filter((td) => /Unknown/.test(td.textContent ?? '')).map((td) => td.querySelector('.why-line')?.textContent ?? '')))
+  ok('K an unknown Taxonomy rating has a reason and is never explained as 0', unknown.length >= 1 && unknown.every((l) => /^No rating:/.test(l) && !/\b0\b/.test(l.replace(/\d+ of \d+/, ''))), unknown.slice(0, 4).join(' | '))
+}
+
+// ===== L. Network panel ratings and graph chips =====
+await p.goto(as('/network', 'u-analyst-a')); await p.waitForSelector('.react-flow__node')
+{
+  await p.locator('.gnode[data-kind="supplier"]').first().click(); await p.waitForSelector('[data-testid="panel-rating"]')
+  const panel = await flat(p.getByTestId('panel-rating'))
+  const line = (await p.locator('[data-testid="panel-rating"] .why-line').count()) ? await p.locator('[data-testid="panel-rating"] .why-line').innerText() : ''
+  ok('L the supplier panel country rating has a non-empty reason', line.trim().length > 10 && /(Green|Amber|Red|No rating)/.test(line), `${panel} | ${line}`)
+  ok('L the supplier panel reason shows no C-07 number to an analyst', !DECIMAL.test(line) && !DECIMAL.test(panel.replace(/\d+ of \d+ indicators.*/, '')), `${panel} | ${line}`)
+  ok('L the supplier panel has no new headline rating (country rating only)', (await p.locator('[data-testid="network-detail"] .rag').count()) === 1)
+  await p.locator('.gnode[data-kind="country"]').first().click(); await p.waitForSelector('[data-testid="panel-rating"]')
+  const cLine = (await p.locator('[data-testid="panel-rating"] .why-line').count()) ? await p.locator('[data-testid="panel-rating"] .why-line').innerText() : ''
+  const cPanel = await flat(p.getByTestId('panel-rating'))
+  ok('L the country panel rating has a non-empty reason, or keeps "No C-07 sample for this country"', (/No C-07 sample for this country/.test(cPanel) && !/\d\.\d/.test(cPanel)) || (cLine.trim().length > 10 && !DECIMAL.test(cLine)), `${cPanel} | ${cLine}`)
+  const chips = await p.locator('[data-testid="country-chip"]').evaluateAll((els) => els.map((el) => {
+    const box = el.closest('.gnode')
+    return { inner: (el.textContent ?? '').trim(), title: el.getAttribute('title') ?? '', aria: box?.getAttribute('aria-label') ?? '' }
+  }))
+  ok(`L every graph chip keeps its visible text and carries the reason as title and in the box aria-label (${chips.length})`, chips.length >= 1 && chips.every((c) => /^[A-Z]{2} · (Green|Amber|Red|No rating|Insufficient data)$/.test(c.inner) && c.title.trim().length > 10 && c.aria.includes(c.title) && !DECIMAL.test(c.title)), JSON.stringify(chips.slice(0, 2)))
+}
+
 ok('Z no console error on any screen of the rating-reasons suite', errors.length === 0, errors.slice(0, 3).join(' | '))
 await ctx.close()
 await finish(browser)
