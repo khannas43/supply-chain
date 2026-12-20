@@ -281,6 +281,9 @@ TUNGSTEN_ROUTES = (
     ("POST", "/api/sources/src-policy/enabled", {"enabled": False}),
     ("GET", "/api/external-data", None),
     ("GET", "/api/evidence/EV-AL-T-003/raw", None),
+    ("GET", "/api/credibl/health", None),
+    ("GET", "/api/credibl/answers/c02", None),
+    ("GET", "/api/credibl/figures?product=c02", None),
 )
 
 

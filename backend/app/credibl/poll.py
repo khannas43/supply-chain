@@ -13,7 +13,7 @@ from ..config import Settings, get_settings
 from ..models import Source, SourceCommodity
 from .client import CreditblClient
 from .errors import CreditblError, NotLicensed
-from .products import COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes, stop_after
+from .products import COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes, plan_for, stop_after
 from .store import latest_body, latest_page1, params_key, store_read
 
 log = logging.getLogger("credibl")
@@ -57,7 +57,7 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
         src.enabled = True  # the first poll of a product that is switched on in the settings; a later pause by an admin is respected
     if not src.enabled:
         return None
-    res, queue = PollResult(product.key), list(product.plan)
+    res, queue = PollResult(product.key), list(plan_for(product, client.mode, now=clock.now()))
     src.last_attempt = clock.now()
     while queue:
         req = queue.pop(0)
@@ -100,7 +100,10 @@ def poll_due(session: Session, client: CreditblClient, settings: Settings | None
     s = settings or get_settings()
     t = time.monotonic() if now is None else now
     nxt = dict(next_at or {})
+    from .health_poll import live_health_configured
     for p in PRODUCTS:
+        if p.key == "health" and live_health_configured(s):
+            continue  # live /v1/health is polled separately, with no token
         if not enabled(s, p) or t < nxt.get(p.key, 0.0):
             continue
         try:
