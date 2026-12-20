@@ -116,6 +116,7 @@ ok('8 Decision: the Procurement Manager can issue the pack', await can(issue))
 if (await can(issue)) { await issue.click(); await p.getByRole('button', { name: 'Open', exact: true }).first().click() }
 await p.waitForTimeout(300); t = await text()
 ok('8 Decision: the pack shows Rules in force and a withheld item', /Rules in force/i.test(t) && /withheld|not confirmed/i.test(t))
+ok('8 Decision: the issued pack records Credibl versions in force', /Credibl versions in force when issued/.test(t) && /C-01 /.test(t) && /C-07 /.test(t), t.slice(t.indexOf('Credibl versions'), t.indexOf('Credibl versions') + 400))
 await shot(9)
 ok('8 Decision: the issued pack names the data basis and says stand-ins are invented', /Data basis: Demonstration \(stand-ins included\)\. Stand-in values are invented and shown for layout only\./.test(t) && /Stand-in until C-08/.test(t))
 ok('8 Decision: the issued pack names the price reference and says it is not a market benchmark', /Price reference: Client reference, USD 41,000 per tonne/.test(t) && /Reference price supplied by the client, 15 Nov 2026: USD 41,000 per tonne APT\. Not a market benchmark\./.test(t) && !/placeholder/i.test(t.slice(t.indexOf('Price reference:'), t.indexOf('Price reference:') + 400)))
@@ -130,6 +131,7 @@ ok('8 Decision: the issued pack names the price reference and says it is not a m
     const basisLine = csv.split('\n').find((l) => l.includes('Data basis')) ?? ''
     ok('8 Decision: the CSV summary carries the data basis and the stand-in wording', /Demonstration \(stand-ins included\)/.test(basisLine) && /Stand-in values are invented and shown for layout only\./.test(basisLine), basisLine.slice(0, 120))
     ok('8 Decision: the CSV summary carries the price reference and the plain statement', /Client reference/.test(line) && /41000 USD per tonne/.test(line) && /Reference price supplied by the client, 15 Nov 2026: USD 41,000 per tonne APT\. Not a market benchmark\./.test(line) && !/APT reference price/.test(csv) && /"Client reference price","41000","USD per tonne APT","2026-11-15","Representative sample client reference"/.test(csv), line.slice(0, 120))
+    ok('8 Decision: the CSV summary carries Credibl versions in force when issued', /Credibl versions in force when issued/.test(csv) && /C-01/.test(csv) && /C-07/.test(csv))
   } else ok('8 Decision: the CSV summary carries the price reference and the plain statement', false, 'no CSV button')
 }
 

@@ -82,6 +82,9 @@ export function csvOf(p: PackData, version?: number, c07Numbers = true) {
     })
   }
   L.push(row('Rules in force', `Taxonomy ${p.rules.taxonomyVersion != null ? 'version ' + p.rules.taxonomyVersion : 'version not recorded'}`, `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
+  L.push(row('Credibl versions in force when issued'))
+  if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', v.methodology ?? '', v.fetchedAt ?? '')))
+  else L.push(row('Credibl versions not recorded'))
   return L.join('\n')
 }
 
@@ -194,6 +197,14 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           taxonomy {p.rules.taxonomyVersion != null ? `version ${p.rules.taxonomyVersion}` : 'version not recorded'}; default weightings {DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(', ')}; buyer range {p.rules.weightMin}% to {p.rules.weightMax}%; comparison cap: {p.rules.limit == null ? 'none' : p.rules.limit}.
           Last configuration change: {p.rules.lastChange.includes('T') ? formatTime(p.rules.lastChange) : p.rules.lastChange}.
         </p>
+        <strong className="small">Credibl versions in force when issued</strong>
+        {p.crediblVersions?.length ? (
+          <ul className="small" data-testid="pack-credibl-versions" style={{ margin: '2px 0 0', paddingLeft: 18 }}>
+            {p.crediblVersions.map((v) => (
+              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}</li>
+            ))}
+          </ul>
+        ) : <p className="small muted" style={{ margin: '2px 0 0' }}>Credibl versions not recorded.</p>}
       </Section>
       {p.simulatedEvents && p.simulatedEvents.length > 0 && (
         <Section n={9} title="Simulated events and mitigation">
