@@ -48,6 +48,8 @@ await p.waitForSelector('[data-testid="dataset-versions"]')
 const dv = (await p.locator('[data-testid="dataset-versions"]').innerText()).replace(/\s+/g, ' ')
 ok('Source health shows stored dataset versions', /c01_reference@1\.0\.0/.test(dv) && /c02_country_supply@1/.test(dv) && /Sample: C-01, C-02/.test(dv), dv.slice(0, 200))
 ok('Source health shows C-03 coverage and usual delay', /C-03 coverage/.test(await p.locator('[data-testid="c03-coverage"]').innerText()) && /usually 3 months behind/.test(await p.locator('[data-testid="c03-coverage"]').innerText()))
+const covList = await p.locator('[data-testid="c03-coverage-list"]').innerText()
+ok('Source health lists China latest month from Credibl coverage, with Credibl delay and stale marked', /China: latest month 2024-12/.test(covList) && /8\.5/.test(covList) && /Stale/.test(covList), covList.slice(0, 200))
 
 ok('no page error', errors.length === 0, errors.join(' | '))
 await finish(browser)

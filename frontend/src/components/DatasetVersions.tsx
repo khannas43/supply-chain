@@ -3,7 +3,7 @@ import { NotDelivered } from './NotDelivered'
 import { CHECK_LABEL, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
 import { crediblBadge } from '../data/credibl/store'
-import { tradeCoverage } from '../data/credibl/trade'
+import { countryName, tradeCoverage, tradeCoverages } from '../data/credibl/trade'
 import { FigureLine } from './FigureLine'
 import { freshnessRuleFor, freshnessOf } from '../data/freshness'
 
@@ -47,9 +47,19 @@ export function DatasetVersions() {
         const rule = freshnessRuleFor('C-03')
         const delay = rule ? freshnessOf(rule, new Date().toISOString()).delay : 'no usual delay'
         return (
+          <>
           <div className="muted small" data-testid="c03-coverage" style={{ marginBottom: 0 }}>
             C-03 coverage ({cov.country}): latest year {cov.latestYear ?? 'not reported'}{cov.latestMonth ? `, latest month ${cov.latestMonth}` : ''}. Usual delay from the stored answer: <FigureLine f={cov.usualDelay} compact />. Freshness rule: {delay}.
           </div>
+          <ul className="small" data-testid="c03-coverage-list" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+            {tradeCoverages().map((c) => (
+              <li key={c.country}>
+                {countryName(c.country)}: latest month {c.latestMonth ?? 'not reported'}, Credibl usual delay {c.usualDelay.value ?? 'not reported'}{c.usualDelay.unit ? ` ${c.usualDelay.unit}` : ''}
+                {c.stale && <> <span className="badge b-warn">Stale</span></>}
+              </li>
+            ))}
+          </ul>
+          </>
         )
       })()}
     </section>
