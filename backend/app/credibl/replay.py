@@ -61,9 +61,15 @@ def load_v01(samples_dir: str | Path | None = None) -> tuple[dict, bytes]:
     return answers, token
 
 
+_LIVE_CACHE: dict[str, tuple[dict, bytes]] = {}
+
+
 def load_live(live_dir: str | Path | None = None) -> tuple[dict, bytes]:
     """The 20 Dec live fixtures. Replay serves these by default. The token is a local dummy, never the live token."""
     d = Path(live_dir) if live_dir else SAMPLES / "live"
+    cached = _LIVE_CACHE.get(str(d))
+    if cached is not None:
+        return cached
     index_path = d / "index.json"
     if not index_path.exists():
         raise CreditblError("The live Credibl fixtures are missing (live/index.json). Run scripts/credibl-capture-live.py, then scripts/sync-credibl-backend-samples.sh.")
@@ -75,7 +81,9 @@ def load_live(live_dir: str | Path | None = None) -> tuple[dict, bytes]:
     token_path = d / token_name
     if not token_path.exists():
         raise CreditblError("The live fixtures hold no dummy token answer")
-    return answers, token_path.read_bytes()
+    loaded = (answers, token_path.read_bytes())
+    _LIVE_CACHE[str(d)] = loaded
+    return loaded
 
 
 def replay_plan(product) -> tuple:

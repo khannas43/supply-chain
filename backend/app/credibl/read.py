@@ -114,12 +114,15 @@ def latest_answers(session: Session, product: str) -> list[dict]:
         .order_by(CreditblResponse.fetched_at.desc(), CreditblResponse.id.desc())
     ).all()
     seen: set[tuple[str, str]] = set()
+    planned: dict[str, tuple[set[str], set[tuple[str, str]]]] = {}
     out = []
     for r in rows:
         k = (r.path, r.params_key)
         if k in seen:
             continue
-        plan_paths, plan_keys = _current_plan_keys(product, r.mode)
+        if r.mode not in planned:
+            planned[r.mode] = _current_plan_keys(product, r.mode)
+        plan_paths, plan_keys = planned[r.mode]
         if r.path in plan_paths and k not in plan_keys:
             continue
         seen.add(k)
