@@ -10,6 +10,7 @@ import { isStandIn } from '../data/products'
 import { freshnessOf, freshnessRuleFor, type FreshnessRule } from '../data/freshness'
 import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, priceReference, quoteOf, usd } from '../prototype/data'
 import { SRC } from '../prototype/market'
+import { C, answer } from '../data/credibl/store'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
 import { RepresentativeBadge } from '../prototype/parts'
 import { xlsxToCsv } from '../prototype/xlsx'
@@ -48,9 +49,12 @@ export function DataQuotes() {
   const parsed: ParseResult | null = useMemo(() => (file ? parseQuotes(file.text) : null), [file])
   const editable = can('data.import') || can('config.edit')
 
+  const c01 = answer(`${C}/versions`)
+  const c02 = answer(`${C}/countries`, 'year=2025')
+  const day = (iso?: string) => (iso ? iso.slice(0, 10) : '')
   const fresh = [
-    { product: 'C-01', what: 'Commodity reference', source: 'Credibl reference data', asOf: '2026-11-01', refreshed: '2026-11-25' },
-    { product: 'C-02', what: 'Country supply', source: SRC.supply.source, asOf: SRC.supply.asOf, refreshed: SRC.supply.refreshed },
+    { product: 'C-01', what: 'Commodity reference', source: 'Credibl reference data', asOf: ((c01.data as { status: string; published_on: string }[]).find((v) => v.status === 'current')?.published_on) ?? '2026-11-01', refreshed: day(c01.fetched_at) || '2026-11-25' },
+    { product: 'C-02', what: 'Country supply', source: SRC.supply.source, asOf: SRC.supply.asOf, refreshed: day(c02.fetched_at) || SRC.supply.refreshed },
     { product: 'C-03', what: 'Trade flows', source: SRC.trade.source, asOf: SRC.trade.asOf, refreshed: SRC.trade.refreshed },
     { product: 'C-04', what: 'Price references', source: SRC.price.source, asOf: SRC.price.asOf, refreshed: SRC.price.refreshed },
     ...METRICS.filter((m) => m.product !== 'Client quote').map((m) => ({ product: m.product, what: m.label, source: m.source, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })),

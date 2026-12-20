@@ -2,19 +2,18 @@
 // follows from it. REAL: the APT form sample (content 0.885 of WO3, basis spec_minimum, facts_basis "ours"). The draft's /convert endpoint takes a
 // grade and a unit such as t_product and returns mtu; it has no APT-to-WO3 call, so the working here is done from the form's content, and says so.
 import type { ReferenceLayer } from '../../prototype/reference'
-import { type Envelope, type Meta, sample } from './envelope'
+import { type Envelope, type Meta } from './envelope'
+import { C, answer } from './store'
 
 interface FormRecord { form_id: string; name: string; commodity: string; codes: string[]; content: { basis: string; facts_basis: string; of: string; source: string; value: string } }
 
 export interface AptForm { formId: string; name: string; contentText: string; of: string; basis: string; factsBasis: string; sourceId: string; sourceName: string; dataset: string; meta: Meta }
 
-let cached: AptForm | null = null
 export function aptForm(): AptForm {
-  if (cached) return cached
-  const e = sample('c01-06-get-form-apt') as Envelope<FormRecord>
+  const e = answer(`${C}/forms/apt`) as Envelope<FormRecord>
   const c = e.data.content
   const src = e.meta.sources.find((s) => s.id === c.source)
-  return (cached = { formId: e.data.form_id, name: e.data.name, contentText: c.value, of: c.of, basis: c.basis, factsBasis: c.facts_basis, sourceId: c.source, sourceName: src?.name ?? c.source, dataset: e.meta.dataset_version, meta: e.meta })
+  return { formId: e.data.form_id, name: e.data.name, contentText: c.value, of: c.of, basis: c.basis, factsBasis: c.facts_basis, sourceId: c.source, sourceName: src?.name ?? c.source, dataset: e.meta.dataset_version, meta: e.meta }
 }
 
 /** The reference layer the scoring code reads (prototype/reference.ts), built from the real form record. */

@@ -12,7 +12,8 @@
 //   - Ownership is never invented for a candidate supplier: it comes only from a genuine match.
 //   - A link the licence does not allow is not in this graph at all: it is not drawn, named or counted (network.ts keeps it, this file drops it).
 //   - A corridor exists only for a C-03 row the sample holds (US imports of APT, China imports of concentrate), and only between countries already in the graph.
-import { type CFigure, type Envelope, type SourceBlock, sample } from '../data/credibl/envelope'
+import { type CFigure, type SourceBlock } from '../data/credibl/envelope'
+import { countryShares } from '../data/credibl/supply'
 import { allPartners, countryName } from '../data/credibl/trade'
 import { registryAssets, registryMatch, countryCode, type RegistryAsset } from '../data/credibl/registry'
 import { riskFor } from '../data/credibl/risk'
@@ -91,10 +92,7 @@ interface RawOwner { name: string; as_of?: string | null; confidence?: string | 
 
 /** The C-02 production share of each country in the 2025 sample (a fraction of world mine production), or null with the figure the supplier gave. */
 function c02Shares(): Record<string, CFigure> {
-  const e = sample('c02-01-countries-2025') as Envelope<{ country: string | null; share: CFigure }[]>
-  const out: Record<string, CFigure> = {}
-  for (const r of e.data) if (r.country) out[r.country] = r.share
-  return out
+  return countryShares()
 }
 
 /** The graph for the suppliers the supplier master holds right now. */

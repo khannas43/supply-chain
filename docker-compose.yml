@@ -39,8 +39,12 @@ services:
       KEYCLOAK_ADMIN_MODE: ${KEYCLOAK_ADMIN_MODE:-}
       KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
       CREDIBL_MODE: ${CREDIBL_MODE:-off}  # the source list hides the Credibl rows while this is off
+      CREDIBL_SEED_ON_START: "true"  # ingest saved replay answers so screens can read them without a worker
+      CREDIBL_HEALTH_ENABLED: ${CREDIBL_HEALTH_ENABLED:-false}
+      CREDIBL_BASE_URL: ${CREDIBL_BASE_URL:-}
     volumes:
       - evidence:/data/evidence
+      - ./backend/seed/credibl-samples:/srv/seed/credibl-samples:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -131,6 +135,7 @@ services:
       CREDIBL_C07_ENABLED: ${CREDIBL_C07_ENABLED:-false}
     volumes:
       - evidence:/data/evidence
+      - ./backend/seed/credibl-samples:/srv/seed/credibl-samples:ro
     depends_on:
       api:
         condition: service_healthy

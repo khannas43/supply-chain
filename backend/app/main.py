@@ -11,7 +11,7 @@ from .config import get_settings
 from .db import get_engine
 from .auth import guard
 from .keycloak_admin import effective_keycloak_admin_mode, log_drift_warning
-from .routers import access, actions, alerts, assumptions, auditlog, authconfig, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
+from .routers import access, actions, alerts, assumptions, auditlog, authconfig, credibl, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
 
 router = APIRouter(prefix="/api")
 
@@ -57,6 +57,8 @@ async def lifespan(app: FastAPI):
                 log_drift_warning(session)
         except Exception as exc:
             logging.getLogger(__name__).warning("Keycloak drift check skipped: %s", type(exc).__name__)
+    from .credibl.seed_samples import ingest_on_start
+    ingest_on_start()
     yield
 
 
@@ -83,6 +85,7 @@ app.include_router(simulation.router)
 app.include_router(authconfig.router)
 app.include_router(people.router)
 app.include_router(external.router)
+app.include_router(credibl.router)
 app.include_router(reports.router)
 app.include_router(workspace.router)
 app.include_router(decision.router)

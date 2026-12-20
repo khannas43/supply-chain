@@ -1,0 +1,30 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { crediblMissing, hydrateCredibl } from '../data/credibl/store'
+import { setReferenceLayer } from '../prototype/reference'
+import { aptReferenceLayer } from '../data/credibl/convert'
+import { applyCrediblConversion } from '../prototype/packs'
+
+/** Loads C-01 and C-02 before any screen reads them. Demo builds read bundled samples; others read the API. */
+export function CrediblGate({ children }: { children: ReactNode }) {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let live = true
+    hydrateCredibl().then(() => {
+      if (!live) return
+      try { setReferenceLayer(aptReferenceLayer()); applyCrediblConversion() } catch { /* missing answer: screens say so */ }
+      setTick((n) => n + 1)
+    })
+    return () => { live = false }
+  }, [])
+  if (tick === 0) return <div className="empty" role="status">Loading…</div>
+  const miss = crediblMissing()
+  if (miss) {
+    return (
+      <div className="page">
+        <div className="page-head"><h1>Market overview</h1></div>
+        <div className="notice" role="status">No Credibl answer stored yet ({miss})</div>
+      </div>
+    )
+  }
+  return <>{children}</>
+}

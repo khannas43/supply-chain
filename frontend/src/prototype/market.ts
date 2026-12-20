@@ -13,9 +13,17 @@ export const SRC: Record<'supply' | 'trade' | 'price' | 'risk', Src> = {
 
 // Supply by country: the data supplier's real USGS figures (C-02 sample, 2025), in kilotonnes. A missing reserves figure stays null: it is never 0.
 const kt = (f: { value: string | null }) => (f.value == null ? null : Number(f.value) / 1000)
-export const SUPPLY: { country: string; code: string | null; productionKt: number | null; reservesKt: number | null }[] = reserveYears().rows.map((r) => ({ country: r.name, code: r.code, productionKt: kt(r.production), reservesKt: kt(r.reserves) }))
-export const TOTAL_PRODUCTION = SUPPLY.reduce((a, s) => a + (s.productionKt ?? 0), 0)
-export const SHARES = SUPPLY.map((s) => ({ ...s, share: (s.productionKt ?? 0) / TOTAL_PRODUCTION }))
+export const supplyRows = () => reserveYears().rows.map((r) => ({ country: r.name, code: r.code, productionKt: kt(r.production), reservesKt: kt(r.reserves) }))
+export const totalProduction = () => supplyRows().reduce((a, s) => a + (s.productionKt ?? 0), 0)
+export const shares = () => { const rows = supplyRows(); const total = totalProduction(); return rows.map((s) => ({ ...s, share: (s.productionKt ?? 0) / total })) }
+type SupplyRow = ReturnType<typeof supplyRows>[0]
+/** Lazy view of the stored C-02 rows, so import-time reads wait until CrediblGate has hydrated. */
+export const SUPPLY = {
+  get length() { return supplyRows().length },
+  filter: (fn: (s: SupplyRow) => boolean) => supplyRows().filter(fn),
+  map: <T,>(fn: (s: SupplyRow) => T) => supplyRows().map(fn),
+  find: (fn: (s: SupplyRow) => boolean) => supplyRows().find(fn),
+}
 
 export const PRICE_UNIT = 'EUR per tonne of product'
 

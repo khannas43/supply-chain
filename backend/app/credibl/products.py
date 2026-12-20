@@ -1,10 +1,11 @@
 """The Credibl products this build knows: their source rows, switches, cadence and what a poll asks for.
 
-The plan of a product is the set of requests the draft pack shows. The screens decide the real windows and subjects in a later wave.
+Replay keeps the fixed sample parameters. Live (http) uses latest year, rolling months, and every page.
 C-09 (sanctions and entities) and C-12 (site hazard) have a source row only: nothing reads them yet.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Callable
 
 from ..config import Settings
@@ -56,9 +57,11 @@ def _follow(path: str, doc: dict) -> list[Req]:
 PRODUCTS: tuple[Product, ...] = (
     Product("health", "src-credibl-health", "Credibl platform health", 72, 1440, (Req("/v1/health"),)),
     Product("c01", "src-credibl-c01_commodity_reference", "Credibl C-01 Commodity reference", 504, 10080,
-            (Req("/v1/commodities"), Req(C), Req(f"{C}/versions"), Req(f"{C}/forms"), Req(f"{C}/codes", (("system", "hs6"),))), _follow),
+            (Req("/v1/commodities"), Req(C), Req(f"{C}/versions"), Req(f"{C}/forms"), Req(f"{C}/forms/apt"),
+             Req(f"{C}/codes", (("system", "hs6"),))), _follow),
     Product("c02", "src-credibl-c02_country_supply", "Credibl C-02 Country supply", 72, 1440,
-            (Req(f"{C}/countries", (("year", "2025"),)), Req(f"{C}/production", (("from", "2021"), ("to", "2025"))),
+            (Req(f"{C}/countries", (("year", "2025"),)), Req(f"{C}/countries", (("year", "2021"),)),
+             Req(f"{C}/production", (("from", "2021"), ("to", "2025"))),
              Req(f"{C}/concentration", (("from", "2021"), ("to", "2025"))), Req(f"{C}/reserves"), Req(f"{C}/editions"))),
     Product("c03", "src-credibl-c03_trade_flows", "Credibl C-03 Trade flows", 72, 1440,
             (Req(f"{C}/trade/countries/US/partners", (("direction", "imports"), ("product", "apt"), ("year", "2025"))),
@@ -88,3 +91,91 @@ def enabled(settings: Settings, p: Product) -> bool:
 
 def minutes(settings: Settings, p: Product) -> int:
     return max(1, int(getattr(settings, f"credibl_{p.key}_minutes", p.default_minutes)))
+
+
+def latest_supply_year(*, now: datetime, editions: dict | None = None) -> int:
+    """Latest year the C-02 editions cover, or the year before `now` when editions are not stored yet."""
+    years: list[int] = []
+    for row in (editions or {}).get("data") or []:
+        if isinstance(row, dict):
+            years.extend(int(y) for y in (row.get("covers_years") or []) if str(y).isdigit() or isinstance(y, int))
+    return max(years) if years else now.year - 1
+
+
+def rolling_months(now: datetime, n: int = 3) -> tuple[str, str]:
+    """The last `n` complete calendar months before `now`, as YYYY-MM from and to."""
+    y, m = now.year, now.month - 1
+    if m == 0:
+        y, m = y - 1, 12
+    end = f"{y:04d}-{m:02d}"
+    for _ in range(n - 1):
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    return f"{y:04d}-{m:02d}", end
+
+
+def live_plan(product: Product, *, now: datetime, editions: dict | None = None) -> tuple[Req, ...]:
+    """Live requests: latest year, rolling months, every page (pages is never set)."""
+    year = latest_supply_year(now=now, editions=editions)
+    start, end = year - 4, year
+    frm, to = rolling_months(now)
+    y = str(year)
+    if product.key == "health":
+        return (Req("/v1/health"),)
+    if product.key == "c01":
+        return product.plan
+    if product.key == "c02":
+        years = sorted({year, 2021})
+        countries = tuple(Req(f"{C}/countries", (("year", str(yy)),)) for yy in years)
+        return countries + (
+            Req(f"{C}/production", (("from", str(start)), ("to", str(end)))),
+            Req(f"{C}/concentration", (("from", str(start)), ("to", str(end)))),
+            Req(f"{C}/reserves"),
+            Req(f"{C}/editions"),
+        )
+    if product.key == "c03":
+        return (
+            Req(f"{C}/trade/countries/US/partners", (("direction", "imports"), ("product", "apt"), ("year", y))),
+            Req(f"{C}/trade/countries/CN/partners", (("direction", "imports"), ("product", "concentrate"), ("year", y))),
+            Req(f"{C}/trade/countries/CN"),
+            Req(f"{C}/trade/dependency", (("product", "apt"), ("year", y), ("source", "CN")), 8),
+            Req(f"{C}/trade/world", (("product", "concentrate"), ("direction", "exports"), ("year", y)), 10),
+            Req(f"{C}/trade/coverage", (("country", "CN"),)),
+        )
+    if product.key == "c04":
+        return (
+            Req(f"{C}/prices"),
+            Req(f"{C}/prices/eu_import_uv_ferro_tungsten", (("from", frm), ("to", to))),
+            Req(f"{C}/prices/eu_import_uv_tungstates", (("from", frm), ("to", to))),
+            Req(f"{C}/prices/eu_import_uv_ferro_tungsten/volatility", (("to", to),)),
+        )
+    return product.plan
+
+
+def plan_for(product: Product, mode: str, *, now: datetime, editions: dict | None = None) -> tuple[Req, ...]:
+    """Replay and mock keep the saved-sample plan; http uses the live plan.
+
+    A stub product used by a test keeps the plan the test gave it.
+    """
+    if mode != "live":
+        return product.plan
+    registered = BY_KEY.get(product.key)
+    if registered is None or product.plan != registered.plan:
+        return product.plan
+    return live_plan(product, now=now, editions=editions)
+
+
+def known_paths(product: Product, *, now: datetime) -> set[str]:
+    paths = {r.path for r in product.plan} | {r.path for r in live_plan(product, now=now)}
+    if product.key == "c01":
+        paths.add(f"{C}/versions")  # follow-up checks sit under /versions/{version}/checks
+    return paths
+
+
+def path_allowed(product: Product, path: str, *, now: datetime) -> bool:
+    if path in known_paths(product, now=now):
+        return True
+    if product.key == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
+        return True
+    return False

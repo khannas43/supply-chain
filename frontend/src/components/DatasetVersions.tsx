@@ -2,6 +2,7 @@ import { DataTable } from './DataTable'
 import { NotDelivered } from './NotDelivered'
 import { CHECK_LABEL, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
+import { crediblBadge } from '../data/credibl/store'
 
 const dateText = (d: string | null) => (d ? fmtDate(d.slice(0, 10)) : '–')
 
@@ -11,7 +12,7 @@ export function DatasetVersions() {
   const rows = datasetRows()
   return (
     <section className="card" data-testid="dataset-versions">
-      <header><h2>Dataset versions and checks</h2><span className="badge b-ok" title="C-01 versions and checks and the health check are real sample answers from the sandbox">Real: C-01, C-02</span></header>
+      <header><h2>Dataset versions and checks</h2><span className="badge b-ok" title="C-01 versions and checks and the health check">{crediblBadge('C-01, C-02')}</span></header>
       <div className="table-wrap">
         <DataTable>
           <thead><tr><th>Product</th><th>Dataset version</th><th>Published</th><th>Checksum</th><th>Checks</th><th>Sources behind it</th></tr></thead>

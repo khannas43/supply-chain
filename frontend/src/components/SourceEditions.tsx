@@ -4,6 +4,7 @@ import { FigureLine } from './FigureLine'
 import { corrections, editions } from '../data/credibl/editions'
 import { shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
+import { crediblBadge } from '../data/credibl/store'
 
 const years = (y: number[]) => (y.length ? (y.length === 1 ? String(y[0]) : `${y[0]} to ${y[y.length - 1]}`) : 'None')
 const kt = (v: string | null) => (v == null ? 'Not reported' : `${Number(v).toLocaleString('en-GB')} t W`)
@@ -14,7 +15,7 @@ export function SourceEditions() {
   const co = corrections()
   return (
     <section className="card" data-testid="source-editions">
-      <header><h2>Source editions and corrections</h2><span className="badge b-ok" title="The editions list and the 2021 country list are real sample answers (C-02)">Real data: C-02</span></header>
+      <header><h2>Source editions and corrections</h2><span className="badge b-ok" title="The editions list and the 2021 country list (C-02)">{crediblBadge('C-02')}</span></header>
       <div className="table-wrap">
         <DataTable>
           <thead><tr><th>Edition</th><th>Covers years</th><th>Released</th><th>Loaded</th><th>Corrections</th><th>Checksum</th><th>Status</th></tr></thead>

@@ -9,8 +9,12 @@ export interface FormContent { basis: string; of: string; value: string; source:
 export interface ReferenceForm { form_id: string; name: string; commodity: string; codes: string[]; content: FormContent }
 export interface ReferenceLayer { product: string; dataset: string; forms: ReferenceForm[] }
 
-// The layer is the supplier's real APT form record (data/credibl/convert.ts reads the sample answer); a real call replaces it with setReferenceLayer.
-let layer: ReferenceLayer = aptReferenceLayer()
+// The layer is the supplier's APT form record (data/credibl/convert.ts); hydrate fills it. A real call replaces it with setReferenceLayer.
+let layer: ReferenceLayer | null = null
+const current = (): ReferenceLayer | null => {
+  if (layer) return layer
+  try { return aptReferenceLayer() } catch { return null }
+}
 /** Replace the layer with what a real C-01 call returned. */
 export const setReferenceLayer = (next: ReferenceLayer) => { layer = next }
 
@@ -18,9 +22,10 @@ export interface FormShare { formId: string; fraction: number; of: string; basis
 
 /** The share of `of` (such as WO3) in a form, from the layer. Null when the layer has no such form or the value is not a number. */
 export function formShare(formId: string): FormShare | null {
-  const f = layer.forms.find((x) => x.form_id === formId)
+  const layerNow = current()
+  const f = layerNow?.forms.find((x) => x.form_id === formId)
   const fraction = f ? Number(f.content.value) : NaN
-  return f && Number.isFinite(fraction) && fraction > 0 ? { formId, fraction, of: f.content.of, basis: f.content.basis, source: f.content.source, product: layer.product } : null
+  return f && layerNow && Number.isFinite(fraction) && fraction > 0 ? { formId, fraction, of: f.content.of, basis: f.content.basis, source: f.content.source, product: layerNow.product } : null
 }
 
 /** "88.5% WO3 in APT (spec minimum, Credibl C-01)". Null when the layer holds no value. */

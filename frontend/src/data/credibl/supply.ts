@@ -1,6 +1,7 @@
-// C-02 country supply: production, reserves and years of reserves. REAL: the sample answers are the supplier's USGS-based figures
+// C-02 country supply: production, reserves and years of reserves. The sample answers are the supplier's USGS-based figures
 // (MCS 2026, year 2025). Years of reserves is the supplier's own derived figure (formula c02.years_left), reserves over that year's mine production.
-import { type CFigure, type Envelope, type Meta, sample } from './envelope'
+import { type CFigure, type Envelope, type Meta } from './envelope'
+import { C, answer } from './store'
 
 interface CountryRow { commodity: string; country: string | null; name: string; residual: boolean; rank?: number; mined: CFigure; reserves: CFigure; share: CFigure; corrected_from: unknown }
 interface ReserveRow { commodity: string; country: string | null; name: string; residual: boolean; reserves: CFigure; years_left: CFigure; note_text: { text: string; untrusted: true } | null }
@@ -32,19 +33,25 @@ export function reserveYearsFrom(countries: Envelope<CountryRow[]>, reserves: En
   return { year, meta: countries.meta, rows }
 }
 
-let cached: ReserveYears | null = null
 export function reserveYears(): ReserveYears {
-  return (cached ??= reserveYearsFrom(sample('c02-01-countries-2025') as Envelope<CountryRow[]>, sample('c02-05-reserves') as Envelope<ReserveRow[]>))
+  return reserveYearsFrom(answer(`${C}/countries`, 'year=2025') as Envelope<CountryRow[]>, answer(`${C}/reserves`) as Envelope<ReserveRow[]>)
 }
 export const reserveYearsFor = (code: string) => reserveYears().rows.find((r) => r.code === code) ?? null
+
+export function countryShares(): Record<string, CFigure> {
+  const e = answer(`${C}/countries`, 'year=2025') as Envelope<{ country: string | null; share: CFigure }[]>
+  const out: Record<string, CFigure> = {}
+  for (const r of e.data) if (r.country) out[r.country] = r.share
+  return out
+}
 
 // ---- the world picture for the year: concentration (C-02) ----
 interface ConcentrationRow { year: number; edition: string; world_total: CFigure; sum_of_rows: CFigure; top1_share: CFigure; top3_share: CFigure; hhi: { low: CFigure; high: CFigure }; producing_countries: number }
 export interface Concentration { year: number; edition: string; worldTotal: CFigure; top1: CFigure; top3: CFigure; hhiLow: CFigure; hhiHigh: CFigure; producers: number; meta: Meta }
 
 export function concentration(year = 2025): Concentration {
-  const e = sample('c02-04-concentration-2021-2025') as Envelope<ConcentrationRow[]>
+  const e = answer(`${C}/concentration`, 'from=2021&to=2025') as Envelope<ConcentrationRow[]>
   const r = e.data.find((x) => x.year === year)
-  if (!r) throw new Error(`The C-02 concentration sample has no row for ${year}`)
+  if (!r) throw new Error(`The C-02 concentration answer has no row for ${year}`)
   return { year, edition: r.edition, worldTotal: r.world_total, top1: r.top1_share, top3: r.top3_share, hhiLow: r.hhi.low, hhiHigh: r.hhi.high, producers: r.producing_countries, meta: e.meta }
 }
