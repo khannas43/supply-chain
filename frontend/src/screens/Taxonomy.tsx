@@ -42,7 +42,6 @@ export function Taxonomy() {
   const ref = priceReference(selected, volume, priceBasis, requirement.referencePrice)
   // indicator -> Level 2 -> Level 1: each level is the average of the one beneath it
   const indicatorScore = (r: TaxRow): number | null => {
-    if (!hasMvpSource(r.source)) return null
     return r.metric === 'price' ? dimensionScore(supplier, 'price', volume, undefined, ref) : r.metric ? metricScore(supplier, r.metric) : null
   }
   const roll = current.rows.map((r) => {

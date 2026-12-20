@@ -8,6 +8,8 @@ await resetStores()
 const { ok, finish } = reporter()
 const browser = await launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+// CHANGED (expected, not loosened): a first visit is Dark; this suite checks that a saved Light choice still paints the sign-in page white.
+await ctx.addInitScript(() => { try { localStorage.setItem('proto.theme.v1', 'light') } catch { /* ignore */ } })
 const p = await ctx.newPage()
 await p.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'keycloak', authority: 'http://localhost:8180/realms/supplychain', clientId: 'supplychain-web' } }))
 const errors = []

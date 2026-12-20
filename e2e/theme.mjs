@@ -399,7 +399,13 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/comparison', 'u-analyst-a')
     await p.waitForSelector('table.rank tbody tr.unranked')
-    await p.selectOption('select[aria-label="Add a supplier"]', 'O'); await p.waitForTimeout(300)
+    await p.selectOption('select[aria-label="Add a supplier"]', 'O')
+    await p.waitForSelector('table.rank tbody tr.just-added')
+    await p.waitForFunction(() => {
+      const hl = document.querySelector('table.rank tbody tr.just-added td')
+      const plain = document.querySelector('table.rank tbody tr:not(.unranked):not(.just-added) td')
+      return !!hl && !!plain && getComputedStyle(hl).backgroundColor !== getComputedStyle(plain).backgroundColor
+    })
     const got = await p.evaluate(() => {
       const rows = [...document.querySelectorAll('table.rank tbody tr.unranked')]
       const cells = rows.flatMap((tr) => [...tr.querySelectorAll('td, td a, td .small, td .badge, td .rag')].map((el) => ({ el: el.tagName + (el.className ? '.' + String(el.className).split(' ')[0] : ''), row: tr.dataset.testid, m: window.__measure(el) })))
