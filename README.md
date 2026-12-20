@@ -25,6 +25,23 @@ Fill `.env` (names only here; never commit the file):
 - `KEYCLOAK_ADMIN_CLIENT_SECRET` — confidential client the API uses to manage users. Placeholder in the example; set a real secret for this stack.
 - Credibl live calls (optional): `CREDIBL_BASE_URL`, `CREDIBL_CLIENT_ID`, `CREDIBL_CLIENT_SECRET`, then `CREDIBL_MODE=http`. Leave them empty and `CREDIBL_MODE=off` until you mean to call Credibl.
 
+Credibl sample answers and live fixtures are gitignored (they are Credibl’s data). A clone does not contain them. Get these folders from the owner and put them under `docs/` before the sync scripts or the gate will run:
+
+- `docs/Credibl-10Dec` — draft sample answers, OpenAPI file, Postman collection
+- `docs/Credibl-13Dec` — sandbox collection
+- `docs/Credibl-20Dec-live` — captured live answers (`index.json` and page files)
+
+Then:
+
+```
+scripts/sync-credibl-backend-samples.sh
+scripts/sync-credibl-samples.sh
+cd frontend && npm install && cd ..
+cd e2e && npm install && cd ..
+```
+
+`frontend/node_modules` is required for `tsc`, Vite and the 5180/5190 servers. `e2e/node_modules` is required for the Playwright suites.
+
 Start the stack:
 
 ```
@@ -33,14 +50,20 @@ docker compose exec api alembic upgrade head
 docker compose exec api python -m app.seed
 ```
 
-Replay Credibl samples (labelled Sample) need the local pack copied in first (the pack lives under gitignored `docs/`):
+A second clone on the same machine must use a different Compose project so it does not share the database volume, and must not bind the same host ports (the gate uses 5180, 5190, 8095, 8100 and 8180):
 
 ```
-scripts/sync-credibl-backend-samples.sh
-scripts/sync-credibl-samples.sh
+COMPOSE_PROJECT_NAME=supplychain-fresh docker compose up -d --build
 ```
 
-Then set `CREDIBL_MODE=replay` and restart the API and worker.
+Stop that clone with `COMPOSE_PROJECT_NAME=supplychain-fresh docker compose down -v`.
+
+Replay Credibl samples (labelled Sample) after the sync scripts:
+
+```
+# CREDIBL_MODE=replay in .env, then:
+docker compose up -d api worker
+```
 
 Open http://127.0.0.1:8095 and sign in. Keycloak (realm `supplychain`) is part of the stack. On first start it imports `keycloak/supplychain-realm.json`. The one-shot `keycloak-setup` service then sets a password for any seed user who has none, using `DEMO_USER_PASSWORD` from `.env`. Seed user names (not passwords) are in that realm file: `executive.viewer`, `risk.analyst.a`, `risk.analyst.b`, `procurement.manager`, `data.steward`, `platform.admin`, `tungsten.analyst`. Roles are `viewer`, `analyst`, `manager`, `steward`, `admin`. Passwords are never in git; they come from `.env` and then from Keycloak.
 
@@ -77,18 +100,33 @@ Persona picker on first visit. `e2e/standalone.mjs` blocks every `/api` request.
 
 ## Credibl data
 
-`CREDIBL_MODE` in `.env`:
+Live mode works against Credibl’s sandbox. `CREDIBL_MODE` in `.env`:
 
 | Mode | What happens | Label on screen |
 | --- | --- | --- |
 | `off` | Nothing is fetched; Credibl sources are hidden | — |
 | `mock` | A few invented answers in the real shape | Simulated |
 | `replay` | Saved sample answers (needs the sync scripts above) | Sample |
-| `http` | Real API. Needs base URL, client id and secret; sends nothing without them | Real |
+| `http` | Real sandbox or production API. Needs base URL, client id and secret; sends nothing without them | Real |
 
-Every product is off until its own switch is true (`CREDIBL_C01_ENABLED` … `CREDIBL_C07_ENABLED`). The health poll (`/v1/health`) is public and needs no secret; keep `CREDIBL_HEALTH_ENABLED=false` until asked. Demo builds (5190 and the single-file build) never call the network.
+Every product is off until its own switch is true (`CREDIBL_C01_ENABLED` … `CREDIBL_C07_ENABLED`). The health poll (`/v1/health`) is public and needs no secret. It may be on in this stack (`CREDIBL_HEALTH_ENABLED=true`) once live credentials are set. Tests and the gate keep it off. Demo builds (5190 and the single-file build) never call the network.
 
-Going live: `handover/credibl-http.md` (copied from the internal runbook). First-live-call kit:
+Owner lines for live sandbox running (names only; values stay in `.env`):
+
+```
+CREDIBL_MODE=http
+CREDIBL_C01_ENABLED=true
+CREDIBL_C02_ENABLED=true
+CREDIBL_C03_ENABLED=true
+CREDIBL_C04_ENABLED=true
+CREDIBL_C05_ENABLED=true
+CREDIBL_C07_ENABLED=true
+CREDIBL_HEALTH_ENABLED=true
+```
+
+Also set `CREDIBL_BASE_URL`, `CREDIBL_CLIENT_ID` and `CREDIBL_CLIENT_SECRET`. Never commit them.
+
+Going live: `handover/credibl-http.md`. First-live-call kit (one page of each delivered product, draft v0.1 contract checks, report under `docs/agent-reports/`):
 
 ```
 docker compose run --rm --no-deps -u root -e CREDIBL_MODE=http -e PIP_DEFAULT_TIMEOUT=300 \
@@ -96,7 +134,15 @@ docker compose run --rm --no-deps -u root -e CREDIBL_MODE=http -e PIP_DEFAULT_TI
   "pip install -q -r backend/requirements-dev.txt && python3 scripts/credibl-first-live.py"
 ```
 
-It reads one page of each delivered product, runs the draft v0.1 contract checks, and writes a report under `docs/agent-reports/`. Screens read stored answers from `/api/credibl/...`. If nothing is stored they say so and show no figure; they do not fall back to bundled samples.
+Capture live answers once as gitignored fixtures (`docs/Credibl-20Dec-live/`; never commit them):
+
+```
+docker compose run --rm --no-deps -u root -e CREDIBL_MODE=http -e PIP_DEFAULT_TIMEOUT=300 \
+  -v "$PWD:/repo" -w /repo worker sh -c \
+  "pip install -q -r backend/requirements-dev.txt && python3 scripts/credibl-capture-live.py"
+```
+
+Screens read stored answers from `/api/credibl/...`. If nothing is stored they say so and show no figure; they do not fall back to bundled samples.
 
 See `handover/CREDIBL.md`.
 
@@ -119,7 +165,7 @@ The gate is `scripts/gate.sh <label>`. It is real: never skip, loosen or delete 
 | `backend/` | FastAPI, SQLAlchemy models, Alembic, Credibl connector, tests |
 | `db/` | PostgreSQL 16 + PostGIS image |
 | `e2e/` | Browser suites (Playwright) |
-| `scripts/` | Gate, demo gate, web rebuild, Credibl sample sync, first live call |
+| `scripts/` | Gate, demo gate, web rebuild, Credibl sample sync, first live call, live capture |
 | `keycloak/` | Realm `supplychain` (roles, clients, seed users) and setup |
 | `handover/` | Architecture, database pointer, Credibl, working rules |
 | `.env.example` | Settings names; copy to `.env` |
