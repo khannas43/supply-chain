@@ -17,6 +17,8 @@ cd Supply-chain
 cp .env.example .env
 ```
 
+Put the clone in a directory Docker Desktop can bind-mount. On a Mac that is under your home directory. A path such as `/tmp/...` is not shared, so Keycloak will not see `keycloak/supplychain-realm.json` and `keycloak-setup` will not see `setup.py`.
+
 Fill `.env` (names only here; never commit the file):
 
 - `POSTGRES_PASSWORD` — required; Compose will not start the database without it.
