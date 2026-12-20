@@ -1,0 +1,92 @@
+.landing-page {
+  display: block;
+  padding: 0;
+  overflow: auto;
+}
+.landing-page::before,
+.landing-page::after { display: none; }
+
+.landing-globe {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.landing-stage {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  gap: 12px;
+}
+
+.landing-heading {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -.02em;
+  color: var(--text);
+  text-align: center;
+  text-shadow: 0 0 18px var(--login-bg), 0 0 6px var(--login-bg);
+}
+
+.landing-lead {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  text-align: center;
+  max-width: 420px;
+  text-shadow: 0 0 12px var(--login-bg);
+}
+
+.scr-login-card {
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  color: var(--text);
+}
+
+.scr-card-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--text);
+}
+.scr-card-brand .login-brand { margin: 0; width: 40px; height: 40px; }
+
+.scr-card-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  color: var(--text);
+}
+.scr-card-heading p {
+  margin: 6px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.scr-login-card .login-box {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.scr-login-card .demo-users { width: 100%; }
+
+@media (max-width: 480px) {
+  .landing-heading { font-size: 26px; }
+  .scr-login-card { padding: 16px; }
+}

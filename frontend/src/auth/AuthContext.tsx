@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
-import { PREFILL_KEY, SignIn } from '../components/SignIn'
+import { PREFILL_KEY } from '../components/SignIn'
 import { setApiActor, setApiToken, setUnauthorizedHandler } from '../api/client'
 import type { Commodity } from '../data/types'
 import { CAPABILITY, ROLE_LABEL, SCREEN_VIEW, type Capability, type Role, type ScreenId } from './roles'
@@ -12,6 +12,8 @@ import { endSession } from '../prototype/net'
 import { STANDALONE } from '../api/standalone'
 import { PersonaPicker } from '../components/PersonaPicker'
 import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
+
+const LandingExperience = lazy(() => import('../components/landing/LandingExperience'))
 
 export interface SessionUser {
   id: string
@@ -234,7 +236,11 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
 
   if (oidcUser === undefined) return <Centered><div role="status">Signing in…</div></Centered>
   if (!session || !value) {
-    return <SignIn onSubmit={passwordSignIn} error={error} />
+    return (
+      <Suspense fallback={<Centered><div role="status">Signing in…</div></Centered>}>
+        <LandingExperience onSubmit={passwordSignIn} error={error} />
+      </Suspense>
+    )
   }
   if (value.user.roles.length === 0) {
     return (

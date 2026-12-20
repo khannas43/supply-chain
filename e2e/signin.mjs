@@ -9,7 +9,7 @@ const { ok, finish } = reporter()
 const browser = await launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 // CHANGED (expected, not loosened): a first visit is Dark; this suite checks that a saved Light choice still paints the sign-in page.
-await ctx.addInitScript(() => { try { localStorage.setItem('proto.theme.v1', 'light') } catch { /* ignore */ } })
+await ctx.addInitScript(() => { try { if (!localStorage.getItem('proto.theme.v1')) localStorage.setItem('proto.theme.v1', 'light') } catch { /* ignore */ } })
 const p = await ctx.newPage()
 await p.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'keycloak', authority: 'http://localhost:8180/realms/supplychain', clientId: 'supplychain-web' } }))
 const errors = []
@@ -21,6 +21,9 @@ ok('it has user name and password fields', (await p.locator('#login-pass').getAt
 ok('the landing page is present in the Light theme', (await p.locator('.login-page').count()) === 1)
 ok('the sign-in page shows the globe', (await p.locator('.landing-globe canvas').count()) === 1)
 ok('the card is usable on first paint', await p.locator('#login-user').isVisible() && await p.locator('#login-submit').isVisible())
+await p.locator('.landing-globe canvas').waitFor()
+await p.waitForTimeout(1500)
+await p.screenshot({ path: `${OUT}landing-light.png` })
 ok('Sign in stays disabled until both fields are filled', await p.getByRole('button', { name: 'Sign in', exact: true }).isDisabled())
 await p.fill('#login-user', 'platform.admin'); await p.fill('#login-pass', 'x')
 ok('and is enabled once they are', await p.getByRole('button', { name: 'Sign in', exact: true }).isEnabled())
@@ -45,7 +48,6 @@ ok('"Use" fills in the user name', (await p.locator('#login-user').inputValue())
 ok('and does not fill the password', (await p.locator('#login-pass').inputValue()) === '')
 ok('and moves focus to the password field', await p.locator('#login-pass').evaluate((el) => document.activeElement === el))
 await p.screenshot({ path: `${OUT}signin.png` })
-await p.screenshot({ path: `${OUT}landing-light.png` })
 await details.locator('summary').click()
 ok('it collapses again', (await details.getAttribute('open')) === null)
 
@@ -55,16 +57,23 @@ const contrast = async (page, sel) => {
   const parse = (c) => { const m = String(c).match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/); return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0] }
   const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   const fg = lum(parse(getComputedStyle(el).color))
-  let node = el, bg = [255, 255, 255]
-  while (node) {
-    const c = getComputedStyle(node).backgroundColor
-    if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') { bg = parse(c); break }
-    node = node.parentElement
+  const own = getComputedStyle(el)
+  let bg = [255, 255, 255]
+  if (own.backgroundColor && own.backgroundColor !== 'rgba(0, 0, 0, 0)' && own.backgroundColor !== 'transparent') bg = parse(own.backgroundColor)
+  else if (own.backgroundImage && own.backgroundImage !== 'none') bg = parse(own.backgroundImage)
+  else {
+    let node = el.parentElement
+    while (node) {
+      const c = getComputedStyle(node).backgroundColor
+      if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') { bg = parse(c); break }
+      node = node.parentElement
+    }
   }
   const L1 = Math.max(fg, lum(bg)), L2 = Math.min(fg, lum(bg))
   return (L1 + 0.05) / (L2 + 0.05)
   })
 }
+await p.fill('#login-user', 'platform.admin'); await p.fill('#login-pass', 'x')
 const lightHead = await contrast(p, '.landing-heading')
 const lightCard = await contrast(p, '.scr-login-card, .login-box')
 const lightBtn = await contrast(p, '#login-submit')
@@ -72,7 +81,10 @@ ok('Light: heading, card text and Sign in meet 4.5:1', lightHead >= 4.5 && light
 
 await p.evaluate(() => { try { localStorage.setItem('proto.theme.v1', 'dark') } catch { /* ignore */ } })
 await p.reload(); await p.locator('#login-user').waitFor()
+await p.locator('.landing-globe canvas').waitFor()
+await p.waitForTimeout(1500)
 await p.screenshot({ path: `${OUT}landing-dark.png` })
+await p.fill('#login-user', 'platform.admin'); await p.fill('#login-pass', 'x')
 const darkHead = await contrast(p, '.landing-heading')
 const darkCard = await contrast(p, '.scr-login-card, .login-box')
 const darkBtn = await contrast(p, '#login-submit')
@@ -131,7 +143,8 @@ await ctx.close()
   q.on('pageerror', (e) => err4.push(String(e)))
   await q.goto(`${APP}/`); await q.locator('#login-user').waitFor()
   await q.locator('.landing-globe canvas').waitFor({ timeout: 20000 })
-  ok('when the worker fails the globe still appears', (await q.locator('.landing-globe canvas').count()) === 1)
+  await q.locator('.landing-globe[data-globe-ready="true"]').waitFor({ timeout: 20000 })
+  ok('when the worker fails the globe still appears', (await q.locator('.landing-globe canvas').count()) === 1 && (await q.locator('.landing-globe').getAttribute('data-globe-ready')) === 'true')
   ok('when the worker fails there is no page error', err4.length === 0, err4.join(' | '))
   await c4.close()
 }
