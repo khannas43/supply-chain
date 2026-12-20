@@ -572,7 +572,7 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
       worst = Math.max(worst, overlaps(all2))
     }
     ok(`J ${name}: picking any of the ${ids.length} corridors shows exactly one "derived" label, overlapping nothing (worst case ${worst} overlapping pairs)`, oneAtATime && worst === 0)
-    // hovering shows it too
+    // hovering shows it too: move onto the corridor path, then wait until the hover label is visible (same wait-for-state as pick)
     await p.keyboard.press('Escape')
     await p.waitForFunction(() => !document.querySelector('.react-flow__edge.link-corridor.picked'))
     await p.locator('.react-flow__edge.link-corridor path.react-flow__edge-path').first().waitFor({ state: 'attached' })
@@ -589,14 +589,19 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
       }
       return out
     })
-    const tHover = Date.now()
-    while (await hoverDerived() !== 1 && Date.now() - tHover < 25000) {
-      for (const [x, y] of await pathPts()) {
-        await p.mouse.move(x, y)
-        if (await hoverDerived() === 1) break
-      }
+    let hoverShown = false
+    for (const [x, y] of await pathPts()) {
+      await p.mouse.move(x, y)
+      try {
+        await p.waitForFunction(() => {
+          const vis = [...document.querySelectorAll('.react-flow__edge.link-corridor:hover text.edge-label-hover')].filter((e) => Number(getComputedStyle(e).opacity) > 0.01)
+          return vis.length === 1 && vis[0].textContent === 'derived'
+        }, null, { timeout: 2000 })
+        hoverShown = true
+        break
+      } catch { /* try the next point on the path */ }
     }
-    ok(`J ${name}: hovering a corridor shows its "derived" label`, (await hoverDerived()) === 1)
+    ok(`J ${name}: hovering a corridor shows its "derived" label`, hoverShown && (await hoverDerived()) === 1)
     // the CSV and the panel keep the basis label
     const rowsNow = (await rows(p)).filter((c) => c[2] === 'trade corridor')
     ok(`J ${name}: every corridor row in the table still reads Derived`, rowsNow.length === nCor && rowsNow.every((c) => c[3] === 'Derived'))
