@@ -583,14 +583,15 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
         if (!path.getScreenCTM()) continue
         const len = path.getTotalLength()
         const out = []
-        let inView = 0
         for (let i = 1; i <= 19; i++) {
           const pt = path.getPointAtLength(len * i / 20)
           const sp = new DOMPoint(pt.x, pt.y).matrixTransform(path.getScreenCTM())
+          if (sp.x <= 40 || sp.x >= vw - 40 || sp.y <= 40 || sp.y >= vh - 40) continue
+          const hit = document.elementFromPoint(sp.x, sp.y)
+          if (!hit || !hit.closest('.react-flow__edge.link-corridor')) continue
           out.push([sp.x, sp.y])
-          if (sp.x > 40 && sp.x < vw - 40 && sp.y > 40 && sp.y < vh - 40) inView++
         }
-        if (inView >= 3) return out
+        if (out.length) return out
       }
       return []
     })
