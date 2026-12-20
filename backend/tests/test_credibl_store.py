@@ -77,6 +77,15 @@ def test_asking_again_and_getting_the_same_answer_stores_nothing_new(seeded):
     assert after[0] == first[0] and after[1] > first[1]  # only "last checked" moved
 
 
+def test_a_live_poll_of_the_same_bytes_marks_the_stored_answer_live(seeded):
+    s, _ = serving(rows(("XA", "10")))
+    poll(seeded, build(s, mode="sample")[0])
+    assert q(seeded, "SELECT mode FROM credibl_response") == [("sample",)]
+    res = poll(seeded, build(s, mode="live")[0])
+    assert (res.stored, res.unchanged) == (0, 1)
+    assert q(seeded, "SELECT mode FROM credibl_response") == [("live",)]
+
+
 def test_a_changed_answer_is_a_new_version_and_the_old_one_stays_readable(seeded):
     s, st = serving(rows(("XA", "10"), dataset_version="c02_country_supply@1"))
     c = build(s, mode="sample")[0]
