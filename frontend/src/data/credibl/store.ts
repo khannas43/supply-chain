@@ -1,4 +1,4 @@
-// C-01 and C-02 answers: bundled samples in the demo builds, stored backend answers everywhere else. No silent fallback to samples.
+// Credibl answers: bundled samples in the demo builds, stored backend answers everywhere else. No silent fallback to samples.
 import { api } from '../../api/client'
 import { STANDALONE } from '../../api/standalone'
 import { type Envelope, type Meta, sample } from './envelope'
@@ -21,32 +21,39 @@ export interface StoredAnswer extends Envelope<unknown> {
   degraded?: boolean
 }
 
+type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'health'
+
 const cache = new Map<string, StoredAnswer>()
 let ready = false
 let missing: string | null = null
-const modes: Record<string, string> = { c01: 'sample', c02: 'sample', health: 'sample' }
+const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', health: 'sample' }
 
 const k = (path: string, paramsKey = '') => `${path}?${paramsKey}`
 
 export const crediblReady = () => ready
 export const crediblMissing = () => missing
-export const crediblMode = (product: 'c01' | 'c02' | 'health') => modes[product] ?? 'sample'
-export const isLive = (product: 'c01' | 'c02' | 'health') => crediblMode(product) === 'live'
+export const crediblMode = (product: ProductKey) => modes[product] ?? 'sample'
+export const isLive = (product: ProductKey) => crediblMode(product) === 'live'
+
+const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07' }
 
 /** Short honest label: Sample while answers are replayed or bundled; Real only for http (mode live). */
-export function crediblBadge(product: 'C-01' | 'C-02' | 'C-01, C-02' | 'answers'): string {
-  const live = product === 'C-01' ? isLive('c01') : product === 'C-02' ? isLive('c02') : isLive('c01') && isLive('c02')
-  if (product === 'answers') return live ? 'Real answers' : 'Sample answers'
+export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-01, C-02' | 'answers'): string {
+  if (product === 'answers') {
+    const live = (['c01', 'c02', 'c03', 'c04', 'c05', 'c07'] as ProductKey[]).every(isLive)
+    return live ? 'Real answers' : 'Sample answers'
+  }
+  if (product === 'C-01, C-02') return isLive('c01') && isLive('c02') ? 'Real: C-01, C-02' : 'Sample: C-01, C-02'
+  const live = isLive(PRODUCT_OF[product])
   if (product === 'C-01') return live ? 'Real: C-01' : 'Sample: C-01'
-  if (product === 'C-02') return live ? 'Real data: C-02' : 'Sample data: C-02'
-  return live ? 'Real: C-01, C-02' : 'Sample: C-01, C-02'
+  return live ? `Real data: ${product}` : `Sample data: ${product}`
 }
 
 function put(path: string, paramsKey: string, env: Envelope<unknown>, mode: string, extra: Partial<StoredAnswer> = {}) {
   cache.set(k(path, paramsKey), { ...env, mode, path, params_key: paramsKey, ...extra })
 }
 
-function fromSample(name: string, path: string, paramsKey: string, product: 'c01' | 'c02' | 'health') {
+function fromSample(name: string, path: string, paramsKey: string, product: ProductKey) {
   const env = sample(name) as Envelope<unknown>
   put(path, paramsKey, env, 'sample')
   modes[product] = 'sample'
@@ -63,10 +70,37 @@ function hydrateSamples() {
   fromSample('c02-06-editions', `${C}/editions`, '', 'c02')
   fromSample('c02-03-production-2021-2025', `${C}/production`, 'from=2021&to=2025', 'c02')
   fromSample('health', '/v1/health', '', 'health')
+  fromSample('c03-01-partners-US-imports-apt-2025', `${C}/trade/countries/US/partners`, 'direction=imports&product=apt&year=2025', 'c03')
+  fromSample('c03-01b-partners-CN-imports-concentrate-2025', `${C}/trade/countries/CN/partners`, 'direction=imports&product=concentrate&year=2025', 'c03')
+  fromSample('c03-03-dependency-apt-2025-source-CN', `${C}/trade/dependency`, 'product=apt&source=CN&year=2025', 'c03')
+  fromSample('c03-05-coverage-CN', `${C}/trade/coverage`, 'country=CN', 'c03')
+  fromSample('c04-01-list-series', `${C}/prices`, '', 'c04')
+  fromSample('c04-02-months-ferro-tungsten', `${C}/prices/eu_import_uv_ferro_tungsten`, 'from=2026-07&to=2026-09', 'c04')
+  fromSample('c04-02b-months-tungstates-thin-trade', `${C}/prices/eu_import_uv_tungstates`, 'from=2025-10&to=2025-12', 'c04')
+  fromSample('c04-03-volatility-ferro-tungsten', `${C}/prices/eu_import_uv_ferro_tungsten/volatility`, 'to=2026-09', 'c04')
+  fromSample('c04-03b-volatility-benchmark-not-covered', `${C}/prices/apt_cif_rotterdam_baltimore/volatility`, '', 'c04')
+  fromSample('c05-01-list-assets', `${C}/sites`, '', 'c05')
+  fromSample('c05-03-summary', `${C}/sites/summary`, '', 'c05')
+  fromSample('c05-02-site-gb-hemerdon', `${C}/sites/gb-hemerdon`, '', 'c05')
+  fromSample('c05-02-site-kr-sangdong', `${C}/sites/kr-sangdong`, '', 'c05')
+  fromSample('c05-02-site-cn-shizhuyuan', `${C}/sites/cn-shizhuyuan`, '', 'c05')
+  fromSample('c05-02-site-vn-nui-phao-refinery', `${C}/sites/vn-nui-phao-refinery`, '', 'c05')
+  fromSample('c07-01-country-scores', `${C}/scores/countries`, '', 'c07')
+  fromSample('c07-06-methodology', `${C}/scores/methodology`, '', 'c07')
+  fromSample('c07-03-producer-scores', `${C}/scores/producers`, '', 'c07')
+  fromSample('c07-05-history-country-CN', `${C}/scores/history`, 'subject=country:CN', 'c07')
+  fromSample('c07-05-history-country-RU', `${C}/scores/history`, 'subject=country:RU', 'c07')
+  fromSample('c07-04-producer-gb-hemerdon', `${C}/scores/producers/gb-hemerdon`, '', 'c07')
+  fromSample('c07-04-producer-cn-xinglukeng', `${C}/scores/producers/cn-xinglukeng`, '', 'c07')
+  fromSample('c07-02-country-CN', `${C}/scores/countries/CN`, '', 'c07')
+  fromSample('c07-02-country-RU', `${C}/scores/countries/RU`, '', 'c07')
+  fromSample('c07-02-country-KR', `${C}/scores/countries/KR`, '', 'c07')
 }
 
-function take(rows: StoredAnswer[], product: 'c01' | 'c02' | 'health') {
-  if (!rows.length) throw new CrediblMissing(product === 'c01' ? 'C-01' : product === 'c02' ? 'C-02' : 'health')
+const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', health: 'health' }
+
+function take(rows: StoredAnswer[], product: ProductKey) {
+  if (!rows.length) throw new CrediblMissing(LABEL[product])
   modes[product] = rows[0].mode
   for (const r of rows) {
     const meta = (r.meta ?? {}) as Meta
@@ -74,13 +108,29 @@ function take(rows: StoredAnswer[], product: 'c01' | 'c02' | 'health') {
   }
 }
 
+function productOf(path: string): string {
+  if (path.includes('/forms') || path.includes('/versions') || path.includes('/convert') || path === C || path === '/v1/commodities') return 'C-01'
+  if (path === '/v1/health') return 'health'
+  if (path.includes('/trade')) return 'C-03'
+  if (path.includes('/prices')) return 'C-04'
+  if (path.includes('/sites')) return 'C-05'
+  if (path.includes('/scores')) return 'C-07'
+  return 'C-02'
+}
+
 export function answer(path: string, paramsKey = ''): StoredAnswer {
-  const v = cache.get(k(path, paramsKey)) ?? [...cache.values()].find((x) => x.path === path && (!paramsKey || x.params_key === paramsKey))
-  if (!v) {
-    const product = path.includes('/forms') || path.includes('/versions') || path === C || path === '/v1/commodities' ? 'C-01' : path === '/v1/health' ? 'health' : 'C-02'
-    throw new CrediblMissing(product)
-  }
-  return v
+  const exact = cache.get(k(path, paramsKey))
+  if (exact) return exact
+  const same = [...cache.values()].filter((x) => x.path === path)
+  const keyed = paramsKey ? same.find((x) => x.params_key === paramsKey) : undefined
+  if (keyed) return keyed
+  // Replay stores the plan limit on the key (for example dependency limit=8). One stored answer for the path is that question.
+  if (same.length === 1) return same[0]
+  throw new CrediblMissing(productOf(path))
+}
+
+export function answerOrNull(path: string, paramsKey = ''): StoredAnswer | null {
+  try { return answer(path, paramsKey) } catch { return null }
 }
 
 export async function hydrateCredibl(): Promise<void> {
@@ -90,18 +140,26 @@ export async function hydrateCredibl(): Promise<void> {
   try {
     if (STANDALONE) hydrateSamples()
     else {
-      const [c01, c02, health] = await Promise.all([
+      const [c01, c02, c03, c04, c05, c07, health] = await Promise.all([
         api.get<StoredAnswer[]>('/credibl/answers/c01'),
         api.get<StoredAnswer[]>('/credibl/answers/c02'),
+        api.get<StoredAnswer[]>('/credibl/answers/c03'),
+        api.get<StoredAnswer[]>('/credibl/answers/c04'),
+        api.get<StoredAnswer[]>('/credibl/answers/c05'),
+        api.get<StoredAnswer[]>('/credibl/answers/c07'),
         api.get<StoredAnswer>('/credibl/health'),
       ])
       take(c01, 'c01')
       take(c02, 'c02')
+      take(c03, 'c03')
+      take(c04, 'c04')
+      take(c05, 'c05')
+      take(c07, 'c07')
       take([health], 'health')
     }
     ready = true
   } catch (e) {
-    missing = e instanceof CrediblMissing ? e.product : ((e as { status?: number }).status === 404 ? 'C-01' : 'C-02')
+    missing = e instanceof CrediblMissing ? e.product : 'C-01'
     ready = true
     if (STANDALONE) throw e
   }

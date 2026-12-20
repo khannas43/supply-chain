@@ -26,7 +26,7 @@ export type LinkKind = 'owns' | 'registry' | 'supplies' | 'makes' | 'located' | 
 export type BasisKey = 'real' | 'representative' | 'inferred' | 'derived' | 'context'
 export type Layer = 'upstream' | 'suppliers' | 'plants' | 'countries' | 'corridors'
 
-export const BASIS_LABEL: Record<BasisKey, string> = { real: 'Real sample', representative: 'Representative', inferred: 'Inferred', derived: 'Derived', context: 'Same country' }
+export const BASIS_LABEL: Record<BasisKey, string> = { real: 'Sample', representative: 'Representative', inferred: 'Inferred', derived: 'Derived', context: 'Same country' }
 export const KIND_LABEL: Record<NodeKind, string> = { owner: 'Owner', site: 'Producer site', country: 'Country', supplier: 'Supplier', plant: 'Plant', product: 'Product' }
 export const LINK_LABEL: Record<LinkKind, string> = { owns: 'owns', registry: 'registry match', supplies: 'supplies', makes: 'makes', located: 'same country', corridor: 'trade corridor' }
 /** Left to right. The country band sits between the producer sites and the suppliers. */

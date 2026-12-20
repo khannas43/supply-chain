@@ -28,17 +28,31 @@ FILES=(
   c04/c04-01-list-series.json
   c04/c04-02-months-ferro-tungsten.json
   c04/c04-02b-months-tungstates-thin-trade.json
+  c04/c04-03-volatility-ferro-tungsten.json
+  c04/c04-03b-volatility-benchmark-not-covered.json
   # C-05 producer and asset registry (real records)
   c05/c05-01-list-assets.json
+  c05/c05-03-summary.json
+  c05/c05-02-site-gb-hemerdon.json
+  c05/c05-02-site-kr-sangdong.json
+  c05/c05-02-site-cn-shizhuyuan.json
+  c05/c05-02-site-vn-nui-phao-refinery.json
   # C-07 risk scores (shape only: not in the sandbox)
   # C-03 trade flows: partners and dependency (real 2025 data, derived from UN Comtrade; not in the sandbox)
   c03/c03-01-partners-US-imports-apt-2025.json
   c03/c03-01b-partners-CN-imports-concentrate-2025.json
   c03/c03-03-dependency-apt-2025-source-CN.json
+  c03/c03-05-coverage-CN.json
   c07/c07-01-country-scores.json
   c07/c07-05-history-country-CN.json
   c07/c07-05-history-country-RU.json
   c07/c07-06-methodology.json
+  c07/c07-03-producer-scores.json
+  c07/c07-04-producer-gb-hemerdon.json
+  c07/c07-04-producer-cn-xinglukeng.json
+  c07/c07-02-country-CN.json
+  c07/c07-02-country-RU.json
+  c07/c07-02-country-KR.json
 )
 
 if [ ! -d "$SRC" ]; then

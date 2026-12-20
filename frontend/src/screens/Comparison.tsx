@@ -20,6 +20,7 @@ import { useMyCustomer } from './Portfolio'
 import { useAuth } from '../auth/AuthContext'
 import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, ANY, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useScreenFilters } from '../prototype/filters'
 import { bestChoice } from '../prototype/best'
+import { ProducerScoreNote } from '../components/ProducerScore'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
   const v = a.dims[dim]
@@ -247,6 +248,7 @@ export function Comparison() {
                       {best.ids.includes(a.supplier.id) && <> <BestBadge best={best} id={a.supplier.id} /></>}
                       <div className="muted small">{a.supplier.country}{isEmerging(a.supplier) && ' · emerging'}</div>
                       <SanctionsFlagChip s={a.supplier} />
+                      <ProducerScoreNote s={a.supplier} />
                       <div className="muted small">Data {Math.round(a.coverage * 100)}% ({coverageOf(a.supplier).withData} of {coverageOf(a.supplier).applicable}) · Confidence {confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx)}</div>
                       {a.landed.indicative && <span className="muted small">Lower confidence: no quote, price is indicative</span>}
                       {a.landed.unknown.length > 0 && <span className="muted small">Lower confidence: {a.landed.unknown.join(' and ')} unknown; price score held at {CONFIG.unknownCostFloor} or worse</span>}

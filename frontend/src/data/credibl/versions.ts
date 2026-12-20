@@ -1,7 +1,7 @@
 // Which dataset version each product answered with, its checksum and its check results. REAL for C-01 (versions and checks, in the sandbox) and for
 // C-02 (the health check). The other products give a dataset version in every answer but have no checks endpoint in the draft, and say so.
 import { PRODUCTS, isDelivered } from '../products'
-import { type Envelope, sample } from './envelope'
+import { type Envelope } from './envelope'
 import { reserveYears } from './supply'
 import { allPartners } from './trade'
 import { priceSeries } from './price'
@@ -48,7 +48,7 @@ export function datasetRows(): DatasetRow[] {
     'C-02': { dataset: reserveYears().meta.dataset_version, releaseDate: hp('c02')?.current?.published_on },
     'C-03': { dataset: allPartners()[0].meta.dataset_version },
     'C-04': { dataset: priceSeries()[0].meta.dataset_version },
-    'C-05': { dataset: (sample('c05-01-list-assets') as Envelope<unknown>).meta.dataset_version },
+    'C-05': { dataset: (answer(`${C}/sites`) as Envelope<unknown>).meta.dataset_version },
     'C-07': { dataset: countryRisks().meta.dataset_version },
   }
   return PRODUCTS.map((p): DatasetRow => {

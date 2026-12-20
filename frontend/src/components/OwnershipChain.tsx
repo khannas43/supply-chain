@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { FigureLine, confidenceText } from './FigureLine'
 import { type Chain, type ChainParty, locationText, registryStats } from '../data/credibl/registry'
 import { missingText } from '../data/credibl/envelope'
+import { crediblBadge } from '../data/credibl/store'
 import { shownValue } from '../data/credibl/adapt'
 import { fmtDate } from '../prototype/data'
 
@@ -27,7 +28,8 @@ export function OwnershipChain({ chain }: { chain: Chain }) {
   const st = registryStats()
   return (
     <section className="card" data-testid="ownership-chain">
-      <header><h2>Ownership chain</h2><span className="badge b-ok" title="A real C-05 registry record, matched on country and name">Real data: C-05</span></header>
+      <header><h2>Ownership chain</h2><span className="badge b-ok" title="A C-05 registry record, matched on country and name">{crediblBadge('C-05')}</span></header>
+      {!chain.detailStored && <p className="muted small">Site detail is not stored. The list row is shown; nothing is filled in from a bundled file.</p>}
       <ol className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
         {chain.owners.length > 1 ? chain.owners.map((o, i) => <PartyLine key={i} role={`Owner ${i + 1}`} p={o} />) : <PartyLine role="Owner" p={chain.owner} />}
         <PartyLine role="Operator" p={chain.operator} />

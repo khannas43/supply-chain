@@ -23,7 +23,7 @@ import { isDelivered } from '../data/products'
 import { missingText } from '../data/credibl/envelope'
 import { percentText, shownValue } from '../data/credibl/adapt'
 import type { CFigure } from '../data/credibl/envelope'
-import { priceSeries, PRICE_BENCHMARK_NOTE } from '../data/credibl/price'
+import { priceSeries, PRICE_BENCHMARK_NOTE, ferroVolatility, BENCHMARK_VOLATILITY_NOTE } from '../data/credibl/price'
 import { RISK_INDICATORS, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
 import { formatTime } from '../components/ui'
 import { concentration } from '../data/credibl/supply'
@@ -54,12 +54,8 @@ export function Market() {
   return <TungstenMarket />
 }
 
-const DEP = importDependency()
-const PRICES = priceSeries()
-const RISK = countryRisks()
 const monthEnd = (m: string) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)); return d.toISOString().slice(0, 10) }
 const changeText = (f: { value: string | null }) => percentText(f.value ?? '', true) ?? 'no change figure'
-const METHOD = methodologyRecord()
 const num = (f: CFigure) => { const v = shownValue(f); return v == null ? null : Number(v) }
 
 function TungstenMarket() {
@@ -67,6 +63,11 @@ function TungstenMarket() {
   const showScores = useC07Numbers() // the licence tier, or a delivery-team role
   const RY = reserveYears()
   const CONC = concentration(RY.year)
+  const DEP = importDependency()
+  const PRICES = priceSeries()
+  const RISK = countryRisks()
+  const METHOD = methodologyRecord()
+  const VOL = ferroVolatility()
   const RISK_ROWS: { code: string | null; name: string }[] = [
     ...RY.rows.map((r) => ({ code: r.code, name: r.name })),
     ...RISK.rows.filter((r) => !RY.rows.some((x) => x.code === r.code)).map((r) => ({ code: r.code, name: r.name })),
@@ -126,7 +127,7 @@ function TungstenMarket() {
       <SourceEditions />
 
       <section className="card" data-testid="import-dependency">
-        <header><h2>Import dependency, {productLabel(DEP.product)}, {DEP.year}</h2><span className="badge b-ok" title="Real 2025 figures worked out by the data supplier from UN Comtrade">Real data: C-03</span></header>
+        <header><h2>Import dependency, {productLabel(DEP.product)}, {DEP.year}</h2><span className="badge b-ok" title="2025 figures worked out by the data supplier from UN Comtrade">{crediblBadge('C-03')}</span></header>
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Importer</th><th>Imports</th><th>Largest source</th><th>Share from it</th><th>Concentration (HHI)</th><th>Share with no named source</th></tr></thead>
@@ -195,6 +196,12 @@ function TungstenMarket() {
           </DataTable>
         </div>
         <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} />. <span className="muted">{PRICE_BENCHMARK_NOTE} A month with under 10 tonnes imported has no price (“thin trade”).</span></p>
+        <div data-testid="price-volatility" className="small" style={{ marginBottom: 6 }}>
+          <strong>Volatility, ferro-tungsten</strong> <span className="badge b-neutral">trend only</span>
+          {' '}<FigureLine f={VOL.volatility} />
+          <span className="muted"> Window {VOL.from} to {VOL.to}, {VOL.months} months with a price. Trend and volatility only.</span>
+          <div className="muted">{BENCHMARK_VOLATILITY_NOTE}.</div>
+        </div>
         <SourceNote s={SRC.price} feeds="C-04" />
         <h3 style={{ fontSize: 14, margin: '12px 0 4px' }}>Every price series the data supplier lists</h3>
         <div className="table-wrap" data-testid="price-catalogue">
@@ -216,7 +223,7 @@ function TungstenMarket() {
 
       <div className="grid two">
         <section className="card" data-testid="trade-flows">
-          <header><h2>Main trade flows</h2><span className="badge b-ok" title="Real 2025 figures worked out by the data supplier from UN Comtrade">Real data: C-03</span></header>
+          <header><h2>Main trade flows</h2><span className="badge b-ok" title="2025 figures worked out by the data supplier from UN Comtrade">{crediblBadge('C-03')}</span></header>
           <div className="table-wrap">
             <DataTable>
               <thead><tr><th>Exporter</th><th>Importer</th><th>Product</th><th>Tonnes W</th></tr></thead>
