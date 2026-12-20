@@ -10,6 +10,8 @@ export const RATING_WORD: Record<Rating, string> = { green: 'Green', amber: 'Amb
 export interface NodeData extends Record<string, unknown> {
   g: GNode
   rating: Rating
+  /** Why the country chip has its rating: tooltip and accessible name only, never extra visible text. */
+  why: string | null
   /** The text shown on the box under the name (a figure or a state), never a bare colour. */
   caption: string | null
   badge: string | null
@@ -33,7 +35,7 @@ export function GNodeView({ data }: NodeProps) {
     <div
       className={`gnode k-${g.kind} basis-${g.basis} col-${d.colour}${d.dim ? ' dim' : ''}${d.match ? ' match' : ''}${d.selected ? ' sel' : ''}${d.onPath ? ' onpath' : ''} sz-${d.sizeStep}`}
       role="button" tabIndex={0} data-nid={g.id} data-kind={g.kind}
-      aria-label={`${KIND_LABEL[g.kind]} ${g.name}. ${BASIS_LABEL[g.basis]}.${chip ? ` Country ${g.country}, ${RATING_WORD[d.rating]}.` : ''}${d.caption ? ` ${d.caption}.` : ''} Press Enter for details.`}
+      aria-label={`${KIND_LABEL[g.kind]} ${g.name}. ${BASIS_LABEL[g.basis]}.${chip ? ` Country ${g.country}, ${RATING_WORD[d.rating]}.${d.why ? ` ${d.why}` : ''}` : ''}${d.caption ? ` ${d.caption}.` : ''} Press Enter for details.`}
       onClick={() => d.open(g.id)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); d.open(g.id) } else if (e.key.startsWith('Arrow')) { e.preventDefault(); d.move(g.id, e.key) }
@@ -45,7 +47,7 @@ export function GNodeView({ data }: NodeProps) {
       <div className="gn-top"><span className="gn-glyph" aria-hidden="true">{GLYPH[g.kind]}</span><span className="gn-name">{g.name}</span></div>
       <div className="gn-sub"><span>{KIND_LABEL[g.kind]} · {BASIS_LABEL[g.basis]}{d.simulated ? ' · Simulated' : ''}</span></div>
       <div className="gn-cap">
-        {chip && <span className={`gn-chip chip-${d.rating}`} data-testid="country-chip">{chip}</span>}
+        {chip && <span className={`gn-chip chip-${d.rating}`} data-testid="country-chip" title={d.why ?? undefined}>{chip}</span>}
         {d.caption && <span className="gn-text">{d.caption}</span>}
       </div>
       {d.badge && <div className={`gn-badge-row${d.simulated ? ' sim' : ''}`} data-testid="node-badge" title={d.badge}>{d.badge}</div>}

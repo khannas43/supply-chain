@@ -4,7 +4,8 @@ import { FigureLine } from './FigureLine'
 import { OwnershipChain } from './OwnershipChain'
 import { RiskTrend } from './RiskTrend'
 import { chainOf } from '../data/credibl/registry'
-import { riskFor } from '../data/credibl/risk'
+import { RISK_INDICATORS, riskFor } from '../data/credibl/risk'
+import { WhyLine, countryWhy } from '../prototype/why'
 import { reserveYearsFor } from '../data/credibl/supply'
 import { COMTRADE_NOTE, dependencyFor } from '../data/credibl/trade'
 import { SUPPLIERS, CHINA_DEP, fmtDate, qualFor, ratingOf } from '../prototype/data'
@@ -41,6 +42,7 @@ function CountryRating({ code, numbers }: { code: string | null; numbers: boolea
           : (
             <>
               <RagBadge rating={r.raw == null ? 'insufficient' : ratingOf(r.raw)} score={numbers ? r.raw : undefined} />
+              <WhyLine text={countryWhy(r.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: cl.band })), r.raw, r.withData, r.applicable)} />
               <RiskTrend code={code} numbers={numbers} />
               <div className="muted small">{r.withData} of {r.applicable} indicators have data{r.state === 'insufficient_data' ? ' · insufficient data, as delivered' : ''}</div>
             </>

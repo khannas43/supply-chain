@@ -14,6 +14,8 @@ import { isWatchedBy, unwatch, useWatch, watch } from '../prototype/watch'
 import { ruleFor } from '../prototype/licence'
 import { useC07Numbers } from '../prototype/c07'
 import { SUPPLIERS, fmtDate } from '../prototype/data'
+import { countryWhy } from '../prototype/why'
+import { RISK_INDICATORS, riskFor } from '../data/credibl/risk'
 import { useMaster } from '../prototype/master'
 import { NETWORK_LABEL } from '../prototype/network'
 import { RepresentativeBadge } from '../prototype/parts'
@@ -147,8 +149,11 @@ function NetworkInner() {
       const m = metricOf(g)
       const caption = !hasMetric(g) ? null : m == null ? 'Not supplied' : v.sizeBy === 'share' ? `share ${m < 10 ? m.toFixed(1) : Math.round(m)}%` : `${m.toLocaleString('en-GB')} t a year`
       const colour = v.colourBy === 'rating' ? (g.country && g.kind !== 'owner' && g.kind !== 'product' ? rating : 'none') : v.colourBy === 'basis' ? g.basis : (exposure[g.id]?.state ?? 'none')
+      const chipWhy = g.country && g.kind !== 'country'
+        ? (() => { const row = riskFor(g.country); return row ? countryWhy(row.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: cl.band })), row.raw, row.withData, row.applicable) : 'No C-07 sample for this country' })()
+        : null
       const data: NodeData = {
-        g, rating, caption, badge: exposure[g.id]?.badge ?? preset?.badges[g.id] ?? null, simulated: !!exposure[g.id], dim: dimming && !lit(g.id), match: !!q && matches.some((x) => x.id === g.id),
+        g, rating, why: chipWhy, caption, badge: exposure[g.id]?.badge ?? preset?.badges[g.id] ?? null, simulated: !!exposure[g.id], dim: dimming && !lit(g.id), match: !!q && matches.some((x) => x.id === g.id),
         selected: picked?.type === 'node' && picked.id === g.id, onPath: !!path && path.set.has(g.id), sizeStep: stepOf(g), colour, open, move,
       }
       return { id: g.id, type: 'gnode', position: { x: p.x, y: p.y }, data, draggable: false, selectable: false, focusable: false, width: p.w, height: p.h }

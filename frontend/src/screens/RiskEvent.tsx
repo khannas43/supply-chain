@@ -2,21 +2,22 @@ import { useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHead, formatTime } from '../components/ui'
-import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
+import { DEFAULT_SCENARIO, DIMS, RATING_LABEL, SUPPLIERS, SUPPLIER_BY_ID, ratingOf, type Dim, type Rating } from '../prototype/data'
 import { networkFor } from '../prototype/network'
 import { impactRowsFor } from '../prototype/exposure'
-import { RepresentativeBadge } from '../prototype/parts'
+import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { ACTION_STATUSES, actionsOf, addAction, mitigationOwners, updateAction, eventCsv, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot } from '../prototype/pilot'
 import { useAccess } from '../prototype/access'
 import { rescoreEvent } from '../prototype/rescore'
 import { useC07Numbers, C07_RATINGS_ONLY_NOTE } from '../prototype/c07'
-import { DIMS, RATING_LABEL, ratingOf, type Rating } from '../prototype/data'
-import { RagBadge } from '../prototype/parts'
+import { WhyLine, dimWhy, overallWhy, priceWhy, rescoreWhy } from '../prototype/why'
 
 export const SIMULATED = 'Simulated'
 // a dimension score shown as a rating: the same thresholds as everywhere else
 const ratingOfDim = (v: number, _d: string): Rating => ratingOf(v)
 const num = (n: number | null) => (n == null ? null : n.toLocaleString('en-GB'))
+const asDims = (dims: Record<string, number>): Record<Dim, number | null> => Object.fromEntries(DIMS.map((d) => [d.id, dims[d.id] ?? null])) as Record<Dim, number | null>
+const dimReason = (sid: string, dim: Dim, sc?: typeof DEFAULT_SCENARIO) => (dim === 'price' ? priceWhy(SUPPLIER_BY_ID[sid]) : dimWhy(SUPPLIER_BY_ID[sid], dim, true, sc))
 
 // Risk event and mitigation (screen 21). C: a labelled SIMULATED event on a selected supplier, plant and product, with its exposure and the inputs used.
 // "Simulated" is on this screen, in every alert, in the pack and in the CSV. An input that is missing gives "Incomplete: missing <inputs>", never zero.
@@ -141,11 +142,16 @@ export function RiskEvent() {
               <div className="grid two" style={{ marginTop: 6 }}>
                 <div className="tile" data-testid="rescore-original"><h3>Original decision snapshot <span className="badge b-neutral">Frozen</span></h3>
                   <div><RagBadge rating={r.original.rating as Rating} score={numbers ? r.original.overall : undefined} /></div>
-                  <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.original.dims[d.id], d.id)]}`).join(' · ')}</div></div>
+                  <WhyLine text={overallWhy(asDims(r.original.dims), r.original.overall)} />
+                  <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.original.dims[d.id], d.id)]}`).join(' · ')}</div>
+                  {DIMS.map((d) => <WhyLine key={d.id} text={dimReason(r.supplier_id, d.id)} />)}</div>
                 <div className="tile" data-testid="rescore-new"><h3>New score under the simulated event</h3>
                   <div><RagBadge rating={r.rescored.rating as Rating} score={numbers ? r.rescored.overall : undefined} /> {numbers && <span className="muted small">{r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}</span>}</div>
-                  <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.rescored.dims[d.id], d.id)]}`).join(' · ')}</div></div>
+                  <WhyLine text={overallWhy(asDims(r.rescored.dims), r.rescored.overall)} />
+                  <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.rescored.dims[d.id], d.id)]}`).join(' · ')}</div>
+                  {DIMS.map((d) => <WhyLine key={d.id} text={dimReason(r.supplier_id, d.id, { ...DEFAULT_SCENARIO, severity: event.severity_pct, durationMonths: event.duration_months })} />)}</div>
               </div>
+              <WhyLine text={rescoreWhy(r)} />
               <p className="small" data-testid="crossed" style={{ marginBottom: 2 }}>{r.crossed.length ? `Threshold crossed: ${r.crossed.join('; ')}.` : 'No threshold crossed: the rating band is the same and the overall score moved by less than the minimum.'}</p>
               <p className="muted small" style={{ marginTop: 0 }}>Rule: {r.rule.label}: a change of rating band{r.rule.bandChange ? '' : ' (switched off)'} or a move of {r.rule.minDelta} or more in the overall score. Saved with this event.</p>
             </div>

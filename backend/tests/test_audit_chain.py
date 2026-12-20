@@ -159,6 +159,7 @@ CLIENT_AREAS = [
     ("Saved comparisons", "manager", "viewer"),
     ("Watchlist", "steward", "viewer"),
     ("Performance check", "analyst", "viewer"),
+    ("Risk event", "analyst", "viewer"),
 ]
 
 
