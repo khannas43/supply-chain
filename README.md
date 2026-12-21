@@ -44,7 +44,7 @@ cd e2e && npm install && cd ..
 
 `frontend/node_modules` is required for `tsc`, Vite and the 5180/5190 servers. `e2e/node_modules` is required for the Playwright suites.
 
-One-click account switching on the sign-in page, and the `login` browser suite, need a gitignored local file that holds the same first-time password as `DEMO_USER_PASSWORD` in `.env`. Create `frontend/src/auth/demo-passwords.local.ts` with `export const DEMO_PASSWORD = "<that value>";`. Never commit it. Without the file, switching a signed-in user returns to the sign-in page with the name filled in.
+One-click account switching on the sign-in page, and the `login` browser suite, need a gitignored local file that holds the same first-time password as `DEMO_USER_PASSWORD` in `.env`. Ask the owner for that first-time password (it is not in git) and create `frontend/src/auth/demo-passwords.local.ts` with `export const DEMO_PASSWORD = "<that value>";`. Never commit it. Without the file, switching a signed-in user returns to the sign-in page with the name filled in.
 
 Start the stack:
 
@@ -151,6 +151,8 @@ docker compose run --rm --no-deps -u root -e CREDIBL_MODE=http -e PIP_DEFAULT_TI
 ```
 
 Screens read stored answers from `/api/credibl/...`. If nothing is stored they say so and show no figure; they do not fall back to bundled samples.
+
+After going live, with stored live answers and the API in `AUTH_MODE=dev`: `cd e2e && APP_URL=http://127.0.0.1:5180 node live-sweep.mjs`. It opens every menu route as analyst and as steward and fails on a page or console error. It is not part of the gate.
 
 See `handover/CREDIBL.md`.
 
