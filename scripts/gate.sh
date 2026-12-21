@@ -106,7 +106,7 @@ credibl_gate_up() {
   CREDIBL_C05_ENABLED=false \
   CREDIBL_C07_ENABLED=false \
   AUTH_MODE="$1" TEST_ENDPOINTS="$2" \
-  docker compose up -d --no-deps api worker >>"$LOG" 2>&1
+  docker compose up -d --build --no-deps api worker >>"$LOG" 2>&1
 }
 
 if [ -n "$NEED_DEV" ]; then
