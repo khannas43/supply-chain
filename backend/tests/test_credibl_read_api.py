@@ -172,3 +172,46 @@ def test_convert_is_a_known_question_and_not_an_unknown_path(seeded, client):
     assert r.status_code == 200, r.text
     bad = client.get("/api/credibl/answers", params={"product": "c01", "path": f"{C}/convert", "params_key": "from=t_product&to=t_wo3&value=1"}, headers=ANALYST)
     assert bad.status_code == 404
+
+
+def _copy_c02_countries_as_live(engine):
+    with Session(engine) as s:
+        s.execute(text(
+            """
+            INSERT INTO credibl_response (
+              source_id, product, path, params, params_key, read_id, page, dataset_version, checksum, status_code,
+              mode, ingestion_id, fetched_at, last_checked_at, stale, degraded
+            )
+            SELECT source_id, product, path, params, params_key, read_id || '-live', page, dataset_version, checksum, status_code,
+                   'live', ingestion_id, fetched_at + interval '1 hour', last_checked_at, stale, degraded
+            FROM credibl_response
+            WHERE product = 'c02' AND path = :path AND params_key = 'year=2025' AND page = 1
+            LIMIT 1
+            """
+        ), {"path": f"{C}/countries"})
+        s.commit()
+
+
+def test_replay_serves_sample_when_a_newer_live_answer_is_also_stored(seeded, client, monkeypatch):
+    seed(seeded)
+    _copy_c02_countries_as_live(seeded)
+    from app import config
+    monkeypatch.setenv("CREDIBL_MODE", "replay")
+    config.get_settings.cache_clear()
+    r = client.get("/api/credibl/answers", params={"product": "c02", "path": f"{C}/countries", "params_key": "year=2025"}, headers=ANALYST)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["mode"] == "sample"
+    china = next(x for x in body["data"] if x.get("country") == "CN")
+    assert china["mined"]["value"] == "67000"
+
+
+def test_http_serves_live_when_a_sample_answer_is_also_stored(seeded, client, monkeypatch):
+    seed(seeded)
+    _copy_c02_countries_as_live(seeded)
+    from app import config
+    monkeypatch.setenv("CREDIBL_MODE", "http")
+    config.get_settings.cache_clear()
+    r = client.get("/api/credibl/answers", params={"product": "c02", "path": f"{C}/countries", "params_key": "year=2025"}, headers=ANALYST)
+    assert r.status_code == 200, r.text
+    assert r.json()["mode"] == "live"

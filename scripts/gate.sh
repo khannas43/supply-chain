@@ -2,11 +2,16 @@
 # One command that runs every check on whatever is in the working tree and writes a report to docs/gate-reports/.
 # Usage: scripts/gate.sh [label]                  (exit code 0 only if every check passed)
 #        scripts/gate.sh [label] --suites "a b"   (QUICK: tsc, vite build, named suites only; not a full gate)
-# It never prints or stores the demo password. It leaves the API in Keycloak mode with the test endpoints off.
+# It never prints or stores the demo password. It never edits .env. Suites run with CREDIBL_MODE=replay
+# and every product switch and the health poll off; the owner's Credibl settings are restored at the end
+# (also on failure or Ctrl-C). It leaves the API in Keycloak mode with the test endpoints off.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 # a value left in the shell must not change suite or compose behaviour
-unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
+unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
+  CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
+  CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
+  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED 2>/dev/null || true
 # shellcheck source=scripts/gate-lock.sh
 . "$ROOT/scripts/gate-lock.sh"
 
@@ -26,6 +31,22 @@ export GATE_LOCK_HELD="$$"
 
 TS="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG="$OUT/$TS-$LABEL.log"
+STARTED_VITE=""
+gate_restore() {
+  if [ -n "${STARTED_VITE:-}" ] && [ -f "$OUT/.vite.pid" ]; then
+    kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
+    rm -f "$OUT/.vite.pid"
+    STARTED_VITE=""
+  fi
+  unset CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
+    CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
+    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED \
+    AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
+  AUTH_MODE=keycloak TEST_ENDPOINTS=0 docker compose up -d --no-deps api worker >>"${LOG:-/dev/null}" 2>&1 || true
+  gate_lock_release
+}
+trap 'gate_restore' EXIT INT TERM
+echo "Gate runs Credibl in replay; .env not changed."
 SUITES="${GATE_SUITES:-$DEV_ALL}"
 DEMO_RUN="${GATE_DEMO_SUITES:-$DEMO_ALL}"
 if [ -n "$QUICK" ]; then
@@ -40,7 +61,7 @@ if [ -n "$QUICK" ]; then
   SUITES="${SUITES# }"; DEMO_RUN="${DEMO_RUN# }"
 fi
 tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command
-FAILED=0; ROWS=""; STARTED_VITE=""
+FAILED=0; ROWS=""
 row() { ROWS="$ROWS| $1 | $2 | $3 |\n"; [ "$2" = "PASS" ] || FAILED=1; }
 run() { # name, command...
   local name="$1"; shift; local t0=$(date +%s)
@@ -53,6 +74,7 @@ suite() { # e2e suite: pass only if it prints "N/N checks passed" with no FAIL
   if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row "e2e $s" PASS "$line"; else row "e2e $s" FAIL "$(echo "$out" | grep -E '^FAIL|Error' | head -1 | cut -c1-90)"; fi
 }
 echo "gate $LABEL $TS on $(git branch --show-current) $(git rev-parse --short HEAD), $(git status --short | grep -vc codex-design) changed files${QUICK:+, QUICK}" >"$LOG"
+echo "Gate runs Credibl in replay; .env not changed." >>"$LOG"
 
 # the saved Credibl answers are copied (read-only from docs/) into the gitignored backend folder the tests read; a missing pack fails the gate
 run "credibl samples copied" scripts/sync-credibl-backend-samples.sh
@@ -74,8 +96,21 @@ run "no fake Credibl price panel" bash -c '! grep -R -E "prices/references|usd_p
 
 NEED_DEV=""
 for s in $SUITES; do [ -f "e2e/$s.mjs" ] && NEED_DEV=1 && break; done
+credibl_gate_up() {
+  CREDIBL_MODE=replay \
+  CREDIBL_HEALTH_ENABLED=false \
+  CREDIBL_C01_ENABLED=false \
+  CREDIBL_C02_ENABLED=false \
+  CREDIBL_C03_ENABLED=false \
+  CREDIBL_C04_ENABLED=false \
+  CREDIBL_C05_ENABLED=false \
+  CREDIBL_C07_ENABLED=false \
+  AUTH_MODE="$1" TEST_ENDPOINTS="$2" \
+  docker compose up -d --build --no-deps api worker >>"$LOG" 2>&1
+}
+
 if [ -n "$NEED_DEV" ]; then
-  AUTH_MODE=dev TEST_ENDPOINTS=1 docker compose up -d --no-deps api >>"$LOG" 2>&1
+  credibl_gate_up dev 1
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
   if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then (cd frontend && nohup npm run dev >>"$LOG" 2>&1 & echo $! >"$OUT/.vite.pid"); STARTED_VITE=1; sleep 8; fi
   for s in $SUITES; do [ -f "e2e/$s.mjs" ] && suite "$s"; done
@@ -86,7 +121,7 @@ if [ -z "$QUICK" ] || [ -n "$DEMO_RUN" ]; then
 fi
 
 if [ -z "$QUICK" ]; then
-  AUTH_MODE=keycloak TEST_ENDPOINTS=0 docker compose up -d --no-deps api >>"$LOG" 2>&1
+  credibl_gate_up keycloak 0
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
   if [ -f .env ] && [ -f e2e/login.mjs ]; then
     PW="$(python3 -c "import re;print(re.search(r'^DEMO_USER_PASSWORD=(.*)\$',open('.env').read(),re.M).group(1).strip().strip('\"'))" 2>/dev/null)"
@@ -95,7 +130,6 @@ if [ -z "$QUICK" ]; then
     if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row "e2e login (real Keycloak)" PASS "$line"; else row "e2e login (real Keycloak)" FAIL "see log"; fi
   fi
 fi
-if [ -n "$STARTED_VITE" ] && [ -f "$OUT/.vite.pid" ]; then kill "$(cat "$OUT/.vite.pid")" 2>/dev/null; rm -f "$OUT/.vite.pid"; fi
 
 if [ -z "$QUICK" ]; then
   PW2="$(python3 -c "import re;print(re.search(r'^DEMO_USER_PASSWORD=(.*)\$',open('.env').read(),re.M).group(1).strip().strip('\"'))" 2>/dev/null)"
