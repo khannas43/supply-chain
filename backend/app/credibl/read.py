@@ -9,12 +9,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import clock, docstore
+from ..config import get_settings
 from ..models import CreditblFigure, CreditblResponse, Ingestion
 from ..settings_rules import migrate_settings_doc, tunables_of
 from ..storage import get_store
 from .adapt import adapt_envelope
 from .products import BY_KEY, C, live_plan, path_allowed
 from .store import params_key
+
+
+def stored_mode_for(credibl_mode: str) -> str | None:
+    """Which stored answer mode the current CREDIBL_MODE should serve. None: no filter (dev tests, mode off)."""
+    if credibl_mode == "replay":
+        return "sample"
+    if credibl_mode == "mock":
+        return "simulated"
+    if credibl_mode == "http":
+        return "live"
+    return None
 
 
 def _iso(v: datetime | None) -> str | None:
@@ -84,6 +96,9 @@ def latest_for_path(session: Session, product: str, path: str, key: str | None =
     )
     if key is not None:
         q = q.where(CreditblResponse.params_key == key)
+    want = stored_mode_for(get_settings().credibl_mode)
+    if want:
+        q = q.where(CreditblResponse.mode == want)
     return session.scalars(q.order_by(CreditblResponse.fetched_at.desc(), CreditblResponse.id.desc())).first()
 
 
@@ -115,8 +130,11 @@ def latest_answers(session: Session, product: str) -> list[dict]:
     ).all()
     seen: set[tuple[str, str]] = set()
     planned: dict[str, tuple[set[str], set[tuple[str, str]]]] = {}
+    want = stored_mode_for(get_settings().credibl_mode)
     out = []
     for r in rows:
+        if want and r.mode != want:
+            continue
         k = (r.path, r.params_key)
         if k in seen:
             continue

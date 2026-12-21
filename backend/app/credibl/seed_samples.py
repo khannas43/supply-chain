@@ -1,6 +1,7 @@
 """Ingest the saved replay answers so screens can read them without a worker.
 
-Never runs in http mode. Never overwrites a product that already holds a live answer.
+Never runs in http mode. Never overwrites a live answer: sample rows are stored beside live
+so replay (the gate) can serve them without changing the live label.
 """
 
 import logging
@@ -27,9 +28,9 @@ def should_seed(settings: Settings) -> bool:
     return settings.credibl_mode == "off" and settings.auth_mode == "dev"
 
 
-def _has_live(session: Session, product: str) -> bool:
+def _has_sample(session: Session, product: str) -> bool:
     return session.scalars(
-        select(CreditblResponse.id).where(CreditblResponse.product == product, CreditblResponse.mode == "live").limit(1)
+        select(CreditblResponse.id).where(CreditblResponse.product == product, CreditblResponse.mode == "sample").limit(1)
     ).first() is not None
 
 
@@ -50,7 +51,7 @@ def ingest_replay_samples(session: Session, settings: Settings | None = None) ->
     stored = 0
     from .. import worker
     for p in PRODUCTS:
-        if not p.supported or _has_live(session, p.key):
+        if not p.supported or _has_sample(session, p.key):
             continue
         res = poll_product(session, replay, p)
         if res:

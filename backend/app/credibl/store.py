@@ -60,20 +60,28 @@ def store_read(session: Session, client: CreditblClient, source_id: str, product
             prior = latest_page1(session, source_id, a.path, key)
             if prior is not None:
                 _touch_read(session, prior.read_id)
-                if prior.mode != client.mode:
+                # sample → live is an upgrade; live → sample must not wipe the live label (the gate replays beside live)
+                if prior.mode != client.mode and client.mode == "live":
                     prior.mode = client.mode
             out.unchanged += 1
             continue
-        prior = session.scalars(
+        prior_rows = session.scalars(
             select(CreditblResponse).where(CreditblResponse.source_id == source_id, CreditblResponse.path == a.path, CreditblResponse.params_key == key,
                                            CreditblResponse.page == a.page).order_by(CreditblResponse.fetched_at.desc(), CreditblResponse.id.desc())
-        ).first()
-        if prior is not None and prior.checksum == a.checksum:
-            prior.last_checked_at = now
-            if prior.mode != client.mode:
-                prior.mode = client.mode
+        ).all()
+        same_mode = next((r for r in prior_rows if r.mode == client.mode and r.checksum == a.checksum), None)
+        if same_mode is not None:
+            same_mode.last_checked_at = now
             out.unchanged += 1
             continue
+        newest = prior_rows[0] if prior_rows else None
+        if newest is not None and newest.checksum == a.checksum:
+            if client.mode == "live":
+                newest.last_checked_at = now
+                newest.mode = client.mode
+                out.unchanged += 1
+                continue
+            # live row, sample client: keep the live row and store a sample copy below
         got = collect(session, source_id, a.body, mode=client.mode, published_at=a.date)
         meta = a.meta
         session.add(CreditblResponse(

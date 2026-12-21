@@ -86,6 +86,16 @@ def test_a_live_poll_of_the_same_bytes_marks_the_stored_answer_live(seeded):
     assert q(seeded, "SELECT mode FROM credibl_response") == [("live",)]
 
 
+def test_a_sample_poll_of_the_same_bytes_does_not_downgrade_live(seeded):
+    s, _ = serving(rows(("XA", "10")))
+    poll(seeded, build(s, mode="live")[0])
+    assert q(seeded, "SELECT mode FROM credibl_response") == [("live",)]
+    res = poll(seeded, build(s, mode="sample")[0])
+    assert (res.stored, res.unchanged) == (1, 0)
+    modes = sorted(q(seeded, "SELECT mode FROM credibl_response"))
+    assert modes == [("live",), ("sample",)]
+
+
 def test_a_changed_answer_is_a_new_version_and_the_old_one_stays_readable(seeded):
     s, st = serving(rows(("XA", "10"), dataset_version="c02_country_supply@1"))
     c = build(s, mode="sample")[0]
