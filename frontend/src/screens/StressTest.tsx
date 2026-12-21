@@ -3,6 +3,8 @@ import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { ModeBadge, PageHead } from '../components/ui'
 import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, requirementIssues, scenarioEffects, usd } from '../prototype/data'
+import { missingText } from '../data/credibl/envelope'
+import { reserveYearsFor } from '../data/credibl/supply'
 import { SPARE, shares, totalProduction } from '../prototype/market'
 import { RagBadge, RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -11,11 +13,22 @@ import { WhyLine, stressWhy } from '../prototype/why'
 
 const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 
+/** Mine-supply share for China, keyed by ISO code. Missing stays null with a reason; it is never 0. */
+function chinaMineShare(): { share: number; reason: null } | { share: null; reason: string } {
+  const row = shares().find((s) => s.code === 'CN')
+  const fig = reserveYearsFor('CN')
+  if (!row || row.productionKt == null) {
+    const why = fig?.production.missing_reason ? missingText(fig.production.missing_reason) : null
+    return { share: null, reason: why ? `No Credibl answer for China supply yet. ${why}` : 'No Credibl answer for China supply yet' }
+  }
+  return { share: row.share, reason: null }
+}
+
 export function StressTest() {
   const { selected, requirement, weights, scenario, setScenario, limit, priceBasis, dataBasis } = useSelection()
   const { version: qv } = useQuotes()
   const fx = scenarioEffects(scenario)
-  const china = shares().find((s) => s.country === 'China')!.share
+  const china = chinaMineShare()
   const overLimit = limit != null && selected.length > limit
 
   const { base, stress } = useMemo(() => ({
@@ -35,6 +48,7 @@ export function StressTest() {
         Re-score and re-rank the selected suppliers if China tightens tungsten export licences. The route-disruption scenario is Phase 2.
       </PageHead>
       <div className="row"><RepresentativeBadge /><ModeBadge mode="simulated" /><span className="muted small">Credibl scenario template, called for each supplier’s origin; simulated until the API is available. Effects are shown as ranges.</span></div>
+      {china.share == null && <div className="notice" role="status">{china.reason}</div>}
 
       <section className="card">
         <header><h2>Scenario: China export-licence tightening</h2><span className="muted small">Product {requirement.form} · HS 2841.80</span></header>
@@ -63,7 +77,7 @@ export function StressTest() {
       </section>
 
       <div className="grid tiles">
-        <div className="tile"><h3>World supply affected</h3><div className="big">{pct(china * fx.sev)}</div><div className="sub">China’s {pct(china)} mine-supply share × {scenario.severity}% withdrawn</div></div>
+        <div className="tile"><h3>World supply affected</h3>{china.share != null ? <><div className="big">{pct(china.share * fx.sev)}</div><div className="sub">China’s {pct(china.share)} mine-supply share × {scenario.severity}% withdrawn</div></> : <><div className="big">—</div><div className="sub">{china.reason}</div></>}</div>
         <div className="tile"><h3>Indicative price effect</h3><div className="big">+{pct(fx.priceLow)} to +{pct(fx.priceHigh)}</div><div className="sub">on suppliers fully dependent on China; scaled by each supplier’s dependence</div></div>
         <div className="tile"><h3>Lead-time effect</h3><div className="big">+{fx.leadLow.toFixed(1)} to +{fx.leadHigh.toFixed(1)} wk</div><div className="sub">range, for delivery to {scenario.destination}</div></div>
         <div className="tile"><h3>Suppliers moving down</h3><div className="big">{moved}</div><div className="sub">of {stress.ranked.length} ranked in the baseline</div></div>
@@ -113,7 +127,7 @@ export function StressTest() {
               <tbody>{SPARE.map((s) => <tr key={s.country}><td>{s.country}</td><td>{s.kt}</td><td className="small">{s.note}</td></tr>)}</tbody>
             </DataTable>
           </div>
-          <p className="muted small" style={{ marginBottom: 0 }}>Together this covers {SPARE.reduce((a, s) => a + s.kt, 0).toFixed(2)} kt against {(china * fx.sev * totalProduction()).toFixed(1)} kt of world supply affected.</p>
+          <p className="muted small" style={{ marginBottom: 0 }}>{china.share != null ? `Together this covers ${SPARE.reduce((a, s) => a + s.kt, 0).toFixed(2)} kt against ${(china.share * fx.sev * totalProduction()).toFixed(1)} kt of world supply affected.` : china.reason}</p>
         </section>
         <section className="card">
           <header><h2>Assumptions</h2></header>
