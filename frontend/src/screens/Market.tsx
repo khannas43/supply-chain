@@ -25,7 +25,6 @@ import { percentText, shownValue } from '../data/credibl/adapt'
 import type { CFigure } from '../data/credibl/envelope'
 import { priceSeries, PRICE_BENCHMARK_NOTE, ferroVolatility, BENCHMARK_VOLATILITY_NOTE } from '../data/credibl/price'
 import { RISK_INDICATORS, confidenceLine, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
-import { formatTime } from '../components/ui'
 import { concentration } from '../data/credibl/supply'
 import { crediblBadge } from '../data/credibl/store'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
@@ -291,7 +290,7 @@ function TungstenMarket() {
             </DataTable>
           </div>
           <p className="muted small"><strong>China’s score is understated:</strong> its export controls on tungsten are not in the score yet (C-08, due in Sprint 2). Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Export controls show “not available” until C-08 is delivered and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score. A country the sample does not cover shows “No C-07 sample”. Where the supplier says there is too little data (the United Kingdom and South Korea), the table shows “Insufficient data” as delivered.</p>
-          <p className="muted small" data-testid="risk-method">Methodology {METHOD.version} ({METHOD.status}) · {METHOD.computedAt ? `computed ${formatTime(METHOD.computedAt)} · ` : ''}revision {METHOD.revision ?? 'not stated'} · release {METHOD.release ?? 'not stated'} · dataset {METHOD.datasetVersion}. Trend lines are a 12-month history for China and Russia only in the sample answer; the other countries read “No history sample”.</p>
+          <p className="muted small" data-testid="risk-method">Methodology {METHOD.version} ({METHOD.status}) · revision {METHOD.revision ?? 'not stated'} · release {METHOD.release ?? 'not stated'} · dataset {METHOD.datasetVersion}. Trend lines are a 12-month history for China and Russia only in the sample answer; the other countries read “No history sample”.</p>
           <SourceNote s={SRC.risk} feeds="C-07 C-08" />
         </section>
       </div>

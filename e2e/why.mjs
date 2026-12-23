@@ -62,7 +62,8 @@ await p.goto(as('/suppliers', 'u-admin')); await p.waitForSelector('tbody tr')
   ok('B the panel lists all four dimension drivers (price and total cost, supply security, logistics, geopolitical and regulatory risk)', /Price and total cost[^]{0,40}Driven by landed cost|Price and total cost[^]{0,40}No quote/.test(t) && /Supply security[^]{0,80}Driven by/.test(t) && /Logistics[^]{0,80}Driven by/.test(t) && /Geopolitical and regulatory risk[^]{0,80}Driven by/.test(t), t.slice(0, 500))
   ok('B the panel has no "Rows per page" control or paging (its tables have 10 rows or fewer)', (await p.getByTestId('why-panel-A').locator('.pager').count()) === 0 && !/Rows per page/.test(t))
   ok('B the panel gives the line, the rules (green below 2.5, red above 3.5, 70%), the three dimensions and the metrics behind them', /^(Green|Amber|Red) because|^No rating:/.test(t) && /green below 2\.5, red above 3\.5/.test(t) && /at least 70% of metrics/.test(t) && /Supply security/.test(t) && /Logistics/.test(t) && /Geopolitical and regulatory risk/.test(t) && /Metrics behind it/i.test(t) && /Producer capacity and mine life/.test(t), t.slice(0, 200))
-  ok('B for an admin (delivery team) the World Monitor metric rows show their scores', /Origin concentration[^]{0,80}\d\.\d/.test(t), t.slice(0, 600))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. An admin sees the rating word for World Monitor metrics, not the score.
+  ok('B for an admin (delivery team) the World Monitor metric rows show ratings, no scores', /Origin concentration[^]{0,40}(Green|Amber|Red)/.test(t) && !/Origin concentration[^]{0,60}\d\.\d/.test(t), t.slice(0, 600))
   await p.keyboard.press('Escape'); await p.waitForTimeout(150)
   ok('B Escape closes the panel', (await p.getByTestId('why-panel-A').count()) === 0)
 }

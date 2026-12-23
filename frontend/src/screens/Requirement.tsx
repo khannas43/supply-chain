@@ -80,7 +80,8 @@ export function Requirement() {
           </div>
           <div className="field">
             <label htmlFor="r-grade">Grade</label>
-            <select id="r-grade" value={requirement.grade} onChange={(e) => set('grade', e.target.value)}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select>
+            <select id="r-grade" aria-describedby="r-grade-help" value={requirement.grade} onChange={(e) => set('grade', e.target.value)}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select>
+            <div id="r-grade-help" className="muted small" data-testid="req-assay-help">Use the assay on your contract or certificate. 0.885 is the minimum specification, used only when you have no assay.</div>
           </div>
           <div className="field">
             <label htmlFor="r-vol">Volume (tonnes)</label>
