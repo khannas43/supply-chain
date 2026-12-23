@@ -49,6 +49,8 @@ FILES=(
   c07/c07-06-methodology.json
   c07/c07-03-producer-scores.json
   c07/c07-04-producer-gb-hemerdon.json
+  # The demo bundle keeps the 10 Dec file under the old id: its C-05 list still uses that id. Credibl renamed it cn-xingluokeng on 23 Dec;
+  # the replay copy under the new id is made by sync-credibl-backend-samples.sh. Do not touch the bundled samples.
   c07/c07-04-producer-cn-xinglukeng.json
   c07/c07-02-country-CN.json
   c07/c07-02-country-RU.json

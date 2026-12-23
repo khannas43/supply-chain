@@ -185,7 +185,7 @@ export function Configuration() {
       <Group title="World Monitor display tier" current={TIER_OPTIONS[s.worldMonitorTier]} editable={editable}
         error={null} dirty={tier !== s.worldMonitorTier}
         onSave={() => setWorldMonitorTier(tier, by)} onProposed={() => setTier('unconfirmed')} atProposed={tier === 'unconfirmed'}
-        note="Credibl recommends the Business tier; PRD v4 says it is not needed (open query CQ-10). Until the tier is confirmed, the country risk table on Market overview shows ratings only and withholds the numeric scores.">
+        note="Credibl asks for bands only until a display licence is confirmed, so this setting has no effect for now: every role sees the band (1 to 5), never the number.">
         <div className="field">
           <label htmlFor="cfg-tier">Licence tier for client-facing display</label>
           <select id="cfg-tier" value={tier} disabled={!editable} onChange={(e) => setTier(e.target.value as WorldMonitorTier)}>

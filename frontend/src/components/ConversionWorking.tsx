@@ -10,7 +10,8 @@ export function ConversionWorking({ volumeT, totalUsd, excluded = [] }: { volume
       <div data-testid="conv-unit">{w.unitStep}</div>
       <div data-testid="conv-volume">{w.volumeStep}</div>
       <div data-testid="conv-cost">{w.costStep ?? 'No landed cost to convert, so no per-tonne figure is given'}{w.costStep && excluded.length > 0 && <> <span className="badge b-warn">Incomplete: excludes {excluded.join(' and ')}</span></>}</div>
-      <div data-testid="conv-basis">Basis: {w.basis} ({w.source}). Content set by {w.factsBasis === 'ours' ? 'the data supplier' : w.factsBasis}. {w.dataset}.</div>
+      <div data-testid="conv-basis">Basis: {w.basis === 'spec_minimum' ? 'minimum specification' : w.basis} ({w.source}). Content set by {w.factsBasis === 'ours' ? 'the data supplier' : w.factsBasis}. {w.dataset}.</div>
+      <div className="muted small" data-testid="conv-assay-help">Use the assay on your contract or certificate. 0.885 is the minimum specification, used only when you have no assay.</div>
     </div>
   )
 }

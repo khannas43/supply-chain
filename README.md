@@ -1,6 +1,6 @@
 # Supply Chain Risk
 
-Tungsten supply-chain risk MVP. The app maps a supply chain, scores suppliers against a shared taxonomy, records a buying decision, and keeps an audit trail. Credibl is the data partner: commodity reference, country supply, trade, prices, producer sites and country risk scores (draft v0.1). The client’s own quotes and settings sit beside those answers. Demo and replayed Credibl answers are labelled Sample or Simulated; only a live Credibl call is labelled Real.
+Tungsten supply-chain risk MVP. The app maps a supply chain, scores suppliers against a shared taxonomy, records a buying decision, and keeps an audit trail. Credibl is the data partner: commodity reference, country supply, trade, prices, producer sites and country risk scores (draft v0.1). The client’s own quotes and settings sit beside those answers. Demo and replayed Credibl answers are labelled Sample or Simulated; only a live Credibl call is labelled Sandbox (or Production, once production credentials are in use; `CREDIBL_ENVIRONMENT`). Credibl World Monitor (C-07) scores show as bands only for every role until a display licence is confirmed (`C07_SHOW_NUMBERS`, off).
 
 This repository is what a development team clones. Planning documents stay local (`docs/` is gitignored). Technical handover notes are in `handover/`.
 
@@ -115,7 +115,7 @@ Live mode works against Credibl’s sandbox. `CREDIBL_MODE` in `.env`:
 | `off` | Nothing is fetched; Credibl sources are hidden | — |
 | `mock` | A few invented answers in the real shape | Simulated |
 | `replay` | Saved sample answers (needs the sync scripts above) | Sample |
-| `http` | Real sandbox or production API. Needs base URL, client id and secret; sends nothing without them | Real |
+| `http` | Credibl sandbox or production API. Needs base URL, client id and secret; sends nothing without them | Sandbox or Production |
 
 Every product is off until its own switch is true (`CREDIBL_C01_ENABLED` … `CREDIBL_C07_ENABLED`). The health poll (`/v1/health`) is public and needs no secret. It may be on in this stack (`CREDIBL_HEALTH_ENABLED=true`) once live credentials are set. Tests and the gate keep it off. Demo builds (5190 and the single-file build) never call the network.
 

@@ -24,7 +24,7 @@ import { missingText } from '../data/credibl/envelope'
 import { percentText, shownValue } from '../data/credibl/adapt'
 import type { CFigure } from '../data/credibl/envelope'
 import { priceSeries, PRICE_BENCHMARK_NOTE, ferroVolatility, BENCHMARK_VOLATILITY_NOTE } from '../data/credibl/price'
-import { RISK_INDICATORS, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
+import { RISK_INDICATORS, confidenceLine, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
 import { formatTime } from '../components/ui'
 import { concentration } from '../data/credibl/supply'
 import { crediblBadge } from '../data/credibl/store'
@@ -60,7 +60,7 @@ const num = (f: CFigure) => { const v = shownValue(f); return v == null ? null :
 
 function TungstenMarket() {
   useEffect(() => { void refreshSettings() }, [])
-  const showScores = useC07Numbers() // the licence tier, or a delivery-team role
+  const showScores = useC07Numbers() // false unless the server sends C-07 numbers (C07_SHOW_NUMBERS)
   const RY = reserveYears()
   const CONC = concentration(RY.year)
   const DEP = importDependency()
@@ -212,8 +212,8 @@ function TungstenMarket() {
                 <tr key={r.id} data-testid={`series-${r.id}`}>
                   <td>{r.id.replace(/_/g, ' ')}<div className="muted small">{r.basis}</div></td>
                   <td>{r.kind === 'proxy' ? 'Proxy' : 'Benchmark'}{r.fitFor.length > 0 && <div className="muted small">Fit for {r.fitFor.join(' and ')}</div>}</td>
-                  <td>{r.status === 'available' ? 'Available' : 'Not covered'}</td>
-                  <td><FigureLine f={r.latest} /></td>
+                  <td>{r.status === 'available' ? 'Available' : r.kind === 'benchmark' ? <span data-testid={`series-listed-${r.id}`}>Listed by Credibl, no figures (licence needed)</span> : 'Not covered'}</td>
+                  <td>{r.kind === 'benchmark' && r.status !== 'available' ? <span className="muted">No figure</span> : <FigureLine f={r.latest} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -242,7 +242,7 @@ function TungstenMarket() {
       <div>
         <section className="card" data-testid="risk-card">
           <header><h2>Current risk by country</h2><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
-          {!showScores && <div className="notice info" role="note">The licence tier for displaying Credibl World Monitor scores to clients is not confirmed, so numeric scores are withheld for your role and only the ratings show. The delivery team (Data Steward, Platform Admin) sees the numbers. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
+          {!showScores && <div className="notice info" role="note">Credibl asks for bands only until a display licence is confirmed, so every role sees the band and no number. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="table-wrap">
             <DataTable className="rank">
               <thead><tr><th>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id}>{c.label}
@@ -273,7 +273,8 @@ function TungstenMarket() {
                         return <td key={i} className={`heat heat-${r}`} title={`${def.label}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? cell.band.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>
                       })}
                       <td>
-                        <RagBadge rating={rating} score={showScores ? risk.raw : undefined} />
+                        <RagBadge rating={rating} score={showScores ? risk.raw : undefined} band={showScores ? undefined : risk.band} />
+                        {confidenceLine(risk) && <div className="muted small" data-testid={`risk-conf-${risk.code}`}>{confidenceLine(risk)}</div>}
                         <RiskTrend code={risk.code} numbers={showScores} />
                         <WhyLine text={countryWhy(risk.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: isDelivered(RISK_INDICATORS[i].product) ? cl.band : null })), risk.raw, risk.withData, risk.applicable)} id={`country-${risk.code}`} />
                         {risk.state !== 'insufficient_data' && risk.cells.some((_x, i) => !isDelivered(RISK_INDICATORS[i].product)) && <div className="muted small">Partial indicators</div>}
@@ -290,7 +291,7 @@ function TungstenMarket() {
             </DataTable>
           </div>
           <p className="muted small"><strong>China’s score is understated:</strong> its export controls on tungsten are not in the score yet (C-08, due in Sprint 2). Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Export controls show “not available” until C-08 is delivered and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score. A country the sample does not cover shows “No C-07 sample”. Where the supplier says there is too little data (the United Kingdom and South Korea), the table shows “Insufficient data” as delivered.</p>
-          <p className="muted small" data-testid="risk-method">Methodology {METHOD.version} ({METHOD.status}) · computed {METHOD.computedAt ? formatTime(METHOD.computedAt) : 'not stated'} · release {METHOD.release ?? 'not stated'} · dataset {METHOD.datasetVersion}. Trend lines are a 12-month history for China and Russia only in the sample answer; the other countries read “No history sample”.</p>
+          <p className="muted small" data-testid="risk-method">Methodology {METHOD.version} ({METHOD.status}) · {METHOD.computedAt ? `computed ${formatTime(METHOD.computedAt)} · ` : ''}revision {METHOD.revision ?? 'not stated'} · release {METHOD.release ?? 'not stated'} · dataset {METHOD.datasetVersion}. Trend lines are a 12-month history for China and Russia only in the sample answer; the other countries read “No history sample”.</p>
           <SourceNote s={SRC.risk} feeds="C-07 C-08" />
         </section>
       </div>

@@ -11,7 +11,7 @@ This is the one-page runbook for going live. Demo builds (5190 and the single-fi
 1. Set in `.env`: `CREDIBL_BASE_URL`, `CREDIBL_CLIENT_ID`, `CREDIBL_CLIENT_SECRET`, and `CREDIBL_MODE=http`.
 2. Turn on the products you need (`CREDIBL_C01_ENABLED=true` through `CREDIBL_C07_ENABLED=true` for the delivered products).
 3. Restart the worker: `docker compose up -d worker`.
-4. Confirm Source health shows dataset versions, and that C-01 / C-02 labels read **Real** (they read **Sample** while answers are replayed).
+4. Confirm Source health shows dataset versions, and that C-01 / C-02 labels read **Sandbox** (they read **Sample** while answers are replayed).
 5. Run the first-live-call kit (it needs the test packages, so run it in the worker image with them installed):
    `docker compose run --rm --no-deps -u root -e CREDIBL_MODE=http -e PIP_DEFAULT_TIMEOUT=300 -v "$PWD:/repo" -w /repo worker sh -c "pip install -q -r backend/requirements-dev.txt && python3 scripts/credibl-first-live.py"`
    It reads one page of each delivered product, plus `/convert` and `/countries/CN` (built to draft v0.1, check on first live call), runs the draft v0.1 contract checks, and writes `docs/agent-reports/<stamp>-credibl-first-live.md`.

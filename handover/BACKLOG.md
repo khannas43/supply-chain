@@ -13,6 +13,7 @@ Priority: **P1** before any client use, **P2** before UAT, **P3** later.
 | 7 | Match method and licence tiers from Credibl | P2 | Credibl | C-07 numbers show only to steward and admin unless the licence tier is business. |
 | 8 | UAT: run the 64 cases, fix findings | P2 | items 1 to 4 | Test cases kept by the owner (UAT workbook). |
 | 9 | Demo path and talking points | P2 | UAT | Owner-led. |
+| 9a | Supplier assay on the Requirement screen | P2 | none | Conversions and landed cost would use the assay the buyer enters; today they use the 0.885 minimum specification, labelled as the minimum (23 Dec). |
 | 10 | Single-file demo build | P3 | none | Branch archived as tag `archive/feat/single-file-demo`. |
 | 11 | Hide the demo-accounts list in production | P3 | owner decision | Visible behind a setting for now, by the owner's choice. |
 | 12 | Production deployment (hosting, TLS, backups, monitoring, Keycloak hardening) | P3 | items 1 to 3 | Today the app runs on Docker Compose locally. |

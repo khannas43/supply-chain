@@ -1,5 +1,5 @@
 import { registryMatch } from '../data/credibl/registry'
-import { producerScore } from '../data/credibl/risk'
+import { confidenceLine, producerScore } from '../data/credibl/risk'
 import { ratingOf } from '../prototype/data'
 import { RagBadge } from '../prototype/parts'
 import { useC07Numbers } from '../prototype/c07'
@@ -16,7 +16,8 @@ export function ProducerScoreNote({ s, detail = false }: { s: Supplier; detail?:
   return (
     <div className="small" data-testid={`producer-score-${s.id}`}>
       <span className="muted">C-07 producer </span>
-      <RagBadge rating={rating} score={numbers ? score.raw : undefined} />
+      <RagBadge rating={rating} score={numbers ? score.raw : undefined} band={numbers ? undefined : score.band} />
+      {confidenceLine(score) && <div className="muted small" data-testid={`producer-conf-${s.id}`}>{confidenceLine(score)}</div>}
       {detail && (
         <>
           {score.reasons.length > 0 && <div className="muted">{score.reasons.join(' · ')}</div>}

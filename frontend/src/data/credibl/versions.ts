@@ -97,6 +97,16 @@ export interface CrediblVersionStamp {
   dataset: string | null
   fetchedAt: string | null
   methodology?: string | null
+  /** C-07 only: each country score's revision, and the data versions the scores were built from (meta.inputs). Credibl no longer sends computed_at. */
+  revisions?: Record<string, number>
+  inputs?: Record<string, string | null>
+}
+
+function c07Basis(): { revisions: Record<string, number>; inputs: Record<string, string | null> } {
+  const set = countryRisks()
+  const revisions: Record<string, number> = {}
+  for (const r of set.rows) if (r.revision != null) revisions[r.code] = r.revision
+  return { revisions, inputs: { ...((set.meta as { inputs?: Record<string, string | null> | null }).inputs ?? {}) } }
 }
 
 /** Snapshot of every delivered product that has a stored answer, for an issued pack. Never re-read on Open. */
@@ -109,6 +119,7 @@ export function crediblStamp(): CrediblVersionStamp[] {
         dataset: r.dataset,
         fetchedAt: a?.fetched_at ?? null,
         methodology: r.product === 'C-07' ? methodologyRecord().version : undefined,
+        ...(r.product === 'C-07' ? c07Basis() : {}),
       }
     })
   } catch {

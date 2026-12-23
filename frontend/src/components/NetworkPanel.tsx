@@ -4,7 +4,7 @@ import { FigureLine } from './FigureLine'
 import { OwnershipChain } from './OwnershipChain'
 import { RiskTrend } from './RiskTrend'
 import { chainOf } from '../data/credibl/registry'
-import { RISK_INDICATORS, riskFor } from '../data/credibl/risk'
+import { RISK_INDICATORS, confidenceLine, riskFor } from '../data/credibl/risk'
 import { WhyLine, countryWhy } from '../prototype/why'
 import { reserveYearsFor } from '../data/credibl/supply'
 import { COMTRADE_NOTE, dependencyFor } from '../data/credibl/trade'
@@ -41,7 +41,8 @@ function CountryRating({ code, numbers }: { code: string | null; numbers: boolea
         : !r ? <span className="muted">No C-07 sample for this country</span>
           : (
             <>
-              <RagBadge rating={r.raw == null ? 'insufficient' : ratingOf(r.raw)} score={numbers ? r.raw : undefined} />
+              <RagBadge rating={r.raw == null ? 'insufficient' : ratingOf(r.raw)} score={numbers ? r.raw : undefined} band={numbers ? undefined : r.band} />
+              {confidenceLine(r) && <div className="muted small" data-testid="panel-confidence">{confidenceLine(r)}</div>}
               <WhyLine text={countryWhy(r.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: cl.band })), r.raw, r.withData, r.applicable)} />
               <RiskTrend code={code} numbers={numbers} />
               <div className="muted small">{r.withData} of {r.applicable} indicators have data{r.state === 'insufficient_data' ? ' · insufficient data, as delivered' : ''}</div>
@@ -151,7 +152,7 @@ function CountryBody({ node, numbers }: { node: GNode; numbers: boolean }) {
         <dt>Import dependency</dt><dd data-testid="panel-dependency">{dep ? <><FigureLine f={dep.source_share} /><div className="muted small">APT imports, top source {dep.top_source ?? 'not given'}</div></> : <span className="muted">Not in the C-03 sample (it covers only some importing countries)</span>}</dd>
         <dt>Rating</dt><dd><CountryRating code={code} numbers={numbers} /></dd>
       </dl>
-      <p className="muted small">{numbers ? '' : 'World Monitor scores (C-07) show as ratings only for this role. '}Sample figures (C-02, C-03, C-07), each with its own source and date.</p>
+      <p className="muted small">{numbers ? '' : 'World Monitor scores (C-07) show as bands only (Credibl asks for this for now). '}Sample figures (C-02, C-03, C-07), each with its own source and date.</p>
     </div>
   )
 }
