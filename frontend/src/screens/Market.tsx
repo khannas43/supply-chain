@@ -212,7 +212,7 @@ function TungstenMarket() {
                   <td>{r.id.replace(/_/g, ' ')}<div className="muted small">{r.basis}</div></td>
                   <td>{r.kind === 'proxy' ? 'Proxy' : 'Benchmark'}{r.fitFor.length > 0 && <div className="muted small">Fit for {r.fitFor.join(' and ')}</div>}</td>
                   <td>{r.status === 'available' ? 'Available' : r.kind === 'benchmark' ? <span data-testid={`series-listed-${r.id}`}>Listed by Credibl, no figures (licence needed)</span> : 'Not covered'}</td>
-                  <td>{r.kind === 'benchmark' && r.status !== 'available' ? <span className="muted">No figure</span> : <FigureLine f={r.latest} />}</td>
+                  <td><FigureLine f={r.latest} /></td>
                 </tr>
               ))}
             </tbody>

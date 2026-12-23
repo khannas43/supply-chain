@@ -248,7 +248,8 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="pri
 {
   const cat = p.locator('[data-testid="price-catalogue"]')
   const bench = (await cat.locator('[data-testid="series-apt_cif_rotterdam_baltimore"]').innerText()).replace(/\s+/g, ' ')
-  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Not covered/.test(bench), bench)
+  // CHANGED (expected, not loosened): the status of a benchmark with no figures now reads "Listed by Credibl, no figures (licence needed)" (Credibl documents, 23 Dec), not "Not covered"
+  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Listed by Credibl, no figures \(licence needed\)/.test(bench), bench)
   ok('8 the benchmark rows say the licence is the reason in Details (benchmark licence, never show)', /Benchmark licence/.test(bench) && /Never show/.test(bench), bench)
   const proxy = (await cat.locator('[data-testid="series-eu_import_uv_ferro_tungsten"]').innerText()).replace(/\s+/g, ' ')
   ok('8 a proxy series in the same table shows its latest price through the same line (EUR, source, as-of, Not scaled)', /112,686/.test(proxy) && /Not scaled/.test(proxy) && /Eurostat/.test(proxy), proxy)
