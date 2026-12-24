@@ -31,7 +31,7 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
   ok('A the ranked rows run from the most favourable overall score upwards', overall.every((v, i) => i === 0 || overall[i - 1] <= v), overall.join(', '))
   ok('A the one unranked row is last: Fergana (short of data)', n.slice(5).join() === 'Fergana Minerals')
   const u = p.locator('table.rank tbody tr.unranked')
-  ok('A one row carries the "unranked" style, and every unranked row has "–" for the landed cost, overall and the four dimensions', (await u.count()) === 1 && (await u.evaluateAll((trs) => trs.every((tr) => [...tr.querySelectorAll('td')].filter((_, i) => i !== 1).every((td) => td.textContent.trim() === '–')))))
+  ok('A one row carries the "unranked" style, and every unranked row has "–" for the landed cost, overall and the four dimensions', (await u.count()) === 1 && (await u.evaluateAll((trs) => trs.every((tr) => [...tr.querySelectorAll('td')].filter((_, i, all) => i !== 1 && i !== all.length - 1).every((td) => td.textContent.trim() === '–') /* CHANGED (expected, not loosened): the last cell is now the Sanctions column, which shows a flag, not a figure */))))
   const d = (await p.getByTestId('cmp-row-D').innerText()).replace(/\s+/g, ' ')
   const f = (await p.getByTestId('cmp-row-F').innerText()).replace(/\s+/g, ' ')
   ok('A Dnepr: ranked fifth with the flag "Sanctions match", and no word "Excluded" or "Held" anywhere in its row', /Sanctions match/.test(d) && !/Excluded|Held for review/.test(d) && /^5 /.test(d), d)

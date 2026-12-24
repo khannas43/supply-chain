@@ -10,8 +10,8 @@ export function CrediblGate({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0)
   useEffect(() => {
     let live = true
-    hydrateCredibl().then(async () => {
-      await refreshC09() // our suppliers' screenings and matches (nothing in the demo builds)
+    hydrateCredibl().then(() => {
+      void refreshC09() // our suppliers' screenings and matches (nothing in the demo builds); screens follow it through useC09, so first paint does not wait for it
       if (!live) return
       try { setReferenceLayer(aptReferenceLayer()); applyCrediblConversion() } catch { /* missing answer: screens say so */ }
       setTick((n) => n + 1)

@@ -17,7 +17,7 @@ const { ctx, page: p, errors } = await devPage(browser)
 const go = async (path, persona = A) => { await p.goto(as(path, persona)); await p.waitForSelector('.page'); await p.waitForTimeout(300) }
 // move inside the running app without a reload (a reload would empty every in-memory store)
 const nav = async (path) => { await p.evaluate((x) => { window.history.pushState({}, '', x); window.dispatchEvent(new PopStateEvent('popstate')) }, path); await p.waitForSelector('.page'); await p.waitForTimeout(250) }
-const names = async () => (await p.locator('tbody tr td:nth-child(2) a, tbody tr td:first-child button.linkbtn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean)
+const names = async () => (await p.locator('tbody tr td:nth-child(2) a, tbody tr td button.linkbtn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean)
 const dashNames = async () => (await p.locator('table tbody tr td:nth-child(2) > a').allInnerTexts()).map((t) => t.trim())
 const showing = async () => (await T('flt-showing').innerText()).trim()
 const pageSize = async () => { await p.locator('.pager select[aria-label="Rows per page"]').first().selectOption('100').catch(() => {}); await p.waitForTimeout(150) }
@@ -39,7 +39,7 @@ await go('/suppliers')
 {
   const opts = async (id) => (await T(id).locator('option').allInnerTexts()).map((t) => t.trim())
   ok('A the rating filter offers All, Green, Amber, Red, Knocked out and Not scored', (await opts('flt-rating')).join() === 'All,Green,Amber,Red,Knocked out,Not scored')
-  ok('A the sanctions filter offers All, Flagged, Clear and Not screened', (await opts('flt-sanctions')).join() === 'All,Flagged,Clear,Not screened')
+  ok('A the sanctions filter offers All, Flagged, Listed, Needs a check, Clear and Not screened', (await opts('flt-sanctions')).join() === 'All,Flagged,Listed,Needs a check,Clear,Not screened') // CHANGED (expected, not loosened): C-09 adds Listed and Needs a check to the sanctions filter
   ok('A there is a "Best choice only" tick box', (await T('flt-best').count()) === 1 && /Best choice only/.test(await p.locator('label:has([data-testid=flt-best])').innerText()))
   const labels = (await p.locator('.filters .field > label').allInnerTexts()).map((t) => t.trim()).filter(Boolean)
   const nine = ['Search', 'Country', 'Stage', 'Emerging', 'Product form', 'Asset type', 'Capacity vs 50 t required', 'Qualification (APT)', 'Data completeness']

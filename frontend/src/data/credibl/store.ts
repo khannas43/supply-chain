@@ -177,7 +177,7 @@ export async function hydrateCredibl(): Promise<void> {
   try {
     if (STANDALONE) hydrateSamples()
     else {
-      const [c01, c02, c03, c04, c05, c07, health] = await Promise.all([
+      const [c01, c02, c03, c04, c05, c07, health, c09] = await Promise.all([
         api.get<StoredAnswer[]>('/credibl/answers/c01'),
         api.get<StoredAnswer[]>('/credibl/answers/c02'),
         api.get<StoredAnswer[]>('/credibl/answers/c03'),
@@ -185,6 +185,8 @@ export async function hydrateCredibl(): Promise<void> {
         api.get<StoredAnswer[]>('/credibl/answers/c05'),
         api.get<StoredAnswer[]>('/credibl/answers/c07'),
         api.get<StoredAnswer>('/credibl/health'),
+        // C-09 is optional: when it is not stored (its switch is off, or a demo build) the screens show nothing for it and nothing breaks.
+        api.get<StoredAnswer[]>('/credibl/answers/c09').catch(() => [] as StoredAnswer[]),
       ])
       take(c01, 'c01')
       take(c02, 'c02')
@@ -193,8 +195,7 @@ export async function hydrateCredibl(): Promise<void> {
       take(c05, 'c05')
       take(c07, 'c07')
       take([health], 'health')
-      // C-09 is optional: when it is not stored (its switch is off, or a demo build) the screens show nothing for it and nothing breaks.
-      try { const c09 = await api.get<StoredAnswer[]>('/credibl/answers/c09'); if (c09.length) take(c09, 'c09') } catch { /* not stored */ }
+      if (c09.length) take(c09, 'c09')
     }
     ready = true
   } catch (e) {
