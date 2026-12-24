@@ -1,4 +1,5 @@
 import { registryMatch } from '../data/credibl/registry'
+import { useC09 } from '../data/credibl/c09'
 import { confidenceLine, producerScore } from '../data/credibl/risk'
 import { ratingOf } from '../prototype/data'
 import { RagBadge } from '../prototype/parts'
@@ -7,6 +8,7 @@ import type { Supplier } from '../prototype/data'
 
 /** C-07 producer score, only after a genuine C-05 match. Unmatched suppliers keep today's rating and show nothing extra. */
 export function ProducerScoreNote({ s, detail = false }: { s: Supplier; detail?: boolean }) {
+  useC09() // C-09 loads after first paint; this screen follows it
   const match = registryMatch(s)
   if (!match) return null
   const score = producerScore(match.site_id)

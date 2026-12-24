@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useC09 } from '../data/credibl/c09'
 import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useResolvedTheme } from '../theme'
@@ -40,6 +41,7 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 const asOfText = (s: string | null) => (s == null ? 'Not supplied' : /^\d{4}-\d{2}-\d{2}$/.test(s) ? fmtDate(s) : s)
 
 export function Network() {
+  useC09() // C-09 loads after first paint; this screen follows it
   return <ReactFlowProvider><NetworkInner /></ReactFlowProvider>
 }
 

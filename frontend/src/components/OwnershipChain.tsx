@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
+
 import { FigureLine, confidenceText } from './FigureLine'
 import { type Chain, type ChainParty, locationText, normaliseName, registryAssets, registryStats } from '../data/credibl/registry'
-import { FIXED_NOTE, STATUS_WORD, c09Present, companiesOfSite, effectiveScreening, flagOf } from '../data/credibl/c09'
+import { FIXED_NOTE, STATUS_WORD, c09Present, companiesOfSite, effectiveScreening, flagOf, useC09 } from '../data/credibl/c09'
 import { C09Badge } from '../prototype/parts'
 import { missingText } from '../data/credibl/envelope'
 import { crediblBadge } from '../data/credibl/store'
@@ -29,6 +30,7 @@ function PartyLine({ role, p }: { role: string; p: ChainParty | null }) {
 const eff = (id: string) => effectiveScreening(id)
 
 function Companies({ chain }: { chain: Chain }) {
+  useC09() // C-09 loads after first paint; this screen follows it
   if (!c09Present()) return null
   const found = companiesOfSite(chain.siteId)
   if (!found.length) return <p className="muted small" data-testid="company-layer" style={{ marginBottom: 0 }}>No company is linked to this site in C-09.</p>

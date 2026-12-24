@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useC09 } from '../data/credibl/c09'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -229,6 +230,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 const clientRefText = (r: { usdPerT: number | null; asOf: string; source: string }) => joinParts([`USD ${Math.round(r.usdPerT ?? 0).toLocaleString('en-GB')} per tonne APT, ${fmtDate(r.asOf)}`, r.source])
 
 export function Decision() {
+  useC09() // C-09 loads after first paint; this screen follows it
   const { user } = useAuth()
   const c07Numbers = useC07Numbers()
   const commodity = useActiveCommodity()

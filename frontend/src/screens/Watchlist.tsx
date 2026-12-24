@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useC09 } from '../data/credibl/c09'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -10,6 +11,7 @@ import { usePilot, watchersOf } from '../prototype/pilot'
 import { ROLE_LABEL, type Role } from '../auth/roles'
 
 export function Watchlist() {
+  useC09() // C-09 loads after first paint; this screen follows it
   const { user, can } = useAuth()
   const { watched, notices } = useWatch()
   const pilot = usePilot()

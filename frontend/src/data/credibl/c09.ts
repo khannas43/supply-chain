@@ -197,6 +197,9 @@ function set(v: View) {
   listeners.forEach((l) => l())
 }
 
+/** C-09 answers arrived after first paint: refresh the flags on our suppliers and tell every screen that reads C-09. */
+export function notifyC09() { state = { ...state }; applyC09(); listeners.forEach((l) => l()) }
+
 export async function refreshC09(): Promise<void> {
   if (STANDALONE) return
   try { set(await api.get<View>('/c09/matches')) } catch { /* not signed in, or the server does not have C-09: nothing is shown */ }
