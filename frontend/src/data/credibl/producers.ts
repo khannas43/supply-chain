@@ -6,6 +6,8 @@ import { type RegistryAsset, normaliseName, producerSites, registryAssets } from
 import { companiesOfSite, effectiveScreening, flagOf, type C09Flag, type Entity } from './c09'
 import { producerScore } from './risk'
 import { siteHazards } from './extras'
+import { aptForm } from './convert'
+import { missingText } from './envelope'
 import { stageFromSource, type Stage } from '../stage'
 import { SUPPLIER_BY_ID, ratingOf, type AssetType, type Rating, type Supplier } from '../../prototype/data'
 import { STANDALONE } from '../../api/standalone'
@@ -84,6 +86,20 @@ export function topHazard(p: CrediblProducer) {
     if (!top || LEVEL_ORDER.indexOf(h.highest.level!) > LEVEL_ORDER.indexOf(top.level)) top = { site: a.name, label: h.highest.label, level: h.highest.level!, word: h.highest.levelWord }
   }
   return top
+}
+
+export interface ProducerSiteCapacity { siteId: string; name: string; wo3: number | null; apt: number | null; reason: string | null }
+export interface ProducerCapacity { sites: ProducerSiteCapacity[]; aptTotal: number | null; factor: number; working: string }
+/** Credibl gives capacity in t WO3 a year. The comparison counts APT-equivalent, so each figure is divided by the C-01 content of APT (0.885, the minimum specification). A missing figure stays null with Credibl's own reason: it is never 0. */
+export function producerCapacity(p: CrediblProducer): ProducerCapacity {
+  const factor = Number(aptForm().contentText)
+  const sites = p.sites.map((a) => {
+    const raw = a.capacity.value
+    const wo3 = raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw)
+    return { siteId: a.site_id, name: a.name, wo3, apt: wo3 == null ? null : wo3 / factor, reason: wo3 == null ? missingText(a.capacity.missing_reason) : null }
+  })
+  const known = sites.filter((x) => x.apt != null)
+  return { sites, aptTotal: known.length ? known.reduce((n, x) => n + x.apt!, 0) : null, factor, working: `converted at the ${aptForm().contentText} minimum (Credibl C-01)` }
 }
 
 const ASSET: Record<string, AssetType> = { mine: 'Mine', refinery: 'Refinery' }

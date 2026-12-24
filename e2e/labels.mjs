@@ -87,6 +87,17 @@ await p.getByRole('button', { name: 'Add to comparison' }).click()
 await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForTimeout(800)
 const why = await p.getByTestId('cmp-reason-cr-drakelands-restoration').innerText().catch(() => '')
 ok('in the comparison a producer with no quote is listed unranked, with the reason "No quote"', /No quote/.test(why), why)
+// capacity in the comparison: Credibl's t WO3 converted to APT-equivalent with the C-01 content, the working beside the figure, a missing figure never 0
+await p.goto(as('/suppliers', 'u-analyst-a')); await p.waitForSelector('[data-testid="credibl-producers"]')
+const capRows = await p.locator('[data-testid^="cr-row-"]').evaluateAll((e) => e.map((r) => ({ id: r.getAttribute('data-testid').slice(7), missing: /not disclosed|not reported/i.test(r.querySelector('[data-testid^="cr-capacity-"]')?.textContent ?? '') && !/\d[\d,]*\s*t/.test(r.querySelector('[data-testid^="cr-capacity-"]')?.textContent ?? '') })))
+const withCap = capRows.find((r) => !r.missing), noCap = capRows.find((r) => r.missing)
+for (const r of [withCap, noCap].filter(Boolean)) { await p.goto(as(`/suppliers/${r.id}`, 'u-analyst-a')); await p.waitForSelector('[data-testid="producer-profile"]'); await p.getByRole('button', { name: 'Add to comparison' }).click() }
+await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForSelector('[data-testid^="cmp-capacity-cr-"]')
+if (withCap) { const t = await p.getByTestId(`cmp-capacity-${withCap.id}`).innerText(); ok('comparison: a disclosed Credibl capacity is converted to APT-equivalent with the working beside it', /t APT-equivalent a year/.test(t) && /t WO₃ ÷ 0\.885 = /.test(t) && /converted at the 0\.885 minimum \(Credibl C-01\)/.test(t), t.slice(0, 300)) }
+else ok('comparison: no producer has a disclosed capacity in this run (nothing to convert)', true)
+if (noCap) { const t = await p.getByTestId(`cmp-capacity-${noCap.id}`).innerText(); ok('comparison: a missing Credibl capacity says not disclosed with Credibl\'s reason, never 0', /not disclosed/i.test(t) && !/\b0 t\b/.test(t) && !/APT-equivalent a year/.test(t) && (await p.getByTestId(`cmp-capacity-none-${noCap.id}`).count()) === 1, t.slice(0, 300)) }
+else ok('comparison: every producer has a disclosed capacity in this run (no missing figure to check)', true)
+ok('comparison: producers with a capacity stay unranked (no quote)', (await p.getByTestId(`cmp-row-${(withCap ?? noCap).id}`).getAttribute('data-pinned')) === 'last')
 ok('and it is not in the ranking (it sits with the unranked rows)', (await p.getByTestId('cmp-row-cr-drakelands-restoration').getAttribute('data-pinned')) === 'last')
 ok('the comparison strip names representative suppliers only while a representative supplier is selected', (await attr('data-representative')).includes('suppliers'))
 
@@ -95,5 +106,8 @@ await p.goto(as('/suppliers/A', 'u-analyst-a')); await p.waitForTimeout(700)
 const labels = await p.locator('[data-section-label]').evaluateAll((e) => e.map((x) => `${x.getAttribute('data-section-label')}|${x.textContent}`))
 ok('a representative supplier profile labels identity, qualification and quotes Representative', labels.some((l) => /representative\|Representative: identity, qualification/.test(l)) && labels.some((l) => /representative\|Representative: quotes/.test(l)), labels.join(' ; '))
 ok('and its export-control line is labelled Credibl when C-08 is stored', !(await p.locator('[data-testid="export-line"]').count()) || labels.some((l) => /credibl\|Credibl (Sandbox|Production|Sample): C-08/.test(l)))
+await p.goto(as('/data', 'u-admin')); await p.waitForSelector('table tbody tr'); await p.waitForTimeout(500)
+const dq = await body()
+ok('Data and quotes: C-08, C-09, C-11 and C-12 no longer say "expected Sprint 2"; C-10 still does', !/C-(08|09|11|12),? expected Sprint/.test(dq) && /C-10,? expected Sprint 2/.test(dq) && /reader built, connected on the sandbox/.test(dq))
 ok('no script errors', errors.length === 0, errors.join(' | '))
 await finish(browser)
