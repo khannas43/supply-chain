@@ -67,11 +67,11 @@ ok('a capacity Credibl does not disclose shows its reason, never 0', cap.length 
 ok('at least one producer has a capacity figure (Hemerdon ore capacity or a disclosed capacity) or all say why they have none', cap.every((t) => t.trim().length > 0))
 
 // the Source filter
-await p.selectOption('.filters select >> nth=0', 'rep')
+await p.selectOption('.field:has(label:text-is("Source")) select', 'rep')
 ok('Source: Representative suppliers hides the Credibl producers', (await p.getByTestId('credibl-producers').count()) === 0 && (await p.getByTestId('representative-suppliers').count()) === 1)
-await p.selectOption('.filters select >> nth=0', 'credibl')
+await p.selectOption('.field:has(label:text-is("Source")) select', 'credibl')
 ok('Source: Credibl producers hides the representative suppliers', (await p.getByTestId('representative-suppliers').count()) === 0 && (await p.locator('[data-testid^="cr-row-"]').count()) === n)
-await p.selectOption('.filters select >> nth=0', 'any')
+await p.selectOption('.field:has(label:text-is("Source")) select', 'any')
 await p.fill('.filters input >> nth=0', 'korea')
 ok('the search narrows the Credibl producers too and says how many', (await p.locator('[data-testid^="cr-row-"]').count()) === 1 && /Showing 1 of 9/.test(await p.getByTestId('cr-count').innerText()))
 await p.fill('.filters input >> nth=0', '')

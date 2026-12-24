@@ -128,7 +128,6 @@ export function SupplierDashboard() {
 
       <section className="card">
         <div className="filters">
-          <Filter label="Source" value={f.source} onChange={set('source')} options={[['credibl', 'Credibl producers'], ['rep', 'Representative suppliers']]} />
           <div className="field"><label>Search</label><input value={f.q} onChange={(e) => set('q')(e.target.value)} placeholder="Name or country" /></div>
           <Filter label="Country" value={f.country} onChange={set('country')} options={uniq(SUPPLIERS.map((s) => s.country)).map((c) => [c, c])} />
           <Filter label="Stage" value={f.stage} onChange={set('stage')} options={STAGE_LABELS.map((c) => [c, c])} />
@@ -139,6 +138,7 @@ export function SupplierDashboard() {
           <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
           <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
           <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
+          <Filter label="Source" value={f.source} onChange={set('source')} options={[['credibl', 'Credibl producers'], ['rep', 'Representative suppliers']]} />
           <div className="field"><label>&nbsp;</label><button className="btn" onClick={reset}>Reset filters</button></div>
         </div>
       </section>
