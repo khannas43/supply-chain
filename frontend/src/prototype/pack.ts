@@ -18,6 +18,7 @@ import {
   type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
 import { packScreening, type PackScreening } from '../data/credibl/c09'
+import { creditLines } from '../data/credibl/store'
 
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
 export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; sanctions?: string; screening?: PackScreening; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
@@ -52,6 +53,8 @@ export interface PackData {
   rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number | null; lastChange: string }
   /** Credibl dataset (and C-07 methodology) in force when issued. Absent on packs issued before this existed. */
   crediblVersions?: CrediblVersionStamp[]
+  /** The credit lines the Credibl data in this pack asks for, recorded when it was issued (D-01). Absent on packs issued before this existed. */
+  credits?: string[]
 }
 
 const priceBasisOf = (indicative: boolean, quotedOn: string | undefined, reference: string) =>
@@ -155,6 +158,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
     crediblVersions: crediblStamp(shownLines(all.map((a) => ({ id: a.supplier.id, name: a.supplier.name, country: a.supplier.country })), req.delivery)),
+    credits: creditLines(crediblStamp().map((v) => v.product)),
   }
 }
 

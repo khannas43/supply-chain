@@ -88,6 +88,11 @@ export function csvOf(p: PackData, version?: number, c07Numbers = false) {
   L.push(row('Credibl versions in force when issued'))
   if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', [v.methodology, v.revisions && Object.keys(v.revisions).length ? `revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(' ')}` : '', v.inputs && Object.keys(v.inputs).length ? `built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'none'}`).join(' ')}` : ''].filter(Boolean).join('; '), v.fetchedAt ?? '')))
   else L.push(row('Credibl versions not recorded'))
+  L.push('')
+  L.push(row('Credits'))
+  if (p.credits === undefined) L.push(row('Credit lines not recorded: this pack was issued before they were kept'))
+  else if (p.credits.length === 0) L.push(row('No Credibl data in this pack'))
+  else p.credits.forEach((c) => L.push(row('Credit', c)))
   return L.join('\n')
 }
 
@@ -209,6 +214,10 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
             ))}
           </ul>
         ) : <p className="small muted" style={{ margin: '2px 0 0' }}>Credibl versions not recorded.</p>}
+        <strong className="small" style={{ display: 'block', marginTop: 6 }}>Credits</strong>
+        {p.credits === undefined ? <p className="small muted" style={{ margin: '2px 0 0' }} data-testid="pack-credits">Credit lines not recorded: this pack was issued before they were kept.</p>
+          : p.credits.length === 0 ? <p className="small muted" style={{ margin: '2px 0 0' }} data-testid="pack-credits">No Credibl data in this pack.</p>
+          : <ul className="small" data-testid="pack-credits" style={{ margin: '2px 0 0', paddingLeft: 18 }}>{p.credits.map((c) => <li key={c}>{c}</li>)}</ul>}
       </Section>
       {p.simulatedEvents && p.simulatedEvents.length > 0 && (
         <Section n={9} title="Simulated events and mitigation">
