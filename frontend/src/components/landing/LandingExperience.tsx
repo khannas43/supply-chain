@@ -125,6 +125,12 @@ export default function LandingExperience({
       </header>
       <main className="landing-stage landing-stage--split">
         <section
+          className="landing-signin-area"
+          aria-label="Sign in to Supply Chain Risk"
+        >
+          <SignInCard onSubmit={onSubmit} error={error} />
+        </section>
+        <section
           className="landing-globe-area"
           aria-label="Platform capabilities"
         >
@@ -144,12 +150,6 @@ export default function LandingExperience({
               </div>
             ))}
           </div>
-        </section>
-        <section
-          className="landing-signin-area"
-          aria-label="Sign in to Supply Chain Risk"
-        >
-          <SignInCard onSubmit={onSubmit} error={error} />
         </section>
       </main>
     </div>
