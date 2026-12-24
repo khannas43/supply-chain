@@ -24,3 +24,5 @@ frontend/src/data/credibl/samples/
 
 # Credibl answers and the draft API file are copied from docs/ by scripts/sync-credibl-backend-samples.sh and never committed
 backend/seed/credibl-samples/
+frontend/dist-single/
+frontend/dist-single-masked/
