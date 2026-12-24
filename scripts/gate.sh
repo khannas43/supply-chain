@@ -2,6 +2,11 @@
 # One command that runs every check on whatever is in the working tree and writes a report to docs/gate-reports/.
 # Usage: scripts/gate.sh [label]                  (exit code 0 only if every check passed)
 #        scripts/gate.sh [label] --suites "a b"   (QUICK: tsc, vite build, named suites only; not a full gate)
+#        scripts/gate.sh --verify-merge <branch>  (after a --no-ff merge: passes only if HEAD has the same tree as the branch tip and the
+#                                                  branch's last full gate report for that tip says ALL PASSED; otherwise a full gate on main is needed)
+# Two lanes. Lane A (shared database): pytest, then the server e2e suites, then the real-Keycloak login. Lane B (no database): the demo
+# e2e suites against the standalone build; it starts as soon as the vite build is done and runs at the same time as lane A. Every row
+# stays and the report keeps one order; each lane writes its own log; any failing row in either lane fails the gate.
 # It never prints or stores the demo password. It never edits .env. Suites run with CREDIBL_MODE=replay
 # and every product switch and the health poll off; the owner's Credibl settings are restored at the end
 # (also on failure or Ctrl-C). It leaves the API in Keycloak mode with the test endpoints off.
@@ -18,21 +23,43 @@ unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
 DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 why bestchoice filters store-loading signin server many credibl-read bands"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"
 
-LABEL=manual; QUICK=""; NAMED=""
+LABEL=manual; QUICK=""; NAMED=""; VERIFY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --suites) NAMED="${2-}"; QUICK=1; shift 2 ;;
+    --verify-merge) VERIFY="${2-}"; [ -n "$VERIFY" ] || { echo "usage: scripts/gate.sh --verify-merge <branch>" >&2; exit 2; }; shift 2 ;;
     *) LABEL="$1"; shift ;;
   esac
 done
+
+if [ -n "$VERIFY" ]; then
+  # No gate runs here: it only compares the merged tree with the tree that was gated.
+  sha="$(git rev-parse --verify -q "$VERIFY^{commit}")" || { echo "No such branch or tag: $VERIFY" >&2; exit 2; }
+  short="$(git rev-parse --short=7 "$sha")"
+  if ! git diff --quiet "$sha" HEAD; then echo "Merge tree differs from $VERIFY ($short): a full gate on main is needed."; exit 1; fi
+  rep=""
+  for f in $(ls -1 "$ROOT"/docs/gate-reports/*.md 2>/dev/null | sort -r); do
+    head -1 "$f" | grep -q "(QUICK)" && continue
+    sed -n 3p "$f" | grep -q ", commit $short," || continue
+    rep="$f"; break
+  done
+  [ -n "$rep" ] || { echo "No full gate report for $VERIFY at $short: a full gate on main is needed."; exit 1; }
+  grep -q '^\*\*Result: ALL PASSED\*\*' "$rep" || { echo "The last full gate report for $short ($rep) does not say ALL PASSED: a full gate on main is needed."; exit 1; }
+  if grep -q '^Tracked changes:' "$rep" && ! grep -q '^Tracked changes: none' "$rep"; then echo "The gate for $short ran with changes to tracked files ($rep): a full gate on main is needed."; exit 1; fi
+  echo "Merge tree identical to gated commit $sha; gate report $rep"
+  exit 0
+fi
 
 gate_lock_acquire "gate $LABEL"
 export GATE_LOCK_HELD="$$"
 
 TS="$(date +%Y%m%d-%H%M%S)"
-OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG="$OUT/$TS-$LABEL.log"
-STARTED_VITE=""
+OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG="$OUT/$TS-$LABEL.log"; LOG_B="$OUT/$TS-$LABEL-lane-b.log"
+ROWDIR="$(mktemp -d)"; T_START="$(date +%s)"
+STARTED_VITE=""; LANE_B_PID=""
 gate_restore() {
+  if [ -n "${LANE_B_PID:-}" ]; then pkill -P "$LANE_B_PID" 2>/dev/null; kill "$LANE_B_PID" 2>/dev/null; LANE_B_PID=""; fi
+  rm -rf "${ROWDIR:-/nonexistent}" 2>/dev/null || true
   if [ -n "${STARTED_VITE:-}" ] && [ -f "$OUT/.vite.pid" ]; then
     # vite runs in its own process group (started below), so killing the group takes npm, vite and any child with it
     kill -- "-$(cat "$OUT/.vite.pid")" 2>/dev/null || kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
@@ -62,24 +89,53 @@ if [ -n "$QUICK" ]; then
   SUITES="${SUITES# }"; DEMO_RUN="${DEMO_RUN# }"
 fi
 tmo() { perl -e 'alarm shift; exec @ARGV' "$@"; }  # macOS has no timeout command
-FAILED=0; ROWS=""
-row() { ROWS="$ROWS| $1 | $2 | $3 |\n"; [ "$2" = "PASS" ] || FAILED=1; }
-run() { # name, command...
-  local name="$1"; shift; local t0=$(date +%s)
-  if "$@" >>"$LOG" 2>&1; then row "$name" PASS "$(( $(date +%s) - t0 )) s"; else row "$name" FAIL "$(( $(date +%s) - t0 )) s"; fi
+FAILED=0
+# A row is one file named by its place in the report (so the report keeps one order whichever lane finished first): key, name, result, detail, seconds.
+row() { printf '| %s | %s | %s | %s |\n' "$2" "$3" "$4" "$5" >"$ROWDIR/$1"; [ "$3" = "PASS" ] || FAILED=1; }
+run() { # key, name, command...
+  local key="$1" name="$2"; shift 2; local t0; t0=$(date +%s)
+  if "$@" >>"$LOG" 2>&1; then row "$key" "$name" PASS "-" "$(( $(date +%s) - t0 )) s"; else row "$key" "$name" FAIL "see the lane A log" "$(( $(date +%s) - t0 )) s"; fi
 }
-suite() { # e2e suite: pass only if it prints "N/N checks passed" with no FAIL
-  local s="$1" t0=$(date +%s) out
+suite() { # key, e2e suite: pass only if it prints "N/N checks passed" with no FAIL
+  local key="$1" s="$2" t0 out; t0=$(date +%s)
   out="$(cd e2e && APP_URL=http://127.0.0.1:5180 tmo 900 node "$s.mjs" 2>&1)"; echo "=== e2e $s ===" >>"$LOG"; echo "$out" >>"$LOG"
   local line; line="$(echo "$out" | grep -E 'checks passed' | tail -1)"
-  if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row "e2e $s" PASS "$line"; else row "e2e $s" FAIL "$(echo "$out" | grep -E '^FAIL|Error' | head -1 | cut -c1-90)"; fi
+  if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row "$key" "e2e $s" PASS "$line" "$(( $(date +%s) - t0 )) s"; else row "$key" "e2e $s" FAIL "$(echo "$out" | grep -E '^FAIL|Error' | head -1 | cut -c1-90)" "$(( $(date +%s) - t0 )) s"; fi
+}
+# Lane B: the demo suites run against the standalone build, with no API and no database, at the same time as lane A.
+start_lane_b() {
+  [ -n "$DEMO_RUN" ] || return 0
+  ( GATE_DEMO_SUITES="$DEMO_RUN" GATE_DEMO_LOG="$LOG_B" GATE_DEMO_TIMES=1 scripts/gate-demo.sh >"$ROWDIR/laneb.out" 2>>"$LOG_B"; echo $? >"$ROWDIR/laneb.exit" ) &
+  LANE_B_PID=$!; LANE_B_T0=$(date +%s)
+}
+collect_lane_b() {
+  [ -n "$LANE_B_PID" ] || return 0
+  wait "$LANE_B_PID" 2>/dev/null; LANE_B_PID=""; LANE_B_SECS=$(( $(date +%s) - LANE_B_T0 ))
+  local res name detail secs idx n seen=""
+  while read -r res name detail; do
+    [ -n "$res" ] || continue
+    secs="-"; case "$detail" in *"(time "*" s)") secs="${detail##*(time }"; secs="${secs%)}"; detail="${detail%% (time *}" ;; esac
+    idx=0; n=0; for d in $DEMO_RUN; do n=$((n+1)); [ "$d" = "$name" ] && idx=$n; done
+    row "$(printf '05%02d' "$idx")-$name" "demo e2e $name" "$res" "$detail" "$secs"; seen=1
+  done <"$ROWDIR/laneb.out"
+  if [ "$(cat "$ROWDIR/laneb.exit" 2>/dev/null || echo 1)" != 0 ] && ! grep -lq "| FAIL |" "$ROWDIR"/05* 2>/dev/null; then
+    row "0599" "demo e2e (lane B)" FAIL "lane B exited with an error and no suite said why; see the lane B log" "$LANE_B_SECS s"
+  fi
 }
 echo "gate $LABEL $TS on $(git branch --show-current) $(git rev-parse --short HEAD), $(git status --short | grep -vc codex-design) changed files${QUICK:+, QUICK}" >"$LOG"
+echo "Lane A log (shared database). Lane B (demo suites, no database) writes $LOG_B" >>"$LOG"
 echo "Gate runs Credibl in replay; .env not changed." >>"$LOG"
 
 # the saved Credibl answers are copied (read-only from docs/) into the gitignored backend folder the tests read; a missing pack fails the gate
-run "credibl samples copied" scripts/sync-credibl-backend-samples.sh
-if [ -n "$(git ls-files backend/seed/credibl-samples)" ]; then row "credibl samples untracked" FAIL "a file under backend/seed/credibl-samples is tracked by git"; else row "credibl samples untracked" PASS "none tracked"; fi
+run 010 "credibl samples copied" scripts/sync-credibl-backend-samples.sh
+if [ -n "$(git ls-files backend/seed/credibl-samples)" ]; then row 011 "credibl samples untracked" FAIL "a file under backend/seed/credibl-samples is tracked by git" "0 s"; else row 011 "credibl samples untracked" PASS "none tracked" "0 s"; fi
+
+# the frontend checks do not need the database, so they run first: lane B can start as soon as the vite build is done
+run 030 "tsc" bash -c 'cd frontend && npx tsc -b --noEmit'
+run 031 "vite build" bash -c 'cd frontend && npm run build'
+run 032 "credibl samples not in non-demo bundle" bash -c '! grep -R -E "c02-01-countries-2025|c03-01-partners-US-imports-apt-2025|c05-01-list-assets|c07-01-country-scores" frontend/dist --include="*.js" >/dev/null'
+run 033 "no fake Credibl price panel" bash -c '! grep -R -E "prices/references|usd_per_mtu|428\\.5" frontend/src frontend/dist --include="*.ts" --include="*.tsx" --include="*.js" >/dev/null'
+start_lane_b
 
 if [ -z "$QUICK" ]; then
   HASH="$(cat "$ROOT/backend/requirements.txt" "$ROOT/backend/requirements-dev.txt" | shasum -a 256 | awk '{print $1}')"
@@ -88,12 +144,8 @@ if [ -z "$QUICK" ]; then
     docker compose --profile test build api-test >>"$LOG" 2>&1
     echo "$HASH" >"$HASHFILE"
   fi
-  run "pytest" docker compose run --rm --no-deps -T api-test
+  run 020 "pytest" docker compose run --rm --no-deps -T api-test
 fi
-run "tsc" bash -c 'cd frontend && npx tsc -b --noEmit'
-run "vite build" bash -c 'cd frontend && npm run build'
-run "credibl samples not in non-demo bundle" bash -c '! grep -R -E "c02-01-countries-2025|c03-01-partners-US-imports-apt-2025|c05-01-list-assets|c07-01-country-scores" frontend/dist --include="*.js" >/dev/null'
-run "no fake Credibl price panel" bash -c '! grep -R -E "prices/references|usd_per_mtu|428\\.5" frontend/src frontend/dist --include="*.ts" --include="*.tsx" --include="*.js" >/dev/null'
 
 NEED_DEV=""
 for s in $SUITES; do [ -f "e2e/$s.mjs" ] && NEED_DEV=1 && break; done
@@ -115,31 +167,39 @@ if [ -n "$NEED_DEV" ]; then
   credibl_gate_up dev 1
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
   if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then python3 -c 'import subprocess,sys; p=subprocess.Popen(["npm","run","dev"],cwd="frontend",stdout=open(sys.argv[2],"a"),stderr=subprocess.STDOUT,start_new_session=True); open(sys.argv[1],"w").write(str(p.pid))' "$OUT/.vite.pid" "$LOG"; STARTED_VITE=1; sleep 8; fi
-  for s in $SUITES; do [ -f "e2e/$s.mjs" ] && suite "$s"; done
-fi
-
-if [ -z "$QUICK" ] || [ -n "$DEMO_RUN" ]; then
-  while read -r res name detail; do [ -n "$res" ] && row "demo e2e $name" "$res" "$detail"; done < <(GATE_DEMO_SUITES="$DEMO_RUN" scripts/gate-demo.sh 2>>"$LOG")
+  n=0; for s in $SUITES; do n=$((n+1)); [ -f "e2e/$s.mjs" ] && suite "$(printf '04%02d' "$n")" "$s"; done
 fi
 
 if [ -z "$QUICK" ]; then
   credibl_gate_up keycloak 0
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
   if [ -f .env ] && [ -f e2e/login.mjs ]; then
+    t0=$(date +%s)
     PW="$(python3 -c "import re;print(re.search(r'^DEMO_USER_PASSWORD=(.*)\$',open('.env').read(),re.M).group(1).strip().strip('\"'))" 2>/dev/null)"
     out="$(cd e2e && DEMO_USER_PASSWORD="$PW" APP_URL=http://127.0.0.1:5180 tmo 600 node login.mjs 2>&1)"; echo "=== e2e login ===" >>"$LOG"; echo "$out" >>"$LOG"
     line="$(echo "$out" | grep -E 'checks passed' | tail -1)"
-    if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row "e2e login (real Keycloak)" PASS "$line"; else row "e2e login (real Keycloak)" FAIL "see log"; fi
+    if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row 060 "e2e login (real Keycloak)" PASS "$line" "$(( $(date +%s) - t0 )) s"; else row 060 "e2e login (real Keycloak)" FAIL "see the lane A log" "$(( $(date +%s) - t0 )) s"; fi
   fi
 fi
+LANE_A_SECS=$(( $(date +%s) - T_START ))
+
+# lane B is waited for here; its rows go into the report in the same place as before
+collect_lane_b
 
 if [ -z "$QUICK" ]; then
   PW2="$(python3 -c "import re;print(re.search(r'^DEMO_USER_PASSWORD=(.*)\$',open('.env').read(),re.M).group(1).strip().strip('\"'))" 2>/dev/null)"
-  if [ -n "$PW2" ] && (git diff HEAD; git ls-files -o --exclude-standard | grep -v '^.codex' | grep -v '^docs/' | xargs cat 2>/dev/null) | grep -qF -- "$PW2"; then row "secret scan" FAIL "the demo password appears in the changes"; else row "secret scan" PASS "clean"; fi
+  if [ -n "$PW2" ] && (git diff HEAD; git ls-files -o --exclude-standard | grep -v '^.codex' | grep -v '^docs/' | xargs cat 2>/dev/null) | grep -qF -- "$PW2"; then row 070 "secret scan" FAIL "the demo password appears in the changes" "0 s"; else row 070 "secret scan" PASS "clean" "0 s"; fi
 fi
 
 RESULT="ALL PASSED"; [ "$FAILED" = 0 ] || RESULT="FAILED"
 [ -n "$QUICK" ] && RESULT="QUICK $RESULT"
-{ echo "# Gate report: $LABEL${QUICK:+ (QUICK)}"; echo; echo "$TS, branch $(git branch --show-current), commit $(git rev-parse --short HEAD), $(git status --short | grep -vc codex-design) changed files${QUICK:+, QUICK}"; echo
-  echo "**Result: $RESULT**"; echo; echo "| Check | Result | Detail |"; echo "|---|---|---|"; printf "%b" "$ROWS"; echo; echo "Full log: \`$LOG\`"; } >"$REPORT"
+T_TOTAL=$(( $(date +%s) - T_START ))
+fmt() { printf '%d min %02d s' $(( $1 / 60 )) $(( $1 % 60 )); }
+TRACKED="none"; [ -z "$(git status --porcelain --untracked-files=no)" ] || TRACKED="$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ') file(s) changed"
+{ echo "# Gate report: $LABEL${QUICK:+ (QUICK)}"; echo; echo "$TS, branch $(git branch --show-current), commit $(git rev-parse --short HEAD), $(git status --short | grep -vc codex-design) changed files${QUICK:+, QUICK}"
+  echo "Tracked changes: $TRACKED"; echo
+  echo "**Total time: $(fmt "$T_TOTAL")** (lane A, shared database: $(fmt "$LANE_A_SECS")${LANE_B_SECS:+; lane B, demo suites: $(fmt "$LANE_B_SECS"), run at the same time})"; echo
+  echo "**Result: $RESULT**"; echo; echo "| Check | Result | Detail | Time |"; echo "|---|---|---|---|"
+  for f in $(ls -1 "$ROWDIR" | grep -E '^[0-9]' | sort); do cat "$ROWDIR/$f"; done
+  echo; echo "Lane A log: \`$LOG\`"; [ -f "$LOG_B" ] && echo "Lane B log: \`$LOG_B\`"; } >"$REPORT"
 echo "$REPORT"; exit $FAILED
