@@ -3,16 +3,17 @@ import { DataTable } from '../components/DataTable'
 import { RouteCell, routeHead } from '../components/ExtrasViews'
 import { useExtras } from '../data/credibl/extras'
 import { Link } from 'react-router-dom'
+import { DataStrip, repOfSelection } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import {
   CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, BENCHMARK_NOT_LICENSED, PRICE_BASIS_CHOICES, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, fmtDate, PROFILES, RATING_LABEL, coverageOf, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
-  type Assessment, type Dim, type PriceBasis, type Supplier,
+  capacityVerdict, type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
-import { Coverage, RagBadge, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
+import { Coverage, RagBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
@@ -24,6 +25,7 @@ import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, ANY, passesS
 import { bestChoice } from '../prototype/best'
 import { ProducerScoreNote } from '../components/ProducerScore'
 import { useC09 } from '../data/credibl/c09'
+import { crediblProducers, producerCapacity } from '../data/credibl/producers'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
   const v = a.dims[dim]
@@ -127,7 +129,7 @@ export function Comparison() {
       <PageHead title="Comparison">
         Ranked comparison on total landed cost and three risk dimensions. Click any score for its source, date and calculation.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: scoring follows the proposed rules, but the numbers are invented. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> are built and follow this comparison.</span></div>
+      <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-11']} representative={repOfSelection(selected)}>Scoring follows the proposed rules. Quotes and supplier ratings are representative until the client loads its own. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> follow this comparison.</DataStrip>
 
       <section className="card">
         <header>
@@ -283,6 +285,7 @@ export function Comparison() {
                         {' '}<SanctionsFlagChip s={a.supplier} />
                       </div>
                       <div className="small" data-testid={`cmp-reason-${a.supplier.id}`}>{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div>Not scored, whatever its price.</div>}</div>
+                      {a.supplier.fromCredibl && <ProducerCapacityLine id={a.supplier.id} volumeT={requirement.volumeT} timeframe={requirement.timeframe} />}
                       {a.status === 'insufficient' && <div className="small" data-testid={`cmp-missing-${a.supplier.id}`}>{missingText(a)} <Coverage {...coverageOf(a.supplier)} /></div>}
                     </td>
                     <td>–</td><td>–</td>
@@ -337,6 +340,26 @@ export function Comparison() {
       )}
 
       {open && <SupplierDrawer s={open.s} dim={open.dim} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+const nf = (n: number) => Math.round(n).toLocaleString('en-GB')
+/** A Credibl producer's capacity in the comparison: APT-equivalent with the working beside it, or Credibl's reason when none is given. Never 0 for a missing figure. */
+function ProducerCapacityLine({ id, volumeT, timeframe }: { id: string; volumeT: number; timeframe: string }) {
+  const p = crediblProducers().find((x) => x.id === id)
+  if (!p) return null
+  const c = producerCapacity(p)
+  const verdict = capacityVerdict(c.aptTotal, volumeT, timeframe)
+  return (
+    <div className="small" data-testid={`cmp-capacity-${id}`}>
+      <div>Capacity: {c.aptTotal == null ? <span data-testid={`cmp-capacity-none-${id}`}>not disclosed</span> : <strong>{nf(c.aptTotal)} t APT-equivalent a year</strong>}
+        {verdict === 'enough' ? ' · covers the requirement' : verdict === 'tight' ? ' · covers it, tight' : verdict === 'short' ? ' · below the requirement' : ''}</div>
+      {c.sites.map((x) => (
+        <div key={x.siteId} className="muted" data-testid={`cmp-capacity-${x.siteId}`}>
+          {x.name}: {x.wo3 == null ? x.reason : `${nf(x.wo3)} t WO₃ ÷ ${c.factor} = ${nf(x.apt!)} t APT-equivalent (${c.working})`}
+        </div>
+      ))}
     </div>
   )
 }

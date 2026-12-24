@@ -44,7 +44,12 @@ const ALIAS: Record<string, string> = { myanmar: 'MM', burma: 'MM', 'czech repub
  * a country never link a supplier any more (a name alone confirms nothing). Without C-09 (the demo builds, or C-09 switched off) the old rule stays:
  * the same country and the same name.
  */
+/** Credibl producer id to the registry site that stands for it (filled by producers.ts). */
+export const producerSites = new Map<string, string>()
+
 export function registryMatch(supplier: { id?: string; name: string; country: string }, assets: RegistryAsset[] = registryAssets()): RegistryAsset | null {
+  const own = supplier.id ? producerSites.get(supplier.id) : undefined
+  if (own) return assets.find((a) => a.site_id === own) ?? null
   if (c09Present()) {
     const site = supplier.id ? (confirmedSite(supplier.id) ?? identifierSite(supplier.id)) : null
     return site ? assets.find((a) => a.site_id === site) ?? null : null

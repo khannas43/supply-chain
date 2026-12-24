@@ -45,6 +45,16 @@ export const crediblC07Numbers = () => c07On
 /** The word for live answers: Sandbox until production credentials are in use. */
 const liveWord = (product: ProductKey) => (envs[product] === 'production' ? 'Production' : 'Sandbox')
 export const isLive = (product: ProductKey) => crediblMode(product) === 'live'
+/** What a product's answers on this screen are: Sandbox or Production (live answers, by the account they came from) or Sample (replayed or bundled). Accepts "C-05" or "c05". */
+export function crediblWord(product: string): 'Sandbox' | 'Production' | 'Sample' {
+  const key = product.toLowerCase().replace('-', '') as ProductKey
+  return isLive(key) ? liveWord(key) : 'Sample'
+}
+/** Whether a product's answers are in this browser. C-01 to C-07 always are; C-08, C-09, C-11 and C-12 only when stored (absent in the demo builds and while their switch is off). */
+export const crediblHas = (product: string): boolean => {
+  const key = product.toLowerCase().replace('-', '') as ProductKey
+  return ['c08', 'c09', 'c11', 'c12'].includes(key) ? present.has(key) : true
+}
 
 const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07', 'C-09': 'c09' }
 
@@ -198,6 +208,11 @@ export async function loadExtras(): Promise<ProductKey[]> {
   return got
 }
 
+const hydrated: (() => void)[] = []
+/** Run something each time the stored answers have been loaded (for example registering the Credibl producers as comparable records). */
+export const onCrediblHydrated = (f: () => void) => { hydrated.push(f) }
+const ranHooks = () => { for (const f of hydrated) { try { f() } catch { /* a hook never stops loading */ } } }
+
 export async function hydrateCredibl(): Promise<void> {
   cache.clear()
   present.clear()
@@ -224,6 +239,7 @@ export async function hydrateCredibl(): Promise<void> {
       take([health], 'health')
     }
     ready = true
+    ranHooks()
   } catch (e) {
     missing = e instanceof CrediblMissing ? e.product : 'C-01'
     ready = true

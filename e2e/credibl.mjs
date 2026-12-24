@@ -146,7 +146,8 @@ await goto('/sources', 'u-steward'); await p.waitForSelector('[data-testid="data
   ok('5 C-01 checks: status "unknown" reads "Not yet checked", never run, 0 findings (not a pass)', /Not yet checked/.test(c1) && /Never run/.test(c1) && /0 findings/.test(c1) && !/no findings/i.test(c1), c1)
   const c2 = await rowT('C-02')
   ok('5 C-02: version from the answer, a null checksum reads "One per USGS edition" (not blank), source state from the health check, no checks endpoint', /c02_country_supply@1/.test(c2) && /One per USGS edition/.test(c2) && /usgs_mcs: OK/.test(c2) && /MCS2026/.test(c2) && /No checks endpoint in the draft/.test(c2), c2)
-  ok('5 a product that is not delivered says so, with no invented version (C-08)', /Not delivered/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
+  // CHANGED (expected, not loosened): the badge follows the data (owner decision 24 Dec): a product with a reader (C-08, C-09, C-11, C-12) says "No Credibl answer stored yet" when none is stored, or the mode's label when one is; only C-10 says "Not delivered".
+  ok('5 a product that is not delivered says so, with no invented version (C-08)', /No Credibl answer stored yet/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
   ok('5 C-07 and C-05 quote the dataset version of their sample answer', /c07_risk_scores@1/.test(await rowT('C-07')) && /c05_registry@12/.test(await rowT('C-05')))
 }
 await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')

@@ -55,7 +55,8 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const { ctx, p } = await newPage()
   await goNet(p, 'u-analyst-a')
   const head = await body(p)
-  ok('A the page keeps "Representative network (pilot data pending)" and labels the invented data', (await text(p, '[data-testid="network-label"]')) === 'Representative network (pilot data pending)' && /invented for the pilot/.test(head))
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. The label no longer says "(pilot data pending)"; Credibl's sites and trade now sit on the screen.
+  ok('A the page keeps "Representative network" and labels the invented data', (await text(p, '[data-testid="network-label"]')) === 'Representative network' && /invented for the pilot/.test(head))
   ok('A the default view is the chosen supplier at depth 2 (7 boxes for Bao Viet) with the country band on', (await nodeCount(p)) === 7 && (await kindCount(p, 'country')) === 1 && (await p.locator('[data-layer="countries"]').isChecked()))
   ok('A the page says the pilot has no network service and that the build will page', /The pilot has no network service/.test(await text(p, '[data-testid="network-bounds"]')) && /in pages/.test(await text(p, '[data-testid="network-bounds"]')))
   for (const [d, want] of [[1, 3], [2, 7], [3, 8]]) {

@@ -31,9 +31,10 @@ ok('C-01 is labelled Sample while replayed', /Sample: C-01/.test(cw) && !/Real: 
 ok('an unmatched supplier keeps a headline rating and shows no C-07 producer score', (await p.locator('.rag').count()) > 0 && (await p.locator('[data-testid^="producer-score-"]').count()) === 0)
 
 await goto('/suppliers')
-await p.waitForSelector('table tbody tr')
-const dashRated = await p.locator('table tbody tr .col-headline .rag').count()
-const dashRows = await p.locator('table tbody tr').count()
+// CHANGED (expected, not loosened): labels follow the data, 24 Dec. The dashboard has a second table (Credibl producers); the supplier counts are the representative suppliers' table, as before.
+await p.waitForSelector('[data-testid="representative-suppliers"] tbody tr')
+const dashRated = await p.locator('[data-testid="representative-suppliers"] tbody tr .col-headline .rag').count()
+const dashRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
 ok('dashboard: every listed supplier still has a headline rating', dashRated === dashRows && dashRated > 0, `${dashRated} rated of ${dashRows}`)
 ok('dashboard: unmatched suppliers show no producer score', (await p.locator('[data-testid^="producer-score-"]').count()) === 0)
 

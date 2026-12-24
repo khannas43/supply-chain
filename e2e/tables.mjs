@@ -47,24 +47,25 @@ for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External 
   ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, r.tables === 0 || (r.tables === r.pagers && r.plain === 0), `${r.tables} tables, ${r.pagers} pagers`)
 }
 
+// CHANGED (expected, not loosened): labels follow the data, 24 Dec. The dashboard now has a second table (Credibl producers); these checks are scoped to the representative suppliers' table, as they always were.
 // ---- behaviour on the supplier dashboard (20 suppliers: CHANGED from 14, six invented suppliers were added in the Requirement slice) ----
 await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
 await p.evaluate(() => { try { localStorage.setItem('proto.pageSize', '10') } catch { /* ignore */ } })
 await p.reload(); await p.waitForSelector('tbody tr'); await p.waitForTimeout(200)
-const toFirstPage = p.getByRole('button', { name: 'Previous page' })
+const toFirstPage = p.getByTestId('representative-suppliers').getByRole('button', { name: 'Previous page' })
 while (await toFirstPage.isEnabled()) { await toFirstPage.click(); await p.waitForTimeout(100) }
-const vis = () => p.locator('tbody tr:not([hidden])').count()
-const col = async (n) => (await p.locator(`tbody tr:not([hidden]) td:nth-child(${n})`).allInnerTexts())
-ok('the checkbox column header is not a sort button', (await p.locator('thead th').first().locator('button').count()) === 0)
-ok('the page size choices are 10, 20, 50 and 100', (await p.locator('.pager select option').allInnerTexts()).join(',') === '10,20,50,100')
+const vis = () => p.locator('[data-testid="representative-suppliers"] tbody tr:not([hidden])').count()
+const col = async (n) => (await p.locator(`[data-testid="representative-suppliers"] tbody tr:not([hidden]) td:nth-child(${n})`).allInnerTexts())
+ok('the checkbox column header is not a sort button', (await p.locator('[data-testid="representative-suppliers"] thead th').first().locator('button').count()) === 0)
+ok('the page size choices are 10, 20, 50 and 100', (await p.locator('[data-testid="representative-suppliers"] .pager select option').allInnerTexts()).join(',') === '10,20,50,100')
 ok('10 rows show by default', (await vis()) === 10)
 // CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added); there is now a third page of one row
-ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('.pager [role=status]').first().innerText()))
-await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
-ok('Next shows the next 10 suppliers', (await vis()) === 10 && /11 to 20 of 21/.test(await p.locator('.pager [role=status]').innerText()))
-await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
-ok('Next again shows the last supplier, "21 to 21 of 21"', (await vis()) === 1 && /21 to 21 of 21/.test(await p.locator('.pager [role=status]').innerText()))
-ok('Next is disabled on the last page', await p.getByRole('button', { name: 'Next page' }).isDisabled())
+ok('the pager says which rows are showing', /1 to 10 of 21/.test(await p.locator('[data-testid="representative-suppliers"] .pager [role=status]').first().innerText()))
+await p.getByTestId('representative-suppliers').getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
+ok('Next shows the next 10 suppliers', (await vis()) === 10 && /11 to 20 of 21/.test(await p.locator('[data-testid="representative-suppliers"] .pager [role=status]').innerText()))
+await p.getByTestId('representative-suppliers').getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
+ok('Next again shows the last supplier, "21 to 21 of 21"', (await vis()) === 1 && /21 to 21 of 21/.test(await p.locator('[data-testid="representative-suppliers"] .pager [role=status]').innerText()))
+ok('Next is disabled on the last page', await p.getByTestId('representative-suppliers').getByRole('button', { name: 'Next page' }).isDisabled())
 await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
 ok('20 per page shows 20 rows (of 21)', (await vis()) === 20)
 ok('the page size is remembered', (await p.evaluate(() => localStorage.getItem('proto.pageSize'))) === '20')
@@ -84,15 +85,15 @@ ok('a third click clears the sort', (await countryHead.getAttribute('aria-sort')
 await p.locator('thead th', { hasText: 'Capacity' }).first().locator('button').click(); await p.waitForTimeout(200)
 const caps = (await col(6)).map((t) => (/^[\d,]/.test(t.trim()) ? Number(t.replace(/[^0-9]/g, '')) : null)).filter((x) => x != null)
 ok('numbers sort by value, not as text', caps.length > 3 && caps.every((c, i) => i === 0 || caps[i - 1] <= c), caps.join(', '))
-await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
+await p.getByTestId('representative-suppliers').getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(150)
 // CHANGED 4 -> 10: page 2 of 20 suppliers holds 10 rows (it held the remaining 4 of 14)
 ok('sorting applies across pages (page 2 continues the order)', (await vis()) === 10)
 
 // rows keep their state while paging: pick a supplier on page 2, go back, come back
-const box = p.locator('tbody tr:not([hidden]) input[type=checkbox]').first()
-await box.check(); await p.getByRole('button', { name: 'Previous page' }).click(); await p.waitForTimeout(100)
-await p.getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(100)
-ok('a selection survives paging', await p.locator('tbody tr:not([hidden]) input[type=checkbox]').first().isChecked())
+const box = p.locator('[data-testid="representative-suppliers"] tbody tr:not([hidden]) input[type=checkbox]').first()
+await box.check(); await p.getByTestId('representative-suppliers').getByRole('button', { name: 'Previous page' }).click(); await p.waitForTimeout(100)
+await p.getByTestId('representative-suppliers').getByRole('button', { name: 'Next page' }).click(); await p.waitForTimeout(100)
+ok('a selection survives paging', await p.locator('[data-testid="representative-suppliers"] tbody tr:not([hidden]) input[type=checkbox]').first().isChecked())
 
 // ---- the comparison keeps each supplier's rank number when sorted ----
 await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')

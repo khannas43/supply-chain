@@ -88,12 +88,12 @@ await p.goto(as('/suppliers', ADMIN)); await p.waitForSelector('tbody tr')
   ok('D the sanctions filter offers All, Flagged, Listed, Needs a check, Clear and Not screened', (await p.getByTestId('flt-sanctions').locator('option').allInnerTexts()).map((x) => x.trim()).join() === 'All,Flagged,Listed,Needs a check,Clear,Not screened') // CHANGED (expected, not loosened): C-09 adds Listed and Needs a check to the sanctions filter (23 Dec brief, task 3)
   const filter = p.getByTestId('flt-sanctions')
   await filter.selectOption('flagged'); await p.waitForTimeout(250)
-  const matches = (await p.locator('tbody tr td:nth-child(2) a').allInnerTexts()).map((x) => x.trim())
+  const matches = (await p.locator('[data-testid="representative-suppliers"] tbody tr td:nth-child(2) a').allInnerTexts()).map((x) => x.trim())
   // CHANGED (expected, not loosened): "Match" listed Dnepr and Orvane Quillon only; Flagged adds Nay Pyi (a possible match), because Flagged covers both
   ok('D filtering Sanctions = Flagged lists Dnepr, Nay Pyi and Orvane Quillon, each with its own flag chip', matches.join() === 'Dnepr Metallurgical,Nay Pyi Ore Traders,Orvane Quillon Refining' && (await p.getByTestId('sanc-flag-D').count()) === 1 && (await p.getByTestId('sanc-flag-U').count()) === 1 && (await p.getByTestId('sanc-flag-N').count()) === 1, matches.join())
   ok('D the chips tell the two matches from the possible match: "Sanctions match" on Dnepr and Orvane Quillon, "Possible sanctions match" on Nay Pyi', /^.?\s*Sanctions match/.test((await p.getByTestId('sanc-flag-D').innerText()).trim()) && /Possible sanctions match/.test(await p.getByTestId('sanc-flag-N').innerText()))
   await filter.selectOption('unscreened'); await p.waitForTimeout(250)
-  ok('D Not screened lists no supplier here, and says so (no supplier was added without screening)', (await p.locator('tbody tr td:nth-child(2) a').count()) === 0 && /No supplier matches these filters/.test(await p.locator('tbody').innerText()))
+  ok('D Not screened lists no supplier here, and says so (no supplier was added without screening)', (await p.locator('[data-testid="representative-suppliers"] tbody tr td:nth-child(2) a').count()) === 0 && /No supplier matches these filters/.test(await p.locator('[data-testid="representative-suppliers"] tbody').innerText()))
 }
 
 // ===== E. the Supplier profile =====

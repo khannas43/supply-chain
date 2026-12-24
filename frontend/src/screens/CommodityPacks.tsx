@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { EditGrid } from '../components/EditGrid'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, Tabs, formatTime } from '../components/ui'
 import { DIMS } from '../prototype/data'
 import {
   DIMENSION_OPTIONS, SOURCE_ROLES, createPack, discardDraft, latest, packProblems, publish, saveDraft, startDraft, usePacks,
   type Pack, type PackContent,
 } from '../prototype/packs'
-import { RepresentativeBadge } from '../prototype/parts'
 
 type Section = 'forms' | 'sources' | 'risks' | 'rules' | 'versions'
 
@@ -48,7 +48,7 @@ export function CommodityPacks() {
       <PageHead title="Commodity packs">
         What a commodity needs to be served, held as configuration, versioned and published without a code change.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-neutral" title="PRD v4: in the MVP tungsten is set up directly; configuration packs arrive in Phase 2 (open query CQ-34)">Phase 2 candidate</span><span className="muted small">Prototype for buyer review: tungsten is set up in full and the proposed second commodity at a basic level. PRD v4 puts configuration packs in Phase 2. Packs are kept in this browser.</span></div>
+      <DataStrip >Tungsten is set up in full and the proposed second commodity at a basic level. PRD v4 puts configuration packs in Phase 2. Packs are kept in this browser.</DataStrip><div className="row"><span className="badge b-neutral" title="PRD v4: in the MVP tungsten is set up directly; configuration packs arrive in Phase 2 (open query CQ-34)">Phase 2 candidate</span></div>
 
       <section className="card">
         <header><h2>Packs</h2><span className="muted small">{packs.length} {packs.length === 1 ? 'pack' : 'packs'}</span></header>
