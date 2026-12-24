@@ -39,6 +39,7 @@ def reset_stores(session: Session = Depends(get_session)) -> dict:
         raise HTTPException(404, "Not found")
     session.execute(text("TRUNCATE TABLE quote_file, issued_pack RESTART IDENTITY"))
     session.execute(text("DELETE FROM decision_state"))
+    session.execute(text("DELETE FROM hit_review"))
     session.execute(text("DELETE FROM supplier_match"))
     session.execute(text("DELETE FROM supplier_screening"))
     session.execute(text("DELETE FROM app_doc WHERE key IN ('settings', 'quotes', 'readiness', 'master', 'review')"))
@@ -66,5 +67,23 @@ def audit_undo(session: Session = Depends(get_session)) -> dict:
         raise HTTPException(404, "Not found")
     if not chain.undo_tamper(session):
         raise HTTPException(409, "There is no demonstration edit to undo")
+    session.commit()
+    return {"ok": True}
+
+
+@router.post("/c09-answer")
+def c09_answer(body: dict, session: Session = Depends(get_session)) -> dict:
+    """Test seam (TEST_ENDPOINTS only): keep a scripted Credibl answer to a check as if Credibl had sent it, through the same rules as a real check.
+
+    The replay holds one saved answer and it has no candidate, so a browser suite cannot reach the match rules without this.
+    body: {"queries": [...as sent...], "answer": {"data": [...], "meta": {...}}}
+    """
+    if not get_settings().test_endpoints:
+        raise HTTPException(404, "Not found")
+    from .. import clock
+    from .c09 import apply_results
+
+    sent = {q["id"]: q for q in body["queries"]}
+    apply_results(session, body["answer"], sent, "Test seam", clock.now())
     session.commit()
     return {"ok": True}

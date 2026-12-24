@@ -178,3 +178,41 @@ def test_the_suppliers_own_screening_updates_while_a_rejection_holds(client, pen
 def test_a_reason_is_required(client, pending):
     assert decide(client, pending, "confirm", "").status_code == 422
     assert decide(client, pending, "confirm", "ok").status_code == 422
+
+
+# ---- a list entry Credibl scored as a possible match for one of its own companies ----
+ENT = {"entity_id": "cn-cmoc-group", "name": "CMOC Group Limited", "screening": {**POSSIBLE, "hits": [
+    {"list_id": "uk_sanctions_list", "designation_key": "uk_sanctions_list:DPR0127", "match_basis": "name", "match_score": "0.85", "decision": "needs_review", "counts": True}]}}
+
+
+@pytest.fixture
+def entity_stored(client, monkeypatch):
+    from app.routers import c09 as router
+
+    monkeypatch.setattr(router, "_entities", lambda session: {"cn-cmoc-group": ENT})
+
+
+def hit(client, decision="confirm", reason="The UK entry is the same company", role="analyst", key="uk_sanctions_list:DPR0127", entity="cn-cmoc-group"):
+    return client.post("/api/c09/hits/decision", json={"entity_id": entity, "designation_key": key, "decision": decision, "reason": reason}, headers=who(role))
+
+
+def test_a_possible_match_on_a_company_is_decided_by_a_person_with_one_audit_row(client, engine, entity_stored):
+    before = len(audit_rows(engine))
+    r = hit(client, "reject", "Different company: CMC is a shipping firm")
+    assert r.status_code == 200, r.text
+    assert r.json()["hit_reviews"][0]["state"] == "rejected"
+    rows = audit_rows(engine)
+    assert len(rows) == before + 1 and "Reject list entry: cn-cmoc-group / uk_sanctions_list:DPR0127" in rows[-1][1]
+    assert "needs_review -> rejected" in rows[-1][2] and "CMC is a shipping firm" in rows[-1][2]
+
+
+def test_only_a_stored_waiting_entry_can_be_decided(client, entity_stored):
+    assert hit(client, key="uk_sanctions_list:NOPE").status_code == 404
+    assert hit(client, entity="nobody").status_code == 404
+
+
+def test_the_roles_for_list_entry_decisions(client, entity_stored):
+    for role in ("viewer", "manager"):
+        assert hit(client, role=role).status_code == 403
+    for role in ("analyst", "steward", "admin"):
+        assert hit(client, "reject", role=role).status_code in (200, 409)

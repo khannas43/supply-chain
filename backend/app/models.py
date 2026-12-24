@@ -803,3 +803,25 @@ class SupplierScreening(Base):
     dataset_version: Mapped[str | None] = mapped_column(String(100))
     checked_by: Mapped[str] = mapped_column(String(200))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class HitReview(Base):
+    """A person's decision on a list entry Credibl scored as a possible match for one of its companies (a name at 0.85 or more).
+
+    Confirm: this company is the listed party. Reject: it is not. The company stays in every list either way (a flag, never a removal).
+    """
+
+    __tablename__ = "hit_review"
+    __table_args__ = (
+        CheckConstraint("state IN ('confirmed_by_person', 'rejected')", name="ck_hit_review_state"),
+        UniqueConstraint("entity_id", "designation_key", name="uq_hit_review_pair"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    entity_id: Mapped[str] = mapped_column(String(120))
+    designation_key: Mapped[str] = mapped_column(String(200))
+    list_id: Mapped[str | None] = mapped_column(String(60))
+    state: Mapped[str] = mapped_column(String(30))
+    reason: Mapped[str] = mapped_column(Text)
+    decided_by: Mapped[str] = mapped_column(String(200))
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    dataset_version: Mapped[str | None] = mapped_column(String(100))

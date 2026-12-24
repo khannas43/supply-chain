@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FigureLine, confidenceText } from './FigureLine'
 import { type Chain, type ChainParty, locationText, normaliseName, registryAssets, registryStats } from '../data/credibl/registry'
-import { FIXED_NOTE, c09Present, companiesOfSite, flagOf } from '../data/credibl/c09'
+import { FIXED_NOTE, c09Present, companiesOfSite, effectiveScreening, flagOf } from '../data/credibl/c09'
 import { C09Badge } from '../prototype/parts'
 import { missingText } from '../data/credibl/envelope'
 import { crediblBadge } from '../data/credibl/store'
@@ -41,7 +41,7 @@ function Companies({ chain }: { chain: Chain }) {
           const sh = roles.includes('owner') ? share(e.name) : null
           return (
             <li key={e.entity_id} data-testid={`company-${e.entity_id}`}>
-              <strong>{e.name}</strong> <span className="muted">({e.country})</span>: {[...new Set(roles)].join(' and ')} here{sh && <> · share {sh}</>} <C09Badge id={e.entity_id} flag={flagOf(e.screening.status)} />
+              <strong>{e.name}</strong> <span className="muted">({e.country})</span>: {[...new Set(roles)].join(' and ')} here{sh && <> · share {sh}</>} <C09Badge id={e.entity_id} flag={flagOf(effectiveScreening(e.entity_id).status)} />
               <div className="muted small">{[...(e.identifiers ?? []).map((i) => `${i.scheme.toUpperCase()} ${i.value}${i.status ? ` (${i.status})` : ''}`), others.length ? `also ${others.join('; ')}` : 'no other site'].join(' · ')}</div>
             </li>
           )

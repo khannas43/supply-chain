@@ -25,7 +25,7 @@ from ..credibl.factory import get_client
 from ..credibl.products import C
 from ..credibl.read import latest_answers
 from ..deps import get_session
-from ..models import SupplierMatch, SupplierScreening
+from ..models import HitReview, SupplierMatch, SupplierScreening
 
 router = APIRouter(prefix="/api/c09", tags=["c09"], dependencies=[Depends(require_access("api"))])
 AREA = "Sanctions screening"
@@ -78,10 +78,46 @@ def view(session: Session) -> dict:
     entities = _entities(session)
     matches = session.scalars(select(SupplierMatch).order_by(SupplierMatch.id)).all()
     screenings = session.scalars(select(SupplierScreening)).all()
+    reviews = session.scalars(select(HitReview).order_by(HitReview.id)).all()
     return {
+        "hit_reviews": [{"id": h.id, "entity_id": h.entity_id, "designation_key": h.designation_key, "list_id": h.list_id, "state": h.state, "reason": h.reason,
+                         "decided_by": h.decided_by, "decided_at": h.decided_at.isoformat(), "dataset_version": h.dataset_version} for h in reviews],
         "matches": [_match_json(m, entities) for m in matches],
         "screenings": {s.supplier_id: {"screening": s.screening, "dataset_version": s.dataset_version, "checked_by": s.checked_by, "checked_at": s.checked_at.isoformat()} for s in screenings},
     }
+
+
+def apply_results(session: Session, doc: dict, sent: dict[str, dict], who: str, now) -> None:
+    """Keep what Credibl answered for the queries we sent. A person's decision stands; only what Credibl says about the company is refreshed."""
+    version = (doc.get("meta") or {}).get("dataset_version")
+    entities = _entities(session)
+    for r in doc["data"]:
+        sid = r.get("id")
+        if sid not in sent:
+            continue
+        own = r.get("query_screening") or (r.get("result") or {}).get("screening") or {}
+        row = session.get(SupplierScreening, sid)
+        if row is None:
+            session.add(SupplierScreening(supplier_id=sid, screening=own, dataset_version=version, checked_by=who, checked_at=now))
+        else:
+            row.screening, row.dataset_version, row.checked_by, row.checked_at = own, version, who, now
+        for cand in r.get("candidates") or []:
+            state = c09.classify(cand, sent[sid], entities.get(cand.get("entity_id")))
+            if state is None or not cand.get("entity_id"):
+                continue
+            m = session.scalar(select(SupplierMatch).where(SupplierMatch.supplier_id == sid, SupplierMatch.entity_id == cand["entity_id"]))
+            score = str(cand.get("match_score")) if cand.get("match_score") is not None else None
+            if m is None:
+                session.add(SupplierMatch(
+                    supplier_id=sid, entity_id=cand["entity_id"], entity_name=str(cand.get("name") or cand["entity_id"]), entity_country=cand.get("country"),
+                    state=state, basis=cand.get("match_basis"), score=score, screening=cand.get("screening") or {}, dataset_version=version, checked_by=who, checked_at=now,
+                ))
+                continue
+            if m.state not in (c09.REJECTED, c09.CONFIRMED_PERSON):
+                m.state = state
+            m.entity_name, m.entity_country = str(cand.get("name") or m.entity_name), cand.get("country") or m.entity_country
+            m.basis, m.screening, m.dataset_version, m.score = cand.get("match_basis"), cand.get("screening") or {}, version, score or m.score
+            m.checked_by, m.checked_at = who, now
 
 
 @router.get("/matches")
@@ -111,38 +147,9 @@ def check(
         raise HTTPException(502, f"Credibl did not answer the check ({getattr(exc, 'code', 'error')}).") from None
     doc = answer.json
     version = (doc.get("meta") or {}).get("dataset_version")
-    entities = _entities(session)
     sent = {q["id"]: q for q in queries}
     now = clock.now()
-    for r in doc["data"]:
-        sid = r.get("id")
-        if sid not in sent:
-            continue
-        own = r.get("query_screening") or (r.get("result") or {}).get("screening") or {}
-        row = session.get(SupplierScreening, sid)
-        if row is None:
-            session.add(SupplierScreening(supplier_id=sid, screening=own, dataset_version=version, checked_by=actor.name, checked_at=now))
-        else:
-            row.screening, row.dataset_version, row.checked_by, row.checked_at = own, version, actor.name, now
-        for cand in r.get("candidates") or []:
-            state = c09.classify(cand, sent[sid], entities.get(cand.get("entity_id")))
-            if state is None or not cand.get("entity_id"):
-                continue
-            m = session.scalar(select(SupplierMatch).where(SupplierMatch.supplier_id == sid, SupplierMatch.entity_id == cand["entity_id"]))
-            if m is None:
-                session.add(SupplierMatch(
-                    supplier_id=sid, entity_id=cand["entity_id"], entity_name=str(cand.get("name") or cand["entity_id"]), entity_country=cand.get("country"),
-                    state=state, basis=cand.get("match_basis"), score=str(cand.get("match_score")) if cand.get("match_score") is not None else None,
-                    screening=cand.get("screening") or {}, dataset_version=version, checked_by=actor.name, checked_at=now,
-                ))
-                continue
-            # a person's decision stands; only what Credibl says about the company is refreshed
-            if m.state not in (c09.REJECTED, c09.CONFIRMED_PERSON):
-                m.state = state
-            m.entity_name, m.entity_country = str(cand.get("name") or m.entity_name), cand.get("country") or m.entity_country
-            m.basis, m.screening, m.dataset_version = cand.get("match_basis"), cand.get("screening") or {}, version
-            m.score = str(cand.get("match_score")) if cand.get("match_score") is not None else m.score
-            m.checked_by, m.checked_at = actor.name, now
+    apply_results(session, doc, sent, actor.name, now)
     session.flush()
     chain.append(
         session, at=now.isoformat(), by=actor.name, area=AREA, action=f"Check with Credibl: {len(queries)} supplier(s)",
@@ -176,3 +183,46 @@ def decision(
     )
     session.commit()
     return _match_json(m, _entities(session))
+
+
+class HitDecisionIn(BaseModel):
+    entity_id: str = Field(min_length=1, max_length=120)
+    designation_key: str = Field(min_length=1, max_length=200)
+    decision: Literal["confirm", "reject", "reopen"]
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/hits/decision")
+def hit_decision(
+    body: HitDecisionIn,
+    session: Session = Depends(get_session),
+    actor: Actor = Depends(require_capability("c09.decide")),
+) -> dict:
+    """Confirm or reject a list entry Credibl scored as a possible match for one of its companies. Only an entry that is stored and waiting can be decided."""
+    entity = _entities(session).get(body.entity_id)
+    hit = next((h for h in ((entity or {}).get("screening") or {}).get("hits") or [] if h.get("designation_key") == body.designation_key), None)
+    if hit is None or (hit.get("decision") != "needs_review" and not session.scalar(select(HitReview).where(HitReview.entity_id == body.entity_id, HitReview.designation_key == body.designation_key))):
+        raise HTTPException(404, "That list entry is not waiting for review")
+    row = session.scalar(select(HitReview).where(HitReview.entity_id == body.entity_id, HitReview.designation_key == body.designation_key))
+    old = row.state if row else "needs_review"
+    try:
+        new = c09.decide(old, body.decision)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from None
+    now = clock.now()
+    version = None
+    for env in latest_answers(session, "c09"):
+        version = env.get("dataset_version") or version
+    if new == c09.NEEDS_REVIEW:
+        if row is not None:
+            session.delete(row)  # reopened: back to waiting; the audit row below keeps the history
+    elif row is None:
+        session.add(HitReview(entity_id=body.entity_id, designation_key=body.designation_key, list_id=hit.get("list_id"), state=new, reason=body.reason.strip(), decided_by=actor.name, decided_at=now, dataset_version=version))
+    else:
+        row.state, row.reason, row.decided_by, row.decided_at, row.dataset_version = new, body.reason.strip(), actor.name, now, version
+    chain.append(
+        session, at=now.isoformat(), by=actor.name, area=AREA, action=f"{body.decision.title()} list entry: {body.entity_id} / {body.designation_key}",
+        detail=f"{old} -> {new}; reason: {body.reason.strip()}; Credibl {hit.get('match_basis') or 'basis not given'} score {hit.get('match_score') or 'not given'} on {hit.get('list_id') or 'list not given'}; dataset {version or 'not given'}",
+    )
+    session.commit()
+    return view(session)

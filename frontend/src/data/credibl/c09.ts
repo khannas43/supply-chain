@@ -30,7 +30,8 @@ export interface Match {
   screening: Screening; dataset_version: string | null; checked_by: string; checked_at: string; decided_by: string | null; decided_at: string | null; reason: string | null; site_ids: string[]
 }
 interface SavedScreening { screening: Screening; dataset_version: string | null; checked_by: string; checked_at: string }
-interface View { matches: Match[]; screenings: Record<string, SavedScreening> }
+export interface HitReview { id: number; entity_id: string; designation_key: string; list_id: string | null; state: 'confirmed_by_person' | 'rejected'; reason: string; decided_by: string; decided_at: string; dataset_version: string | null }
+interface View { matches: Match[]; screenings: Record<string, SavedScreening>; hit_reviews?: HitReview[] }
 
 // ---- the three lists and the stored companies ----
 export const LISTS = ['us_csl', 'uk_sanctions_list', 'eu_fsf'] as const
@@ -81,14 +82,38 @@ export const companiesOfSite = (siteId: string): { entity: Entity; roles: string
   entities().flatMap((e) => { const roles = (e.roles ?? []).filter((r) => r.site_id === siteId).map((r) => r.role); return roles.length ? [{ entity: e, roles }] : [] })
 
 // ---- our suppliers' matches and screenings ----
-interface State { matches: Match[]; screenings: Record<string, SavedScreening> }
-let state: State = { matches: [], screenings: {} }
+interface State { matches: Match[]; screenings: Record<string, SavedScreening>; hitReviews: HitReview[] }
+let state: State = { matches: [], screenings: {}, hitReviews: [] }
 const listeners = new Set<() => void>()
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useC09 = () => useSyncExternalStore(subscribe, () => state)
 
 export const matchesOf = (supplierId: string): Match[] => state.matches.filter((m) => m.supplier_id === supplierId)
 export const pendingMatches = (): Match[] => state.matches.filter((m) => m.state === 'needs_review')
+export const hitReviewOf = (entityId: string, key: string): HitReview | null => state.hitReviews.find((h) => h.entity_id === entityId && h.designation_key === key) ?? null
+
+/** A company's screening after the decisions people made on its possible matches: a confirmed list entry makes it Listed, a rejected one stops counting. */
+export function effectiveScreening(entityId: string, fallback?: Screening): Screening {
+  const base = entityById(entityId)?.screening ?? fallback ?? { status: 'not_screened' as Status, hits: [] }
+  if (!state.hitReviews.some((h) => h.entity_id === entityId)) return base
+  const hits = (base.hits ?? []).map((h) => {
+    const r = h.designation_key ? hitReviewOf(entityId, h.designation_key) : null
+    return r ? { ...h, decision: r.state, counts: r.state === 'confirmed_by_person' } : h
+  })
+  const counted = hits.filter((h) => h.counts !== false)
+  const status: Status = base.status === 'not_screened' ? base.status
+    : counted.some((h) => h.decision === 'confirmed' || h.decision === 'confirmed_by_person' || h.match_basis === 'identifier') ? 'listed'
+    : counted.length ? (base.status === 'listed' ? 'listed' : 'possible_match') : (base.status === 'possible_match' ? 'no_match' : base.status)
+  return { ...base, hits, status }
+}
+/** The possible matches on Credibl's own companies that are still waiting for a person (today one tungsten company). */
+export function waitingHits(): { entity: Entity; hit: Hit }[] {
+  return entities().flatMap((e) => (e.screening.hits ?? []).filter((h) => h.decision === 'needs_review' && h.designation_key && !hitReviewOf(e.entity_id, h.designation_key)).map((hit) => ({ entity: e, hit })))
+}
+export function decidedHits(): { entity: Entity; hit: Hit; review: HitReview }[] {
+  return state.hitReviews.flatMap((review) => { const entity = entityById(review.entity_id); const hit = entity?.screening.hits?.find((h) => h.designation_key === review.designation_key); return entity && hit ? [{ entity, hit, review }] : [] })
+}
+
 const RANK: Record<Status, number> = { not_screened: 0, no_match: 1, possible_match: 2, listed: 3 }
 
 export interface SupplierScreeningView {
@@ -115,8 +140,8 @@ export function screeningOf(supplierId: string): SupplierScreeningView | null {
   const pending = ms.filter((m) => m.state === 'needs_review')
   const parts: { status: Status; from: string; hits: Hit[] }[] = []
   if (own) parts.push({ status: own.screening.status, from: 'the name and identifiers you sent', hits: own.screening.hits ?? [] })
-  for (const m of confirmed) { const s = entityById(m.entity_id)?.screening ?? m.screening; parts.push({ status: s.status, from: m.entity_name, hits: s.hits ?? [] }) }
-  for (const m of pending) { const s = entityById(m.entity_id)?.screening ?? m.screening; if (s.status === 'possible_match' || s.status === 'listed') parts.push({ status: 'possible_match', from: `${m.entity_name} (waiting for review)`, hits: s.hits ?? [] }) }
+  for (const m of confirmed) { const s = effectiveScreening(m.entity_id, m.screening); parts.push({ status: s.status, from: m.entity_name, hits: s.hits ?? [] }) }
+  for (const m of pending) { const s = effectiveScreening(m.entity_id, m.screening); if (s.status === 'possible_match' || s.status === 'listed') parts.push({ status: 'possible_match', from: `${m.entity_name} (waiting for review)`, hits: s.hits ?? [] }) }
   const status = parts.reduce<Status>((w, p) => (RANK[p.status] > RANK[w] ? p.status : w), 'not_screened')
   return {
     status,
@@ -171,7 +196,7 @@ export function applyC09() {
 }
 
 function set(v: View) {
-  state = { matches: v.matches ?? [], screenings: v.screenings ?? {} }
+  state = { matches: v.matches ?? [], screenings: v.screenings ?? {}, hitReviews: v.hit_reviews ?? [] }
   applyC09()
   listeners.forEach((l) => l())
 }
@@ -185,6 +210,9 @@ export interface CheckItem { id: string; name: string; country?: string; lei?: s
 /** Send these suppliers' names and identifiers to Credibl (1 to 100 at a time). The server refuses any role but the three that may check. */
 export async function checkWithCredibl(items: CheckItem[]): Promise<void> {
   set(await api.post<View>('/c09/check', { suppliers: items }))
+}
+export async function decideHit(entityId: string, designationKey: string, decision: 'confirm' | 'reject' | 'reopen', reason: string): Promise<void> {
+  set(await api.post<View>('/c09/hits/decision', { entity_id: entityId, designation_key: designationKey, decision, reason }))
 }
 export async function decideMatch(id: number, decision: 'confirm' | 'reject' | 'reopen', reason: string): Promise<void> {
   await api.post(`/c09/matches/${id}/decision`, { decision, reason })
@@ -210,4 +238,4 @@ export function registryVersion(): number | null {
 }
 
 /** Test and demo hook: put the state back to empty. */
-export function resetC09() { state = { matches: [], screenings: {} }; applyC09(); listeners.forEach((l) => l()) }
+export function resetC09() { state = { matches: [], screenings: {}, hitReviews: [] }; applyC09(); listeners.forEach((l) => l()) }
