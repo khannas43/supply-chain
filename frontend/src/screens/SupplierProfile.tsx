@@ -12,14 +12,17 @@ import { chainOf, locationText, registryMatch, siteRecord } from '../data/credib
 import { ProducerScoreNote } from '../components/ProducerScore'
 import { DataValue } from '../components/DataValue'
 import { WhyButton, WhyLine, SupplierWhyPanel, dimWhy, supplierWhy } from '../prototype/why'
-import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
 import { unwatch, useWatch, watch } from '../prototype/watch'
 import { SanctionsBlock } from '../components/SanctionsBlock'
 import { screeningOf, useC09 } from '../data/credibl/c09'
+import { ProducerProfile } from '../components/ProducerViews'
+import { isCrediblProducer } from '../data/credibl/producers'
 import { C09Badge } from '../prototype/parts'
+import { DataStrip, SectionLabel } from '../components/DataStrip'
 
 /** A hand-set sanctions status (suppliers D and N) is an invented value for the demonstration: it reads Simulated, never a Credibl result. */
 const simulatedSanctions = (s: { sanctions: string; note?: string; c09Flag?: string }) => !s.c09Flag && s.sanctions !== 'clear' && !s.note?.startsWith('Added in the Supplier Master')
@@ -27,6 +30,11 @@ const simulatedSanctions = (s: { sanctions: string; note?: string; c09Flag?: str
 const REGISTRY = { source: 'Credibl producer and asset registry (C-05)', asOf: '2026-07-28' }
 
 export function SupplierProfile() {
+  const { id = '' } = useParams()
+  return isCrediblProducer(id) ? <ProducerProfile id={id} /> : <RepresentativeProfile />
+}
+
+function RepresentativeProfile() {
   const { id = '' } = useParams()
   const { selected, add, remove, limit, atLimit, requirement } = useSelection()
   const { user, can } = useAuth()
@@ -80,7 +88,6 @@ export function SupplierProfile() {
         {s.note ? `. ${s.note}` : ''}
       </PageHead>
       <div className="row">
-        <RepresentativeBadge />
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
         <SanctionsFlagChip s={s} />
@@ -97,6 +104,7 @@ export function SupplierProfile() {
         {on && <Link to="/comparison" className="btn">Open comparison</Link>}
       </div>
 
+      <DataStrip credibl={match ? ['C-05', 'C-07', 'C-09', 'C-08', 'C-12'] : ['C-09', 'C-08']} representative={['identity', 'quotes', 'qualification']}>Each section below carries its own label. {match ? 'The registry record, producer band, sanctions, site hazards and export-control line are Credibl’s.' : 'This supplier has no registry match, so the registry sections are empty and the rest is representative.'}</DataStrip>
       <DataBasisNote />
       <div className="grid tiles">
         {([['Supply security', r.security], ['Logistics', r.logistics], ['Geopolitical and regulatory', r.geo]] as const).map(([label, rating]) => (
@@ -106,7 +114,7 @@ export function SupplierProfile() {
       </div>
 
       <section className="card">
-        <header><h2>Status, origin and ownership</h2><span className="muted small">Unknown fields stay unknown</span></header>
+        <header><h2>Status, origin and ownership</h2><SectionLabel representative="identity, qualification" />{chain && <SectionLabel credibl="C-05" />}<span className="muted small">Unknown fields stay unknown</span></header>
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Item</th><th>Value</th><th>Supplied by</th><th>Source</th><th>As of</th></tr></thead>
@@ -124,14 +132,14 @@ export function SupplierProfile() {
         <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
       </section>
 
-      <ExportLine country={s.country} />
+      <div className="row"><SectionLabel credibl="C-08" /><ExportLine country={s.country} /></div>
       <SanctionsBlock supplierId={s.id} name={s.name} />
       <SiteHazardsCard s={s} />
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
-      {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2></header><ProducerScoreNote s={s} detail /></section>}
+      {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2><SectionLabel credibl="C-07" /></header><ProducerScoreNote s={s} detail /></section>}
 
       <section className="card">
-        <header><h2>Risk profile</h2><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>
+        <header><h2>Risk profile</h2><SectionLabel representative="suppliers" /><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>
         {DIMS.filter((d) => d.id !== 'price').map((d) => {
           const v = dimensionScore(s, d.id, requirement.volumeT)
           return (
@@ -143,6 +151,7 @@ export function SupplierProfile() {
         })}
       </section>
 
+      <div className="row"><SectionLabel representative="quotes" /></div>
       <CostBuildUp s={s} />
       <p className="muted small" style={{ marginTop: -8 }}>
         Cost for the current requirement ({requirement.volumeT} t {requirement.form}); <Link to="/requirement">edit the requirement</Link>.

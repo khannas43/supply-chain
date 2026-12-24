@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import { useAccess } from '../prototype/access'
 import { SUPPLIERS, completeness, headline, type Rating } from '../prototype/data'
-import { RepresentativeBadge } from '../prototype/parts'
 import { latest, usePacks } from '../prototype/packs'
 import { useReview } from '../prototype/review'
 import { setActiveCommodity } from '../prototype/commodity'
@@ -58,7 +58,7 @@ export function Portfolio() {
       <PageHead title="Portfolio overview">
         Your entitled commodities side by side: supplier ratings, data quality and what needs attention.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-neutral">Phase 2 candidate</span><span className="muted small">Only tungsten has data in the prototype. A second commodity appears here once the customer is entitled to it on Users and entitlements.</span></div>
+      <DataStrip >Only tungsten has data. A second commodity appears here once the customer is entitled to it on Users and entitlements.</DataStrip><div className="row"><span className="badge b-neutral">Phase 2 candidate</span></div>
 
       {entitled.length < 2 && (
         <div className="notice info" role="note">You are entitled to one commodity, so you land on its overview. A portfolio is shown first when you are entitled to two or more. <Link to="/market">Open the {cap(entitled[0] ?? 'tungsten')} overview</Link>.</div>

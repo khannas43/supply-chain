@@ -3,9 +3,10 @@ import { useC09 } from '../data/credibl/c09'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
-import { RepresentativeBadge, SanctionsFlagChip } from '../prototype/parts'
+import { SanctionsFlagChip } from '../prototype/parts'
 import { FIELD_LABEL, acknowledge, isWatchedBy, snapOf, unwatch, useWatch, watch } from '../prototype/watch'
 import { usePilot, watchersOf } from '../prototype/pilot'
 import { ROLE_LABEL, type Role } from '../auth/roles'
@@ -25,7 +26,7 @@ export function Watchlist() {
       <PageHead title="Watchlist and notifications">
         Suppliers you want to hear about. Any change to a watched supplier shows here, and in the bell at the top right.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Pilot: changes come from what you do in the app and from the labelled simulated event on Risk event and mitigation. A live source feed adds its own changes in the build. Notices are in-app only.</span></div>
+      <DataStrip credibl={['C-09']} representative={['suppliers']} simulated={['risk event changes']}>Changes come from what you do in the app and from the simulated event on Risk event and mitigation. Notices are in-app only.</DataStrip>
 
       <section className="card">
         <header><h2>Notifications</h2><span className={notices.length ? 'badge b-warn' : 'muted small'}>{notices.length ? `${notices.length} unseen` : 'Nothing new'}</span></header>

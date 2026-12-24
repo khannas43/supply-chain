@@ -21,9 +21,9 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.waitForTimeout(200)
   ok('Requirement: a blank delivery point blocks "Continue" (disabled, not just styled)', await p.getByRole('button', { name: /Continue to data/ }).isDisabled())
   ok('Requirement: says the comparison is not shown', /incomplete, so no comparison is shown/.test(await p.locator('.notice').first().innerText()))
-  await p.goto(as('/comparison', A)); await p.waitForTimeout(400)
+  await p.goto(as('/comparison', A)); await p.waitForSelector('.notice', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(400) // waits for the page itself, not a fixed time: a loaded machine made the fixed wait read the page too early
   ok('Comparison: an incomplete requirement shows no ranking', (await p.locator('table.rank').count()) === 0)
-  ok('Comparison: says why', /requirement is incomplete/.test(await p.locator('body').innerText()))
+  { const t = await p.locator('body').innerText(); ok('Comparison: says why', /requirement is incomplete/.test(t), t.replace(/\s+/g, ' ').slice(0, 260)) }
   await p.goto(as('/requirement', A)); await p.waitForSelector('#r-vol')
   await p.fill('#r-del', 'Rotterdam'); await p.waitForTimeout(200)
   ok('Requirement: completing it re-enables "Continue"', await p.getByRole('link', { name: /Continue to data/ }).isVisible())

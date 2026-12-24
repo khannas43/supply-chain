@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { DEFAULT_SCENARIO, DIMS, RATING_LABEL, SUPPLIERS, SUPPLIER_BY_ID, ratingOf, type Dim, type Rating } from '../prototype/data'
 import { networkFor } from '../prototype/network'
 import { impactRowsFor } from '../prototype/exposure'
-import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { RagBadge } from '../prototype/parts'
 import { ACTION_STATUSES, actionsOf, addAction, mitigationOwners, updateAction, eventCsv, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot } from '../prototype/pilot'
 import { useAccess } from '../prototype/access'
 import { rescoreEvent } from '../prototype/rescore'
@@ -75,7 +76,7 @@ export function RiskEvent() {
       <PageHead title="Risk event and mitigation">
         Test what a disruption at one supplier would mean for the plants and products you make. The event is simulated: it is not a real incident.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-sim" data-testid="sim-label">{SIMULATED}</span><span className="muted small">Every figure here comes from invented, representative inputs and a simulated event. The label stays on the event in every alert, in the pack and in the CSV.</span></div>
+      <DataStrip representative={['suppliers', 'quotes']} simulated={['risk event']}>The event is simulated and the suppliers it is applied to are representative. The Simulated label stays on the event in every alert, in the pack and in the CSV.</DataStrip><div className="row"><span className="badge b-sim" data-testid="sim-label">{SIMULATED}</span></div>
 
       <section className="card">
         <header><h2>Simulated event</h2>{!run && <span className="muted small">Your role can view this screen but not run an event.</span>}</header>

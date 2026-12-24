@@ -30,7 +30,8 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   // CHANGED 14 -> 20: the Requirement slice added six invented suppliers (O to T) to the one supplier list the dashboard reads
   // CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added)
-  ok('the dashboard lists all 21 suppliers', (await p.locator('tbody tr').count()) === 21)
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. The dashboard has a second table (Credibl's real producers); this counts the representative suppliers' table, as before.
+  ok('the dashboard lists all 21 suppliers', (await p.locator('[data-testid="representative-suppliers"] tbody tr').count()) === 21)
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.waitForTimeout(700)
   ok('the map renders', (await p.locator('canvas').count()) > 0)
   await p.selectOption('.filters select >> nth=2', 'yes'); await p.waitForTimeout(300)

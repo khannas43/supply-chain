@@ -12,7 +12,6 @@ import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, priceReference, quoteOf, 
 import { SRC } from '../prototype/market'
 import { C, answer } from '../data/credibl/store'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
-import { RepresentativeBadge } from '../prototype/parts'
 import { xlsxToCsv } from '../prototype/xlsx'
 import { LOSABLE_FEEDS, loseFeed, lossOf, restoreFeed, useFeedLoss } from '../prototype/feedloss'
 import { auditRecord } from '../prototype/audit'
@@ -34,6 +33,7 @@ const ROW_BADGE = { accepted: ['b-ok', 'Accepted'], warning: ['b-warn', 'Accepte
 
 const isStale = (product: string, asOf: string, own?: FreshnessRule) => { const r = own ?? freshnessRuleFor(product); return r ? freshnessOf(r, asOf).stale : false }
 
+import { DataStrip } from '../components/DataStrip'
 export function DataQuotes() {
   const { user, can } = useAuth()
   const { selected, requirement, priceBasis, limit } = useSelection()
@@ -94,7 +94,7 @@ export function DataQuotes() {
       <PageHead title="Data & quotes">
         Confirm the market data is current, then load client quotes, freight, terms and lead times. Failed rows never enter the scores.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><ModeBadge mode="simulated" /><span className="muted small">Credibl data comes from an API-shaped stand-in until its test environment is available. Quotes load from CSV or an Excel .xlsx workbook (first sheet).</span></div>
+      <DataStrip credibl={['C-05', 'C-09']} representative={['quotes']}>Quotes are representative until the client loads its own: load them from CSV or an Excel .xlsx workbook (first sheet).</DataStrip>
 
       <section className="card">
         <header><h2>Credibl data products</h2><span className="muted small">Status and freshness</span></header>

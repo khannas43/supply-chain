@@ -12,18 +12,22 @@ import { FigureLine } from '../components/FigureLine'
 import { registryMatch } from '../data/credibl/registry'
 import { ProducerScoreNote } from '../components/ProducerScore'
 import { WhyButton, WhyLine, SupplierWhyPanel, supplierWhy } from '../prototype/why'
-import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
+import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, SanctionsBadge, SanctionsFlagChip, StandInBadge } from '../prototype/parts'
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
 import { BestBadge, BestBanner, SharedFilterFields, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, useScreenFilters } from '../prototype/filters'
 import { useBest } from '../prototype/filters'
 import { useC09 } from '../data/credibl/c09'
+import { DataStrip } from '../components/DataStrip'
+import { ProducerTable } from '../components/ProducerViews'
+import { countryLabel, crediblProducers, ensureProducers } from '../data/credibl/producers'
+import { useExtras } from '../data/credibl/extras'
 
 
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
 const ANY = 'any'
-const INITIAL = { q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY, best: false }
+const INITIAL = { source: ANY, q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY, best: false }
 function Filter({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
     <div className="field">
@@ -38,6 +42,8 @@ function Filter({ label, value, onChange, options }: { label: string; value: str
 
 export function SupplierDashboard() {
   useC09() // a screening result or a decision changes the flags shown here
+  useExtras()
+  const producers = useMemo(() => ensureProducers(), [crediblProducers().length])
   const { selected, limit, toggle, clear, atLimit, addMany, requirement } = useSelection()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
@@ -50,6 +56,7 @@ export function SupplierDashboard() {
 
   const rows = useMemo(() => {
     const list = SUPPLIERS.filter((s) => {
+      if (f.source === 'credibl') return false
       if (f.q && !`${s.name} ${s.country}`.toLowerCase().includes(f.q.toLowerCase())) return false
       if (f.country !== ANY && s.country !== f.country) return false
       if (f.stage !== ANY && s.stage !== f.stage) return false
@@ -68,6 +75,17 @@ export function SupplierDashboard() {
     return [...list].sort((a, b) => a.name.localeCompare(b.name)) // the table sorts any column from here
   }, [f, requirement.volumeT, requirement.form, best, status, SUPPLIERS.length])
 
+  // Credibl's producers: only the filters that mean something for Credibl's own fields apply (name, country, stage, asset type, emerging)
+  // rating, sanctions, best choice, qualification, form, capacity and data filters describe the representative suppliers: set any of them and Credibl's producers are not listed
+  const REP_ONLY = (['rating', 'sanctions', 'best', 'qual', 'form', 'capacity', 'data'] as const).some((k) => f[k] !== INITIAL[k])
+  const producerRows = f.source === 'rep' || REP_ONLY ? [] : producers.filter((p) => {
+    if (f.q && !`${p.company} ${p.countries.map(countryLabel).join(' ')}`.toLowerCase().includes(f.q.toLowerCase())) return false
+    if (f.country !== ANY && !p.countries.map(countryLabel).includes(f.country)) return false
+    if (f.stage !== ANY && !p.stages.includes(f.stage)) return false
+    if (f.asset !== ANY && !p.sites.some((a) => a.asset_type === f.asset.toLowerCase())) return false
+    if (f.emerging !== ANY && (f.emerging === 'yes') !== p.sites.some((a) => (a as { emerging?: boolean }).emerging === true)) return false
+    return true
+  })
   const flagged = SUPPLIERS.filter((s) => s.sanctions !== 'clear' || s.rmi === 'not_conformant').length
   const emerging = SUPPLIERS.filter(isEmerging)
 
@@ -76,11 +94,12 @@ export function SupplierDashboard() {
       <PageHead title="Supplier dashboard">
         Every tungsten producer, refiner and project in the registry, with indicative ratings. Select suppliers to compare.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review. Logistics rating, qualification and the sanctions filter arrive in Sprint 2 and are shown so the layout can be judged; ratings are indicative until quotes are loaded. Switch between the list and the map below.</span></div>
+      <DataStrip credibl={['C-05', 'C-07', 'C-09', 'C-08', 'C-12']} representative={['suppliers', 'quotes']}>Credibl’s producers are listed first-hand below the representative suppliers; ratings for the representative ones are indicative until the client loads its own quotes. Switch between the list and the map below.</DataStrip>
 
       <DataBasisNote />
       <div className="grid tiles">
         <div className="tile"><h3>Suppliers in registry</h3><div className="big">{SUPPLIERS.length}</div><div className="sub">{rows.length} match the filters</div></div>
+        {producers.length > 0 && <div className="tile" data-testid="tile-credibl-producers"><h3>Credibl producers</h3><div className="big">{producers.length}</div><div className="sub">{producerRows.length} match the filters. Real operating companies from Credibl’s registry</div></div>}
         <div className="tile"><h3>Emerging suppliers</h3><div className="big">{emerging.length}</div><div className="sub">Asset at exploration, development or ramp-up stage (definition to be confirmed with Credibl)</div></div>
         <div className="tile"><h3>Sanctions or RMI flags</h3><div className="big">{flagged}</div><div className="sub">Shown as a flag. A flagged supplier stays in the ranking</div></div>
         <div className="tile">
@@ -93,13 +112,13 @@ export function SupplierDashboard() {
             <button
               className="btn"
               data-testid="add-all-shown"
-              disabled={!rows.filter((s) => !selected.includes(s.id)).length}
+              disabled={!rows.filter((s) => !selected.includes(s.id)).length && !producerRows.filter((p) => !selected.includes(p.id)).length}
               onClick={() => {
-                const r = addMany(rows.filter((s) => !selected.includes(s.id)).map((s) => s.id))
+                const r = addMany([...rows.map((s) => s.id), ...producerRows.map((p) => p.id)].filter((id) => !selected.includes(id)))
                 setAddMsg(r.leftOut > 0 ? `${r.added} added; ${r.leftOut} left out because the cap was reached.` : r.added ? `${r.added} added.` : null)
               }}
             >
-              Add all shown ({rows.filter((s) => !selected.includes(s.id)).length})
+              Add all shown ({[...rows.map((s) => s.id), ...producerRows.map((p) => p.id)].filter((id) => !selected.includes(id)).length})
             </button>
             <Link to="/configuration" className="small" title="The cap is a setting">Change cap</Link>
           </div>
@@ -119,6 +138,7 @@ export function SupplierDashboard() {
           <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
           <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
           <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
+          <Filter label="Source" value={f.source} onChange={set('source')} options={[['credibl', 'Credibl producers'], ['rep', 'Representative suppliers']]} />
           <div className="field"><label>&nbsp;</label><button className="btn" onClick={reset}>Reset filters</button></div>
         </div>
       </section>
@@ -137,7 +157,7 @@ export function SupplierDashboard() {
         </section>
       )}
 
-      {view === 'list' && <section className="card">
+      {view === 'list' && f.source !== 'credibl' && <section className="card" data-testid="representative-suppliers">
         <div className="table-wrap">
           <DataTable>
             <thead>
@@ -195,6 +215,8 @@ export function SupplierDashboard() {
           Open a supplier for the source and date behind each item.
         </p>
       </section>}
+      {view === 'list' && f.source !== 'rep' && producers.length > 0 && <ProducerTable rows={producerRows} all={producers.length} hiddenBy={REP_ONLY ? 'a rating, sanctions, best-choice, qualification, form, capacity or data-completeness filter, which describe the representative suppliers' : null} />}
+      {view === 'map' && f.source !== 'rep' && producers.length > 0 && <p className="muted small" data-testid="cr-map-note">The map shows the representative suppliers. Credibl’s {producers.length} producers are in the list view.</p>}
     </div>
   )
 }

@@ -18,7 +18,7 @@ const go = async (path, persona = A) => { await p.goto(as(path, persona)); await
 // move inside the running app without a reload (a reload would empty every in-memory store)
 const nav = async (path) => { await p.evaluate((x) => { window.history.pushState({}, '', x); window.dispatchEvent(new PopStateEvent('popstate')) }, path); await p.waitForSelector('.page'); await p.waitForTimeout(250) }
 const names = async () => (await p.locator('tbody tr td:nth-child(2) a, tbody tr td button.linkbtn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean)
-const dashNames = async () => (await p.locator('table tbody tr td:nth-child(2) > a').allInnerTexts()).map((t) => t.trim())
+const dashNames = async () => (await p.locator('[data-testid="representative-suppliers"] tbody tr td:nth-child(2) > a').allInnerTexts()).map((t) => t.trim())
 const showing = async () => (await T('flt-showing').innerText()).trim()
 const pageSize = async () => { await p.locator('.pager select[aria-label="Rows per page"]').first().selectOption('100').catch(() => {}); await p.waitForTimeout(150) }
 
@@ -72,7 +72,7 @@ await pageSize()
   await T('flt-sanctions').selectOption('clear'); await p.waitForTimeout(150)
   ok('C Clear lists the other 18, none of them flagged', (await dashNames()).length === 18 && !(await dashNames()).some((n) => DATA.flagged.includes(n)) && (await showing()) === 'Showing 18 of 21 suppliers')
   await T('flt-sanctions').selectOption('unscreened'); await p.waitForTimeout(150)
-  ok('C Not screened is empty here (no supplier has been added without screening) and says so, never "clear"', (await dashNames()).length === 0 && /No supplier matches these filters/.test(await p.locator('tbody').innerText()) && (await showing()) === 'Showing 0 of 21 suppliers')
+  ok('C Not screened is empty here (no supplier has been added without screening) and says so, never "clear"', (await dashNames()).length === 0 && /No supplier matches these filters/.test(await p.locator('[data-testid="representative-suppliers"] tbody').innerText()) && (await showing()) === 'Showing 0 of 21 suppliers')
   await T('flt-sanctions').selectOption('any')
 }
 

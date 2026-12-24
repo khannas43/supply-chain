@@ -1,0 +1,113 @@
+// True data labels: every screen's strip names what it really uses, "Representative" appears only where something is representative, each profile section
+// carries its own label, and Credibl's real producers sit on the Supplier dashboard with Credibl data only. Dev suite (replay API, dev sign-in).
+//   APP_URL=http://127.0.0.1:5180 node labels.mjs
+// The expectations are written out here, independently of the code. C-08, C-09, C-11 and C-12 are optional (stored only when their switch is on), so they may
+// or may not be named; any other product named must be on the list, and every product on the list must be named.
+import { as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
+const { ok, finish } = reporter()
+const browser = await launch()
+const { page: p, errors } = await devPage(browser)
+const OPTIONAL = ['C-08', 'C-09', 'C-11', 'C-12']
+
+// path: [required Credibl products, optional ones allowed, representative things named]
+const SCREENS = {
+  '/access': [[], [], []],
+  '/audit': [[], [], []],
+  '/commodities': [[], [], []],
+  '/portfolio': [[], [], []],
+  '/taxonomy': [[], [], ['taxonomy structure']],
+  '/risk-event': [[], [], ['suppliers', 'quotes']],
+  '/watchlist': [[], ['C-09'], ['suppliers']],
+  '/comparison': [['C-01', 'C-05', 'C-07'], ['C-09', 'C-11'], ['suppliers', 'quotes']],
+  '/decision': [['C-01', 'C-05', 'C-07'], ['C-09', 'C-08', 'C-11', 'C-12'], ['suppliers', 'quotes']],
+  '/data': [['C-05'], ['C-09'], ['quotes']],
+  '/review': [['C-05'], ['C-09'], ['quotes']],
+  '/suppliers': [['C-05', 'C-07'], ['C-09', 'C-08', 'C-12'], ['suppliers', 'quotes']],
+  '/saved': [['C-07'], [], ['suppliers', 'quotes']],
+  '/stress': [['C-02'], ['C-08', 'C-11'], ['suppliers', 'quotes']],
+  '/network': [['C-03', 'C-05', 'C-07'], ['C-09'], ['suppliers', 'plants', 'products', 'supply links']],
+  '/requirement': [[], [], ['requirement values']],
+  '/master': [['C-05'], ['C-09'], ['suppliers']],
+}
+const strip = () => p.getByTestId('data-strip').first()
+const attr = async (a) => ((await strip().getAttribute(a)) ?? '').split(',').filter(Boolean)
+const body = () => p.locator('body').innerText()
+
+for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
+  await p.goto(as(path, ['/access', '/audit', '/commodities', '/taxonomy'].includes(path) ? 'u-admin' : 'u-analyst-a')); await p.getByTestId('data-strip').first().waitFor({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500)
+  if (!(await p.getByTestId('data-strip').count())) { ok(`${path}: has a data strip`, false); continue }
+  const cred = await attr('data-credibl'); const reps = await attr('data-representative')
+  const allowed = [...req, ...opt]
+  ok(`${path}: the strip names exactly the Credibl products the screen shows`, req.every((c) => cred.includes(c)) && cred.every((c) => allowed.includes(c)), `named ${cred.join(',')}; expected ${req.join(',')} plus any of ${opt.join(',')}`)
+  ok(`${path}: the strip names exactly what is representative`, JSON.stringify(reps) === JSON.stringify(rep), `named ${reps.join(',')}; expected ${rep.join(',')}`)
+  const text = await body()
+  if (!rep.length) ok(`${path}: nothing here is representative, so the word does not appear`, !/Representative/.test(text.replace(/Representative \(client candidate\)/g, '')))
+  if (cred.length) ok(`${path}: Credibl's group says its mode (Sandbox, Production or Sample)`, /Credibl (Sandbox|Production|Sample)/.test(await strip().innerText()))
+  // the note beside the badge (the strip) and the page heading say what is true today; a row for a product Credibl has not delivered (C-10) may still say when it is expected
+  const lead = `${await p.locator('.page-head, h1').first().innerText().catch(() => '')} ${await strip().innerText()}`
+  ok(`${path}: the note beside the label has no stale wording ("Sprint", "until the API", "stand-in" for Credibl, "pilot data pending")`, !/Sprint \d|until the API is available|until its test environment|Credibl stand-in|API-shaped stand-in|pilot data pending|arrive in Sprint/.test(lead))
+}
+
+// ---- Credibl's producers on the Supplier dashboard ----
+await p.goto(as('/suppliers', 'u-analyst-a')); await p.waitForSelector('[data-testid="credibl-producers"]'); await p.waitForTimeout(500)
+const rows = p.locator('[data-testid^="cr-row-"]')
+const n = await rows.count()
+ok('the dashboard lists Credibl producers, one record per operating company (9 companies for the 10 sites)', n === 9, `${n}`)
+ok('the tile and the table count agree', (await p.getByTestId('tile-credibl-producers').innerText()).includes(String(n)))
+ok('each producer is labelled Credibl (Sandbox, Production or Sample)', (await rows.evaluateAll((r) => r.every((x) => /Credibl (Sandbox|Production|Sample)/.test(x.textContent ?? '')))))
+const rt = await p.getByTestId('credibl-producers').innerText()
+ok('named Credibl producers are there (Hemerdon, Sangdong)', /Drakelands Restoration/.test(rt) && /Almonty Korea/.test(rt))
+ok('every producer reads "No quote yet"', (await p.locator('[data-testid^="cr-quote-"]').allInnerTexts()).length === n && (await p.locator('[data-testid^="cr-quote-"]').allInnerTexts()).every((t) => t.trim() === 'No quote yet'))
+ok('no producer carries an invented field: no qualification, logistics or rating-by-us', !/Qualified|Not qualified|Pending|Logistics/.test(rt))
+ok('every producer shows its C-07 band with a confidence line, or says there is no sample', (await p.locator('[data-testid^="cr-band-"]').allInnerTexts()).length === n)
+const cap = await p.locator('[data-testid^="cr-capacity-"]').allInnerTexts()
+ok('a capacity Credibl does not disclose shows its reason, never 0', cap.length >= n && cap.every((t) => !/^\s*0(\.0+)?\s*(t|$)/.test(t)) && cap.some((t) => /not disclosed|not reported|Not reported|Not disclosed/i.test(t)), cap.join(' | ').slice(0, 300))
+ok('at least one producer has a capacity figure (Hemerdon ore capacity or a disclosed capacity) or all say why they have none', cap.every((t) => t.trim().length > 0))
+
+// the Source filter
+await p.selectOption('.field:has(label:text-is("Source")) select', 'rep')
+ok('Source: Representative suppliers hides the Credibl producers', (await p.getByTestId('credibl-producers').count()) === 0 && (await p.getByTestId('representative-suppliers').count()) === 1)
+await p.selectOption('.field:has(label:text-is("Source")) select', 'credibl')
+ok('Source: Credibl producers hides the representative suppliers', (await p.getByTestId('representative-suppliers').count()) === 0 && (await p.locator('[data-testid^="cr-row-"]').count()) === n)
+await p.selectOption('.field:has(label:text-is("Source")) select', 'any')
+await p.fill('.filters input >> nth=0', 'korea')
+ok('the search narrows the Credibl producers too and says how many', (await p.locator('[data-testid^="cr-row-"]').count()) === 1 && /Showing 1 of 9/.test(await p.getByTestId('cr-count').innerText()))
+await p.fill('.filters input >> nth=0', '')
+
+// opening one
+await p.getByTestId('cr-row-cr-drakelands-restoration').getByRole('link').first().click()
+await p.waitForSelector('[data-testid="producer-profile"]')
+const pt = await body()
+ok('a producer profile is built from Credibl data only: its strip names no representative item and the page never says Representative', (await attr('data-representative')).length === 0 && !/Representative/.test(pt))
+ok('the profile shows the quote and qualification as not held, never a value', (await p.getByTestId('producer-quote').innerText()) === 'No quote yet' && (await p.getByTestId('producer-qual').innerText()) === 'Not assessed' && (await p.getByTestId('producer-logistics').innerText()) === 'Not assessed')
+ok('the profile has its sections labelled Credibl (identity, producer band)', (await p.getByTestId('producer-identity').innerText()).match(/Credibl (Sandbox|Production|Sample): C-05/) != null && (await p.getByTestId('producer-band').innerText()).match(/Credibl (Sandbox|Production|Sample): C-07/) != null)
+await p.getByRole('button', { name: 'Add to comparison' }).click()
+await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForTimeout(800)
+const why = await p.getByTestId('cmp-reason-cr-drakelands-restoration').innerText().catch(() => '')
+ok('in the comparison a producer with no quote is listed unranked, with the reason "No quote"', /No quote/.test(why), why)
+// capacity in the comparison: Credibl's t WO3 converted to APT-equivalent with the C-01 content, the working beside the figure, a missing figure never 0
+await p.goto(as('/suppliers', 'u-analyst-a')); await p.waitForSelector('[data-testid="credibl-producers"]')
+const capRows = await p.locator('[data-testid^="cr-row-"]').evaluateAll((e) => e.map((r) => ({ id: r.getAttribute('data-testid').slice(7), missing: /not disclosed|not reported/i.test(r.querySelector('[data-testid^="cr-capacity-"]')?.textContent ?? '') && !/\d[\d,]*\s*t/.test(r.querySelector('[data-testid^="cr-capacity-"]')?.textContent ?? '') })))
+const withCap = capRows.find((r) => !r.missing), noCap = capRows.find((r) => r.missing)
+for (const r of [withCap, noCap].filter(Boolean)) { await p.goto(as(`/suppliers/${r.id}`, 'u-analyst-a')); await p.waitForSelector('[data-testid="producer-profile"]'); await p.getByRole('button', { name: 'Add to comparison' }).click() }
+await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForSelector('[data-testid^="cmp-capacity-cr-"]')
+if (withCap) { const t = await p.getByTestId(`cmp-capacity-${withCap.id}`).innerText(); ok('comparison: a disclosed Credibl capacity is converted to APT-equivalent with the working beside it', /t APT-equivalent a year/.test(t) && /t WO₃ ÷ 0\.885 = /.test(t) && /converted at the 0\.885 minimum \(Credibl C-01\)/.test(t), t.slice(0, 300)) }
+else ok('comparison: no producer has a disclosed capacity in this run (nothing to convert)', true)
+if (noCap) { const t = await p.getByTestId(`cmp-capacity-${noCap.id}`).innerText(); ok('comparison: a missing Credibl capacity says not disclosed with Credibl\'s reason, never 0', /not disclosed/i.test(t) && !/\b0 t\b/.test(t) && !/APT-equivalent a year/.test(t) && (await p.getByTestId(`cmp-capacity-none-${noCap.id}`).count()) === 1, t.slice(0, 300)) }
+else ok('comparison: every producer has a disclosed capacity in this run (no missing figure to check)', true)
+ok('comparison: producers with a capacity stay unranked (no quote)', (await p.getByTestId(`cmp-row-${(withCap ?? noCap).id}`).getAttribute('data-pinned')) === 'last')
+ok('and it is not in the ranking (it sits with the unranked rows)', (await p.getByTestId('cmp-row-cr-drakelands-restoration').getAttribute('data-pinned')) === 'last')
+ok('the comparison strip names representative suppliers only while a representative supplier is selected', (await attr('data-representative')).includes('suppliers'))
+
+// a representative supplier's profile: each section carries its own label
+await p.goto(as('/suppliers/A', 'u-analyst-a')); await p.waitForTimeout(700)
+const labels = await p.locator('[data-section-label]').evaluateAll((e) => e.map((x) => `${x.getAttribute('data-section-label')}|${x.textContent}`))
+ok('a representative supplier profile labels identity, qualification and quotes Representative', labels.some((l) => /representative\|Representative: identity, qualification/.test(l)) && labels.some((l) => /representative\|Representative: quotes/.test(l)), labels.join(' ; '))
+ok('and its export-control line is labelled Credibl when C-08 is stored', !(await p.locator('[data-testid="export-line"]').count()) || labels.some((l) => /credibl\|Credibl (Sandbox|Production|Sample): C-08/.test(l)))
+await p.goto(as('/data', 'u-admin')); await p.waitForSelector('table tbody tr'); await p.waitForTimeout(500)
+const dq = await body()
+ok('Data and quotes: C-08, C-09, C-11 and C-12 no longer say "expected Sprint 2"; C-10 still does', !/C-(08|09|11|12),? expected Sprint/.test(dq) && /C-10,? expected Sprint 2/.test(dq) && /Delivered; reader built; connected on the sandbox/.test(dq))
+ok('no script errors', errors.length === 0, errors.join(' | '))
+await finish(browser)

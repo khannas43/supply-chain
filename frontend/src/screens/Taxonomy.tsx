@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { EditGrid } from '../components/EditGrid'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, Tabs, formatTime } from '../components/ui'
 import { METRICS, DIMS, SUPPLIERS, SUPPLIER_BY_ID, dimensionScore, metricScore, priceReference, ratingOf, type Rating } from '../prototype/data'
 import { hasMvpSource } from '../data/products'
-import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { RagBadge } from '../prototype/parts'
 import { WhyLine, indicatorWhy, rollupWhy } from '../prototype/why'
 import { isC07Derived, useC07Numbers } from '../prototype/c07'
 import { useSelection } from '../prototype/selection'
@@ -69,7 +70,7 @@ export function Taxonomy() {
       <PageHead title="Taxonomy and scoring rules">
         The shared risk taxonomy and the scoring rules in force. Taxonomy changes are drafted by one person and published by another.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for specialist review: the structure is illustrative, not yet validated or approved (open query CQ-20). Versions are kept in this browser.</span></div>
+      <DataStrip representative={['taxonomy structure']}>A proposal for specialist review: the structure is not yet validated or approved (open query CQ-20). Versions are kept in this browser.</DataStrip>
 
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'taxonomy', label: 'Taxonomy' }, { id: 'rollup', label: 'Roll-up example' }, { id: 'rules', label: 'Scoring rules in force' }, { id: 'versions', label: `Versions (${tax.versions.length})` },

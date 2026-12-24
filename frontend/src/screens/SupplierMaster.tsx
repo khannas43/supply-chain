@@ -3,10 +3,11 @@ import { STAGE_LABELS } from '../data/stage'
 import { DataTable } from '../components/DataTable'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID, fmtDate, qualFor, siteOf, type AssetType, type Qualification, type Stage } from '../prototype/data'
 import { ALL_FORMS, createSupplier, currentVersion, nameCollision, recordOf, recordQualification, saveSupplier, useMaster, validateLei, type MasterRecord } from '../prototype/master'
-import { QualBadge, RepresentativeBadge } from '../prototype/parts'
+import { QualBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useBest, useScreenFilters, ANY } from '../prototype/filters'
 import { headline } from '../prototype/data'
@@ -255,7 +256,7 @@ export function SupplierMaster() {
       <PageHead title="Supplier master">
         Maintain supplier identities, aliases, registry links and qualification by product form. Every change is versioned.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. This is the maintained record the comparison and quote matching use; it is not full master data management (no merging or hierarchies).</span></div>
+      <DataStrip credibl={['C-05', 'C-09']} representative={['suppliers']}>The maintained record the comparison and quote matching use. It is not full master data management (no merging or hierarchies).</DataStrip>
 
       {adding && editable && <NewSupplier prefill={params.get('name') ?? ''} onCancel={() => open(null)} onDone={(id) => open(id)} />}
 

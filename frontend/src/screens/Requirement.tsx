@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import { DECISION_LABEL, FORMS, GRADES, TIGHT_SHARE, capacityFor, capacityVerdict, isEmerging, knockOutReasons, monthsOf, offerCheck, qualFor, requiredPerYear, requirementIssues, SUPPLIERS, TIMEFRAMES, type CapacityVerdict, type ClientReference, type Qualification, type Requirement as Req, type Supplier } from '../prototype/data'
-import { QualBadge, RepresentativeBadge, SanctionsFlagChip } from '../prototype/parts'
+import { QualBadge, SanctionsFlagChip } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
 import { SelectedChips } from '../components/SelectedChips'
@@ -62,7 +63,7 @@ export function Requirement() {
       <PageHead title="Requirement">
         Define the purchase the comparison is for. Volume and product form feed the landed cost, the capacity check and the knock-out rules.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review. In the service the delivery team records this from the client’s requirement template.</span></div>
+      <DataStrip representative={['requirement values']}>The buyer sets these values. They start representative; the delivery team records the client’s own from its requirement template.</DataStrip>
 
       <section className="card">
         <header><h2>Purchase requirement</h2></header>

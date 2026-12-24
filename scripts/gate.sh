@@ -20,7 +20,7 @@ unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
 # shellcheck source=scripts/gate-lock.sh
 . "$ROOT/scripts/gate-lock.sh"
 
-DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 exports market-view why bestchoice filters store-loading signin server many credibl-read bands"
+DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 exports market-view why bestchoice filters store-loading signin server many credibl-read bands labels"
 # Suites that are timed, so they run against the production build and not the dev server (whose on-demand compiling makes the time depend on machine load).
 BUILT_SUITES="journey"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"

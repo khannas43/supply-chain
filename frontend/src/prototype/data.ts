@@ -211,6 +211,8 @@ export interface Supplier {
   quote: Quote | null
   scores: Partial<Record<Exclude<MetricId, 'log_lead'>, number>>
   note?: string
+  /** A real tungsten producer from Credibl's registry (C-05), listed with Credibl data only. It has no quote, no qualification and no scores of its own: nothing is invented for it. */
+  fromCredibl?: boolean
 }
 
 // Supplier Master overrides: qualification per product form, extra aliases and site details.
@@ -223,6 +225,7 @@ export const qualFor = (s: Supplier, form: string): Qualification => qualOverrid
 /** yes: offers this form and grade. no: does not (see notOfferedReason). not_recorded: offers the form but no grade is recorded (a supplier added in the Supplier Master): the grade check is skipped. */
 export type OfferCheck = 'yes' | 'no' | 'not_recorded'
 export function offerCheck(s: Supplier, form: string, grade: string): OfferCheck {
+  if (s.fromCredibl) return 'not_recorded' // the registry does not say which forms a producer sells: neither yes nor no is guessed
   if (!s.forms.includes(form)) return 'no'
   const o = s.offers?.[form]
   if (!o) return 'not_recorded'
@@ -581,6 +584,7 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
       reasons.push(`${Math.round(coverage * 100)}% of applicable metrics have data; at least ${Math.round(CONFIG.minCoverage * 100)}% and one per dimension are needed`)
       if (dimMissing.length) reasons.push(`No data for: ${dimMissing.join(', ')}`)
       if (ref && !ref.available) reasons.push(ref.notice)
+      if (s.fromCredibl && !s.quote) reasons.unshift('No quote')
     }
   }
   const overall = status === 'ranked' ? DIMS.reduce((acc, d) => acc + (weights[d.id] / 100) * (dims[d.id] as number), 0) : null

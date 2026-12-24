@@ -4,6 +4,7 @@ import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider
 import '@xyflow/react/dist/style.css'
 import { useResolvedTheme } from '../theme'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import { useScopeKey } from '../components/ScopeSync'
 import { edgeTypes, nodeTypes, type NodeData } from '../components/netflow'
@@ -19,7 +20,6 @@ import { countryWhy } from '../prototype/why'
 import { RISK_INDICATORS, riskFor } from '../data/credibl/risk'
 import { useMaster } from '../prototype/master'
 import { NETWORK_LABEL } from '../prototype/network'
-import { RepresentativeBadge } from '../prototype/parts'
 import {
   BASIS_LABEL, COL_W, KIND_LABEL, LAYERS, LAYER_OF, LINK_LABEL, NODE_W, ROW_H, TIER_NAME, buildGraph, chinaView, defaultView, layout, linksCsv, nodeRating, pathOf, riskView, shownView, singleSourceView,
   type GLink, type GNode, type Graph, type Layer, type NodeKind, type PresetResult, type ViewState,
@@ -233,7 +233,7 @@ function NetworkInner() {
       <PageHead title="Supply network">
         The selected supplier and what surrounds it: the plants it supplies, the products they make, the country it is in and the real producer sites in that country. Click a box or a line to see its source, date and licence.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-sim" data-testid="network-label">{NETWORK_LABEL}</span><span className="muted small">Suppliers, plants, products and every supply link are invented for the pilot. Producer sites, owners, countries and trade corridors come from the Credibl samples and say so.</span></div>
+      <DataStrip credibl={['C-05', 'C-03', 'C-07', 'C-09']} representative={['suppliers', 'plants', 'products', 'supply links']}>Suppliers, plants, products and every supply link are invented for the pilot. Producer sites, owners, countries and trade corridors come from Credibl and say so.</DataStrip><div className="row"><span className="badge b-sim" data-testid="network-label">{NETWORK_LABEL}</span></div>
 
       <section className="card">
         <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import { ROLE_LABEL, SCREEN_VIEW, type Role } from '../auth/roles'
-import { RepresentativeBadge } from '../prototype/parts'
 import { ALL_COMMODITIES, CHANNELS, addCustomer, addUser, checkAccess, isLive, moveUser, setActive, setEntitlement, setPerson, useAccess, type Channel } from '../prototype/access'
 import { usePacks } from '../prototype/packs'
 import { SCREENS } from './registry'
@@ -64,7 +64,7 @@ export function Access() {
       <PageHead title="Users and entitlements">
         Which commodities each customer may see, and each user's role and commodity scope within it.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-neutral" title="PRD v4: customer and commodity entitlements arrive in Phase 2; in the MVP access is limited to the named team (open query CQ-34)">Phase 2 candidate</span><span className="muted small">Prototype: assignments are recorded and checked here, and the commodities each person sees follow them. PRD v4 puts entitlements in Phase 2. In the live product, sign-in roles come from the company's identity provider.</span></div>
+      <DataStrip><span className="badge b-neutral" title="PRD v4: customer and commodity entitlements are Phase 2; in the MVP access is limited to the named team (open query CQ-34)">Phase 2 candidate</span> Sign-in roles come from the company’s identity provider. Customer and commodity assignments are recorded and checked here, and the commodities each person sees follow them.</DataStrip>
 
       <section className="card">
         <header><h2>Customers and their entitlement</h2><span className="muted small">{state.customers.length} {state.customers.length === 1 ? 'customer' : 'customers'}</span></header>
