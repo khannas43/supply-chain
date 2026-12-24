@@ -36,7 +36,7 @@ const attr = async (a) => ((await strip().getAttribute(a)) ?? '').split(',').fil
 const body = () => p.locator('body').innerText()
 
 for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
-  await p.goto(as(path, ['/access', '/audit', '/commodities', '/taxonomy'].includes(path) ? 'u-admin' : 'u-analyst-a')); await p.waitForTimeout(700)
+  await p.goto(as(path, ['/access', '/audit', '/commodities', '/taxonomy'].includes(path) ? 'u-admin' : 'u-analyst-a')); await p.getByTestId('data-strip').first().waitFor({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500)
   if (!(await p.getByTestId('data-strip').count())) { ok(`${path}: has a data strip`, false); continue }
   const cred = await attr('data-credibl'); const reps = await attr('data-representative')
   const allowed = [...req, ...opt]
