@@ -37,8 +37,9 @@ await p.goto(as('/suppliers', 'u-admin')); await p.waitForSelector('tbody tr')
 
 // ===== B. the Supplier dashboard =====
 {
-  const rowsN = await p.locator('tbody tr').count()
-  const lines = await p.locator('tbody tr .why-line').allInnerTexts()
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. Scoped to the representative suppliers' table; Credibl producers have no headline reason.
+  const rowsN = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
+  const lines = await p.locator('[data-testid="representative-suppliers"] tbody tr .why-line').allInnerTexts()
   // CHANGED (expected, not loosened): the client reviewed the layout: the three dimension chips carry no reason line, only the headline does, so 1 line per row (was 4)
   ok(`B every one of the ${rowsN} rows has one reason, under its headline chip (${lines.length} lines), none with a decimal score`, (rowsN === 10 || rowsN === 21) && lines.length === rowsN && lines.every((l) => !DECIMAL.test(l) && l.trim().length > 10), `${rowsN} rows, ${lines.length} lines`)
   const cells = await p.evaluate(() => { const tr = document.querySelector('tbody tr'); return [...tr.querySelectorAll('td')].map((td) => td.querySelectorAll('.why-line').length) })

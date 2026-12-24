@@ -76,7 +76,9 @@ export function SupplierDashboard() {
   }, [f, requirement.volumeT, requirement.form, best, status, SUPPLIERS.length])
 
   // Credibl's producers: only the filters that mean something for Credibl's own fields apply (name, country, stage, asset type, emerging)
-  const producerRows = f.source === 'rep' ? [] : producers.filter((p) => {
+  // rating, sanctions, best choice, qualification, form, capacity and data filters describe the representative suppliers: set any of them and Credibl's producers are not listed
+  const REP_ONLY = (['rating', 'sanctions', 'best', 'qual', 'form', 'capacity', 'data'] as const).some((k) => f[k] !== INITIAL[k])
+  const producerRows = f.source === 'rep' || REP_ONLY ? [] : producers.filter((p) => {
     if (f.q && !`${p.company} ${p.countries.map(countryLabel).join(' ')}`.toLowerCase().includes(f.q.toLowerCase())) return false
     if (f.country !== ANY && !p.countries.map(countryLabel).includes(f.country)) return false
     if (f.stage !== ANY && !p.stages.includes(f.stage)) return false
@@ -213,7 +215,7 @@ export function SupplierDashboard() {
           Open a supplier for the source and date behind each item.
         </p>
       </section>}
-      {view === 'list' && f.source !== 'rep' && <ProducerTable rows={producerRows} all={producers.length} />}
+      {view === 'list' && f.source !== 'rep' && <ProducerTable rows={producerRows} all={producers.length} hiddenBy={REP_ONLY ? 'a rating, sanctions, best-choice, qualification, form, capacity or data-completeness filter, which describe the representative suppliers' : null} />}
       {view === 'map' && f.source !== 'rep' && producers.length > 0 && <p className="muted small" data-testid="cr-map-note">The map shows the representative suppliers. Credibl’s {producers.length} producers are in the list view.</p>}
     </div>
   )

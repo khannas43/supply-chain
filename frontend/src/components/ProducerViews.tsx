@@ -41,7 +41,7 @@ function Hazard({ p }: { p: CrediblProducer }) {
 }
 
 /** The Credibl producers table for the dashboard. `rows` are already filtered; `all` is the full count shown in "Showing n of m". */
-export function ProducerTable({ rows, all }: { rows: CrediblProducer[]; all: number }) {
+export function ProducerTable({ rows, all, hiddenBy = null }: { rows: CrediblProducer[]; all: number; hiddenBy?: string | null }) {
   useC09(); useExtras()
   const { selected, toggle, limit, atLimit } = useSelection()
   return (
@@ -52,7 +52,8 @@ export function ProducerTable({ rows, all }: { rows: CrediblProducer[]; all: num
         There is no quote, qualification or logistics rating for these companies until you add them. They can still be compared; with no quote they are listed unranked.
         <span data-testid="cr-count"> {rows.length === all ? `${all} companies` : `Showing ${rows.length} of ${all} companies`}.</span>
       </p>
-      <div className="table-wrap">
+      {hiddenBy && <p className="notice info" role="note" data-testid="cr-hidden">Credibl’s producers are not listed while {hiddenBy} is set. Reset the filters to see them.</p>}
+      {!hiddenBy && <div className="table-wrap">
         <DataTable>
           <thead><tr>
             <th><span className="sr-only">Select</span></th><th>Company</th><th>Country</th><th>Sites</th><th>Stage</th><th>Capacity (t WO₃/yr)</th>
@@ -82,7 +83,7 @@ export function ProducerTable({ rows, all }: { rows: CrediblProducer[]; all: num
             {!rows.length && <tr><td colSpan={12} className="empty">No Credibl producer matches these filters.</td></tr>}
           </tbody>
         </DataTable>
-      </div>
+      </div>}
     </section>
   )
 }
