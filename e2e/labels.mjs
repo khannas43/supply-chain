@@ -13,6 +13,7 @@ const OPTIONAL = ['C-08', 'C-09', 'C-11', 'C-12']
 
 // path: [required Credibl products, optional ones allowed, representative things named]
 const SCREENS = {
+  '/market': [['C-02', 'C-03', 'C-04', 'C-07'], ['C-08'], []],
   '/access': [[], [], []],
   '/audit': [[], [], []],
   '/commodities': [[], [], []],

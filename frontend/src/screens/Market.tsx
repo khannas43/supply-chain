@@ -17,6 +17,7 @@ import { useC07Numbers } from '../prototype/c07'
 import { refreshSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
 import { PageHead } from '../components/ui'
+import { DataStrip } from '../components/DataStrip'
 import { CONFIG, RATING_LABEL, fmtDate, ratingOf } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { FreshnessNote } from '../components/FreshnessNote'
@@ -102,7 +103,7 @@ function TungstenMarket() {
       <PageHead title="Market overview">
         Tungsten supply, trade, price and country risk behind the purchase. Read-only; every figure shows its source and date.
       </PageHead>
-      <div className="row"><span className="badge b-ok">{crediblBadge('answers')}</span><span className="muted small">Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
+      <DataStrip credibl={['C-02', 'C-03', 'C-04', 'C-07', 'C-08']}>Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</DataStrip>
 
       <EvidenceStrip products={['C-02', 'C-03', 'C-04', 'C-07']} />
 
