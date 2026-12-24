@@ -42,7 +42,7 @@ function Companies({ chain }: { chain: Chain }) {
           return (
             <li key={e.entity_id} data-testid={`company-${e.entity_id}`}>
               <strong>{e.name}</strong> <span className="muted">({e.country})</span>: {[...new Set(roles)].join(' and ')} here{sh && <> · share {sh}</>} <C09Badge id={e.entity_id} flag={flagOf(effectiveScreening(e.entity_id).status)} />
-              <div className="muted small">{[...(e.identifiers ?? []).map((i) => `${i.scheme.toUpperCase()} ${i.value}${i.status ? ` (${i.status})` : ''}`), others.length ? `also ${others.join('; ')}` : 'no other site'].join(' · ')}</div>
+              <div className="muted small">{[...(e.identifiers ?? []).map((i) => [i.scheme.toUpperCase(), i.value, i.status ? `(${i.status})` : ''].filter(Boolean).join(' ')), others.length ? `also ${others.join('; ')}` : 'no other site'].join(' · ')}</div>
             </li>
           )
         })}
