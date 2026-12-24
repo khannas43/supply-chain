@@ -5,7 +5,7 @@ import pytest
 from app.config import Settings
 from app.credibl import PRODUCTS, SOURCE_IDS, get_client
 from app.credibl.errors import ConfigError
-from app.credibl.products import BY_KEY, enabled, minutes
+from app.credibl.products import BY_KEY, C, enabled, minutes
 
 
 def test_everything_is_off_by_default():
@@ -24,9 +24,17 @@ def test_each_product_has_its_own_switch_and_interval():
     assert enabled(s, BY_KEY["c02"]) and minutes(s, BY_KEY["c02"]) == 60 and not enabled(s, BY_KEY["c03"])
 
 
-def test_c09_and_c12_have_a_source_row_only_and_can_never_be_polled():
-    s = Settings(credibl_c09_enabled=True, credibl_c12_enabled=True)
-    assert not enabled(s, BY_KEY["c09"]) and not enabled(s, BY_KEY["c12"]) and not BY_KEY["c09"].plan and not BY_KEY["c12"].plan
+def test_c12_has_a_source_row_only_and_can_never_be_polled():
+    s = Settings(credibl_c12_enabled=True)
+    assert not enabled(s, BY_KEY["c12"]) and not BY_KEY["c12"].plan
+
+
+# CHANGED (expected, not loosened): C-09 is read from 24 Dec (it was a source row only). It has its own switch and reads the entity list, nothing else.
+def test_c09_is_read_with_its_own_switch_and_reads_only_the_entity_list():
+    assert not enabled(Settings(), BY_KEY["c09"])
+    s = Settings(credibl_c09_enabled=True, credibl_c09_minutes=60)
+    assert enabled(s, BY_KEY["c09"]) and minutes(s, BY_KEY["c09"]) == 60
+    assert [r.path for r in BY_KEY["c09"].plan] == [f"{C}/entities"]
 
 
 def test_the_nine_source_ids_use_the_health_product_ids():

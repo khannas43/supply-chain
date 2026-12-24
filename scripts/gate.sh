@@ -11,11 +11,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
   CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
   CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
-  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED 2>/dev/null || true
+  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED 2>/dev/null || true
 # shellcheck source=scripts/gate-lock.sh
 . "$ROOT/scripts/gate-lock.sh"
 
-DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions why bestchoice filters store-loading signin server many credibl-read bands"
+DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 why bestchoice filters store-loading signin server many credibl-read bands"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"
 
 LABEL=manual; QUICK=""; NAMED=""
@@ -40,7 +40,7 @@ gate_restore() {
   fi
   unset CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
     CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
-    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED \
+    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED \
     AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
   AUTH_MODE=keycloak TEST_ENDPOINTS=0 docker compose up -d --no-deps api worker >>"${LOG:-/dev/null}" 2>&1 || true
   gate_lock_release
@@ -105,6 +105,7 @@ credibl_gate_up() {
   CREDIBL_C04_ENABLED=false \
   CREDIBL_C05_ENABLED=false \
   CREDIBL_C07_ENABLED=false \
+  CREDIBL_C09_ENABLED=false \
   AUTH_MODE="$1" TEST_ENDPOINTS="$2" \
   docker compose up -d --build --no-deps api worker >>"$LOG" 2>&1
 }

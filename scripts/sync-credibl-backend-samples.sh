@@ -37,6 +37,39 @@ if [ -f "$LIVE/index.json" ]; then
   rm -rf "$DEST/live"; mkdir -p "$DEST/live"
   cp -R "$LIVE/." "$DEST/live/"
   echo "sync-credibl-backend-samples: live fixtures copied ($(find "$DEST/live" -type f | wc -l | tr -d ' ') files)"
+  # C-09 and the registry's published versions (23 Dec): the saved sandbox answers in the Postman collection, added to the replay set. Local only.
+  PM="$ROOT/docs/Credibl-23Dec/5. Postman/Credibl API (sandbox).postman_collection.json"
+  if [ -f "$PM" ]; then
+    python3 - "$PM" "$DEST/live" <<'PY'
+import json, sys
+from urllib.parse import urlsplit
+pm, dest = sys.argv[1], sys.argv[2]
+index = json.load(open(f"{dest}/index.json"))
+def walk(items):
+    for i in items:
+        if "item" in i: yield from walk(i["item"])
+        else: yield i
+n = 0
+for it in walk(json.load(open(pm))["item"]):
+    req = it["request"]; raw = req["url"]["raw"] if isinstance(req["url"], dict) else req["url"]
+    if "/entities" not in raw and "/entity-matches" not in raw and "/publications" not in raw: continue
+    if "{{" in raw.replace("{{base_url}}", ""): continue  # a request that needs a bookmark from an earlier answer
+    ok = next((r for r in it.get("response", []) if r.get("code") == 200 and r.get("body")), None)
+    if ok is None: continue
+    u = urlsplit(raw.replace("{{base_url}}", "http://x"))
+    n += 1; name = f"c09-{n:02d}.json"
+    open(f"{dest}/{name}", "w").write(ok["body"])
+    row = {"method": req["method"], "path": u.path, "query": u.query, "file": name}
+    if req["method"] == "POST":
+        if "entity-matches" not in u.path or "id" not in req["body"]["raw"]: continue
+        rq = f"c09-{n:02d}-request.json"; open(f"{dest}/{rq}", "w").write(req["body"]["raw"]); row["request_file"] = rq
+    index["answers"].append(row)
+json.dump(index, open(f"{dest}/index.json", "w"), indent=2)
+print(f"sync-credibl-backend-samples: {n} C-09 and publication answers added to the replay set")
+PY
+  else
+    echo "sync-credibl-backend-samples: no Postman collection at docs/Credibl-23Dec; C-09 replay answers not added" >&2
+  fi
 else
   echo "sync-credibl-backend-samples: live fixtures missing at $LIVE; replay needs them" >&2
   exit 1

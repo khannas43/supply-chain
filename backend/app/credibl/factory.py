@@ -7,7 +7,7 @@ from . import redact
 from .auth import TokenProvider
 from .client import CreditblClient
 from .errors import ConfigError
-from .replay import REPLAY_HEADER_NOTE, ReplayTransport, load_mock, load_saved
+from .replay import REPLAY_HEADER_NOTE, ReplayTransport, load_matches, load_mock, load_saved
 from .transport import Requester
 
 MODES = ("off", "mock", "replay", "http")
@@ -26,7 +26,7 @@ def get_client(settings: Settings | None = None, *, sleep=None) -> CreditblClien
     if mode in ("mock", "replay"):
         answers, token = load_mock() if mode == "mock" else load_saved(s.credibl_samples_dir or None)
         base = MOCK_BASE if mode == "mock" else REPLAY_BASE
-        req = Requester(httpx.Client(transport=ReplayTransport(answers, token)), **kw)
+        req = Requester(httpx.Client(transport=ReplayTransport(answers, token, load_matches(s.credibl_samples_dir or None) if mode == "replay" else None)), **kw)
         tokens = TokenProvider(req, base + "/oauth/token", "replay", "replay-not-a-secret", auth=s.credibl_token_auth)
         # mock answers are invented (simulated); replay answers are the data supplier's saved samples (sample): never live
         return CreditblClient(base, req, tokens, mode="simulated" if mode == "mock" else "sample", derive_etag=True,
