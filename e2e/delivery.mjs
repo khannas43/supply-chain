@@ -32,7 +32,7 @@ const products = p.locator('section', { has: p.getByRole('heading', { name: 'Cre
 for (const [label, id] of [['Export-control exposure', 'C-08'], ['Tariff exposure', 'C-10'], ['Site hazard exposure', 'C-12'], ['Route and chokepoint risk', 'C-11']]) {
   const r = await row(label, products)
   // CHANGED (expected, not loosened): C-08, C-11 and C-12 are connected on the sandbox with readers (owner decision 24 Dec), so their rows say that in place of "expected Sprint 2"; C-10 keeps "expected Sprint 2".
-  ok(`Data & quotes: ${label} (${id}) says "Not delivered", with no Current or dates`, /Not delivered/.test(r) && (id === 'C-10' ? /expected Sprint 2/.test(r) : /reader built, connected on the sandbox/.test(r) && !/Sprint/.test(r)) && !/Current/.test(r) && !/\d{1,2} \w{3} \d{4}/.test(r), r.slice(0, 200))
+  ok(`Data & quotes: ${label} (${id}) says "Not delivered", with no Current or dates`, /Not delivered/.test(r) && (id === 'C-10' ? /expected Sprint 2/.test(r) : /Delivered; reader built; connected on the sandbox/.test(r) && !/Sprint/.test(r)) && !/Current/.test(r) && !/\d{1,2} \w{3} \d{4}/.test(r), r.slice(0, 200))
 }
 const rc = await row('Commodity reference', products)
 ok('Data & quotes: a delivered product keeps its status and dates', /Current|Stale/.test(rc) && /\d{1,2} \w{3} \d{4}/.test(rc) && !/Not delivered/.test(rc), rc.slice(0, 160))

@@ -108,6 +108,6 @@ ok('a representative supplier profile labels identity, qualification and quotes 
 ok('and its export-control line is labelled Credibl when C-08 is stored', !(await p.locator('[data-testid="export-line"]').count()) || labels.some((l) => /credibl\|Credibl (Sandbox|Production|Sample): C-08/.test(l)))
 await p.goto(as('/data', 'u-admin')); await p.waitForSelector('table tbody tr'); await p.waitForTimeout(500)
 const dq = await body()
-ok('Data and quotes: C-08, C-09, C-11 and C-12 no longer say "expected Sprint 2"; C-10 still does', !/C-(08|09|11|12),? expected Sprint/.test(dq) && /C-10,? expected Sprint 2/.test(dq) && /reader built, connected on the sandbox/.test(dq))
+ok('Data and quotes: C-08, C-09, C-11 and C-12 no longer say "expected Sprint 2"; C-10 still does', !/C-(08|09|11|12),? expected Sprint/.test(dq) && /C-10,? expected Sprint 2/.test(dq) && /Delivered; reader built; connected on the sandbox/.test(dq))
 ok('no script errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

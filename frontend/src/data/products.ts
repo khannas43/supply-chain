@@ -60,7 +60,7 @@ export function standInLabel(label: string): string | null {
 export const notAvailableLabel = (label: string): string => `Not available · ${undeliveredIn(label).join(' / ')}`
 
 /** What follows "Not delivered" for a product that is connected on the sandbox with a reader built: where its values are not loaded they are still stand-ins. */
-export const READER_NOTE = ', reader built, connected on the sandbox'
+export const READER_NOTE = '. Delivered; reader built; connected on the sandbox'
 
 /** The delivery state of a product as a short phrase for status columns. */
 export const deliveryLabel = (id: string): string => {
