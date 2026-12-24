@@ -19,7 +19,7 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('market overview draws its charts', (await p.locator('canvas').count()) >= 3)
   ok('retired screens are not in the menu', !(await p.locator('nav').innerText()).match(/Risk inbox|Supplier network|Impact assessment|Response comparison|Risk exposure/))
   for (const hidden of ['/risk', '/impact', '/response', '/reports/risk-exposure', '/overview']) {
-    await p.goto(as(hidden, A)); await p.waitForTimeout(300)
+    await p.goto(as(hidden, A)); await p.waitForURL('**/market', { timeout: 5000 }).catch(() => {}) // CHANGED (expected, not loosened): wait for the redirect itself, not a fixed 300 ms; the dev server takes 400 to 700 ms to load, on main too
     ok(`${hidden} is hidden and redirects to the market overview`, new URL(p.url()).pathname === '/market')
   }
   // /network was a retired screen; it is back as Supply network (screen 20), so it must now open, not redirect
