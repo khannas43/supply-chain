@@ -1,8 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { Fold, foldAll, useAnyFolded } from '../components/Fold'
+import { exportControl } from '../data/credibl/extras'
+import { getScreenFilters, setScreenFilters } from '../prototype/filterStore'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { ExportCell, exportHead } from '../components/ExtrasViews'
-import { useExtras } from '../data/credibl/extras'
+import { present, useExtras } from '../data/credibl/extras'
 import { FigureLine } from '../components/FigureLine'
 import { seriesCatalogue } from '../data/credibl/price'
 import { RiskTrend } from '../components/RiskTrend'
@@ -83,6 +86,16 @@ function TungstenMarket() {
   const resMissing = SUPPLY.filter((s) => s.reservesKt == null).map((s) => s.country)
   const priceMonths = [...new Set(PRICES.flatMap((s) => s.months.map((m) => m.month)))].sort()
   const asOf = (s: Src) => s.asOf
+  const SECTIONS = ['reserve-years', 'import-dependency', 'production', 'reserves', 'price-proxy', 'trade-flows', 'risk-card'] as const
+  const anyFolded = useAnyFolded('market', SECTIONS)
+  // Filters for the three country tables. Kept for the session, never saved or put in a pack. An empty box and "Any" show every row.
+  const [flt, setFlt] = useState(() => getScreenFilters('market', { reserves: '', importers: '', risk: '', rating: 'any', measure: false }))
+  const setF = (patch: Partial<typeof flt>) => setFlt((cur) => { const next = { ...cur, ...patch }; setScreenFilters('market', next); return next })
+  const has = (name: string, q: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase())
+  const ratingKey = (code: string | null) => { const r = riskFor(code); return !r ? 'none' : r.raw == null ? 'insufficient' : ratingOf(r.raw) }
+  const riskRows = RISK_ROWS.filter((c) => has(c.name, flt.risk) && (flt.rating === 'any' || ratingKey(c.code) === flt.rating)
+    && (!flt.measure || exportControl(c.code).kind === 'in_force'))
+  const shownCount = (n: number, all: number, noun: string) => (n === all ? null : <span className="muted small" data-testid="filter-count">Showing {n} of {all} {noun}</span>)
 
   return (
     <div className="page">
@@ -92,6 +105,10 @@ function TungstenMarket() {
       <div className="row"><span className="badge b-ok">{crediblBadge('answers')}</span><span className="muted small">Supply, trade and price are the data supplier’s real figures (USGS, UN Comtrade, Eurostat). Country risk is the supplier’s November 2026 sample answer, which is not in the sandbox yet. Many sources are monthly or annual, so this is a purchasing view, not real-time monitoring.</span></div>
 
       <EvidenceStrip products={['C-02', 'C-03', 'C-04', 'C-07']} />
+
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn" data-testid="fold-all" onClick={() => foldAll('market', SECTIONS, !anyFolded ? true : false)}>{anyFolded ? 'Open all sections' : 'Fold all sections'}</button>
+      </div>
 
       <div className="grid tiles">
         <div className="tile" data-testid="tile-world"><h3>World mine supply</h3><div className="big">{world == null ? 'Not reported' : `${(world / 1000).toFixed(0)} kt`}</div><div className="sub">tungsten content, {CONC.year}</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.worldTotal} compact /></div>
@@ -106,13 +123,18 @@ function TungstenMarket() {
         </div>
       </div>
 
-      <section className="card" data-testid="reserve-years">
+      <Fold screen="market" id="reserve-years" data-testid="reserve-years">
         <header><h2>Years of reserves by country, {RY.year}</h2><span className="badge b-ok" title="USGS figures served by the data supplier's country product (C-02)">{crediblBadge('C-02')}</span></header>
+        <div className="row" style={{ marginBottom: 6 }}>
+          <label htmlFor="f-reserves" className="small">Country</label>
+          <input id="f-reserves" type="search" value={flt.reserves} placeholder="Search a country" onChange={(e) => setF({ reserves: e.target.value })} />
+          {shownCount(RY.rows.filter((r) => has(r.name, flt.reserves)).length, RY.rows.length, 'countries')}
+        </div>
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Country</th><th>Reserves</th><th>Mine production, {RY.year}</th><th>Years of reserves</th></tr></thead>
             <tbody>
-              {RY.rows.map((r) => (
+              {RY.rows.filter((r) => has(r.name, flt.reserves)).map((r) => (
                 <tr key={r.code ?? r.name}>
                   <td>{r.code ? <Link to={`/market/country/${r.code}`}>{r.name}</Link> : r.name}</td>
                   <td><FigureLine f={r.reserves} compact /></td>
@@ -124,17 +146,22 @@ function TungstenMarket() {
           </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Years of reserves is the reserves divided by the {RY.year} mine production, worked out by the data supplier (formula c02.years_left). A missing figure is shown as missing, never as zero. Dataset {RY.meta.dataset_version}.</p>
-      </section>
+      </Fold>
 
       <SourceEditions />
 
-      <section className="card" data-testid="import-dependency">
+      <Fold screen="market" id="import-dependency" data-testid="import-dependency">
         <header><h2>Import dependency, {productLabel(DEP.product)}, {DEP.year}</h2><span className="badge b-ok" title="2025 figures worked out by the data supplier from UN Comtrade">{crediblBadge('C-03')}</span></header>
+        <div className="row" style={{ marginBottom: 6 }}>
+          <label htmlFor="f-importers" className="small">Importer</label>
+          <input id="f-importers" type="search" value={flt.importers} placeholder="Search an importer" onChange={(e) => setF({ importers: e.target.value })} />
+          {shownCount(DEP.rows.filter((r) => has(countryName(r.country), flt.importers)).length, DEP.rows.length, 'importers')}
+        </div>
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>Importer</th><th>Imports</th><th>Largest source</th><th>Share from it</th><th>Concentration (HHI)</th><th>Share with no named source</th></tr></thead>
             <tbody>
-              {DEP.rows.map((r) => (
+              {DEP.rows.filter((r) => has(countryName(r.country), flt.importers)).map((r) => (
                 <tr key={r.country}>
                   <td><Link to={`/market/country/${r.country}`}>{countryName(r.country)}</Link></td>
                   <td><FigureLine f={r.imports_t} compact /></td>
@@ -148,10 +175,10 @@ function TungstenMarket() {
           </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE} HHI is on the 0 to 10,000 scale (10,000 = one source). Dataset {DEP.meta.dataset_version}.</p>
-      </section>
+      </Fold>
 
       <div className="grid two">
-        <section className="card">
+        <Fold screen="market" id="production">
           <header><h2>Mine production by country</h2><span className="muted small">kt tungsten content, {RY.year}</span></header>
           <Chart height={300} label={`Mine production by country in kilotonnes, ${RY.year}: ${chartRows.map((s) => `${s.country} ${s.productionKt}`).join(', ')}`} build={(t) => ({
             grid: { left: 110, right: 40, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -160,8 +187,8 @@ function TungstenMarket() {
             series: [{ type: 'bar', data: chartRows.map((s) => s.productionKt), itemStyle: { color: t.series[0], borderRadius: [0, 4, 4, 0] }, barMaxWidth: 20, label: { show: true, position: 'right', color: t.muted, formatter: '{c}' } }],
           })} />
           <SourceNote s={SRC.supply} feeds="C-02" />
-        </section>
-        <section className="card">
+        </Fold>
+        <Fold screen="market" id="reserves">
           <header><h2>Reserves by country</h2><span className="muted small">kt tungsten content, {RY.year}</span></header>
           <Chart height={300} label={`Reserves by country in kilotonnes: ${resRows.map((s) => `${s.country} ${s.reservesKt}`).join(', ')}`} build={(t) => ({
             grid: { left: 110, right: 50, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -171,10 +198,10 @@ function TungstenMarket() {
           })} />
           {resMissing.length > 0 && <p className="muted small" style={{ margin: '4px 0' }}>No reserves figure from the source for {resMissing.join(', ')}: not shown, and not counted as zero.</p>}
           <SourceNote s={SRC.supply} feeds="C-02" />
-        </section>
+        </Fold>
       </div>
 
-      <section className="card" data-testid="price-proxy">
+      <Fold screen="market" id="price-proxy" data-testid="price-proxy">
         <header><h2>Price proxy <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. The sample holds three months per series, so it shows direction only.</span></header>
         <Chart height={240} label={`Monthly price proxy, euro per tonne of product: ${PRICES.map((s) => `${s.label}: ${s.months.map((m) => `${m.month} ${shownValue(m.price) ?? 'no price'}`).join(', ')}`).join('; ')}. Trend only, not a benchmark.`} build={(t) => ({
           grid: { left: 64, right: 16, top: 28, bottom: 28 }, legend: { top: 0, textStyle: { color: t.muted } }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => (v == null ? 'No price' : `EUR ${Number(v).toLocaleString('en-GB')}/t`) },
@@ -221,10 +248,10 @@ function TungstenMarket() {
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
 
       <div className="grid two">
-        <section className="card" data-testid="trade-flows">
+        <Fold screen="market" id="trade-flows" data-testid="trade-flows">
           <header><h2>Main trade flows</h2><span className="badge b-ok" title="2025 figures worked out by the data supplier from UN Comtrade">{crediblBadge('C-03')}</span></header>
           <div className="table-wrap">
             <DataTable>
@@ -238,13 +265,24 @@ function TungstenMarket() {
           </div>
           <p className="muted small">The sample covers two importers only: the United States (APT) and China (concentrate). The four largest named sources of each are shown; other flows are not in the sample. {COMTRADE_NOTE}</p>
           <SourceNote s={SRC.trade} feeds="C-03" />
-        </section>
+        </Fold>
       </div>
 
       <div>
-        <section className="card" data-testid="risk-card">
+        <Fold screen="market" id="risk-card" data-testid="risk-card">
           <header><h2>Current risk by country</h2><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
           {!showScores && <div className="notice info" role="note">Credibl asks for bands only until a display licence is confirmed, so every role sees the band and no number. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
+          <div className="row" style={{ margin: '6px 0' }}>
+            <label htmlFor="f-risk" className="small">Country</label>
+            <input id="f-risk" type="search" value={flt.risk} placeholder="Search a country" onChange={(e) => setF({ risk: e.target.value })} />
+            <label htmlFor="f-rating" className="small">Rating</label>
+            <select id="f-rating" value={flt.rating} onChange={(e) => setF({ rating: e.target.value })}>
+              <option value="any">Any</option><option value="green">Green</option><option value="amber">Amber</option><option value="red">Red</option><option value="insufficient">Insufficient data</option><option value="none">No C-07 sample</option>
+            </select>
+            {present.c08() && <label className="small"><input id="f-measure" type="checkbox" checked={flt.measure} onChange={(e) => setF({ measure: e.target.checked })} /> Export measure in force</label>}
+            {shownCount(riskRows.length, RISK_ROWS.length, 'countries')}
+          </div>
+          {riskRows.length === 0 && <p className="muted" data-testid="risk-none">No country matches these filters.</p>}
           <div className="table-wrap">
             <DataTable className="rank">
               <thead><tr><th>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id}>{c.label}
@@ -252,7 +290,7 @@ function TungstenMarket() {
                 {!isDelivered(c.product) && <div><span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}, which is not delivered yet`}>Not available · {c.product}</span></div>}
               </th>)}<th>Overall</th>{exportHead()}</tr></thead>
               <tbody>
-                {RISK_ROWS.map((c) => {
+                {riskRows.map((c) => {
                   const risk = riskFor(c.code)
                   if (!risk) {
                     return (
@@ -297,7 +335,7 @@ function TungstenMarket() {
           <p className="muted small"><strong>China’s score is understated:</strong> its export controls on tungsten are not in the score yet (C-08, due in Sprint 2). Conflict uses an annual baseline that changes once a year; each source shows its own as-of date and how far behind it usually is. Export controls show “not available” until C-08 is delivered and are left out of the overall rating, which is labelled partial. A figure the source does not have shows “not reported”, never 0 and never a good score. A country the sample does not cover shows “No C-07 sample”. Where the supplier says there is too little data (the United Kingdom and South Korea), the table shows “Insufficient data” as delivered.</p>
           <p className="muted small" data-testid="risk-method">Methodology {METHOD.version} ({METHOD.status}) · revision {METHOD.revision ?? 'not stated'} · release {METHOD.release ?? 'not stated'} · dataset {METHOD.datasetVersion}. Trend lines are a 12-month history for China and Russia only in the sample answer; the other countries read “No history sample”.</p>
           <SourceNote s={SRC.risk} feeds="C-07 C-08" />
-        </section>
+        </Fold>
       </div>
 
       <div className="row"><Link to="/suppliers" className="btn primary">Go to the supplier dashboard</Link><span className="muted small">Producers, refiners and projects behind these countries, with indicative ratings.</span></div>
