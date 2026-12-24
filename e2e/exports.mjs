@@ -152,4 +152,5 @@ await p.waitForTimeout(500)
 }
 
 ok('no script errors', errors.length === 0, errors.join(' | '))
+await resetStores() // the supplier this suite created must not stay for the next suite
 await finish(browser)
