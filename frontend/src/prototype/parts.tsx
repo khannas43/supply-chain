@@ -5,7 +5,7 @@ import { ORIGIN_BADGE, ORIGIN_LABEL, REPRESENTATIVE_SOURCE, isRepresentativeMetr
 import { lossOf, useFeedLoss } from './feedloss'
 import {
   DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_FLAG_LABEL, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsFlagOf, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
-  type C09Flag, type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type SanctionsFlag, type Supplier,
+  type C09Flag, type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type SanctionsFlag, type Supplier, assayPct,
 } from './data'
 import { FLAG_WORD } from '../data/credibl/c09'
 import { datesText, joinParts } from '../components/SourceLine'
@@ -160,7 +160,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
 export function CostBuildUp({ s }: { s: Supplier }) {
   const { requirement, selected, priceBasis } = useSelection()
   const ref = priceReference(selected, requirement.volumeT, priceBasis, requirement.referencePrice)
-  const lc = landedCost(s, requirement.volumeT, undefined, ref)
+  const lc = landedCost(s, requirement.volumeT, undefined, ref, requirement.assay)
   const qt = quoteOf(s)
   const unk = (k: 'freight' | 'insurance' | 'handling') => lc.unknown.includes(k)
   const Unknown = () => <span className="badge b-warn">Unknown: excluded from the total</span>
@@ -180,9 +180,9 @@ export function CostBuildUp({ s }: { s: Supplier }) {
         )}
         <dt>Duties and tariffs</dt><dd>{lc.unknown.includes('tariff') ? <span className="badge b-warn">Unknown: excluded from the total</span> : <>{usd(lc.tariff)}{lc.indicative && ' (not estimated)'}</>}</dd>
         <dt><strong>Total landed cost</strong></dt><dd><strong>{usd(lc.total)}</strong>{lc.unknown.length > 0 && <> <span className="badge b-warn">Incomplete</span></>}</dd>
-        <dt>Per tonne contained WO₃</dt><dd>{lc.perTonneWo3 == null ? '–' : usd(lc.perTonneWo3)} <span className="muted small">at {aptContentStatement()}</span></dd>
+        <dt>Per tonne contained WO₃</dt><dd>{lc.perTonneWo3 == null ? '–' : usd(lc.perTonneWo3)} <span className="muted small" data-testid="wo3-basis">at {lc.assay && lc.assay.source !== 'minimum' ? `${assayPct(lc.assay.fraction)} WO₃ (${lc.assay.label})` : aptContentStatement()}</span></dd>
       </dl>
-      <ConversionWorking volumeT={requirement.volumeT} totalUsd={lc.perTonneWo3 == null ? null : lc.total} excluded={lc.unknown} />
+      <ConversionWorking volumeT={requirement.volumeT} totalUsd={lc.perTonneWo3 == null ? null : lc.total} excluded={lc.unknown} assay={lc.assay} />
       {qt && (qt.paymentTerms || qt.fx) && (
         <p className="small" style={{ marginBottom: 4 }}>
           {qt.paymentTerms && <>Payment terms: {qt.paymentTerms}. </>}

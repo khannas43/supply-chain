@@ -47,6 +47,8 @@ export interface Requirement {
   timeframe: string
   delivery: string
   decision: 'new' | 'renewal' // a new sourcing decision, or a like-for-like contract renewal
+  /** The WO3 content (a share between 0 and 1) of the product, from the contract or certificate. Optional: without one, and without a quote assay, the C-01 minimum specification is used. */
+  assay?: number | null
   referencePrice?: ClientReference // the client's own price for APT, if it gave one: the first thing the price score is measured against
 }
 /** A price the client supplied, with the day it applies to and where it came from. usdPerT null means none is entered. */
@@ -62,6 +64,7 @@ export function requirementIssues(r: Requirement): string[] {
   if (!Number.isFinite(r.volumeT) || r.volumeT <= 0) out.push('Volume must be above zero.')
   if (!r.timeframe?.trim()) out.push('Timeframe is missing.')
   if (!r.delivery?.trim()) out.push('Delivery point is missing.')
+  if (r.assay != null && !(Number.isFinite(r.assay) && r.assay > 0 && r.assay <= 1)) out.push('Assay must be a WO3 content above 0% and up to 100%. Leave it empty to use the minimum specification.')
   const ref = r.referencePrice
   if (ref && ref.usdPerT != null) {
     if (!Number.isFinite(ref.usdPerT) || ref.usdPerT <= 0) out.push('Reference price must be above zero. Leave it empty if the client gave none.')
@@ -178,6 +181,8 @@ export interface Quote {
   insuranceUsd?: number; handlingUsd?: number; split?: { freightUsd: number; insuranceUsd: number; handlingUsd: number }
   paymentTerms?: string
   fx?: { currency: string; rate: number; date: string } // price converted at a client-supplied rate
+  /** The supplier's own assay for this quote: WO3 content as a share between 0 and 1. Optional. */
+  assay?: number
   missing?: CostInput[]
 }
 
@@ -356,7 +361,9 @@ export interface LandedCost {
   freight: number
   tariff: number
   total: number
-  perTonneWo3: number | null // null when the C-01 reference layer holds no APT content
+  perTonneWo3: number | null
+  /** The WO3 content the per-tonne figure was worked out with. Null when none is known. */
+  assay?: AssayUsed | null // null when the C-01 reference layer holds no APT content
   note: string
 }
 
@@ -460,9 +467,23 @@ export function priceReference(ids: string[], volumeT: number, basis: PriceBasis
   return none(`${lead}No client reference is entered, and ${few.charAt(0).toLowerCase()}${few.slice(1)}.`)
 }
 
-export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
-  const share = formShare('apt')?.fraction
-  const wo3 = share ? volumeT * share : null
+/** Which WO3 content a supplier's conversions use, and where it came from. */
+export interface AssayUsed { fraction: number; source: 'quote' | 'requirement' | 'minimum'; label: string }
+const ASSAY_LABEL = { quote: 'supplier assay (from the quote)', requirement: 'assay entered with the requirement', minimum: 'minimum specification' } as const
+/** The assay used for one supplier: its own quote's assay first, then the requirement's, otherwise the C-01 minimum specification (0.885 for APT). Null when none of the three is known. */
+export function assayFor(s: Supplier, reqAssay?: number | null): AssayUsed | null {
+  const q = quoteOf(s)?.assay
+  const pick = (f: number, source: AssayUsed['source']): AssayUsed => ({ fraction: f, source, label: ASSAY_LABEL[source] })
+  if (q != null && Number.isFinite(q) && q > 0 && q <= 1) return pick(q, 'quote')
+  if (reqAssay != null && Number.isFinite(reqAssay) && reqAssay > 0 && reqAssay <= 1) return pick(reqAssay, 'requirement')
+  const min = formShare('apt')?.fraction
+  return min ? pick(min, 'minimum') : null
+}
+export const assayPct = (f: number) => `${Math.round(f * 10000) / 100}%`
+
+export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference, reqAssay?: number | null): LandedCost {
+  const assay = assayFor(s, reqAssay)
+  const wo3 = assay ? volumeT * assay.fraction : null
   const quote = quoteOf(s)
   const uplift = sc ? 1 + (CHINA_DEP[s.id] ?? 0) * scenarioEffects(sc).priceMid : 1
   if (quote) {
@@ -472,13 +493,13 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: Pr
     const freight = quote.freightUsd // sum of the freight, insurance and handling values the quote supplied; unknown items are not included
     const total = goods + freight + tariff
     const gaps = unknown.length ? ` Not supplied in the quote: ${unknown.join(' and ')}. Treated as unknown, not zero: the total excludes it, confidence is lower and the price score cannot be better than ${CONFIG.unknownCostFloor}.` : ''
-    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: wo3 ? total / wo3 : null, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
+    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: wo3 ? total / wo3 : null, assay, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
   }
   const refUsd = ref?.available ? ref.usdPerT : 0 // with no reference an unquoted supplier cannot be priced: the comparison says so and ranks no one
   const goods = volumeT * refUsd * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, note: joinParts(['No quote, so the price is indicative', ref?.available ? `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${ref.label.toLowerCase()}` : 'There is no price reference, so no price is estimated', `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, assay, note: joinParts(['No quote, so the price is indicative', ref?.available ? `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${ref.label.toLowerCase()}` : 'There is no price reference, so no price is estimated', `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
 }
 
 // Prototype price score: landed cost per tonne against the price reference, 1 at 95% or less, 5 at 115% or more.
@@ -569,7 +590,7 @@ export function knockOutReasons(s: Supplier, req: Pick<Requirement, 'form' | 'gr
 }
 
 export function assess(s: Supplier, weights: Record<Dim, number>, req: Requirement, sc?: Scenario, ref?: PriceReference): Assessment {
-  const landed = landedCost(s, req.volumeT, sc, ref)
+  const landed = landedCost(s, req.volumeT, sc, ref, req.assay)
   const dims = Object.fromEntries(DIMS.map((d) => [d.id, dimensionScore(s, d.id, req.volumeT, sc, ref)])) as Record<Dim, number | null>
   const missing = usableMetrics().filter((m) => metricScore(s, m.id) == null).map((m) => m.label)
   const applicable = applicableCount()

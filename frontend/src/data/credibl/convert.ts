@@ -40,14 +40,16 @@ export interface ConversionWorking {
 }
 
 /** Working for `volumeT` tonnes of APT and, optionally, a total landed cost in USD. Null cost gives no cost step: never a per-tonne figure of 0. */
-export function conversionWorking(volumeT: number, totalLandedUsd: number | null): ConversionWorking {
+export function conversionWorking(volumeT: number, totalLandedUsd: number | null, assay?: number): ConversionWorking {
   const f = aptForm()
-  const k = Number(f.contentText)
+  // an assay from the contract or the quote replaces the form's minimum specification for this working
+  const k = assay != null && assay > 0 && assay <= 1 ? assay : Number(f.contentText)
+  const kText = assay != null && assay > 0 && assay <= 1 ? String(assay) : f.contentText
   const wo3 = volumeT * k
   const per = totalLandedUsd != null && wo3 > 0 ? totalLandedUsd / wo3 : null
   return {
-    unitStep: `1 t APT × ${f.contentText} = ${dp(k, 3)} t ${f.of}`,
-    volumeStep: `${volumeT.toLocaleString('en-GB')} t APT × ${f.contentText} = ${dp(wo3, 3).replace(/\.?0+$/, '')} t ${f.of}`,
+    unitStep: `1 t APT × ${kText} = ${dp(k, 3)} t ${f.of}`,
+    volumeStep: `${volumeT.toLocaleString('en-GB')} t APT × ${kText} = ${dp(wo3, 3).replace(/\.?0+$/, '')} t ${f.of}`,
     costStep: per == null ? null : `USD ${Math.round(totalLandedUsd!).toLocaleString('en-GB')} ÷ ${dp(wo3, 3).replace(/\.?0+$/, '')} t ${f.of} = USD ${Math.round(per).toLocaleString('en-GB')} per t ${f.of}`,
     basis: f.basis.replace(/_/g, ' '),
     source: f.sourceName,

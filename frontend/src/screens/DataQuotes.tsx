@@ -187,7 +187,7 @@ export function DataQuotes() {
                 {selected.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
                   const q = quoteOf(s)
-                  const lc = landedCost(s, requirement.volumeT, undefined, priceRef)
+                  const lc = landedCost(s, requirement.volumeT, undefined, priceRef, requirement.assay)
                   const m = meta[id]
                   return (
                     <tr key={id}>
