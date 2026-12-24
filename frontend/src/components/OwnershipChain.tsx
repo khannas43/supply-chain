@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FigureLine, confidenceText } from './FigureLine'
 import { type Chain, type ChainParty, locationText, normaliseName, registryAssets, registryStats } from '../data/credibl/registry'
-import { FIXED_NOTE, c09Present, companiesOfSite, effectiveScreening, flagOf } from '../data/credibl/c09'
+import { FIXED_NOTE, STATUS_WORD, c09Present, companiesOfSite, effectiveScreening, flagOf } from '../data/credibl/c09'
 import { C09Badge } from '../prototype/parts'
 import { missingText } from '../data/credibl/envelope'
 import { crediblBadge } from '../data/credibl/store'
@@ -26,6 +26,8 @@ function PartyLine({ role, p }: { role: string; p: ChainParty | null }) {
 }
 
 /** The companies behind a site from C-09 (operator and owners, with their identifiers and screening result), each linked to every site it operates or owns. Shares come from C-05. */
+const eff = (id: string) => effectiveScreening(id)
+
 function Companies({ chain }: { chain: Chain }) {
   if (!c09Present()) return null
   const found = companiesOfSite(chain.siteId)
@@ -41,7 +43,7 @@ function Companies({ chain }: { chain: Chain }) {
           const sh = roles.includes('owner') ? share(e.name) : null
           return (
             <li key={e.entity_id} data-testid={`company-${e.entity_id}`}>
-              <strong>{e.name}</strong> <span className="muted">({e.country})</span>: {[...new Set(roles)].join(' and ')} here{sh && <> · share {sh}</>} <C09Badge id={e.entity_id} flag={flagOf(effectiveScreening(e.entity_id).status)} />
+              <strong>{e.name}</strong> <span className="muted">({e.country})</span>: {[...new Set(roles)].join(' and ')} here{sh && <> · share {sh}</>} <C09Badge id={e.entity_id} flag={flagOf(eff(e.entity_id).status)} />{eff(e.entity_id).reviews.length > 0 && <div className="muted small" data-testid={`company-decision-${e.entity_id}`}>Credibl: {STATUS_WORD[eff(e.entity_id).credibl]} ({(e.screening.hits ?? []).map((h) => `${h.listed_name_text?.text ?? 'entry'}, ${(h.list_id ?? '').replace(/_/g, ' ')}`).join('; ')}). {eff(e.entity_id).reviews.map((r) => `${r.state === 'rejected' ? 'Cleared' : 'Confirmed'} by ${r.decided_by} (${r.decided_role ?? 'role not given'}), ${r.decided_at.slice(0, 10)}: ${r.reason}`).join('; ')}</div>}
               <div className="muted small">{[...(e.identifiers ?? []).map((i) => [i.scheme.toUpperCase(), i.value, i.status ? `(${i.status})` : ''].filter(Boolean).join(' ')), others.length ? `also ${others.join('; ')}` : 'no other site'].join(' · ')}</div>
             </li>
           )

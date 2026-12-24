@@ -825,3 +825,5 @@ class HitReview(Base):
     decided_by: Mapped[str] = mapped_column(String(200))
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     dataset_version: Mapped[str | None] = mapped_column(String(100))
+    decided_role: Mapped[str | None] = mapped_column(String(40))
+    hit_fingerprint: Mapped[str | None] = mapped_column(String(64))  # of every list entry Credibl gave for the company when the person decided

@@ -73,10 +73,10 @@ export function DataBasisNote() {
 /** What a screen shows where the data basis leaves a value out. */
 export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only">{notAvailableLabel(product)}</span>
 /** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is shown as not available, never as clear. */
-const C09_CLASS: Record<C09Flag, string> = { listed: 'b-bad', needs_check: 'b-warn', clear: 'b-ok', not_screened: 'b-neutral' }
+const C09_CLASS: Record<C09Flag, string> = { listed: 'b-bad', needs_check: 'b-warn', clear: 'b-ok', not_screened: 'b-neutral', cleared: 'b-ok' }
 /** The result of Credibl's C-09 screening for a supplier that was checked: Listed (red flag), Needs a check, No match or Not screened. Never a removal. */
 export const C09Badge = ({ id, flag }: { id: string; flag: C09Flag }) => (
-  <span className={`badge ${C09_CLASS[flag]}`} data-testid={`c09-result-${id}`} data-flag={flag} title="Credibl C-09 screening against the US, UK and EU lists. Ownership chains, people and addresses are not screened. The supplier stays in the ranking.">{flag === 'listed' ? '⚑ ' : flag === 'needs_check' ? '⚑ ' : ''}{FLAG_WORD[flag]}</span>
+  <span className={`badge ${C09_CLASS[flag]}`} data-testid={`c09-result-${id}`} data-flag={flag} title="Credibl C-09 screening against the US, UK and EU lists. Ownership chains, people and addresses are not screened. The supplier stays in the ranking.">{flag === 'listed' ? '⚑ ' : flag === 'needs_check' ? '⚑ ' : flag === 'cleared' ? '✓ ' : ''}{FLAG_WORD[flag]}</span>
 )
 export const SanctionsBadge = ({ value, s }: { value: Sanctions; s?: { id: string; c09Flag?: C09Flag; note?: string } }) => s?.c09Flag ? <C09Badge id={s.id} flag={s.c09Flag} /> : sanctionsShownAsUnavailable()
   ? <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only. This is not clear.">Screening not available · {SANCTIONS_PRODUCT}</span>

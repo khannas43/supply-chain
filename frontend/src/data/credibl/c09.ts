@@ -8,8 +8,8 @@ import { SUPPLIERS } from '../../prototype/data'
 import { recordOf } from '../../prototype/master'
 import { C, answersAt, answersWhere, crediblPresent, type StoredAnswer } from './store'
 
-export type Status = 'no_match' | 'possible_match' | 'listed' | 'not_screened'
-export type C09Flag = 'clear' | 'needs_check' | 'listed' | 'not_screened'
+export type Status = 'no_match' | 'possible_match' | 'listed' | 'not_screened' | 'cleared'
+export type C09Flag = 'clear' | 'needs_check' | 'listed' | 'not_screened' | 'cleared'
 export type MatchState = 'confirmed_identifier' | 'needs_review' | 'confirmed_by_person' | 'rejected'
 
 export interface Hit {
@@ -30,7 +30,7 @@ export interface Match {
   screening: Screening; dataset_version: string | null; checked_by: string; checked_at: string; decided_by: string | null; decided_at: string | null; reason: string | null; site_ids: string[]
 }
 interface SavedScreening { screening: Screening; dataset_version: string | null; checked_by: string; checked_at: string }
-export interface HitReview { id: number; entity_id: string; designation_key: string; list_id: string | null; state: 'confirmed_by_person' | 'rejected'; reason: string; decided_by: string; decided_at: string; dataset_version: string | null }
+export interface HitReview { id: number; entity_id: string; designation_key: string; list_id: string | null; state: 'confirmed_by_person' | 'rejected'; reason: string; decided_by: string; decided_role: string | null; decided_at: string; dataset_version: string | null }
 interface View { matches: Match[]; screenings: Record<string, SavedScreening>; hit_reviews?: HitReview[] }
 
 // ---- the three lists and the stored companies ----
@@ -39,8 +39,8 @@ export const LIST_NAME: Record<string, string> = { us_csl: 'US CSL', uk_sanction
 /** Said on every click of Check with Credibl. */
 export const CHECK_NOTICE = 'Supplier names and identifiers are sent to Credibl.'
 export const FIXED_NOTE = 'Ownership chains, people and addresses are not screened.'
-export const STATUS_WORD: Record<Status, string> = { no_match: 'No match', possible_match: 'Possible match', listed: 'Listed', not_screened: 'Not screened' }
-export const FLAG_WORD: Record<C09Flag, string> = { clear: 'No match', needs_check: 'Needs a check', listed: 'Listed', not_screened: 'Not screened' }
+export const STATUS_WORD: Record<Status, string> = { no_match: 'No match', possible_match: 'Possible match', listed: 'Listed', not_screened: 'Not screened', cleared: 'Checked: not the listed party' }
+export const FLAG_WORD: Record<C09Flag, string> = { clear: 'No match', needs_check: 'Needs a check', listed: 'Listed', not_screened: 'Not screened', cleared: 'Checked: not the listed party' }
 export const STATE_WORD: Record<MatchState, string> = { confirmed_identifier: 'Confirmed by identifier', needs_review: 'Needs review', confirmed_by_person: 'Confirmed by a person', rejected: 'Rejected' }
 export const NOT_SCREENED_REASON: Record<string, string> = {
   replay_no_saved_answer: 'This is a saved sample answer and it holds no result for this supplier',
@@ -92,19 +92,15 @@ export const matchesOf = (supplierId: string): Match[] => state.matches.filter((
 export const pendingMatches = (): Match[] => state.matches.filter((m) => m.state === 'needs_review')
 export const hitReviewOf = (entityId: string, key: string): HitReview | null => state.hitReviews.find((h) => h.entity_id === entityId && h.designation_key === key) ?? null
 
-/** A company's screening after the decisions people made on its possible matches: a confirmed list entry makes it Listed, a rejected one stops counting. */
-export function effectiveScreening(entityId: string, fallback?: Screening): Screening {
+/** What Credibl says about a company stays as Credibl gave it (`credibl`, and every list entry in `hits`). `status` is what the screens flag after a person's decision:
+ * a confirmed list entry reads Listed (red); when every waiting entry is cleared it reads "Checked: not the listed party" (not red); otherwise Credibl's own result. Never a removal. */
+export function effectiveScreening(entityId: string, fallback?: Screening): Screening & { credibl: Status; reviews: HitReview[] } {
   const base = entityById(entityId)?.screening ?? fallback ?? { status: 'not_screened' as Status, hits: [] }
-  if (!state.hitReviews.some((h) => h.entity_id === entityId)) return base
-  const hits = (base.hits ?? []).map((h) => {
-    const r = h.designation_key ? hitReviewOf(entityId, h.designation_key) : null
-    return r ? { ...h, decision: r.state, counts: r.state === 'confirmed_by_person' } : h
-  })
-  const counted = hits.filter((h) => h.counts !== false)
-  const status: Status = base.status === 'not_screened' ? base.status
-    : counted.some((h) => h.decision === 'confirmed' || h.decision === 'confirmed_by_person' || h.match_basis === 'identifier') ? 'listed'
-    : counted.length ? (base.status === 'listed' ? 'listed' : 'possible_match') : (base.status === 'possible_match' ? 'no_match' : base.status)
-  return { ...base, hits, status }
+  const reviews = state.hitReviews.filter((h) => h.entity_id === entityId)
+  if (!reviews.length || base.status === 'not_screened') return { ...base, credibl: base.status, reviews }
+  const waiting = (base.hits ?? []).filter((h) => h.decision === 'needs_review' && !reviews.some((r) => r.designation_key === h.designation_key))
+  const status: Status = reviews.some((r) => r.state === 'confirmed_by_person') ? 'listed' : base.status === 'possible_match' && !waiting.length ? 'cleared' : base.status
+  return { ...base, status, credibl: base.status, reviews }
 }
 /** The possible matches on Credibl's own companies that are still waiting for a person (today one tungsten company). */
 export function waitingHits(): { entity: Entity; hit: Hit }[] {
@@ -114,7 +110,7 @@ export function decidedHits(): { entity: Entity; hit: Hit; review: HitReview }[]
   return state.hitReviews.flatMap((review) => { const entity = entityById(review.entity_id); const hit = entity?.screening.hits?.find((h) => h.designation_key === review.designation_key); return entity && hit ? [{ entity, hit, review }] : [] })
 }
 
-const RANK: Record<Status, number> = { not_screened: 0, no_match: 1, possible_match: 2, listed: 3 }
+const RANK: Record<Status, number> = { not_screened: 0, no_match: 1, cleared: 1, possible_match: 2, listed: 3 }
 
 export interface SupplierScreeningView {
   status: Status
@@ -156,7 +152,7 @@ export function screeningOf(supplierId: string): SupplierScreeningView | null {
   }
 }
 
-export const flagOf = (status: Status): C09Flag => (status === 'listed' ? 'listed' : status === 'possible_match' ? 'needs_check' : status === 'no_match' ? 'clear' : 'not_screened')
+export const flagOf = (status: Status): C09Flag => (status === 'listed' ? 'listed' : status === 'possible_match' ? 'needs_check' : status === 'cleared' ? 'cleared' : status === 'no_match' ? 'clear' : 'not_screened')
 
 /** The registry site a supplier is linked to by a confirmed match (an equal identifier, or a person), or null. Never by name alone. */
 export function confirmedSite(supplierId: string): string | null {

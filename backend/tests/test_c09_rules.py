@@ -216,3 +216,68 @@ def test_the_roles_for_list_entry_decisions(client, entity_stored):
         assert hit(client, role=role).status_code == 403
     for role in ("analyst", "steward", "admin"):
         assert hit(client, "reject", role=role).status_code in (200, 409)
+
+
+# ---- the decision on Credibl's own possible match: role kept, and it lapses when Credibl's hit changes ----
+def _stored(monkeypatch, entity, version="c09_entities@2"):
+    """What the C-09 answers hold now: the router reads them as `_entities`, the lapse reads the stored envelopes."""
+    from app.credibl import c09_lapse
+    from app.routers import c09 as router
+
+    monkeypatch.setattr(router, "_entities", lambda session: {entity["entity_id"]: entity})
+    monkeypatch.setattr(router, "latest_answers", lambda session, product: [{"data": [entity], "dataset_version": version}])
+    monkeypatch.setattr(c09_lapse, "latest_answers", lambda session, product: [{"data": [entity], "dataset_version": version}])
+
+
+def _lapse(engine):
+    from app.credibl.c09_lapse import lapse_hit_reviews
+
+    with Session(engine) as s:
+        n = lapse_hit_reviews(s)
+        s.commit()
+    return n
+
+
+def _reviews(engine):
+    with Session(engine) as s:
+        return s.execute(text("SELECT state, decided_by, decided_role, hit_fingerprint FROM hit_review")).all()
+
+
+def test_a_decision_keeps_who_with_role_and_the_fingerprint_of_credibls_hit(client, engine, monkeypatch):
+    _stored(monkeypatch, ENT)
+    assert hit(client, "reject", "Different company: CMC is a shipping firm", role="steward").status_code == 200
+    (state, by, role, fp), = _reviews(engine)
+    assert state == "rejected" and role == "Data Steward" and fp == c09.entity_fingerprint(ENT)
+    assert client.get("/api/c09/matches", headers=who("manager")).json()["hit_reviews"][0]["decided_role"] == "Data Steward"
+
+
+def test_the_decision_stands_when_credibls_hit_is_the_same_even_in_a_new_dataset_version(client, engine, monkeypatch):
+    _stored(monkeypatch, ENT)
+    hit(client, "reject", "Different company")
+    _stored(monkeypatch, ENT, version="c09_entities@3")
+    before = len(audit_rows(engine))
+    assert _lapse(engine) == 0 and len(_reviews(engine)) == 1 and len(audit_rows(engine)) == before
+
+
+@pytest.mark.parametrize("change", ["another_entry", "changed_score", "entry_gone"])
+def test_the_decision_lapses_to_needs_review_when_credibls_hit_changes_with_one_audit_row(client, engine, monkeypatch, change):
+    _stored(monkeypatch, ENT)
+    hit(client, "reject", "Different company")
+    h0 = ENT["screening"]["hits"][0]
+    hits = {"another_entry": [h0, {**h0, "designation_key": "us_csl:999", "list_id": "us_csl"}],
+            "changed_score": [{**h0, "match_score": "0.97"}], "entry_gone": []}[change]
+    _stored(monkeypatch, {**ENT, "screening": {**ENT["screening"], "hits": hits}}, version="c09_entities@3")
+    before = len(audit_rows(engine))
+    assert _lapse(engine) == 1
+    assert _reviews(engine) == []  # back to Needs review: no decision stands
+    rows = audit_rows(engine)
+    assert len(rows) == before + 1 and "Lapsed to Needs review: cn-cmoc-group / uk_sanctions_list:DPR0127" in rows[-1][1]
+    assert "c09_entities@2 -> c09_entities@3" in rows[-1][2] and "Different company" in rows[-1][2]
+
+
+def test_a_confirmed_decision_lapses_the_same_way(client, engine, monkeypatch):
+    _stored(monkeypatch, ENT)
+    hit(client, "confirm", "Same company, the UK entry names its address")
+    h0 = ENT["screening"]["hits"][0]
+    _stored(monkeypatch, {**ENT, "screening": {**ENT["screening"], "hits": [{**h0, "listed_on": "2026-12-01"}]}})
+    assert _lapse(engine) == 1 and _reviews(engine) == []

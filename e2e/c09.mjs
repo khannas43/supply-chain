@@ -156,13 +156,15 @@ for (const id of ['A', sid3]) { if (await p.locator(`select[aria-label="Add a su
   ok('G the Comparison keeps the Listed supplier in the table with a Sanctions column reading Listed', rowN === 1 && /Listed/.test(cell), cell)
 }
 
-// ===== H. roles: the three decide, the other two only read =====
-for (const [role, id, can] of [['Data Steward', 'u-steward', true], ['Platform Admin', 'u-admin', true], ['Executive Viewer', 'u-viewer', false], ['Procurement Manager', 'u-manager', false]]) {
-  await goto('/review', id)
+// ===== H. roles: the three decide, Procurement Manager reads, Executive Viewer is closed out =====
+for (const [role, id, can, reads] of [['Data Steward', 'u-steward', true, true], ['Platform Admin', 'u-admin', true, true], ['Procurement Manager', 'u-manager', false, true], ['Executive Viewer', 'u-viewer', false, false]]) {
+  await goto(reads ? '/review' : '/review', id)
   const open = await p.locator('[data-testid^="c09-hit-confirm-"], [data-testid^="c09-confirm-"]').count()
   const viewOnly = await p.getByTestId('c09-viewonly').count()
-  // Data review (MS09) is not offered to these two roles at all, so they can neither see nor press Confirm; the server answers 403 (pytest). The in-page "view only" line is for a role that opens the screen without the capability.
-  ok(`H ${role}: ${can ? 'has Confirm and Reject' : 'has no Confirm or Reject'}`, can ? open > 0 && viewOnly === 0 : open === 0, `${open} buttons, viewonly ${viewOnly}`)
+  const onReview = new URL(p.url()).pathname === '/review' && (await p.getByTestId('c09-review').count()) === 1
+  const t = reads && !can ? (await p.getByTestId('c09-review').innerText()).replace(/\s+/g, ' ') : ''
+  ok(`H ${role}: ${can ? 'has Confirm and Reject' : reads ? 'reads Data review (the possible matches and why), with no Confirm, Reject or Reopen' : 'is closed out of Data review (the flag shows on the screens they see)'}`,
+    can ? open > 0 && viewOnly === 0 : reads ? onReview && open === 0 && viewOnly === 1 && /CMOC/.test(t) && (await p.locator('[data-testid^="c09-hit-reject-"], [data-testid^="c09-reject-"], [data-testid^="c09-reopen-"]').count()) === 0 : !onReview && open === 0, `${open} buttons, viewonly ${viewOnly}, on review ${onReview}`)
 }
 
 // ===== I. the one possible match on the sandbox: CMOC Group against a UK list entry =====
@@ -185,27 +187,38 @@ await goto('/network', 'u-analyst-a')
   ok('J C-09 links the company CMOC Group to its site cn-sandaozhuang as operator and owner', chain.length === 1 && chain[0].id === 'cn-cmoc-group' && chain[0].roles.includes('operator') && chain[0].roles.includes('owner'), JSON.stringify(chain))
 }
 
-// ===== K. confirming or rejecting the entry changes the company's result, and is audited =====
+// ===== K. a person's decision on Credibl's possible match: Credibl's result stays, the decision shows beside it, never a removal =====
+const eff = () => p.evaluate(async () => { const c = await import('/src/data/credibl/c09.ts'); const e = c.effectiveScreening('cn-cmoc-group'); return { status: e.status, credibl: e.credibl, flag: c.flagOf(e.status), hits: e.hits.length } })
 await goto('/review')
 {
   const row = p.getByTestId('c09-hit-cn-cmoc-group')
   await row.getByLabel(/Reason for CMOC/).fill('CMC is a shipping company, not this miner')
   await row.getByTestId('c09-hit-reject-cn-cmoc-group').click(); await p.waitForTimeout(700)
-  ok('K Reject on the list entry records it (Rejected: not the listed party)', /Rejected: not the listed party/.test(await p.getByTestId('c09-hit-state-cn-cmoc-group').innerText().catch(() => '')) || (await p.getByTestId('c09-hit-empty').count()) === 1)
-  await p.waitForFunction(async () => (await import('/src/data/credibl/c09.ts')).effectiveScreening('cn-cmoc-group').status !== 'possible_match', null, { timeout: 5000 }).catch(() => {})
-  const eff = await p.evaluate(async () => { const c = await import('/src/data/credibl/c09.ts'); return c.effectiveScreening('cn-cmoc-group').status })
-  ok('K the company then reads No match (the entry no longer counts), and stays in the registry', eff === 'no_match', eff)
   await p.getByRole('tab', { name: 'Closed' }).click(); await p.waitForTimeout(300)
+  ok('K Cleared reads "Checked: not the listed party"', /Checked: not the listed party/.test(await p.getByTestId('c09-hit-state-cn-cmoc-group').innerText()))
+  ok('K Credibl\'s own result still reads Possible match, with the list entry', /Credibl: Possible match/.test(await p.getByTestId('c09-hit-credibl-cn-cmoc-group').innerText()) && /CMC/.test(await p.getByTestId('c09-hit-cn-cmoc-group').innerText()))
+  const d = (await p.getByTestId('c09-hit-decision-cn-cmoc-group').innerText()).replace(/\s+/g, ' ')
+  ok('K the decision is beside it with who, role, date and reason', /Cleared by Risk Analyst A \(Risk Analyst\), .*CMC is a shipping company, not this miner/.test(d), d)
+  const e1 = await eff()
+  ok('K the company flag is cleared, not red, and Credibl\'s result and its entry are kept', e1.status === 'cleared' && e1.flag === 'cleared' && e1.credibl === 'possible_match' && e1.hits === 1, JSON.stringify(e1))
   const done = p.getByTestId('c09-hit-cn-cmoc-group')
   await done.getByLabel(/Reason for CMOC/).fill('New evidence from the UK list notice')
   await done.getByTestId('c09-hit-reopen-cn-cmoc-group').click(); await p.waitForTimeout(700)
-  const back = await p.evaluate(async () => { const c = await import('/src/data/credibl/c09.ts'); return c.effectiveScreening('cn-cmoc-group').status })
-  ok('K Reopen puts it back to Possible match (waiting for a person)', back === 'possible_match', back)
+  ok('K Reopen puts it back to Needs review', (await eff()).status === 'possible_match')
+  const row2 = p.getByTestId('c09-hit-cn-cmoc-group')
+  await p.getByRole('tab', { name: 'Open' }).click(); await p.waitForTimeout(300)
+  await row2.getByLabel(/Reason for CMOC/).fill('The UK entry names the company address')
+  await row2.getByTestId('c09-hit-confirm-cn-cmoc-group').click(); await p.waitForTimeout(700)
+  await p.getByRole('tab', { name: 'Closed' }).click(); await p.waitForTimeout(300)
+  const e2 = await eff()
+  ok('K Confirmed reads a red Listed flag; Credibl\'s result is still Possible match', e2.status === 'listed' && e2.flag === 'listed' && e2.credibl === 'possible_match', JSON.stringify(e2))
+  ok('K and the registry still lists the company (never a removal)', (await p.evaluate(async () => (await import('/src/data/credibl/c09.ts')).entityById('cn-cmoc-group') !== null)))
+  ok('K the confirm shows who, role and reason beside Credibl\'s result', /Confirmed by Risk Analyst A \(Risk Analyst\).*The UK entry names the company address/.test((await p.getByTestId('c09-hit-decision-cn-cmoc-group').innerText()).replace(/\s+/g, ' ')))
 }
 await goto('/audit', 'u-admin')
 {
   const t = await body()
-  ok('K the audit log has the reject and the reopen of the list entry', /Reject list entry: cn-cmoc-group/.test(t) && /Reopen list entry: cn-cmoc-group/.test(t) && /CMC is a shipping company/.test(t))
+  ok('K the audit log has the reject, the reopen and the confirm of the list entry', /Reject list entry: cn-cmoc-group/.test(t) && /Reopen list entry: cn-cmoc-group/.test(t) && /Confirm list entry: cn-cmoc-group/.test(t) && /CMC is a shipping company/.test(t))
 }
 
 // ===== L. the decision pack records the C-09 dataset version, the result and the match decision =====

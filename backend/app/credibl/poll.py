@@ -97,6 +97,10 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
         src.last_usable = now
     src.last_error = res.errors[0][:300] if res.errors else None
     add_run(session, src.id, res.status, res.stored, res.unchanged, 0, "; ".join(res.errors + res.notes)[:500] or f"{product.name}: {res.stored} new, {res.unchanged} unchanged")
+    if product.key == "c09" and res.stored:
+        from .c09_lapse import lapse_hit_reviews
+
+        lapse_hit_reviews(session)  # a decision on a possible match lapses when Credibl's hit changed
     log.info("credibl %s: %s, %d new, %d unchanged%s", product.key, res.status, res.stored, res.unchanged, f", {len(res.errors)} failed" if res.errors else "")
     return res
 

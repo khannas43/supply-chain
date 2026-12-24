@@ -151,8 +151,8 @@ export const sanctionsShownAsUnavailable = () => dataBasis === 'delivered_only'
 export type SanctionsFlag = 'match' | 'possible' | 'not_screened' | 'clear' | 'unavailable'
 export const SANCTIONS_FLAG_LABEL: Record<SanctionsFlag, string> = { match: 'Sanctions match', possible: 'Possible sanctions match', not_screened: 'Not yet screened', clear: 'No sanctions flag', unavailable: 'Screening not available' }
 /** What Credibl's C-09 screening said for a supplier that was checked with Credibl. It replaces the stand-in value for that supplier, on every basis. */
-export type C09Flag = 'clear' | 'needs_check' | 'listed' | 'not_screened'
-const C09_TO_FLAG: Record<C09Flag, SanctionsFlag> = { clear: 'clear', needs_check: 'possible', listed: 'match', not_screened: 'not_screened' }
+export type C09Flag = 'clear' | 'needs_check' | 'listed' | 'not_screened' | 'cleared'
+const C09_TO_FLAG: Record<C09Flag, SanctionsFlag> = { clear: 'clear', needs_check: 'possible', listed: 'match', not_screened: 'not_screened', cleared: 'clear' }
 export function sanctionsFlagOf(s: { sanctions: Sanctions; note?: string; c09Flag?: C09Flag }): SanctionsFlag {
   if (s.c09Flag) return C09_TO_FLAG[s.c09Flag]
   if (sanctionsShownAsUnavailable()) return 'unavailable'

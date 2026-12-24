@@ -61,9 +61,9 @@ function HitRow({ entity, hit, review, editable }: { entity: Entity; hit: Hit; r
       <td><strong>{entity.name}</strong><div className="muted small">{entity.country} · {entity.entity_id}</div></td>
       <td>{hit.listed_name_text?.text ?? 'Not given'}<div className="muted small">{(hit.list_id ?? '').replace(/_/g, ' ')} · {hit.authority ?? ''}{hit.listed_on ? ` · listed ${fmtDate(hit.listed_on)}` : ''}</div>
         <div className="muted small">{(hit.measures ?? []).map((m) => m.measure_text?.text).filter(Boolean).slice(0, 3).join('; ')}</div></td>
-      <td>{(hit.match_basis ?? 'name').replace(/_/g, ' ')} · score {hit.match_score ?? 'not given'}<div className="muted small">A similar name a person should check. It does not mean the company is listed.</div></td>
-      <td><span className={`badge ${state === 'needs_review' ? 'b-warn' : state === 'rejected' ? 'b-neutral' : 'b-bad'}`} data-testid={`c09-hit-state-${entity.entity_id}`}>{state === 'needs_review' ? 'Needs review' : state === 'rejected' ? 'Rejected: not the listed party' : 'Confirmed: the listed party'}</span>
-        {review && <div className="muted small">{review.decided_by}, {formatTime(review.decided_at)}: {review.reason}</div>}</td>
+      <td><span data-testid={`c09-hit-credibl-${entity.entity_id}`}>Credibl: {STATUS_WORD.possible_match}</span> · {(hit.match_basis ?? 'name').replace(/_/g, ' ')} · score {hit.match_score ?? 'not given'}<div className="muted small">A similar name a person should check. It does not mean the company is listed. Credibl's result stays as given; a decision is shown beside it.</div></td>
+      <td><span className={`badge ${state === 'needs_review' ? 'b-warn' : state === 'rejected' ? 'b-neutral' : 'b-bad'}`} data-testid={`c09-hit-state-${entity.entity_id}`}>{state === 'needs_review' ? 'Needs review' : state === 'rejected' ? 'Checked: not the listed party' : 'Confirmed: Listed'}</span>
+        {review && <div className="muted small" data-testid={`c09-hit-decision-${entity.entity_id}`}>{state === 'rejected' ? 'Cleared' : 'Confirmed'} by {review.decided_by} ({review.decided_role ?? 'role not given'}), {formatTime(review.decided_at)}: {review.reason}</div>}</td>
       <td>
         {editable ? (
           <div style={{ display: 'grid', gap: 6, minWidth: 220 }}>

@@ -53,6 +53,13 @@ class DecisionIn(BaseModel):
     reason: str = Field(min_length=3, max_length=1000)
 
 
+ROLE_WORD = {"admin": "Platform Admin", "steward": "Data Steward", "analyst": "Risk Analyst"}
+
+
+def _role(actor: Actor) -> str:
+    return next((ROLE_WORD[r] for r in ("admin", "steward", "analyst") if r in actor.roles), "Not given")
+
+
 def _entities(session: Session) -> dict[str, dict]:
     """Every stored C-09 company by id, for its roles (sites) and identifiers."""
     out: dict[str, dict] = {}
@@ -81,7 +88,7 @@ def view(session: Session) -> dict:
     reviews = session.scalars(select(HitReview).order_by(HitReview.id)).all()
     return {
         "hit_reviews": [{"id": h.id, "entity_id": h.entity_id, "designation_key": h.designation_key, "list_id": h.list_id, "state": h.state, "reason": h.reason,
-                         "decided_by": h.decided_by, "decided_at": h.decided_at.isoformat(), "dataset_version": h.dataset_version} for h in reviews],
+                         "decided_by": h.decided_by, "decided_role": h.decided_role, "decided_at": h.decided_at.isoformat(), "dataset_version": h.dataset_version} for h in reviews],
         "matches": [_match_json(m, entities) for m in matches],
         "screenings": {s.supplier_id: {"screening": s.screening, "dataset_version": s.dataset_version, "checked_by": s.checked_by, "checked_at": s.checked_at.isoformat()} for s in screenings},
     }
@@ -217,9 +224,9 @@ def hit_decision(
         if row is not None:
             session.delete(row)  # reopened: back to waiting; the audit row below keeps the history
     elif row is None:
-        session.add(HitReview(entity_id=body.entity_id, designation_key=body.designation_key, list_id=hit.get("list_id"), state=new, reason=body.reason.strip(), decided_by=actor.name, decided_at=now, dataset_version=version))
+        session.add(HitReview(entity_id=body.entity_id, designation_key=body.designation_key, list_id=hit.get("list_id"), state=new, reason=body.reason.strip(), decided_by=actor.name, decided_role=_role(actor), decided_at=now, dataset_version=version, hit_fingerprint=c09.entity_fingerprint(entity)))
     else:
-        row.state, row.reason, row.decided_by, row.decided_at, row.dataset_version = new, body.reason.strip(), actor.name, now, version
+        row.state, row.reason, row.decided_by, row.decided_role, row.decided_at, row.dataset_version, row.hit_fingerprint = new, body.reason.strip(), actor.name, _role(actor), now, version, c09.entity_fingerprint(entity)
     chain.append(
         session, at=now.isoformat(), by=actor.name, area=AREA, action=f"{body.decision.title()} list entry: {body.entity_id} / {body.designation_key}",
         detail=f"{old} -> {new}; reason: {body.reason.strip()}; Credibl {hit.get('match_basis') or 'basis not given'} score {hit.get('match_score') or 'not given'} on {hit.get('list_id') or 'list not given'}; dataset {version or 'not given'}",

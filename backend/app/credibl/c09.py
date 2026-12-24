@@ -130,3 +130,18 @@ def build_queries(suppliers: list[dict]) -> list[dict]:
 def sites_of(entity: dict | None) -> list[str]:
     """The C-05 site ids a company operates or owns, from its C-09 roles."""
     return sorted({str(r["site_id"]) for r in (entity or {}).get("roles") or [] if isinstance(r, dict) and r.get("site_id")})
+
+
+def entity_fingerprint(entity: dict | None) -> str:
+    """A short fingerprint of every list entry Credibl gives for a company: which list, which entry, how it matched, how well, and the entry's dates and measures.
+
+    A person's decision on a company's possible match stands only while this stays the same. Another entry, a changed score or a changed entry makes it a different hit.
+    """
+    import hashlib
+    import json
+
+    hits = []
+    for h in ((entity or {}).get("screening") or {}).get("hits") or []:
+        measures = sorted(str(((m.get("measure_text") or {}).get("text")) or m.get("kind") or "") for m in h.get("measures") or [])
+        hits.append([h.get("list_id"), h.get("designation_key"), h.get("match_basis"), str(h.get("match_score")), h.get("listed_on"), h.get("ends_on"), measures])
+    return hashlib.sha256(json.dumps(sorted(hits, key=str), sort_keys=True, default=str).encode()).hexdigest()[:32]
