@@ -7,6 +7,7 @@ import { allPartners } from './trade'
 import { priceSeries } from './price'
 import { countryRisks, methodologyRecord } from './risk'
 import { C, answer, answerOrNull } from './store'
+import { connection } from './extras'
 import { c09Present, datasetVersion as c09Dataset, listsChecked } from './c09'
 
 interface VersionRow { version: string; status: string; checksum: string; published_on: string; change_note: string | null }
@@ -61,6 +62,14 @@ export function datasetRows(): DatasetRow[] {
   }
   return PRODUCTS.map((p): DatasetRow => {
     const base = { product: p.id, name: p.name, delivered: isDelivered(p.id), checks: null, sources: [], waitingCandidate: null }
+    const extra = p.id === 'C-08' ? 'c08' : p.id === 'C-11' ? 'c11' : p.id === 'C-12' ? 'c12' : null
+    const conn = extra ? connection(extra) : null
+    if (extra && conn) {
+      // Connected: its answers are stored. Each source is listed with the release it was read from; a stale source says so.
+      return { ...base, delivered: true, dataset: conn.dataset, version: conn.version, publishedOn: conn.publishedOn, checksum: null,
+        sources: conn.sources.map((x) => ({ id: x.id, release: x.release, releaseDate: x.releaseDate, stale: x.stale, state: x.state })),
+        note: `Method ${conn.methodology ?? 'not stated'}: proposed by Credibl, not yet confirmed` }
+    }
     if (p.id === 'C-09' && c09Present()) {
       // Connected: its answers are stored. The three lists it screens against are listed with the date of the release each was checked against.
       const lists = listsChecked()
@@ -99,6 +108,9 @@ const FETCH_PATH: Record<string, [string, string]> = {
   'C-05': [`${C}/sites`, ''],
   'C-07': [`${C}/scores/countries`, ''],
   'C-09': [`${C}/entities`, ''],
+  'C-08': [`${C}/export-controls/measures`, ''],
+  'C-11': [`${C}/sea-routes/lanes`, ''],
+  'C-12': [`${C}/site-hazards`, ''],
 }
 
 export interface CrediblVersionStamp {
@@ -109,6 +121,10 @@ export interface CrediblVersionStamp {
   /** C-07 only: each country score's revision, and the data versions the scores were built from (meta.inputs). Credibl no longer sends computed_at. */
   revisions?: Record<string, number>
   inputs?: Record<string, string | null>
+  /** C-08, C-11 and C-12: what the screens showed for each supplier considered when the pack was built. */
+  shown?: string[]
+  /** Their methodologies are "proposed" by Credibl: recorded as stated. */
+  stated?: string
 }
 
 function c07Basis(): { revisions: Record<string, number>; inputs: Record<string, string | null> } {
@@ -119,7 +135,7 @@ function c07Basis(): { revisions: Record<string, number>; inputs: Record<string,
 }
 
 /** Snapshot of every delivered product that has a stored answer, for an issued pack. Never re-read on Open. */
-export function crediblStamp(): CrediblVersionStamp[] {
+export function crediblStamp(shown: Partial<Record<string, string[]>> = {}): CrediblVersionStamp[] {
   try {
     return datasetRows().filter((r) => r.delivered && r.dataset).map((r) => {
       const a = FETCH_PATH[r.product] ? answerOrNull(...FETCH_PATH[r.product]) : null
@@ -129,6 +145,7 @@ export function crediblStamp(): CrediblVersionStamp[] {
         fetchedAt: a?.fetched_at ?? null,
         methodology: r.product === 'C-07' ? methodologyRecord().version : undefined,
         ...(r.product === 'C-07' ? c07Basis() : {}),
+        ...(shown[r.product] ? { shown: shown[r.product], stated: r.note ?? undefined } : {}),
       }
     })
   } catch {

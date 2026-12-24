@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
+import { RouteCell, RouteHead } from '../components/ExtrasViews'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
@@ -239,7 +240,7 @@ export function Comparison() {
                 <tr>
                   <th>#</th><th>Supplier</th><th>Total landed cost</th><th>Overall</th>
                   {DIMS.map((d) => <th key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
-                  <th>Sanctions</th>
+                  <th>Sanctions</th><RouteHead />
                 </tr>
               </thead>
               <tbody>
@@ -265,6 +266,7 @@ export function Comparison() {
                     <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
                     <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
+                    <RouteCell s={a.supplier} delivery={requirement.delivery} />
                   </tr>
                 ))}
                 {unranked.map((a) => (
@@ -284,6 +286,7 @@ export function Comparison() {
                     <td>–</td><td>–</td>
                     {DIMS.map((d) => <td key={d.id}>–</td>)}
                     <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
+                    <RouteCell s={a.supplier} delivery={requirement.delivery} />
                   </tr>
                 ))}
                 {rows.length + unranked.length === 0 && <tr><td colSpan={5 + DIMS.length} className="empty">No supplier matches these filters.</td></tr>}
