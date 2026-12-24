@@ -119,6 +119,27 @@ const stateOf = (s: { id: string; state: SourceState; lastUsable: string | null 
   return deliveryOverdue(r, s.lastUsable, new Date().toISOString()) ? 'stale' : 'fresh'
 }
 
+interface SourceAlertRow { id: number; sourceId: string; source: string; kind: 'stale' | 'degraded'; detail: string; raisedAt: string; clearedAt: string | null }
+const ALERT_KIND = { stale: 'Turned stale', degraded: 'Product degraded' } as const
+
+/** In-app alerts for the Data Steward and the Platform Admin: a Credibl source turned stale, or a product degraded. Nothing shows when there is no open alert. */
+function SourceAlerts() {
+  const { user } = useAuth()
+  const mine = user.roles.some((r) => r === 'steward' || r === 'admin')
+  const alerts = useApi<{ audience: string; open: SourceAlertRow[]; cleared: SourceAlertRow[] }>(mine ? '/source-alerts' : null, { pollMs: 5000 })
+  if (!mine || !alerts.data || alerts.data.open.length === 0) return null
+  return (
+    <section className="notice" role="alert" data-testid="source-alerts">
+      <strong>Source alert</strong> <span className="muted small">for the {alerts.data.audience}</span>
+      <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+        {alerts.data.open.map((a) => (
+          <li key={a.id} data-testid={`source-alert-${a.sourceId}-${a.kind}`}><span className="badge b-warn">{ALERT_KIND[a.kind]}</span> {a.detail} <span className="muted small">Raised {formatTime(a.raisedAt)}.</span></li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function Sources() {
   const [tab, setTab] = useState<Tab>('sources')
   const { can } = useAuth()
@@ -156,6 +177,7 @@ export function Sources() {
       {(failure || error) && (
         <div className="notice" role="alert">{error ?? failure} <button className="btn" onClick={() => { sources.reload(); runs.reload(); quarantine.reload(); dead.reload() }}>Retry</button></div>
       )}
+      <SourceAlerts />
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'sources', label: 'Sources' },
         { id: 'readiness', label: 'Credibl readiness' },

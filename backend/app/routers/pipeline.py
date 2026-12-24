@@ -7,7 +7,8 @@ from ..access_rule import require_access
 from ..auth import Actor, read_role, require_role
 from ..deps import get_session
 from ..envelope import TOPIC_REPLAY, ReplayEnvelope
-from ..models import DeadLetter, Evidence, IngestionRun, Outbox, QuarantineItem, Source, SourceCommodity
+from ..models import DeadLetter, Evidence, IngestionRun, Outbox, QuarantineItem, Source, SourceAlert, SourceCommodity
+from .. import source_alerts
 from ..storage import EvidenceMissing, get_store, sha256
 from ..routers.overview import source_out
 from .. import clock
@@ -40,6 +41,20 @@ def set_enabled(
     session.commit()
     commodities = list(session.scalars(select(SourceCommodity.commodity).where(SourceCommodity.source_id == source_id)))
     return source_out(src, commodities, clock.now())
+
+
+@router.get("/source-alerts", dependencies=[API])
+def list_source_alerts(
+    actor: Actor = Depends(require_role(*source_alerts.AUDIENCE)),
+    session: Session = Depends(get_session),
+) -> dict:
+    """In-app alerts on Source health, for the Data Steward and the Platform Admin only. The list is brought up to date first, because a source turns stale as time passes."""
+    source_alerts.sync(session)
+    session.commit()
+    names = _names(session)
+    rows = list(session.scalars(select(SourceAlert).order_by(SourceAlert.raised_at.desc(), SourceAlert.id.desc())))
+    one = lambda a: {"id": a.id, "sourceId": a.source_id, "source": names.get(a.source_id, a.source_id), "kind": a.kind, "detail": a.detail, "raisedAt": a.raised_at, "clearedAt": a.cleared_at}  # noqa: E731
+    return {"audience": source_alerts.AUDIENCE_LABEL, "open": [one(a) for a in rows if a.cleared_at is None], "cleared": [one(a) for a in rows if a.cleared_at is not None][:20]}
 
 
 @router.get("/runs", response_model=list[RunOut], dependencies=[API])
