@@ -169,6 +169,18 @@ export function answerOrNull(path: string, paramsKey = ''): StoredAnswer | null 
   try { return answer(path, paramsKey) } catch { return null }
 }
 
+/** C-09 is optional and large (every company with its screening), so it loads after first paint, not in the batch the first screen waits for.
+ * When it is not stored (its switch is off, or a demo build) nothing is shown for it and nothing breaks. Returns true when it is now present. */
+export async function loadC09(): Promise<boolean> {
+  if (STANDALONE) return crediblPresent('c09')
+  try {
+    const rows = await api.get<StoredAnswer[]>('/credibl/answers/c09')
+    if (!rows.length) return false
+    take(rows, 'c09')
+    return true
+  } catch { return false }
+}
+
 export async function hydrateCredibl(): Promise<void> {
   cache.clear()
   present.clear()
@@ -177,7 +189,7 @@ export async function hydrateCredibl(): Promise<void> {
   try {
     if (STANDALONE) hydrateSamples()
     else {
-      const [c01, c02, c03, c04, c05, c07, health, c09] = await Promise.all([
+      const [c01, c02, c03, c04, c05, c07, health] = await Promise.all([
         api.get<StoredAnswer[]>('/credibl/answers/c01'),
         api.get<StoredAnswer[]>('/credibl/answers/c02'),
         api.get<StoredAnswer[]>('/credibl/answers/c03'),
@@ -185,8 +197,6 @@ export async function hydrateCredibl(): Promise<void> {
         api.get<StoredAnswer[]>('/credibl/answers/c05'),
         api.get<StoredAnswer[]>('/credibl/answers/c07'),
         api.get<StoredAnswer>('/credibl/health'),
-        // C-09 is optional: when it is not stored (its switch is off, or a demo build) the screens show nothing for it and nothing breaks.
-        api.get<StoredAnswer[]>('/credibl/answers/c09').catch(() => [] as StoredAnswer[]),
       ])
       take(c01, 'c01')
       take(c02, 'c02')
@@ -195,7 +205,6 @@ export async function hydrateCredibl(): Promise<void> {
       take(c05, 'c05')
       take(c07, 'c07')
       take([health], 'health')
-      if (c09.length) take(c09, 'c09')
     }
     ready = true
   } catch (e) {
