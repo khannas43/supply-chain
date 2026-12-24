@@ -5,8 +5,9 @@ import { ORIGIN_BADGE, ORIGIN_LABEL, REPRESENTATIVE_SOURCE, isRepresentativeMetr
 import { lossOf, useFeedLoss } from './feedloss'
 import {
   DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_FLAG_LABEL, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsFlagOf, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
-  type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type SanctionsFlag, type Supplier,
+  type C09Flag, type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type SanctionsFlag, type Supplier,
 } from './data'
+import { FLAG_WORD } from '../data/credibl/c09'
 import { datesText, joinParts } from '../components/SourceLine'
 import { aptContentStatement } from './reference'
 import { ConversionWorking } from '../components/ConversionWorking'
@@ -72,13 +73,18 @@ export function DataBasisNote() {
 /** What a screen shows where the data basis leaves a value out. */
 export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only">{notAvailableLabel(product)}</span>
 /** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is shown as not available, never as clear. */
-export const SanctionsBadge = ({ value }: { value: Sanctions }) => sanctionsShownAsUnavailable()
+const C09_CLASS: Record<C09Flag, string> = { listed: 'b-bad', needs_check: 'b-warn', clear: 'b-ok', not_screened: 'b-neutral' }
+/** The result of Credibl's C-09 screening for a supplier that was checked: Listed (red flag), Needs a check, No match or Not screened. Never a removal. */
+export const C09Badge = ({ id, flag }: { id: string; flag: C09Flag }) => (
+  <span className={`badge ${C09_CLASS[flag]}`} data-testid={`c09-result-${id}`} data-flag={flag} title="Credibl C-09 screening against the US, UK and EU lists. Ownership chains, people and addresses are not screened. The supplier stays in the ranking.">{flag === 'listed' ? '⚑ ' : flag === 'needs_check' ? '⚑ ' : ''}{FLAG_WORD[flag]}</span>
+)
+export const SanctionsBadge = ({ value, s }: { value: Sanctions; s?: { id: string; c09Flag?: C09Flag; note?: string } }) => s?.c09Flag ? <C09Badge id={s.id} flag={s.c09Flag} /> : sanctionsShownAsUnavailable()
   ? <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only. This is not clear.">Screening not available · {SANCTIONS_PRODUCT}</span>
   : <span className={`badge ${SANC[value][0]}`} title="Named-entity screening only; ownership is not screened">{SANC[value][1]}</span>
 /** The sanctions flag beside a supplier's name. A match or possible match is a red or amber flag with an icon (never colour alone); where screening is not delivered it says "Screening not available", never a flag and never clear. A clear supplier shows nothing. */
 const FLAG_CLASS: Record<SanctionsFlag, string> = { match: 'b-bad', possible: 'b-warn', not_screened: 'b-neutral', clear: '', unavailable: 'b-neutral' }
 const FLAG_ICON: Record<SanctionsFlag, string> = { match: '⚑ ', possible: '⚑ ', not_screened: '', clear: '', unavailable: '' }
-export function SanctionsFlagChip({ s, always = false }: { s: { id: string; sanctions: Sanctions; note?: string }; always?: boolean }) {
+export function SanctionsFlagChip({ s, always = false }: { s: { id: string; sanctions: Sanctions; note?: string; c09Flag?: C09Flag }; always?: boolean }) {
   const f = sanctionsFlagOf(s)
   if (f === 'clear' && !always) return null
   const title = f === 'match' ? 'A named-entity sanctions match. The supplier stays in the ranking; the flag is for the people deciding to weigh. Ownership is not screened.'

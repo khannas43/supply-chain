@@ -16,6 +16,12 @@ import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
 import { unwatch, useWatch, watch } from '../prototype/watch'
+import { SanctionsBlock } from '../components/SanctionsBlock'
+import { screeningOf, useC09 } from '../data/credibl/c09'
+import { C09Badge } from '../prototype/parts'
+
+/** A hand-set sanctions status (suppliers D and N) is an invented value for the demonstration: it reads Simulated, never a Credibl result. */
+const simulatedSanctions = (s: { sanctions: string; note?: string; c09Flag?: string }) => !s.c09Flag && s.sanctions !== 'clear' && !s.note?.startsWith('Added in the Supplier Master')
 
 const REGISTRY = { source: 'Credibl producer and asset registry (C-05)', asOf: '2026-07-28' }
 
@@ -24,6 +30,7 @@ export function SupplierProfile() {
   const { selected, add, remove, limit, atLimit, requirement } = useSelection()
   const { user, can } = useAuth()
   const { watched } = useWatch()
+  useC09()
   const s = SUPPLIER_BY_ID[id]
   if (!s) {
     return (
@@ -58,7 +65,9 @@ export function SupplierProfile() {
     { item: 'Ownership', value: <>{chain ? (chain.owner?.name ?? NR) : reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: regSource, asOf: REGISTRY.asOf , origin: reg('owner') },
     { item: 'Product forms', value: s.forms.join(', '), source: regSource, asOf: REGISTRY.asOf , origin: regOrigin },
     { item: `Qualification (${requirement.form})`, value: <><QualBadge value={qualFor(s, requirement.form)} />{qualEdited(s, requirement.form) && <span className="muted small"> recorded in the Supplier Master</span>}</>, source: 'Client Engineering/Quality Lead, recorded in the Supplier Master', asOf: qualFor(s, requirement.form) === 'unknown' ? null : '2026-11-12' , origin: 'client' },
-    { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} />{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' },
+    s.c09Flag
+      ? { item: 'Sanctions screening', value: <><C09Badge id={s.id} flag={s.c09Flag} /> <span className="muted small">Ownership: not screened</span></>, source: 'Credibl C-09: US, UK and EU lists, named entities only', asOf: screeningOf(s.id)?.checkedAt?.slice(0, 10) ?? null, origin: 'credibl' as Origin }
+      : { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} />{simulatedSanctions(s) && <> <span className="badge b-sim" data-testid="sanc-simulated" title="An invented sanctions status for the demonstration, not a Credibl result">Simulated</span></>}{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' as Origin },
     { item: 'RMI smelter status', value: rmiLabel(s.rmi), source: 'RMI conformant smelter list (owner and licence to be confirmed)', asOf: s.rmi === 'unknown' ? null : '2026-10-31' , origin: 'third_party' },
   ]
 
@@ -114,6 +123,7 @@ export function SupplierProfile() {
         <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
       </section>
 
+      <SanctionsBlock supplierId={s.id} name={s.name} />
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
       {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2></header><ProducerScoreNote s={s} detail /></section>}
 

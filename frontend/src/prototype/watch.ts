@@ -4,13 +4,14 @@ import { auditRecord } from './audit'
 import { SUPPLIER_BY_ID, completeness, headline, qualFor, quoteOf, RATING_LABEL, withDataBasis, type Supplier } from './data'
 import { currentVersion, recordOf, useMaster } from './master'
 import { useQuotes } from './quotes'
+import { registryVersion } from '../data/credibl/c09'
 import { useSettings } from './settings'
 
 // Watchlist: suppliers someone wants to hear about. A watched supplier's headline rating, sanctions status, qualification, quote and
 // record are compared with how they stood when it was last acknowledged; each difference is a notification (NFR-10, Phase 2 candidate).
 // Prototype: the changes come from what a user can do in the app (load a quote, record a qualification, change a rule, edit the
 // supplier record). A live feed would add changes from Credibl in the build phase. Kept in this browser.
-export interface Snap { headline: string; sanctions: string; rmi: string; qualification: string; quote: string; data: string; record: string }
+export interface Snap { headline: string; sanctions: string; rmi: string; qualification: string; quote: string; data: string; record: string; /** Credibl's registry version when this was taken, or empty when none is stored (older snapshots have none). */ registry?: string }
 export interface Watched { since: string; by: string; snap: Snap }
 interface State { watched: Record<string, Watched> }
 
@@ -41,18 +42,22 @@ function snapNow(s: Supplier): Snap {
     headline: RATING_LABEL[headline(s)], sanctions: s.sanctions, rmi: s.rmi, qualification: QUAL_LABEL[qualFor(s, FORM)],
     quote: money(q?.priceUsdPerT) + (q?.missing?.length ? ` (${q.missing.join(', ')} unknown)` : ''),
     data: `${Math.round(completeness(s) * 100)}%`, record: `Record version ${currentVersion(recordOf(s.id))}`,
+    registry: registryText(),
   }
 }
 
+/** Interim, until C-06: the registry's published version number, from the stored C-05 publications (a poll that is not allowed shows nothing). */
+const registryText = () => { const n = registryVersion(); return n == null ? '' : `registry version ${n}` }
+
 export const FIELD_LABEL: Record<keyof Snap, string> = {
   headline: 'Headline rating', sanctions: 'Sanctions status', rmi: 'RMI smelter status', qualification: `Qualification (${FORM})`,
-  quote: 'Quote', data: 'Data completeness', record: 'Supplier record',
+  quote: 'Quote', data: 'Data completeness', record: 'Supplier record', registry: 'Supplier data (Credibl registry)',
 }
 
 /** Where each kind of change comes from, so a notification always names its source. */
 export const SOURCE_OF: Record<keyof Snap, string> = {
   headline: 'Scoring rules and supplier data in this app', sanctions: 'Sanctions screening (C-09, stand-in)', rmi: 'RMI conformant smelter list',
-  qualification: 'Supplier Master, recorded by the delivery team', quote: 'Client quote file', data: 'Supplier data completeness', record: 'Supplier Master record',
+  qualification: 'Supplier Master, recorded by the delivery team', quote: 'Client quote file', data: 'Supplier data completeness', record: 'Supplier Master record', registry: 'Credibl registry publications (C-05), interim until C-06',
 }
 export interface Notice { supplierId: string; supplier: string; field: keyof Snap; from: string; to: string; source: string; observedAt: string | null }
 
@@ -91,9 +96,10 @@ export function useWatch() {
   for (const [id, w] of Object.entries(s.watched)) {
     const now = snapOf(SUPPLIER_BY_ID[id])
     for (const f of Object.keys(FIELD_LABEL) as (keyof Snap)[]) {
+      if (f === 'registry' && (!w.snap.registry || !now.registry)) continue // no version stored then or now: nothing to say
       if (w.snap[f] !== now[f]) {
         const ev = pilot.changes.find((c) => c.event_id === `chg:${id}:${f}:${w.snap[f]}>${now[f]}`)
-        notices.push({ supplierId: id, supplier: SUPPLIER_BY_ID[id].name, field: f, from: w.snap[f], to: now[f], source: SOURCE_OF[f], observedAt: ev?.observed_at ?? null })
+        notices.push({ supplierId: id, supplier: SUPPLIER_BY_ID[id].name, field: f, from: w.snap[f] ?? '', to: f === 'registry' ? `Supplier data updated by Credibl (${now[f]})` : now[f] ?? '', source: SOURCE_OF[f], observedAt: ev?.observed_at ?? null })
       }
     }
   }

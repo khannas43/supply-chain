@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { crediblMissing, hydrateCredibl } from '../data/credibl/store'
+import { refreshC09 } from '../data/credibl/c09'
 import { setReferenceLayer } from '../prototype/reference'
 import { aptReferenceLayer } from '../data/credibl/convert'
 import { applyCrediblConversion } from '../prototype/packs'
@@ -9,7 +10,8 @@ export function CrediblGate({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState(0)
   useEffect(() => {
     let live = true
-    hydrateCredibl().then(() => {
+    hydrateCredibl().then(async () => {
+      await refreshC09() // our suppliers' screenings and matches (nothing in the demo builds)
       if (!live) return
       try { setReferenceLayer(aptReferenceLayer()); applyCrediblConversion() } catch { /* missing answer: screens say so */ }
       setTick((n) => n + 1)

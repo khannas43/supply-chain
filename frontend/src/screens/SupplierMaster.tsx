@@ -10,6 +10,9 @@ import { QualBadge, RepresentativeBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useBest, useScreenFilters, ANY } from '../prototype/filters'
 import { headline } from '../prototype/data'
+import { C09Badge } from '../prototype/parts'
+import { CHECK_NOTICE, c09Present, checkWithCredibl, flagOf, screeningOf, useC09, type CheckItem } from '../data/credibl/c09'
+import { countryCode } from '../data/credibl/registry'
 
 const tick = (on: boolean, label: string) => <span className={`badge ${on ? 'b-ok' : 'b-neutral'}`} title={on ? `${label} recorded` : `${label} not recorded`}>{label}</span>
 const QUAL_OPTIONS: [Qualification, string][] = [['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]
@@ -214,7 +217,13 @@ export function SupplierMaster() {
   const { can } = useAuth()
   const { requirement } = useSelection()
   useMaster()
+  useC09()
   const [params, setParams] = useSearchParams()
+  const [picked, setPicked] = useState<string[]>([])
+  const [asking, setAsking] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [checkMsg, setCheckMsg] = useState<string | null>(null)
+  const canCheck = can('c09.check') && c09Present()
   const [q, setQ] = useState('')
   const [f, patch, reset] = useScreenFilters('supplier-master', NO_LIST)  // kept for the session, cleared at sign-out
   const { best, status } = useBest(SUPPLIERS.map((s) => s.id))  // worked out on every supplier, never on the rows the filters leave
@@ -224,6 +233,19 @@ export function SupplierMaster() {
   const adding = params.get('new') === '1'
   const open = (id: string | null) => setParams(id ? { s: id } : {})
 
+  const items = (): CheckItem[] => picked.filter((id) => SUPPLIER_BY_ID[id]).map((id) => {
+    const r = recordOf(id), s = SUPPLIER_BY_ID[id]
+    return { id, name: r.legalName.trim() || s.name, country: countryCode(s.country) ?? '', lei: r.lei.trim(), registration: r.regNo.includes(':') ? r.regNo.trim() : '' }
+  })
+  const send = async () => {
+    setSending(true); setCheckMsg(null)
+    try {
+      await checkWithCredibl(items())
+      const n = items().length
+      setCheckMsg(`Checked ${n} supplier${n === 1 ? '' : 's'} with Credibl. Possible matches wait in Data review.`)
+      setAsking(false); setPicked([])
+    } catch (e) { setCheckMsg(e instanceof Error ? e.message : 'The check did not go through. Nothing was saved.') } finally { setSending(false) }
+  }
   const rows = SUPPLIERS.filter((s) => (!q || `${s.name} ${s.country} ${recordOf(s.id).aliases.join(' ')}`.toLowerCase().includes(q.toLowerCase()))
     && (f.country === ANY || s.country === f.country) && (f.stage === ANY || s.stage === f.stage)
     && passesShared(f, { rating: ratingKeyOf(status.get(s.id) ?? 'insufficient', headline(s)), sanctions: sanctionsKeyOf(s), isBest: best.ids.includes(s.id) }))
@@ -242,30 +264,41 @@ export function SupplierMaster() {
           <div className="field"><label htmlFor="ms-q">Search</label><input id="ms-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, country or alias" /></div>
           <ListFilterFields f={f} set={patch} countries={[...new Set(SUPPLIERS.map((s) => s.country))].sort()} />
           <span style={{ flex: 1 }} />
+          {canCheck && <button className="btn" disabled={picked.length < 1 || picked.length > 100} onClick={() => { setAsking(true); setCheckMsg(null) }} data-testid="c09-check" title="Choose one or more suppliers first (up to 100)">Check with Credibl{picked.length ? ` (${picked.length})` : ''}</button>}
           {editable && <button className="btn primary" onClick={() => setParams({ new: '1' })}>Add supplier</button>}
         </div>
+        {asking && (
+          <div className="notice" role="alertdialog" aria-label="Send to Credibl" data-testid="c09-notice">
+            <strong>{CHECK_NOTICE}</strong>
+            <div className="small" style={{ margin: '4px 0' }}>This sends the legal name, the country and any LEI or registration number we hold for: {items().map((i) => i.name).join('; ')}. Nothing else leaves the app, and nothing is sent without this step. A result is a flag: it never removes a supplier.</div>
+            <div className="row"><button className="btn primary" disabled={sending} onClick={send} data-testid="c09-send">Send to Credibl</button><button className="btn" disabled={sending} onClick={() => setAsking(false)}>Cancel</button></div>
+          </div>
+        )}
+        {checkMsg && <div className="notice info" role="status" data-testid="c09-check-msg">{checkMsg}</div>}
         <div className="row" style={{ marginBottom: 6 }}><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={() => { reset(); setQ('') }} /></div>
         <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={() => { reset(); setQ('') }} />
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Supplier</th><th>Country</th><th>Identifiers</th><th>Aliases</th><th>Registry link</th><th>Forms</th><th>Qualification ({requirement.form})</th><th>Version</th></tr></thead>
+            <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th>Supplier</th><th>Country</th><th>Identifiers</th><th>Aliases</th><th>Registry link</th>{c09Present() && <th>Sanctions screening</th>}<th>Forms</th><th>Qualification ({requirement.form})</th><th>Version</th></tr></thead>
             <tbody>
               {rows.map((s) => {
                 const r = recordOf(s.id)
                 return (
                   <tr key={s.id} className={sel === s.id ? 'sel' : ''}>
+                    {canCheck && <td><input type="checkbox" aria-label={`Choose ${s.name} to check with Credibl`} checked={picked.includes(s.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((x) => x !== s.id))} /></td>}
                     <td><button className="linkbtn" onClick={() => open(s.id)}>{s.name}</button>{best.ids.includes(s.id) && <> <BestBadge best={best} id={s.id} /></>}{r.created && <> <span className="badge b-live">Added</span></>}</td>
                     <td>{s.country}</td>
                     <td><span className="row" style={{ gap: 4 }}>{tick(!!r.lei, 'LEI')}{tick(!!r.regNo, 'Reg.')}{tick(!!r.duns, 'DUNS')}</span></td>
                     <td>{r.aliases.length || <span className="muted">0</span>}</td>
                     <td className="small">{r.registryId || <span className="badge b-warn">Not linked</span>}</td>
+                    {c09Present() && <td className="small" data-testid={`c09-col-${s.id}`}>{(() => { const x = screeningOf(s.id); return x ? <C09Badge id={s.id} flag={flagOf(x.status)} /> : <span className="muted">Not checked</span> })()}</td>}
                     <td className="small">{s.forms.join(', ')}</td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
                     <td>v{currentVersion(r)}</td>
                   </tr>
                 )
               })}
-              {!rows.length && <tr><td colSpan={8} className="empty">No supplier matches.</td></tr>}
+              {!rows.length && <tr><td colSpan={10} className="empty">No supplier matches.</td></tr>}
             </tbody>
           </DataTable>
         </div>

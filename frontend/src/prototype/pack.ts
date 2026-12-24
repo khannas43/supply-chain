@@ -16,9 +16,10 @@ import {
   CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_FLAG_LABEL, SANCTIONS_STAND_IN_NOTE, STATUS_LABEL, isSanctionsFlagged, sanctionsFlagOf, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, type PriceUsed, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
   type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
+import { packScreening, type PackScreening } from '../data/credibl/c09'
 
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
-export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; sanctions?: string; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
+export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; sanctions?: string; screening?: PackScreening; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
 export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number | null; indicative: boolean; goods: number; freight: number; tariff: number; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[]; staleMetrics: number; costNote: string }
 export interface PackDetail { name: string; country: string; metrics: { c07?: boolean; representative?: boolean; label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean; standIn?: string; notAvailable?: string }[] }
 export interface PackData {
@@ -124,7 +125,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     bestChoice: { ids: best.ids, joint: best.joint, line: best.line },
     considered: all.map((a) => ({
       id: a.supplier.id, name: a.supplier.name, country: a.supplier.country, emerging: isEmergingStage(a.supplier.stage),
-      status: STATUS_LABEL[a.status], sanctions: SANCTIONS_FLAG_LABEL[sanctionsFlagOf(a.supplier)],
+      status: STATUS_LABEL[a.status], sanctions: SANCTIONS_FLAG_LABEL[sanctionsFlagOf(a.supplier)], screening: packScreening(a.supplier.id),
       reasons: a.reasons, missing: a.status === 'insufficient' ? a.missing : [], total: a.landed.total, indicative: a.landed.indicative,
       coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn, refName),
     })),
