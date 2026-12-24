@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
-import { ExportCell, ExportHead } from '../components/ExtrasViews'
+import { ExportCell, exportHead } from '../components/ExtrasViews'
+import { useExtras } from '../data/credibl/extras'
 import { FigureLine } from '../components/FigureLine'
 import { seriesCatalogue } from '../data/credibl/price'
 import { RiskTrend } from '../components/RiskTrend'
@@ -47,6 +48,7 @@ const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 
 export function Market() {
+  useExtras() // C-08 arrives after first paint
   const active = useActiveCommodity()
   const packs = usePacks()
   const pack = active !== 'tungsten' ? packs.find((p) => p.id === active && p.versions.length > 0) : undefined
@@ -248,7 +250,7 @@ function TungstenMarket() {
               <thead><tr><th>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id}>{c.label}
                 {c.id === 'organised_violence' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
                 {!isDelivered(c.product) && <div><span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}, which is not delivered yet`}>Not available · {c.product}</span></div>}
-              </th>)}<th>Overall</th><ExportHead /></tr></thead>
+              </th>)}<th>Overall</th>{exportHead()}</tr></thead>
               <tbody>
                 {RISK_ROWS.map((c) => {
                   const risk = riskFor(c.code)

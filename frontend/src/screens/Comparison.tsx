@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
-import { RouteCell, RouteHead } from '../components/ExtrasViews'
+import { RouteCell, routeHead } from '../components/ExtrasViews'
+import { useExtras } from '../data/credibl/extras'
 import { Link } from 'react-router-dom'
 import { PageHead } from '../components/ui'
 import {
@@ -38,6 +39,7 @@ function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplie
 }
 
 export function Comparison() {
+  useExtras() // C-11 arrives after first paint
   useC09() // a screening result or a decision changes the flags shown here
   const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario, priceBasis, setPriceBasis, dataBasis, setDataBasis } = useSelection()
   const { version: qv } = useQuotes()
@@ -240,7 +242,7 @@ export function Comparison() {
                 <tr>
                   <th>#</th><th>Supplier</th><th>Total landed cost</th><th>Overall</th>
                   {DIMS.map((d) => <th key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
-                  <th>Sanctions</th><RouteHead />
+                  <th>Sanctions</th>{routeHead()}
                 </tr>
               </thead>
               <tbody>

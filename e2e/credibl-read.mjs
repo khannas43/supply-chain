@@ -57,9 +57,12 @@ const rowOf = async (id) => (await p.locator('[data-testid="dataset-versions"] t
 const c09 = await rowOf('C-09')
 // CHANGED (expected, not loosened): C-09 now has a reader (23 Dec brief). The row shows the dataset and the three lists with their release dates, not Stale and "no reader yet".
 ok('Source health C-09 is connected, with the dataset version and the US CSL, UK and EU FSF lists with their dates', /c09_entities@2/.test(c09) && /US CSL/.test(c09) && /UK/.test(c09) && /EU FSF/.test(c09) && /21 Dec 2026/.test(c09) && !/Published, no reader yet/.test(c09) && !/Not delivered/.test(c09), c09)
+// CHANGED (expected, not loosened): C-08, C-11 and C-12 now have readers (24 Dec brief). Each row shows its dataset version, a method "proposed by Credibl" and its sources with their release dates; a stale source still says Stale. C-10 is still Not delivered.
 const c12 = await rowOf('C-12')
-ok('Source health C-12 is published with no reader yet, ThinkHazard and WRI Aqueduct stale, Credibl hazard areas unknown', /Published, no reader yet \(API documents awaited\)/.test(c12) && /ThinkHazard/.test(c12) && /WRI Aqueduct/.test(c12) && /Credibl hazard areas/.test(c12) && /Stale/.test(c12) && /Unknown/.test(c12) && !/Not delivered/.test(c12), c12)
-ok('Source health C-08, C-10 and C-11 stay Not delivered', /Not delivered/.test(await rowOf('C-08')) && /Not delivered/.test(await rowOf('C-10')) && /Not delivered/.test(await rowOf('C-11')))
+ok('Source health C-12 is connected: dataset version, proposed method, its three sources with the state Credibl reports (OK in the answer read on 24 Dec; the old sample said Stale)', /c12_site_hazard@2/.test(c12) && /proposed by Credibl/.test(c12) && /thinkhazard/.test(c12) && /wri_aqueduct/.test(c12) && /credibl_hazard_areas/.test(c12) && /thinkhazard: OK/.test(c12), c12)
+const c08r = await rowOf('C-08'), c11r = await rowOf('C-11')
+ok('Source health C-08 and C-11 are connected with their dataset versions, and the Chinese customs source is stale', /c08_export_controls@1/.test(c08r) && /cn_gacc: Stale/.test(c08r) && /c11_sea_routes@1/.test(c11r) && !/Not delivered/.test(c08r + c11r), c08r + ' | ' + c11r)
+ok('Source health C-10 stays Not delivered', /Not delivered/.test(await rowOf('C-10')))
 
 ok('no page error', errors.length === 0, errors.join(' | '))
 await finish(browser)

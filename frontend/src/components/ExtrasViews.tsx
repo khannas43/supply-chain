@@ -1,6 +1,7 @@
 // How C-12 site hazards, C-11 route status and C-08 export controls look on the screens. They are evidence beside a rating, never a score.
 // Nothing here renders when the product is not stored (the demo builds, or its switch is off), so the screens keep their old shape.
 import { Link } from 'react-router-dom'
+import { DataTable } from './DataTable'
 import { countryCode, registryMatch } from '../data/credibl/registry'
 import {
   PROPOSED_NOTE, connection, datesText, destinationCode, destinationsText, endUsersText, exportControl, exportText, formsText, hazardBadge, measuresInForce, noticeLabel, noticeUrl, present,
@@ -25,7 +26,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
       {site && !h && <p data-testid="site-hazards-none" className="muted">Credibl holds no hazard answer for {site.name} ({site.site_id}).</p>}
       {h && (
         <div className="table-wrap">
-          <table className="data">
+          <DataTable>
             <thead><tr><th>Hazard</th><th>Level</th><th>Source</th><th>Date</th></tr></thead>
             <tbody>
               {h.rows.map((r) => (
@@ -37,7 +38,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       )}
     </section>
@@ -66,8 +67,8 @@ export function RouteCell({ s, delivery }: { s: Sup; delivery: string }) {
     </td>
   )
 }
-export function RouteHead() {
-  useExtras()
+/** A plain function, not a component: the table's header must stay a real <th> in the <thead> so it sorts. The screen calls useExtras() to redraw when C-11 arrives. */
+export function routeHead() {
   return present.c11() ? <th title={`Worst chokepoint status on the main sea route. Evidence only: it changes no rating and no rank. ${PROPOSED_NOTE}`}>Sea route (C-11)</th> : null
 }
 
@@ -80,8 +81,7 @@ export function ExportLine({ country }: { country: string }) {
 }
 
 /** Market overview: the export-controls column for a country code (absent while C-08 is not stored). */
-export function ExportHead() {
-  useExtras()
+export function exportHead() {
   return present.c08() ? <th title={PROPOSED_NOTE}>Export measures in force (C-08)</th> : null
 }
 export function ExportCell({ code }: { code: string | null }) {
@@ -109,7 +109,7 @@ export function ChinaMeasuresPanel() {
       <p className="muted small" style={{ margin: '0 0 6px' }}>Evidence from published notices, shown beside the scenario. The scenario is still a what-if: these measures do not set its severity. {PROPOSED_NOTE}</p>
       {list.length === 0 ? <p className="muted" data-testid="china-measures-none">None in force on the day of the answer.</p> : (
         <div className="table-wrap">
-          <table className="data">
+          <DataTable>
             <thead><tr><th>Measure</th><th>Items</th><th>Destinations</th><th>End users</th><th>Quantity</th><th>Dates</th><th>Notice</th></tr></thead>
             <tbody>
               {list.map((m) => {
@@ -127,7 +127,7 @@ export function ChinaMeasuresPanel() {
                 )
               })}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       )}
     </section>
