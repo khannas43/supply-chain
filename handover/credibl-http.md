@@ -33,6 +33,9 @@ Each swap:
 5. Tell Credibl to retire the old secret only after step 4.
 If something is wrong, put the old secret back in the file while it is still valid. A file that is missing or empty changes nothing: the secret in use is kept.
 
+## How long a full poll takes (D-04)
+Measured by `backend/tests/test_credibl_poll_timing.py` (25 Dec 2026, replay, no network): a full poll of every product sends 66 requests, which is 6.6 seconds at the supplier's limit of 600 calls a minute and about 66 seconds if each call took a pessimistic second one after another. The worst case, with every request in every live plan reading the client's cap of 50 pages, is 2,400 calls: 4 minutes at the limit. The shortest interval is 1,440 minutes (a day), so a poll uses well under 1% of it. The shared call budget meters only the batch (POST) calls; the single reads are not metered by us, and the supplier's own 429 answer is waited out. The numbers for the real sandbox come from the first-live kit; run the test again after any change to a plan.
+
 ## Health poll
 `/v1/health` is public and needs no secret. Set `CREDIBL_HEALTH_ENABLED=true` and `CREDIBL_BASE_URL` when the reviewer asks. The poll stores the answer as product `health`. Tests and the gate keep the poll off and use the saved health answer.
 
