@@ -65,7 +65,8 @@ fi
 mkdir -p "$DEST"
 missing=0
 for f in "${FILES[@]}"; do
-  if [ -f "$SRC/$f" ]; then cp "$SRC/$f" "$DEST/$(basename "$f")"; else echo "sync-credibl-samples: not in the pack: $f" >&2; missing=1; fi
+  if [ -f "$SRC/$f" ]; then cmp -s "$SRC/$f" "$DEST/$(basename "$f")" 2>/dev/null || cp "$SRC/$f" "$DEST/$(basename "$f")"; else  # copy only a file that differs: a dev server watching this folder (the other lane) is not disturbed by a run that changed nothing
+    echo "sync-credibl-samples: not in the pack: $f" >&2; missing=1; fi
 done
 [ "$missing" = 0 ] || exit 1
 # drop copies no longer on the list, so the folder is exactly what the loaders use
