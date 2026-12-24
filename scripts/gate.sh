@@ -34,7 +34,8 @@ OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG
 STARTED_VITE=""
 gate_restore() {
   if [ -n "${STARTED_VITE:-}" ] && [ -f "$OUT/.vite.pid" ]; then
-    kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
+    # vite runs in its own process group (started below), so killing the group takes npm, vite and any child with it
+    kill -- "-$(cat "$OUT/.vite.pid")" 2>/dev/null || kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
     rm -f "$OUT/.vite.pid"
     STARTED_VITE=""
   fi
@@ -113,7 +114,7 @@ credibl_gate_up() {
 if [ -n "$NEED_DEV" ]; then
   credibl_gate_up dev 1
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
-  if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then (cd frontend && nohup npm run dev >>"$LOG" 2>&1 & echo $! >"$OUT/.vite.pid"); STARTED_VITE=1; sleep 8; fi
+  if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then python3 -c 'import subprocess,sys; p=subprocess.Popen(["npm","run","dev"],cwd="frontend",stdout=open(sys.argv[2],"a"),stderr=subprocess.STDOUT,start_new_session=True); open(sys.argv[1],"w").write(str(p.pid))' "$OUT/.vite.pid" "$LOG"; STARTED_VITE=1; sleep 8; fi
   for s in $SUITES; do [ -f "e2e/$s.mjs" ] && suite "$s"; done
 fi
 
