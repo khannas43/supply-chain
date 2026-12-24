@@ -66,7 +66,10 @@ export function RouteCell({ s, delivery }: { s: Sup; delivery: string }) {
     </td>
   )
 }
-export const RouteHead = () => (present.c11() ? <th title={`Worst chokepoint status on the main sea route. Evidence only: it changes no rating and no rank. ${PROPOSED_NOTE}`}>Sea route (C-11)</th> : null)
+export function RouteHead() {
+  useExtras()
+  return present.c11() ? <th title={`Worst chokepoint status on the main sea route. Evidence only: it changes no rating and no rank. ${PROPOSED_NOTE}`}>Sea route (C-11)</th> : null
+}
 
 /** One line for the supplier's country: the strictest measure in force today, or "None in force", or "Not covered". */
 export function ExportLine({ country }: { country: string }) {
@@ -77,7 +80,10 @@ export function ExportLine({ country }: { country: string }) {
 }
 
 /** Market overview: the export-controls column for a country code (absent while C-08 is not stored). */
-export const ExportHead = () => (present.c08() ? <th title={PROPOSED_NOTE}>Export controls (C-08)</th> : null)
+export function ExportHead() {
+  useExtras()
+  return present.c08() ? <th title={PROPOSED_NOTE}>Export measures in force (C-08)</th> : null
+}
 export function ExportCell({ code }: { code: string | null }) {
   useExtras()
   if (!present.c08()) return null

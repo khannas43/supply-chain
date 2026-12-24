@@ -181,7 +181,7 @@ export const formsText = (m: Measure): string => {
   const n = (m.items?.length ?? 0) + (m.other_items ?? 0)
   return `${forms.length ? forms.join(', ') : 'forms not stated'}; ${m.items?.length ?? 0} item${(m.items?.length ?? 0) === 1 ? '' : 's'} listed${m.other_items ? ` of ${n}` : ''}`
 }
-export const endUsersText = (m: Measure): string => (m.end_users?.scope === 'only' && m.end_users.kinds?.length ? `only ${m.end_users.kinds.join(', ')}` : m.end_users?.scope === 'only' ? 'named end users only' : 'any end user')
+export const endUsersText = (m: Measure): string => (m.end_users?.scope === 'only' && m.end_users.kinds?.length ? `only ${m.end_users.kinds.map((k) => k.replace(/_/g, ' ')).join(', ')}` : m.end_users?.scope === 'only' ? 'named end users only' : 'any end user')
 export const datesText = (m: Measure): string => `from ${m.effective_from}${m.ends_on ? ` to ${m.ends_on}` : ', no end date stated'}`
 export const destinationsText = (m: Measure): string => scopeText(m)
 
