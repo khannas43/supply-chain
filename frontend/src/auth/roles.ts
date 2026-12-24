@@ -79,6 +79,8 @@ export type Capability =
   | 'mitigation.edit'
   | 'event.configure'
   | 'feed.simulate'
+  | 'c09.check'
+  | 'c09.decide'
 
 export const CAPABILITY: Record<Capability, Role[]> = {
   'alert.disposition': ['analyst'],
@@ -112,4 +114,7 @@ export const CAPABILITY: Record<Capability, Role[]> = {
   // The prototype reads it as: everything an editor can do, plus the material-change rule and the mitigation policy. To be confirmed.
   'event.configure': ['admin'],
   'feed.simulate': ['admin'],
+  // C-09 (24 Dec): the Data Steward, Risk Analyst and Platform Admin check suppliers with Credibl and confirm or reject a possible match.
+  'c09.check': ['analyst', 'steward', 'admin'],
+  'c09.decide': ['analyst', 'steward', 'admin'],
 }

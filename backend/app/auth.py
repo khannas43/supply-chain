@@ -278,6 +278,8 @@ CAPABILITY: dict[str, tuple[str, ...]] = {
     "mitigation.edit": ("analyst", "steward", "manager", "admin"),
     "event.configure": ("admin",),
     "feed.simulate": ("admin",),
+    "c09.check": ("analyst", "steward", "admin"),
+    "c09.decide": ("analyst", "steward", "admin"),
 }
 
 

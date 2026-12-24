@@ -766,3 +766,40 @@ class AppUser(Base):
     active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     invited: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     changed_at: Mapped[datetime | None] = mapped_column(TS)
+
+
+class SupplierMatch(Base):
+    """A Credibl C-09 candidate for one of our suppliers, and what was decided about it. Sanctions stay a flag: nothing here removes a supplier."""
+
+    __tablename__ = "supplier_match"
+    __table_args__ = (
+        CheckConstraint("state IN ('confirmed_identifier', 'needs_review', 'confirmed_by_person', 'rejected')", name="ck_supplier_match_state"),
+        UniqueConstraint("supplier_id", "entity_id", name="uq_supplier_match_pair"),
+        Index("ix_supplier_match_state", "state"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    supplier_id: Mapped[str] = mapped_column(String(60))
+    entity_id: Mapped[str] = mapped_column(String(120))
+    entity_name: Mapped[str] = mapped_column(String(300))
+    entity_country: Mapped[str | None] = mapped_column(String(10))
+    state: Mapped[str] = mapped_column(String(30))
+    basis: Mapped[str | None] = mapped_column(String(40))
+    score: Mapped[str | None] = mapped_column(String(10))
+    screening: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))  # the candidate's own screening block, as Credibl gave it
+    dataset_version: Mapped[str | None] = mapped_column(String(100))
+    checked_by: Mapped[str] = mapped_column(String(200))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[str | None] = mapped_column(String(200))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str | None] = mapped_column(Text)
+
+
+class SupplierScreening(Base):
+    """The screening of the name and identifiers we sent for a supplier (Credibl's query_screening). It updates on each check."""
+
+    __tablename__ = "supplier_screening"
+    supplier_id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    screening: Mapped[dict] = mapped_column(JSONB)
+    dataset_version: Mapped[str | None] = mapped_column(String(100))
+    checked_by: Mapped[str] = mapped_column(String(200))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

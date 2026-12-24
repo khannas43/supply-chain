@@ -39,6 +39,8 @@ def reset_stores(session: Session = Depends(get_session)) -> dict:
         raise HTTPException(404, "Not found")
     session.execute(text("TRUNCATE TABLE quote_file, issued_pack RESTART IDENTITY"))
     session.execute(text("DELETE FROM decision_state"))
+    session.execute(text("DELETE FROM supplier_match"))
+    session.execute(text("DELETE FROM supplier_screening"))
     session.execute(text("DELETE FROM app_doc WHERE key IN ('settings', 'quotes', 'readiness', 'master', 'review')"))
     # The chain rejects DELETE for the app role. This test path is the superuser exception, then the pilot seeds go back.
     chain.wipe(session)
