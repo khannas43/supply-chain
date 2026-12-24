@@ -99,7 +99,7 @@ export function SupplierDashboard() {
       <DataBasisNote />
       <div className="grid tiles">
         <div className="tile"><h3>Suppliers in registry</h3><div className="big">{SUPPLIERS.length}</div><div className="sub">{rows.length} match the filters</div></div>
-        <div className="tile" data-testid="tile-credibl-producers"><h3>Credibl producers</h3><div className="big">{producers.length}</div><div className="sub">{producerRows.length} match the filters. Real operating companies from Credibl’s registry</div></div>
+        {producers.length > 0 && <div className="tile" data-testid="tile-credibl-producers"><h3>Credibl producers</h3><div className="big">{producers.length}</div><div className="sub">{producerRows.length} match the filters. Real operating companies from Credibl’s registry</div></div>}
         <div className="tile"><h3>Emerging suppliers</h3><div className="big">{emerging.length}</div><div className="sub">Asset at exploration, development or ramp-up stage (definition to be confirmed with Credibl)</div></div>
         <div className="tile"><h3>Sanctions or RMI flags</h3><div className="big">{flagged}</div><div className="sub">Shown as a flag. A flagged supplier stays in the ranking</div></div>
         <div className="tile">
@@ -215,7 +215,7 @@ export function SupplierDashboard() {
           Open a supplier for the source and date behind each item.
         </p>
       </section>}
-      {view === 'list' && f.source !== 'rep' && <ProducerTable rows={producerRows} all={producers.length} hiddenBy={REP_ONLY ? 'a rating, sanctions, best-choice, qualification, form, capacity or data-completeness filter, which describe the representative suppliers' : null} />}
+      {view === 'list' && f.source !== 'rep' && producers.length > 0 && <ProducerTable rows={producerRows} all={producers.length} hiddenBy={REP_ONLY ? 'a rating, sanctions, best-choice, qualification, form, capacity or data-completeness filter, which describe the representative suppliers' : null} />}
       {view === 'map' && f.source !== 'rep' && producers.length > 0 && <p className="muted small" data-testid="cr-map-note">The map shows the representative suppliers. Credibl’s {producers.length} producers are in the list view.</p>}
     </div>
   )

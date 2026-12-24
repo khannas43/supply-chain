@@ -233,7 +233,7 @@ function NetworkInner() {
       <PageHead title="Supply network">
         The selected supplier and what surrounds it: the plants it supplies, the products they make, the country it is in and the real producer sites in that country. Click a box or a line to see its source, date and licence.
       </PageHead>
-      <DataStrip credibl={['C-05', 'C-03', 'C-07', 'C-09']} representative={['suppliers', 'plants', 'products', 'supply links']}>Producer sites, owners, countries and trade corridors come from Credibl and say so; the suppliers, plants, products and links between them are representative.</DataStrip><div className="row"><span className="badge b-sim" data-testid="network-label">{NETWORK_LABEL}</span></div>
+      <DataStrip credibl={['C-05', 'C-03', 'C-07', 'C-09']} representative={['suppliers', 'plants', 'products', 'supply links']}>Suppliers, plants, products and every supply link are invented for the pilot. Producer sites, owners, countries and trade corridors come from Credibl and say so.</DataStrip><div className="row"><span className="badge b-sim" data-testid="network-label">{NETWORK_LABEL}</span></div>
 
       <section className="card">
         <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
