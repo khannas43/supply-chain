@@ -3,6 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { RouteCell, routeHead } from '../components/ExtrasViews'
 import { useExtras } from '../data/credibl/extras'
 import { Link } from 'react-router-dom'
+import { DataStrip, repOfSelection } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import {
   CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, BENCHMARK_NOT_LICENSED, PRICE_BASIS_CHOICES, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, fmtDate, PROFILES, RATING_LABEL, coverageOf, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
@@ -12,7 +13,7 @@ import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
-import { Coverage, RagBadge, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
+import { Coverage, RagBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
@@ -127,7 +128,7 @@ export function Comparison() {
       <PageHead title="Comparison">
         Ranked comparison on total landed cost and three risk dimensions. Click any score for its source, date and calculation.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: scoring follows the proposed rules, but the numbers are invented. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> are built and follow this comparison.</span></div>
+      <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-11']} representative={repOfSelection(selected)}>Scoring follows the proposed rules. Quotes and supplier ratings are representative until the client loads its own. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> follow this comparison.</DataStrip>
 
       <section className="card">
         <header>

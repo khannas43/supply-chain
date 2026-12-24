@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { useAuth } from '../auth/AuthContext'
 import { reportWriteError } from '../prototype/net'
 import { AREAS, auditCsv, isTampered, simulateEdit, undoSimulatedEdit, useAuditReady, useAuditRows, useIntegrity, verifyChain, type Integrity } from '../prototype/audit'
-import { RepresentativeBadge } from '../prototype/parts'
 
 export function AuditLog() {
   const all = useAuditRows()
@@ -32,7 +32,7 @@ export function AuditLog() {
       <PageHead title="Audit log">
         Who changed what and when. Nothing can be edited or deleted, and any other change is detected.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype: the records are kept in this browser. In the build they move to a table that rejects edits and deletes, sealed with SHA-256.</span></div>
+      <DataStrip >Records are kept on the server in a table that rejects edits and deletes, each sealed to the one before with SHA-256. The demo build keeps them in the browser.</DataStrip>
 
       <div className="grid tiles">
         <div className="tile"><h3>Events recorded</h3><div className="big">{all.length}</div><div className="sub">across {new Set(all.map((r) => r.area)).size} {new Set(all.map((r) => r.area)).size === 1 ? 'area' : 'areas'}</div></div>

@@ -258,7 +258,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   const sim = async (p) => { await p.locator('.gnode[data-nid="sup:B"]').focus(); await p.keyboard.press('Enter'); await p.waitForSelector('[data-testid="sim-start"]'); await p.getByTestId('sim-start').click(); await p.waitForTimeout(400) }
   const labels = [
     ['Representative badge', '/network', (p) => p.locator('.badge', { hasText: /^Representative$/ })],
-    ['Representative network (pilot data pending)', '/network', (p) => p.getByTestId('network-label')],
+    ['Representative network', '/network', (p) => p.getByTestId('network-label')],
     // CHANGED (expected, not loosened): network basis reads Sample while answers are replayed
     ['Sample (on a real box)', '/network', (p) => p.locator('.gnode.basis-real .gn-sub').first()],
     ['Representative (on a box)', '/network', (p) => p.locator('.gnode.basis-representative .gn-sub').first()],

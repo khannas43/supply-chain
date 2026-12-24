@@ -62,7 +62,8 @@ await goto('/watchlist', 'u-analyst-a')
 for (const [who, as] of [['viewer', 'u-viewer'], ['analyst', 'u-analyst-a'], ['manager', 'u-manager'], ['steward', 'u-steward'], ['admin', 'u-admin']]) {
   await goto('/network', as)
   await p.waitForSelector('[data-testid="network-label"]')
-  ok(`B Annex E: the ${who} can view the supply network, labelled "Representative network (pilot data pending)"`, (await text('[data-testid="network-label"]')) === 'Representative network (pilot data pending)')
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. The label no longer says "(pilot data pending)".
+  ok(`B Annex E: the ${who} can view the supply network, labelled "Representative network"`, (await text('[data-testid="network-label"]')) === 'Representative network')
 }
 await goto('/network', 'u-analyst-a'); await p.waitForSelector('.react-flow__node')
 await p.selectOption('#net-sup', 'B')

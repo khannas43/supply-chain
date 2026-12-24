@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, Tabs, formatTime } from '../components/ui'
 import { SUPPLIERS } from '../prototype/data'
 import { FIELDS, MAPPING_VERSION } from '../prototype/quotes'
 import { CODE_LABEL, confirmMatch, correctAndReplay, dismiss, reopen, resolveWithLink, useReview, type ReviewItem } from '../prototype/review'
-import { RepresentativeBadge } from '../prototype/parts'
 import { C09Review } from '../components/C09Review'
 import { c09Present, pendingMatches, useC09, waitingHits } from '../data/credibl/c09'
 
@@ -125,7 +125,7 @@ export function DataReview() {
       <PageHead title="Data review">
         Rows and supplier matches that cannot yet enter the scores. Correct or confirm each one; it is replayed through the same validation.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Quote rows rejected on <Link to="/data">Data & quotes</Link> arrive here. Registry matches come from the Credibl stand-in.</span></div>
+      <DataStrip credibl={['C-05', 'C-09']} representative={['quotes']}>Quote rows rejected on <Link to="/data">Data &amp; quotes</Link> arrive here, with the registry matches Credibl’s C-05 and C-09 give.</DataStrip>
 
       <div className="grid tiles">
         <div className="tile"><h3>Open items</h3><div className="big">{open.length}</div><div className="sub">{open.filter((i) => i.severity === 'high').length} high severity</div></div>

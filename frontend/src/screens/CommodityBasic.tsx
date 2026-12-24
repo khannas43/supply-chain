@@ -5,7 +5,7 @@ import { PageHead, formatTime } from '../components/ui'
 import { setActiveCommodity } from '../prototype/commodity'
 import { DIMS } from '../prototype/data'
 import { latest, type Pack } from '../prototype/packs'
-import { RepresentativeBadge } from '../prototype/parts'
+import { DataStrip } from '../components/DataStrip'
 
 // The overview of a commodity that has a published pack but no market data yet. Everything on it comes from the pack, which shows that
 // adding a commodity is configuration, not development (PF-01, NFR-09).
@@ -21,9 +21,10 @@ export function CommodityBasic({ pack }: { pack: Pack }) {
         Built from the published commodity pack alone: forms, units, sources, risks and the rules that will score suppliers.
       </PageHead>
       <div className="row">
-        <RepresentativeBadge /><span className="badge b-neutral">{pack.level === 'basic' ? 'Basic pack' : 'Full pack'} v{v.v}</span>
+        <span className="badge b-neutral">{pack.level === 'basic' ? 'Basic pack' : 'Full pack'} v{v.v}</span>
         <span className="muted small">Published {formatTime(v.at)} by {v.by}.</span>
       </div>
+      <DataStrip>No supplier or market data is connected for this commodity; the pack holds only its rules.</DataStrip>
       <div className="notice info" role="note">
         No market data is connected for this commodity yet, so there are no supplier, price or trade figures. It is available because its pack is published and your customer is entitled to it; once data is connected the same screens as tungsten apply.
         {' '}<Link to="/market" onClick={() => setActiveCommodity('tungsten')}>Back to the Tungsten overview</Link>{can('pack.edit') && <> · <Link to="/commodities">Open the pack</Link></>}

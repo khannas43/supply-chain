@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
-import { ModeBadge, PageHead } from '../components/ui'
+import { PageHead } from '../components/ui'
 import { ChinaMeasuresPanel } from '../components/ExtrasViews'
 import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, requirementIssues, scenarioEffects, usd } from '../prototype/data'
 import { missingText } from '../data/credibl/envelope'
 import { reserveYearsFor } from '../data/credibl/supply'
 import { SPARE, shares, totalProduction } from '../prototype/market'
-import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { RagBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { WhyLine, stressWhy } from '../prototype/why'
@@ -25,6 +25,7 @@ function chinaMineShare(): { share: number; reason: null } | { share: null; reas
   return { share: row.share, reason: null }
 }
 
+import { DataStrip, repOfSelection } from '../components/DataStrip'
 export function StressTest() {
   const { selected, requirement, weights, scenario, setScenario, limit, priceBasis, dataBasis } = useSelection()
   const { version: qv } = useQuotes()
@@ -48,7 +49,7 @@ export function StressTest() {
       <PageHead title="Stress test">
         Re-score and re-rank the selected suppliers if China tightens tungsten export licences. The route-disruption scenario is Phase 2.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><ModeBadge mode="simulated" /><span className="muted small">Credibl scenario template, called for each supplier’s origin; simulated until the API is available. Effects are shown as ranges.</span></div>
+      <DataStrip credibl={['C-02', 'C-08', 'C-11']} representative={repOfSelection(selected)} simulated={['scenario effects']}>Effects are worked out from each supplier’s origin and shown as ranges. They are what-if figures, not a forecast.</DataStrip>
       {china.share == null && <div className="notice" role="status">{china.reason}</div>}
 
       <section className="card">

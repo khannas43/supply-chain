@@ -48,6 +48,7 @@ export function RegistryMatch({ s }: { s: Supplier }) {
     : <span className="muted small" title="No registry record has this supplier's name in this supplier's country">No registry match</span>
 }
 
+import { crediblWord } from '../data/credibl/store'
 export const RepresentativeBadge = () => <span className="badge b-sim" title="Invented data shaped like the Credibl and client inputs">Representative</span>
 
 const QUAL: Record<Qualification, [string, string]> = {
@@ -201,7 +202,7 @@ export function SupplierDrawer({ s, dim, onClose }: { s: Supplier; dim?: Dim; on
   const score = dim ? dimensionScore(s, dim, requirement.volumeT, undefined, ref) : null
   return (
     <Drawer title={d ? `${s.name}: ${d.label}` : s.name} onClose={onClose}>
-      <div className="row"><RepresentativeBadge />{isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}</div>
+      <div className="row">{s.fromCredibl ? <span className="badge b-ok">{`Credibl ${crediblWord('C-05')}: C-05`}</span> : <RepresentativeBadge />}{isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}</div>
       {d && (
         <div className="row">
           <RagBadge rating={ratingOf(score)} score={score} />
