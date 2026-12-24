@@ -15,7 +15,7 @@ unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
 # shellcheck source=scripts/gate-lock.sh
 . "$ROOT/scripts/gate-lock.sh"
 
-DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions why bestchoice filters store-loading signin server many credibl-read"
+DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions why bestchoice filters store-loading signin server many credibl-read bands"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"
 
 LABEL=manual; QUICK=""; NAMED=""

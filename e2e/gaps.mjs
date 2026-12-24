@@ -73,9 +73,11 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('table.rank')
   const riskCells = await p.locator('table.rank td.heat').allInnerTexts()
   ok('Country risk shows ratings only while the tier is not confirmed', riskCells.length > 0 && riskCells.every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())), riskCells.slice(0, 3).join(', '))
-  ok('Market says why the scores are withheld', /licence tier .* not confirmed/.test(await p.locator('body').innerText()))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The notice now names Credibl's request, not the tier.
+  ok('Market says why the scores are withheld', /bands only until a display licence is confirmed/.test(await p.locator('body').innerText()))
   await p.goto(as('/market', A)); await p.waitForSelector('table.rank')
-  ok('The delivery team (Platform Admin) sees the numbers whatever the tier', (await p.locator('table.rank td.heat').allInnerTexts()).every((t) => /^\d\.\d$/.test(t.trim())))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The Platform Admin sees ratings too, no numbers.
+  ok('The delivery team (Platform Admin) sees bands only, no numbers, whatever the tier', (await p.locator('table.rank td.heat').allInnerTexts()).every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())))
   ok('The conflict column is marked as an annual baseline', /Annual baseline/.test(await p.locator('table.rank thead').innerText()))
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
   await p.selectOption('#cfg-tier', 'business')
@@ -83,7 +85,8 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.waitForTimeout(600)
   await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('table.rank')
   const riskCells2 = await p.locator('table.rank td.heat').allInnerTexts()
-  ok('Numeric scores show once the Business tier is selected', riskCells2.every((t) => /^\d\.\d$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. Selecting the Business tier no longer shows numbers.
+  ok('Bands only, whatever the tier', riskCells2.length > 0 && riskCells2.every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
   ok('The tier change is in the change log', /World Monitor display tier/.test(await p.locator('body').innerText()))
   await p.selectOption('#cfg-tier', 'unconfirmed')

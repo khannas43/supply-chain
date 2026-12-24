@@ -84,7 +84,7 @@ def envelope_of(session: Session, row: CreditblResponse) -> dict:
             "display": first_src.get("display"),
         },
         "data": doc.get("data"),
-        "meta": meta,
+        "meta": {**meta, "environment": get_settings().credibl_environment, "c07_numbers": bool(get_settings().c07_show_numbers)},
         "pagination": doc.get("pagination"),
     }
 
@@ -174,7 +174,8 @@ def world_monitor_tier(session: Session) -> str:
 
 
 def may_see_c07_numbers(roles: frozenset[str], tier: str) -> bool:
-    return tier == "business" or bool(roles & {"steward", "admin"})
+    """Credibl: bands only for every role, for now (23 Dec). Roles and the display tier do not matter until C07_SHOW_NUMBERS is on."""
+    return bool(get_settings().c07_show_numbers)
 
 
 def withhold_c07(doc: dict) -> dict:

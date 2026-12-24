@@ -37,7 +37,7 @@ How this repository is built. Cursor copies live in `.cursor/rules/`; this file 
 
 - Sanctions are a flag, never a withhold.
 - A missing figure is null with a reason, never 0.
-- Data labels: **Real**, **Representative**, **Simulated**, and **Sample** for replayed Credibl answers (never Real).
+- Data labels: **Sandbox** (or **Production**), **Representative**, **Simulated**, and **Sample** for replayed Credibl answers (never Sandbox or Production).
 - Quotes are in USD.
 - APT minimum specification 0.885 (from Credibl C-01).
 

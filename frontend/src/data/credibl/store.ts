@@ -33,20 +33,29 @@ const k = (path: string, paramsKey = '') => `${path}?${paramsKey}`
 export const crediblReady = () => ready
 export const crediblMissing = () => missing
 export const crediblMode = (product: ProductKey) => modes[product] ?? 'sample'
+
+// Which Credibl account the live answers came from (the server says so in the answer meta), and whether the server sends C-07 numbers.
+const envs: Record<string, string> = {}
+let c07On = false
+/** True only when the server was started with C07_SHOW_NUMBERS=true. Credibl asked for bands only (23 Dec). Never true in the demo builds. */
+export const crediblC07Numbers = () => c07On
+/** The word for live answers: Sandbox until production credentials are in use. */
+const liveWord = (product: ProductKey) => (envs[product] === 'production' ? 'Production' : 'Sandbox')
 export const isLive = (product: ProductKey) => crediblMode(product) === 'live'
 
 const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07' }
 
-/** Short honest label: Sample while answers are replayed or bundled; Real only for http (mode live). */
+/** Short honest label: Sample while answers are replayed or bundled; Sandbox or Production for http (mode live). Never "Real". */
 export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-01, C-02' | 'answers'): string {
   if (product === 'answers') {
     const live = (['c01', 'c02', 'c03', 'c04', 'c05', 'c07'] as ProductKey[]).every(isLive)
-    return live ? 'Real answers' : 'Sample answers'
+    return live ? `${liveWord('c01')} answers` : 'Sample answers'
   }
-  if (product === 'C-01, C-02') return isLive('c01') && isLive('c02') ? 'Real: C-01, C-02' : 'Sample: C-01, C-02'
-  const live = isLive(PRODUCT_OF[product])
-  if (product === 'C-01') return live ? 'Real: C-01' : 'Sample: C-01'
-  return live ? `Real data: ${product}` : `Sample data: ${product}`
+  if (product === 'C-01, C-02') return isLive('c01') && isLive('c02') ? `${liveWord('c01')}: C-01, C-02` : 'Sample: C-01, C-02'
+  const key = PRODUCT_OF[product]
+  const live = isLive(key)
+  if (product === 'C-01') return live ? `${liveWord(key)}: C-01` : 'Sample: C-01'
+  return live ? `${liveWord(key)} data: ${product}` : `Sample data: ${product}`
 }
 
 function put(path: string, paramsKey: string, env: Envelope<unknown>, mode: string, extra: Partial<StoredAnswer> = {}) {
@@ -104,7 +113,9 @@ function take(rows: StoredAnswer[], product: ProductKey) {
   // A leftover sample key from an earlier plan must not label a live product Sample.
   modes[product] = rows.some((r) => r.mode === 'live') ? 'live' : rows[0].mode
   for (const r of rows) {
-    const meta = (r.meta ?? {}) as Meta
+    const meta = (r.meta ?? {}) as Meta & { environment?: string; c07_numbers?: boolean }
+    if (meta.environment) envs[product] = meta.environment
+    if (meta.c07_numbers !== undefined) c07On = meta.c07_numbers === true
     put(r.path, r.params_key ?? '', { data: r.data, meta }, r.mode, { fetched_at: r.fetched_at, dataset_version: r.dataset_version, stale: r.stale, degraded: r.degraded })
   }
 }

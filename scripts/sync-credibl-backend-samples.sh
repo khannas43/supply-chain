@@ -24,6 +24,14 @@ cp -R "$D10/samples/." "$DEST/samples/"
 cp "$D10/openapi/credibl-api-v1-draft.json" "$DEST/openapi.json"
 cp "$D10/postman/credibl-api-v1-draft.postman_collection.json" "$DEST/postman-10dec.json"
 cp "$D13/Credibl API - C-01 and C-02 (sandbox).postman_collection.json" "$DEST/postman-13dec.json"
+# Credibl renamed three site ids on 23 Dec (cn-xinglukeng -> cn-xingluokeng, at-sandvik-mine -> at-mittersill, at-st-martin-refinery -> at-st-martin-im-sulmtal).
+# Keep each saved answer as it is and add a copy under the new id for replay. Local only: the destination is gitignored.
+for f in "$DEST"/samples/*/*; do
+  case "$f" in *cn-xinglukeng*|*at-sandvik-mine*|*at-st-martin-refinery*)
+    g="$(printf '%s' "$f" | sed -e 's/cn-xinglukeng/cn-xingluokeng/' -e 's/at-sandvik-mine/at-mittersill/' -e 's/at-st-martin-refinery/at-st-martin-im-sulmtal/')"
+    sed -e 's/cn-xinglukeng/cn-xingluokeng/g' -e 's/at-sandvik-mine/at-mittersill/g' -e 's/at-st-martin-refinery/at-st-martin-im-sulmtal/g' "$f" > "$g";;
+  esac
+done
 LIVE="$ROOT/docs/Credibl-20Dec-live"
 if [ -f "$LIVE/index.json" ]; then
   rm -rf "$DEST/live"; mkdir -p "$DEST/live"

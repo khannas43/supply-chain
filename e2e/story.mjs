@@ -71,8 +71,9 @@ for (const [role, id] of Object.entries(PERSONA)) {
     ok(`B step ${n} "${title}": the bar says ${stage}, "Step ${n} of 11", the title and a caption, and the real screen ${path} is open`,
       (await p.getByTestId('story-stage').innerText()).toLowerCase() === stage.toLowerCase() && (await p.getByTestId('story-progress-text').innerText()) === `Step ${n} of 11` &&
       (await p.getByTestId('story-title').innerText()) === `${n}. ${title}` && caption.length > 40 && url.pathname === path && (await bar.getAttribute('data-step')) === String(n), `${url.pathname} | ${caption.slice(0, 40)}`)
+    // CHANGED (expected, not loosened): a chip for Credibl data (data-basis Real) now reads Sample, Sandbox or Production, never "Real" (Credibl sandbox label, 23 Dec)
     ok(`B step ${n}: the evidence strip shows source, as-of date, licence and the basis chip (${bases.join(' and ')}) on every item`,
-      items.length >= 1 && items.every((t) => /Source: /.test(t) && /As of: \S/.test(t) && /Licence: \S/.test(t) && /(Real|Representative|Simulated)/.test(t)) && bases.every((b) => chips.includes(b)) && chips.every((c) => bases.includes(c)), `${chips.join()} | ${items.length} items`)
+      items.length >= 1 && items.every((t) => /Source: /.test(t) && /As of: \S/.test(t) && /Licence: \S/.test(t) && /(Real|Sample|Sandbox|Production|Representative|Simulated)/.test(t)) && bases.every((b) => chips.includes(b)) && chips.every((c) => bases.includes(c)), `${chips.join()} | ${items.length} items`)
     ok(`B step ${n}: the evidence says what it must (${phrase.source.slice(0, 50)}…)`, phrase.test(ev), ev.slice(0, 200))
     if (n === 4) {
       // nothing is recorded by arriving: the real form is prefilled and the person presses the real button

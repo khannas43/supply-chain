@@ -333,9 +333,11 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const s = await newPage({}, 'u-steward')
   await goNet(s.p, 'u-steward'); await whole(s.p)
   await s.p.getByTestId('preset-risk').click(); await s.p.waitForTimeout(400)
-  ok('E Highest-risk country: the Data Steward and Platform Admin see the number, client-facing roles do not', new RegExp(`${regionName(top[0])}: \\w+ \\(${top[1].toFixed(1)}\\)`).test(await text(s.p, '[data-testid="preset-note"]')))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The Data Steward sees the rating word, no number, like every role.
+  ok('E Highest-risk country: the Data Steward sees the rating word and no number, like every role', new RegExp(`${regionName(top[0])}: \\w+, highest of`).test(await text(s.p, '[data-testid="preset-note"]')) && !/\(\d\.\d\)/.test(await text(s.p, '[data-testid="preset-note"]')))
   await open(s.p, `ctry:${top[0]}`)
-  ok('E the country panel shows the score to the steward', /(Green|Amber|Red) \d\.\d/.test(await text(s.p, '[data-testid="panel-rating"]')))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The panel shows the rating and band, no score.
+  ok('E the country panel shows the rating and band to the steward, no score', /(Green|Amber|Red) · band \d/.test(await text(s.p, '[data-testid="panel-rating"]')) && !/\d\.\d/.test(await text(s.p, '[data-testid="panel-rating"]')))
   await s.ctx.close()
 }
 

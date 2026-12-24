@@ -16,9 +16,10 @@ import { registryMatch } from '../data/credibl/registry'
 import { useSelection } from './selection'
 
 // Rating is always text as well as colour, so it does not rely on colour alone.
-export const RagBadge = ({ rating, score }: { rating: Rating; score?: number | null }) => (
-  <span className={`rag rag-${rating}`} title={score != null ? `Score ${score.toFixed(1)} (1 = most favourable)` : undefined}>
-    {RATING_LABEL[rating]}{score != null ? ` ${score.toFixed(1)}` : ''}
+/** band: Credibl's whole-number band (1 to 5), shown with the colour word when the number itself is not shown. */
+export const RagBadge = ({ rating, score, band }: { rating: Rating; score?: number | null; band?: number | null }) => (
+  <span className={`rag rag-${rating}`} title={score != null ? `Score ${score.toFixed(1)} (1 = most favourable)` : band != null ? `Band ${band} of 5 (1 = most favourable)` : undefined}>
+    {RATING_LABEL[rating]}{score != null ? ` ${score.toFixed(1)}` : band != null ? ` · band ${band}` : ''}
   </span>
 )
 

@@ -126,8 +126,9 @@ ok('10 Export controls say "Not available" with C-08 on every scored row', (awai
 ok('10 the China note stays: the score is understated without export controls', /China’s score is understated: its export controls on tungsten are not in the score yet/.test(t))
 ok('10 the table says where it comes from: a sample answer, not yet in the sandbox', /November 2026 sample answer/.test(t) && /not in the sandbox yet/.test(t))
 await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
-ok('10 the delivery team sees numbers: China 2.50 overall, band 5.0 for supply share', /2\.5/.test(await rt('CN')) && /5\.0/.test(await rt('CN')), await rt('CN'))
-ok('10 and South Korea still has no overall score (only its one real indicator band, conflict 1.0)', /Insufficient data/.test(await risk('KR').locator('td').last().innerText()) && !/\d\.\d\d/.test(await rt('KR')))
+// CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The delivery team sees the band word and band number, not the score.
+ok('10 the delivery team sees bands only: China is Amber, band 3, with its confidence line, no score', /Amber · band 3/.test(await rt('CN')) && /Medium confidence: export controls not yet included/.test(await rt('CN')) && !/\d\.\d/.test(await rt('CN')), await rt('CN'))
+ok('10 and South Korea still has no overall score, and says why (not enough data), never 0', /Insufficient data/.test(await risk('KR').locator('td').last().innerText()) && /Not enough data to score yet/.test(await rt('KR')) && !/\d\.\d\d/.test(await rt('KR')))
 
 // supplier list: the client's 20 (CHANGED from 14: six invented suppliers added), registry link only on a genuine match
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
@@ -187,7 +188,7 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('9 the working starts from one tonne: "1 t APT × 0.885 = 0.885 t WO3"', (await g('conv-unit')) === '1 t APT × 0.885 = 0.885 t WO3', await g('conv-unit'))
   ok('9 then the requirement volume: 50 t APT × 0.885 = 44.25 t WO3', (await g('conv-volume')) === '50 t APT × 0.885 = 44.25 t WO3', await g('conv-volume'))
   ok('9 then landed cost per tonne WO3: USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3, the same figure as the build-up above it', (await g('conv-cost')) === 'USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3' && /46,554/.test(await p.locator('dt', { hasText: 'Per tonne contained WO₃' }).locator('xpath=following-sibling::dd[1]').innerText()), await g('conv-cost'))
-  ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: spec minimum \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
+  ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: minimum specification \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
   // CHANGED (expected, not loosened): replayed C-01 is labelled Sample, not Real
   ok('9 it is marked sample (C-01), not a stand-in', /Sample: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
 }
@@ -247,7 +248,8 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="pri
 {
   const cat = p.locator('[data-testid="price-catalogue"]')
   const bench = (await cat.locator('[data-testid="series-apt_cif_rotterdam_baltimore"]').innerText()).replace(/\s+/g, ' ')
-  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Not covered/.test(bench), bench)
+  // CHANGED (expected, not loosened): the status of a benchmark with no figures now reads "Listed by Credibl, no figures (licence needed)" (Credibl documents, 23 Dec), not "Not covered"
+  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Listed by Credibl, no figures \(licence needed\)/.test(bench), bench)
   ok('8 the benchmark rows say the licence is the reason in Details (benchmark licence, never show)', /Benchmark licence/.test(bench) && /Never show/.test(bench), bench)
   const proxy = (await cat.locator('[data-testid="series-eu_import_uv_ferro_tungsten"]').innerText()).replace(/\s+/g, ' ')
   ok('8 a proxy series in the same table shows its latest price through the same line (EUR, source, as-of, Not scaled)', /112,686/.test(proxy) && /Not scaled/.test(proxy) && /Eurostat/.test(proxy), proxy)
@@ -288,13 +290,14 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
 await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
 {
   const lab = await p.locator('[data-testid="risk-RU"] [data-testid="trend"] svg').getAttribute('aria-label')
-  ok('3 the delivery team sees the numbers: Russia 2.33 until March 2026, 2.0 after the revision', /^Score by month/.test(lab) && /2026-03 2\.33/.test(lab) && /2026-04 2/.test(lab), lab)
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec.
+  ok('3 the delivery team sees ratings by month, no scores: Russia', /^Rating by month/.test(lab) && !/2\.33/.test(lab), lab)
 }
 // ---- item 4: methodology version, computed_at, and "revised since saved" ----
 await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="risk-method"]')
 {
   const m = (await p.locator('[data-testid="risk-method"]').innerText()).replace(/\s+/g, ' ')
-  ok('4 the risk table states the methodology version and its status, when it was computed, the release and the dataset', /Methodology c07\.country\.1 \(proposed\)/.test(m) && /computed 09 Dec, 06:00 UTC/.test(m) && /release rs-2026-11/.test(m) && /dataset c07_risk_scores@1/.test(m), m)
+  ok('4 the risk table states the methodology version and its status, its revision (Credibl no longer sends the computed time), the release and the dataset', /Methodology c07\.country\.1 \(proposed\)/.test(m) && /revision \d/.test(m) && /release rs-2026-11/.test(m) && /dataset c07_risk_scores@1/.test(m), m)
 }
 await goto('/comparison', 'u-analyst-a'); await p.waitForSelector('#cmp-save')
 await p.fill('#cmp-save', 'Risk version check'); await p.getByRole('button', { name: /^Save/ }).first().click(); await p.waitForTimeout(400)
@@ -303,7 +306,7 @@ await p.locator('tr', { hasText: 'Risk version check' }).first().getByRole('butt
 await p.waitForSelector('[data-testid="saved-risk"]')
 {
   const t1 = (await p.locator('[data-testid="saved-risk"]').innerText()).replace(/\s+/g, ' ')
-  ok('4 a new save records the method, release and computed time, and reads "Unchanged since saved"', /Method c07\.country\.1, release rs-2026-11, computed 09 Dec, 06:00 UTC/.test(t1) && /Unchanged since saved/.test(t1) && !/Revised since saved/.test(t1), t1)
+  ok('4 a new save records the method, release and score revisions (not a computed time), and reads "Unchanged since saved"', /Method c07\.country\.1, release rs-2026-11, revisions CN 1, RU 2/.test(t1) && /Unchanged since saved/.test(t1) && !/Revised since saved/.test(t1), t1)
   // the supplier later revises Russia's score: the saved record is older than what is served now
   await p.evaluate(() => { const k = 'proto.saved.v1'; const v = JSON.parse(localStorage.getItem(k)); const s = v.find((x) => x.name === 'Risk version check'); s.riskScores.revisions.RU = 1; localStorage.setItem(k, JSON.stringify(v)) })
   await p.reload(); await p.waitForSelector('table'); await p.locator('tr', { hasText: 'Risk version check' }).first().getByText('Open').click(); await p.waitForSelector('[data-testid="saved-risk"]')

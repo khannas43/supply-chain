@@ -67,7 +67,8 @@ def test_c07_numbers_are_withheld_from_an_analyst_until_the_tier_is_business(see
     assert row.get("raw") is None
     steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/countries"}, headers=STEWARD)
     assert steward.status_code == 200
-    assert steward.json()["data"][0].get("raw") not in (None, "")
+    # CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The steward used to see the number; now no role does.
+    assert steward.json()["data"][0].get("raw") is None
 
 
 def test_stored_health_lists_c09_and_c12_sources(seeded, client):
@@ -122,7 +123,8 @@ def test_stored_c03_c04_c05_c07_answers_are_served(seeded, client):
     assert hemerdon.status_code == 200, hemerdon.text
     scores = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/countries"}, headers=STEWARD)
     assert scores.status_code == 200
-    assert scores.json()["data"][0].get("raw") not in (None, "")
+    # CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. No role gets the number.
+    assert scores.json()["data"][0].get("raw") is None
 
 
 def test_unknown_site_and_country_score_are_404(seeded, client):
@@ -140,7 +142,8 @@ def test_c07_producer_numbers_are_withheld_from_an_analyst_until_the_tier_is_bus
     assert r.json()["data"][0].get("raw") is None
     steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers"}, headers=STEWARD)
     assert steward.status_code == 200
-    assert steward.json()["data"][0].get("raw") not in (None, "")
+    # CHANGED (expected, not loosened): Credibl: bands only, 23 Dec.
+    assert steward.json()["data"][0].get("raw") is None
 
 
 def test_c04_list_omits_a_leftover_sample_price_month(seeded, client):

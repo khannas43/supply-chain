@@ -41,6 +41,8 @@ services:
       CREDIBL_MODE: ${CREDIBL_MODE:-off}  # the source list hides the Credibl rows while this is off
       CREDIBL_SEED_ON_START: "true"  # ingest saved replay answers so screens can read them without a worker
       CREDIBL_HEALTH_ENABLED: ${CREDIBL_HEALTH_ENABLED:-false}
+      CREDIBL_ENVIRONMENT: ${CREDIBL_ENVIRONMENT:-sandbox}
+      C07_SHOW_NUMBERS: ${C07_SHOW_NUMBERS:-false}
       CREDIBL_BASE_URL: ${CREDIBL_BASE_URL:-}
     volumes:
       - evidence:/data/evidence

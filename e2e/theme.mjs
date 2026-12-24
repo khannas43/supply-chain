@@ -509,7 +509,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
         return { chips, text, cur: window.__measure(bar.querySelector('.story-menu button.cur')) }
       })
       seen[basis] = g
-      ok(`7d ${T}: step ${n} (${basis}): the chip carries its word and a shape (◆ Real, ◇ Representative, ▲ Simulated), not colour alone`, g.chips.some((c) => c.text === `${{ Real: '◆', Representative: '◇', Simulated: '▲' }[basis]} ${basis}`), g.chips.map((c) => c.text).join(' | '))
+      // CHANGED (expected, not loosened): a chip for Credibl data (data-basis Real) reads Sample in the demo, Sandbox or Production live, never "Real" (Credibl sandbox label, 23 Dec)
+      ok(`7d ${T}: step ${n} (${basis}): the chip carries its word and a shape (◆ Real, ◇ Representative, ▲ Simulated), not colour alone`, g.chips.some((c) => c.text === `${{ Real: '◆', Representative: '◇', Simulated: '▲' }[basis]} ${basis === 'Real' ? 'Sample' : basis}`), g.chips.map((c) => c.text).join(' | '))
       ok(`7d ${T}: step ${n}: every chip keeps AA contrast (lowest ${Math.min(...g.chips.map((c) => c.m.ratio))}:1)`, g.chips.every((c) => row(theme, 'Story mode', `basis chip: ${c.text.split(' ').slice(1).join(' ')} (step ${n})`, c.m)))
       ok(`7d ${T}: step ${n}: the title, caption, evidence lines, buttons and menu entries keep AA contrast (${g.text.length} checked, lowest ${Math.min(...g.text.map((t) => t.m.ratio))}:1)`, g.text.every((t) => t.m.ratio >= 4.5), g.text.filter((t) => t.m.ratio < 4.5).slice(0, 3).map((t) => `${t.el} ${t.m.ratio}`).join('; '))
       row(theme, 'Story mode', `caption, evidence and buttons (lowest of ${g.text.length}, step ${n})`, g.text.reduce((a, t) => (t.m.ratio < a.ratio ? t.m : a), g.text[0].m))

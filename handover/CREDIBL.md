@@ -23,7 +23,7 @@ Product table is `frontend/src/data/products.ts` (screens) and `backend/app/cred
 
 ## Connector and store
 
-- Modes: see README (`off` / `mock` / `replay` / `http`). Labels: Simulated / Sample / Real.
+- Modes: see README (`off` / `mock` / `replay` / `http`). Labels: Simulated / Sample / Sandbox (or Production).
 - Every product is off until its own switch is true.
 - `http` sends nothing without `CREDIBL_BASE_URL`, `CREDIBL_CLIENT_ID` and `CREDIBL_CLIENT_SECRET`. The secret is never in git, logs or this file. Live mode works with the sandbox.
 - Worker polls enabled products. Unchanged payload → `last_checked_at` only. Changed payload → new `credibl_response` row; earlier versions stay.

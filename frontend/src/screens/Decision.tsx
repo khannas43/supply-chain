@@ -20,7 +20,7 @@ import { BestBadge } from '../prototype/filters'
 const rating = (r: string) => r as Rating
 
 /** c07Numbers: may this viewer see World Monitor (C-07) numbers? If not, those cells carry the rating only. */
-export function csvOf(p: PackData, version?: number, c07Numbers = true) {
+export function csvOf(p: PackData, version?: number, c07Numbers = false) {
   const q = (x: string | number) => `"${String(x).replace(/"/g, '""')}"`
   const row = (...c: (string | number)[]) => c.map(q).join(',')
   const L: string[] = []
@@ -83,7 +83,7 @@ export function csvOf(p: PackData, version?: number, c07Numbers = true) {
   }
   L.push(row('Rules in force', `Taxonomy ${p.rules.taxonomyVersion != null ? 'version ' + p.rules.taxonomyVersion : 'version not recorded'}`, `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
   L.push(row('Credibl versions in force when issued'))
-  if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', v.methodology ?? '', v.fetchedAt ?? '')))
+  if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', [v.methodology, v.revisions && Object.keys(v.revisions).length ? `revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(' ')}` : '', v.inputs && Object.keys(v.inputs).length ? `built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'none'}`).join(' ')}` : ''].filter(Boolean).join('; '), v.fetchedAt ?? '')))
   else L.push(row('Credibl versions not recorded'))
   return L.join('\n')
 }
@@ -201,7 +201,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         {p.crediblVersions?.length ? (
           <ul className="small" data-testid="pack-credibl-versions" style={{ margin: '2px 0 0', paddingLeft: 18 }}>
             {p.crediblVersions.map((v) => (
-              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}</li>
+              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.revisions && Object.keys(v.revisions).length > 0 ? `; revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}{v.inputs && Object.keys(v.inputs).length > 0 ? `; built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'no publication'}`).join(', ')}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}</li>
             ))}
           </ul>
         ) : <p className="small muted" style={{ margin: '2px 0 0' }}>Credibl versions not recorded.</p>}
