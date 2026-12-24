@@ -1,7 +1,8 @@
 """The Credibl products this build knows: their source rows, switches, cadence and what a poll asks for.
 
 Replay keeps the fixed sample parameters. Live (http) uses latest year, rolling months, and every page.
-C-09 (sanctions and entities) and C-12 (site hazard) have a source row only: nothing reads them yet.
+C-09 (sanctions and entities) reads the entity list; matching your own suppliers is a POST made on request (see c09.py and routers/c09.py).
+C-12 (site hazard) has a source row only: nothing reads it yet.
 """
 
 from dataclasses import dataclass
@@ -84,7 +85,7 @@ PRODUCTS: tuple[Product, ...] = (
             (Req(f"{C}/scores/countries"), Req(f"{C}/scores/methodology"), Req(f"{C}/scores/producers"),
              Req(f"{C}/scores/history", (("subject", "country:CN"),)), Req(f"{C}/scores/history", (("subject", "country:RU"),)),
              Req(f"{C}/scores/countries/CN"), Req(f"{C}/scores/countries/RU"), Req(f"{C}/scores/countries/KR"))),  # live answered 404 for the two producer-score detail paths
-    Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, supported=False),
+    Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, (Req(f"{C}/entities", pages=1),)),  # live follows next_cursor to the end; replay serves the pages that were saved
     Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440, supported=False),
 )
 BY_KEY = {p.key: p for p in PRODUCTS}
@@ -192,6 +193,10 @@ def path_allowed(product: Product, path: str, *, now: datetime) -> bool:
         return True
     if product.key == "c05" and path.startswith(f"{C}/sites/") and path != f"{C}/sites/summary":
         return True
+    if product.key == "c09" and path.startswith(f"{C}/entities/") and (rest := path[len(f"{C}/entities/"):]) and "/" not in rest:
+        return True  # one company: a stored answer is served, a missing one is 404
+    if product.key == "c05" and path == f"{C}/publications":
+        return True  # the registry's published versions, read with the health poll
     if product.key == "c07" and (path.startswith(f"{C}/scores/countries/") or path.startswith(f"{C}/scores/producers/")):
         return True
     return False

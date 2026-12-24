@@ -10,10 +10,10 @@ import { useSelection } from './selection'
 // it never changes the ranking, the best-choice marker or what goes into a decision pack.
 
 export type RatingKey = 'green' | 'amber' | 'red' | 'knocked' | 'notscored'
-export type SanctionsKey = 'flagged' | 'clear' | 'unscreened'
+export type SanctionsKey = 'flagged' | 'clear' | 'unscreened' | 'listed' | 'needs_check'
 export const ANY = 'any'
 export const RATING_OPTIONS: [RatingKey, string][] = [['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['knocked', 'Knocked out'], ['notscored', 'Not scored']]
-export const SANCTIONS_OPTIONS: [SanctionsKey, string][] = [['flagged', 'Flagged'], ['clear', 'Clear'], ['unscreened', 'Not screened']]
+export const SANCTIONS_OPTIONS: [SanctionsKey, string][] = [['flagged', 'Flagged'], ['listed', 'Listed'], ['needs_check', 'Needs a check'], ['clear', 'Clear'], ['unscreened', 'Not screened']]
 const RATING_TITLE = 'Knocked out: cannot supply this requirement. Not scored: missing data (insufficient data or unknown).'
 const SANCTIONS_TITLE = 'Flagged: a sanctions match or a possible match (the row chip tells them apart). Not screened: not yet screened, or screening is not available on this data basis. A flag never withholds a supplier.'
 
@@ -22,7 +22,7 @@ export interface ListFilters extends SharedFilters { country: string; stage: str
 export const NO_SHARED: SharedFilters = { rating: ANY, sanctions: ANY, best: false }
 export const NO_LIST: ListFilters = { ...NO_SHARED, country: ANY, stage: ANY }
 
-export const sanctionsKeyOf = (s: Pick<Supplier, 'sanctions' | 'note'>): SanctionsKey => (isSanctionsFlagged(s) ? 'flagged' : sanctionsFlagOf(s) === 'clear' ? 'clear' : 'unscreened')
+export const sanctionsKeyOf = (s: Pick<Supplier, 'sanctions' | 'note' | 'c09Flag'>): SanctionsKey => (s.c09Flag === 'listed' ? 'listed' : s.c09Flag === 'needs_check' ? 'needs_check' : isSanctionsFlagged(s) ? 'flagged' : sanctionsFlagOf(s) === 'clear' ? 'clear' : 'unscreened')
 
 /** The rating a supplier is filtered by: its rating when scored, otherwise why it is not (knocked out, or not scored). */
 export function ratingKeyOf(status: Status, rating: Rating): RatingKey {
@@ -92,7 +92,8 @@ export const sharedActive = (f: SharedFilters) => f.rating !== ANY || f.sanction
 /** Does a supplier pass the shared filters? `isBest` comes from the best choice of the whole set, not from the visible rows. */
 export function passesShared(f: SharedFilters, x: { rating: RatingKey; sanctions: SanctionsKey; isBest: boolean }) {
   if (f.rating !== ANY && x.rating !== f.rating) return false
-  if (f.sanctions !== ANY && x.sanctions !== f.sanctions) return false
+  // Listed and Needs a check are kinds of Flagged: the broad filter keeps both
+  if (f.sanctions !== ANY && x.sanctions !== f.sanctions && !(f.sanctions === 'flagged' && (x.sanctions === 'listed' || x.sanctions === 'needs_check'))) return false
   if (f.best && !x.isBest) return false
   return true
 }

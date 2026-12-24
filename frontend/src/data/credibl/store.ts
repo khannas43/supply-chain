@@ -21,12 +21,15 @@ export interface StoredAnswer extends Envelope<unknown> {
   degraded?: boolean
 }
 
-type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'health'
+type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'c09' | 'health'
 
 const cache = new Map<string, StoredAnswer>()
 let ready = false
 let missing: string | null = null
-const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', health: 'sample' }
+const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', c09: 'sample', health: 'sample' }
+// Products whose stored answers reached this browser. C-09 is optional: it is absent in the demo builds and until its switch is on.
+const present = new Set<ProductKey>()
+export const crediblPresent = (product: ProductKey) => present.has(product)
 
 const k = (path: string, paramsKey = '') => `${path}?${paramsKey}`
 
@@ -43,10 +46,10 @@ export const crediblC07Numbers = () => c07On
 const liveWord = (product: ProductKey) => (envs[product] === 'production' ? 'Production' : 'Sandbox')
 export const isLive = (product: ProductKey) => crediblMode(product) === 'live'
 
-const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07' }
+const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07', 'C-09': 'c09' }
 
 /** Short honest label: Sample while answers are replayed or bundled; Sandbox or Production for http (mode live). Never "Real". */
-export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-01, C-02' | 'answers'): string {
+export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-09' | 'C-01, C-02' | 'answers'): string {
   if (product === 'answers') {
     const live = (['c01', 'c02', 'c03', 'c04', 'c05', 'c07'] as ProductKey[]).every(isLive)
     return live ? `${liveWord('c01')} answers` : 'Sample answers'
@@ -106,12 +109,13 @@ function hydrateSamples() {
   fromSample('c07-02-country-KR', `${C}/scores/countries/KR`, '', 'c07')
 }
 
-const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', health: 'health' }
+const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', c09: 'C-09', health: 'health' }
 
 function take(rows: StoredAnswer[], product: ProductKey) {
   if (!rows.length) throw new CrediblMissing(LABEL[product])
   // A leftover sample key from an earlier plan must not label a live product Sample.
   modes[product] = rows.some((r) => r.mode === 'live') ? 'live' : rows[0].mode
+  present.add(product)
   for (const r of rows) {
     const meta = (r.meta ?? {}) as Meta & { environment?: string; c07_numbers?: boolean }
     if (meta.environment) envs[product] = meta.environment
@@ -125,7 +129,8 @@ function productOf(path: string): string {
   if (path === '/v1/health') return 'health'
   if (path.includes('/trade')) return 'C-03'
   if (path.includes('/prices')) return 'C-04'
-  if (path.includes('/sites')) return 'C-05'
+  if (path.includes('/entities')) return 'C-09'
+  if (path.includes('/sites') || path.includes('/publications')) return 'C-05'
   if (path.includes('/scores')) return 'C-07'
   return 'C-02'
 }
@@ -155,12 +160,30 @@ export function answer(path: string, paramsKey = ''): StoredAnswer {
   throw new CrediblMissing(productOf(path))
 }
 
+/** Every stored answer at this exact path, whatever its parameters (the entity list is stored once per question). */
+export const answersAt = (path: string): StoredAnswer[] => [...cache.values()].filter((x) => x.path === path)
+/** Every stored answer whose path passes the test. */
+export const answersWhere = (test: (path: string) => boolean): StoredAnswer[] => [...cache.values()].filter((x) => test(x.path))
+
 export function answerOrNull(path: string, paramsKey = ''): StoredAnswer | null {
   try { return answer(path, paramsKey) } catch { return null }
 }
 
+/** C-09 is optional and large (every company with its screening), so it loads after first paint, not in the batch the first screen waits for.
+ * When it is not stored (its switch is off, or a demo build) nothing is shown for it and nothing breaks. Returns true when it is now present. */
+export async function loadC09(): Promise<boolean> {
+  if (STANDALONE) return crediblPresent('c09')
+  try {
+    const rows = await api.get<StoredAnswer[]>('/credibl/answers/c09')
+    if (!rows.length) return false
+    take(rows, 'c09')
+    return true
+  } catch { return false }
+}
+
 export async function hydrateCredibl(): Promise<void> {
   cache.clear()
+  present.clear()
   missing = null
   ready = false
   try {
@@ -193,6 +216,7 @@ export async function hydrateCredibl(): Promise<void> {
 
 export function resetCredibl() {
   cache.clear()
+  present.clear()
   ready = false
   missing = null
 }

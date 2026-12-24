@@ -7,6 +7,7 @@ import { allPartners } from './trade'
 import { priceSeries } from './price'
 import { countryRisks, methodologyRecord } from './risk'
 import { C, answer, answerOrNull } from './store'
+import { c09Present, datasetVersion as c09Dataset, listsChecked } from './c09'
 
 interface VersionRow { version: string; status: string; checksum: string; published_on: string; change_note: string | null }
 interface ChecksData { version: string; status: 'unknown' | 'ok' | 'needs_review'; last_checked: string | null; findings: { [k: string]: unknown }[] }
@@ -60,6 +61,13 @@ export function datasetRows(): DatasetRow[] {
   }
   return PRODUCTS.map((p): DatasetRow => {
     const base = { product: p.id, name: p.name, delivered: isDelivered(p.id), checks: null, sources: [], waitingCandidate: null }
+    if (p.id === 'C-09' && c09Present()) {
+      // Connected: its answers are stored. The three lists it screens against are listed with the date of the release each was checked against.
+      const lists = listsChecked()
+      const dv = c09Dataset()
+      return { ...base, delivered: true, dataset: dv, version: dv?.split('@')[1] ?? null, publishedOn: lists.map((l) => l.releaseDate).filter((d): d is string => !!d).sort().pop() ?? null, checksum: null,
+        sources: lists.map((l) => ({ id: l.id, release: l.label, releaseDate: l.releaseDate, stale: l.stale, state: l.stale ? 'stale' : 'ok' })), note: null }
+    }
     if (!isDelivered(p.id)) {
       const healthId = HEALTH_ONLY[p.id]
       const listed = healthId ? health.find((h) => h.product === healthId) : undefined
@@ -90,6 +98,7 @@ const FETCH_PATH: Record<string, [string, string]> = {
   'C-04': [`${C}/prices`, ''],
   'C-05': [`${C}/sites`, ''],
   'C-07': [`${C}/scores/countries`, ''],
+  'C-09': [`${C}/entities`, ''],
 }
 
 export interface CrediblVersionStamp {

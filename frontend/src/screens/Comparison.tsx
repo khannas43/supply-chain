@@ -10,7 +10,7 @@ import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
-import { Coverage, RagBadge, RepresentativeBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
+import { Coverage, RagBadge, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
@@ -21,6 +21,7 @@ import { useAuth } from '../auth/AuthContext'
 import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, ANY, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useScreenFilters } from '../prototype/filters'
 import { bestChoice } from '../prototype/best'
 import { ProducerScoreNote } from '../components/ProducerScore'
+import { useC09 } from '../data/credibl/c09'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
   const v = a.dims[dim]
@@ -36,6 +37,7 @@ function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplie
 }
 
 export function Comparison() {
+  useC09() // a screening result or a decision changes the flags shown here
   const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario, priceBasis, setPriceBasis, dataBasis, setDataBasis } = useSelection()
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
@@ -237,6 +239,7 @@ export function Comparison() {
                 <tr>
                   <th>#</th><th>Supplier</th><th>Total landed cost</th><th>Overall</th>
                   {DIMS.map((d) => <th key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
+                  <th>Sanctions</th>
                 </tr>
               </thead>
               <tbody>
@@ -261,6 +264,7 @@ export function Comparison() {
                     </td>
                     <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
+                    <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
                   </tr>
                 ))}
                 {unranked.map((a) => (
@@ -279,9 +283,10 @@ export function Comparison() {
                     </td>
                     <td>–</td><td>–</td>
                     {DIMS.map((d) => <td key={d.id}>–</td>)}
+                    <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
                   </tr>
                 ))}
-                {rows.length + unranked.length === 0 && <tr><td colSpan={4 + DIMS.length} className="empty">No supplier matches these filters.</td></tr>}
+                {rows.length + unranked.length === 0 && <tr><td colSpan={5 + DIMS.length} className="empty">No supplier matches these filters.</td></tr>}
               </tbody>
             </DataTable>
           </div>

@@ -11,11 +11,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
   CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
   CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
-  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED 2>/dev/null || true
+  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED 2>/dev/null || true
 # shellcheck source=scripts/gate-lock.sh
 . "$ROOT/scripts/gate-lock.sh"
 
-DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions why bestchoice filters store-loading signin server many credibl-read bands"
+DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 why bestchoice filters store-loading signin server many credibl-read bands"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"
 
 LABEL=manual; QUICK=""; NAMED=""
@@ -34,13 +34,14 @@ OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG
 STARTED_VITE=""
 gate_restore() {
   if [ -n "${STARTED_VITE:-}" ] && [ -f "$OUT/.vite.pid" ]; then
-    kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
+    # vite runs in its own process group (started below), so killing the group takes npm, vite and any child with it
+    kill -- "-$(cat "$OUT/.vite.pid")" 2>/dev/null || kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
     rm -f "$OUT/.vite.pid"
     STARTED_VITE=""
   fi
   unset CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
     CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
-    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED \
+    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED \
     AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
   AUTH_MODE=keycloak TEST_ENDPOINTS=0 docker compose up -d --no-deps api worker >>"${LOG:-/dev/null}" 2>&1 || true
   gate_lock_release
@@ -105,6 +106,7 @@ credibl_gate_up() {
   CREDIBL_C04_ENABLED=false \
   CREDIBL_C05_ENABLED=false \
   CREDIBL_C07_ENABLED=false \
+  CREDIBL_C09_ENABLED=false \
   AUTH_MODE="$1" TEST_ENDPOINTS="$2" \
   docker compose up -d --build --no-deps api worker >>"$LOG" 2>&1
 }
@@ -112,7 +114,7 @@ credibl_gate_up() {
 if [ -n "$NEED_DEV" ]; then
   credibl_gate_up dev 1
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
-  if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then (cd frontend && nohup npm run dev >>"$LOG" 2>&1 & echo $! >"$OUT/.vite.pid"); STARTED_VITE=1; sleep 8; fi
+  if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then python3 -c 'import subprocess,sys; p=subprocess.Popen(["npm","run","dev"],cwd="frontend",stdout=open(sys.argv[2],"a"),stderr=subprocess.STDOUT,start_new_session=True); open(sys.argv[1],"w").write(str(p.pid))' "$OUT/.vite.pid" "$LOG"; STARTED_VITE=1; sleep 8; fi
   for s in $SUITES; do [ -f "e2e/$s.mjs" ] && suite "$s"; done
 fi
 

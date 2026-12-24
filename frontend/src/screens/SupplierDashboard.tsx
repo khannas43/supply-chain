@@ -3,7 +3,7 @@ import { DataTable } from '../components/DataTable'
 import { Link, useNavigate } from 'react-router-dom'
 import { PageHead, Tabs } from '../components/ui'
 import {
-  CONFIG, SUPPLIERS, qualFor, completeness, coverageOf, hasCoords, registryCompleteness, dashboardRatings, headline, isEmerging,
+  CONFIG, SUPPLIERS, sanctionsShownAsUnavailable, qualFor, completeness, coverageOf, hasCoords, registryCompleteness, dashboardRatings, headline, isEmerging,
 } from '../prototype/data'
 import { DataValue } from '../components/DataValue'
 import { STAGE_LABELS } from '../data/stage'
@@ -18,6 +18,7 @@ import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
 import { BestBadge, BestBanner, SharedFilterFields, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, useScreenFilters } from '../prototype/filters'
 import { useBest } from '../prototype/filters'
+import { useC09 } from '../data/credibl/c09'
 
 
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
@@ -36,6 +37,7 @@ function Filter({ label, value, onChange, options }: { label: string; value: str
 }
 
 export function SupplierDashboard() {
+  useC09() // a screening result or a decision changes the flags shown here
   const { selected, limit, toggle, clear, atLimit, addMany, requirement } = useSelection()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
@@ -171,7 +173,7 @@ export function SupplierDashboard() {
                     <td>{s.assetType}<div className="muted small">{s.stage}</div></td>
                     <td>{registryMatch(s) ? <FigureLine f={registryMatch(s)!.capacity} /> : <DataValue figure={{ ...registryCompleteness(s).capacity, unit: undefined }} format={(n) => n.toLocaleString('en-GB')} />}</td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
-                    <td><SanctionsBadge value={s.sanctions} /></td>
+                    <td><SanctionsBadge value={s.sanctions} s={s} />{!s.c09Flag && s.sanctions !== 'clear' && !sanctionsShownAsUnavailable() && !s.note?.startsWith('Added in the Supplier Master') && <> <span className="badge b-sim" data-testid={`sanc-simulated-${s.id}`} title="An invented sanctions status for the demonstration, not a Credibl result">Simulated</span></>}</td>
                     <td><RagBadge rating={r.security} /></td>
                     <td><RagBadge rating={r.logistics} /></td>
                     <td><RagBadge rating={r.geo} /></td>

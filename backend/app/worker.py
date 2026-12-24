@@ -113,6 +113,11 @@ def poll_credibl(next_at: dict[str, float] | None = None) -> dict[str, float]:
         if client is not None:
             with Session(get_engine()) as session:
                 nxt.update(credibl.poll_due(session, client, settings, nxt))
+                if settings.credibl_health_enabled and client.mode != "simulated" and time.monotonic() >= nxt.get("publications", 0.0):
+                    from .credibl.publications import poll_publications
+                    poll_publications(session, client)  # with the health poll: the registry's published versions (a 403 or 404 is a quiet note)
+                    session.commit()
+                    nxt["publications"] = time.monotonic() + settings.credibl_health_minutes * 60
                 return nxt
     except Exception:  # a failing provider must not stop the worker; the source shows its last error
         log.exception("credibl poll failed")

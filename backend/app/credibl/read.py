@@ -164,6 +164,10 @@ def question_ok(product: str, path: str, key: str | None) -> bool:
         pass
     if product == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
         return True
+    if product == "c05" and path == f"{C}/publications":
+        return key in ("", "product=c05_registry")
+    if product == "c09" and path.startswith(f"{C}/entities/"):
+        return key == ""
     return key in allowed or key == ""
 
 

@@ -223,7 +223,7 @@ SCREEN_VIEW: dict[str, tuple[str, ...]] = {
     "MS05": _ALL,
     "MS06": ("analyst", "manager", "steward", "admin"),
     "MS08": ("analyst", "steward", "admin"),
-    "MS09": ("analyst", "steward", "admin"),
+    "MS09": ("analyst", "manager", "steward", "admin"),  # Procurement Manager reads Data review (to see why a supplier is flagged); the actions stay with the three roles
     "MS10": ("analyst", "steward", "admin"),
     "MS03": _ALL,
     "MS11": _ALL,
@@ -278,6 +278,8 @@ CAPABILITY: dict[str, tuple[str, ...]] = {
     "mitigation.edit": ("analyst", "steward", "manager", "admin"),
     "event.configure": ("admin",),
     "feed.simulate": ("admin",),
+    "c09.check": ("analyst", "steward", "admin"),
+    "c09.decide": ("analyst", "steward", "admin"),
 }
 
 

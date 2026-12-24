@@ -76,6 +76,8 @@ def load_live(live_dir: str | Path | None = None) -> tuple[dict, bytes]:
     index = json.loads(index_path.read_text())
     answers: dict[tuple[str, str, str], bytes] = {}
     for row in index.get("answers") or []:
+        if (row.get("method") or "GET") != "GET":
+            continue  # a saved POST (matching suppliers) is read by load_matches, not served as a GET answer
         answers[("GET",) + canon(row["path"], row.get("query") or "")] = (d / row["file"]).read_bytes()
     token_name = index.get("token") or "token.json"
     token_path = d / token_name
@@ -104,8 +106,21 @@ def replay_plan(product) -> tuple:
             continue
         seen.add(mark)
         params = tuple(parse_qsl(query, keep_blank_values=True))
-        out.append(Req(path, params))
+        out.append(Req(path, params, pages=1 if product.key == "c09" else None))  # page 2 of the entity lists was never saved
     return tuple(out)
+
+
+def load_matches(samples_dir: str | Path | None = None) -> dict | None:
+    """The saved answer to matching your own suppliers (a request and its answer), or None when none was saved."""
+    d = Path(samples_dir) if samples_dir else SAMPLES / "live"
+    if not (d / "index.json").exists() and (d / "live" / "index.json").exists():
+        d = d / "live"
+    if not (d / "index.json").exists():
+        return None
+    for row in json.loads((d / "index.json").read_text()).get("answers") or []:
+        if row.get("method") == "POST" and row["path"].endswith("/entity-matches") and row.get("request_file"):
+            return {"request": json.loads((d / row["request_file"]).read_text()), "answer": json.loads((d / row["file"]).read_text())}
+    return None
 
 
 def load_saved(samples_dir: str | Path | None = None) -> tuple[dict, bytes]:
@@ -135,8 +150,8 @@ def load_mock(mock_dir: str | Path | None = None) -> tuple[dict, bytes]:
 
 
 class ReplayTransport(httpx.BaseTransport):
-    def __init__(self, answers: dict, token_body: bytes):
-        self.answers, self.token_body = answers, token_body
+    def __init__(self, answers: dict, token_body: bytes, matches: dict | None = None):
+        self.answers, self.token_body, self.matches = answers, token_body, matches
         self.token = json.loads(token_body)["access_token"]
         self.requests: list[tuple[str, str]] = []
 
@@ -144,6 +159,36 @@ class ReplayTransport(httpx.BaseTransport):
     def _problem(status: int, code: str, title: str) -> httpx.Response:
         return httpx.Response(status, headers={"Content-Type": "application/problem+json"}, content=json.dumps(
             {"type": f"/problems/{code}", "title": title, "status": status, "code": code, "detail": title, "request_id": "replay"}).encode())
+
+    @staticmethod
+    def _signature(q: dict) -> tuple:
+        """What identifies a query for replay: the name (case and spacing ignored), the country and the identifiers."""
+        return (" ".join(str(q.get("name") or "").lower().split()), str(q.get("country") or "").upper(), str(q.get("lei") or "").upper(), str(q.get("registration") or ""))
+
+    def _entity_matches(self, request: httpx.Request, path: str) -> httpx.Response:
+        """Only the queries that were saved get their saved result. Any other query comes back not screened with the reason, never invented."""
+        saved = self.matches
+        try:
+            queries = json.loads(request.content)["queries"]
+        except (ValueError, KeyError, TypeError):
+            return self._problem(400, "invalid_parameter", "queries is required")
+        if not isinstance(queries, list) or not queries or any(not isinstance(q, dict) or not q.get("id") for q in queries):
+            return self._problem(400, "invalid_parameter", "each query needs an id")
+        if saved is None:
+            raise ReplayMiss("No saved answer for POST " + path)
+        doc = saved
+        by_sig = {self._signature(q): r for q, r in zip(doc["request"]["queries"], doc["answer"]["data"])}
+        meta = doc["answer"]["meta"]
+        out = []
+        for q in queries:
+            hit = by_sig.get(self._signature(q))
+            if hit is not None:
+                out.append({**hit, "id": q["id"]})
+                continue
+            screening = {"status": "not_screened", "coverage": "none", "hits": [], "listed_kinds": [], "not_screened_reason": "replay_no_saved_answer"}
+            out.append({"id": q["id"], "query": {k: q.get(k) for k in ("country", "lei", "name", "registration", "supplier_ref")}, "candidates": [], "candidates_truncated": False,
+                        "query_screening": screening, "result": {"basis": "query", "entities": [], "screening": screening}})
+        return httpx.Response(200, headers={"Content-Type": "application/json"}, content=json.dumps({"data": out, "meta": meta}).encode())
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -154,6 +199,10 @@ class ReplayTransport(httpx.BaseTransport):
             return httpx.Response(200, headers={"Content-Type": "application/json"}, content=self.token_body)
         if request.method == "GET" and path != "/v1/health" and request.headers.get("Authorization") != f"Bearer {self.token}":
             return self._problem(401, "unauthenticated", "A valid access token is needed")
+        if request.method == "POST" and path.endswith("/entity-matches"):
+            if request.headers.get("Authorization") != f"Bearer {self.token}":
+                return self._problem(401, "unauthenticated", "A valid access token is needed")
+            return self._entity_matches(request, path)
         key = (request.method,) + canon(path, request.url.query.decode())
         body = self.answers.get(key)
         if body is None:

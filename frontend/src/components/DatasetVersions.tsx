@@ -1,4 +1,5 @@
 import { DataTable } from './DataTable'
+import { useC09 } from '../data/credibl/c09'
 import { NotDelivered } from './NotDelivered'
 import { CHECK_LABEL, HEALTH_SOURCE_NAME, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
@@ -12,6 +13,7 @@ const dateText = (d: string | null) => (d ? fmtDate(d.slice(0, 10)) : '–')
 // Source health: the dataset version each data product answered with, its checksum and its check results. Real for C-01 (versions and checks) and
 // C-02 (health check); the other products quote their version in every answer but have no checks endpoint in the draft, and say so.
 export function DatasetVersions() {
+  useC09() // C-09 loads after first paint; this screen follows it
   const rows = datasetRows()
   return (
     <section className="card" data-testid="dataset-versions">

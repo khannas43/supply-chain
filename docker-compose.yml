@@ -135,6 +135,7 @@ services:
       CREDIBL_C04_ENABLED: ${CREDIBL_C04_ENABLED:-false}
       CREDIBL_C05_ENABLED: ${CREDIBL_C05_ENABLED:-false}
       CREDIBL_C07_ENABLED: ${CREDIBL_C07_ENABLED:-false}
+      CREDIBL_C09_ENABLED: ${CREDIBL_C09_ENABLED:-false}
     volumes:
       - evidence:/data/evidence
       - ./backend/seed/credibl-samples:/srv/seed/credibl-samples:ro

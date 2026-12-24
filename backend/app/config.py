@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     credibl_c05_minutes: int = 1440
     credibl_c07_enabled: bool = False
     credibl_c07_minutes: int = 1440
+    credibl_c09_enabled: bool = False
+    credibl_c09_minutes: int = 1440
     # When true, the API ingests saved replay answers at start (dev and the gate). Tests leave this off.
     credibl_seed_on_start: bool = False
 

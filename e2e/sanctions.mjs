@@ -85,7 +85,7 @@ await p.goto(as('/suppliers', ADMIN)); await p.waitForSelector('tbody tr')
   ok('D the tile says the flags stay in the ranking, not "excluded or held"', /Sanctions or RMI flags/i.test(t) && /Shown as a flag\. A flagged supplier stays in the ranking/.test(t) && !BANNED.test(t))
   // CHANGED (expected, not loosened): the client asked for one clear "flagged" filter (answer N24, Slice C): the old options "Clear, Possible match or not yet screened, Match"
   // became Flagged (a match or a possible match), Clear and Not screened; the row chip still tells a match from a possible match
-  ok('D the sanctions filter offers All, Flagged, Clear and Not screened', (await p.getByTestId('flt-sanctions').locator('option').allInnerTexts()).map((x) => x.trim()).join() === 'All,Flagged,Clear,Not screened')
+  ok('D the sanctions filter offers All, Flagged, Listed, Needs a check, Clear and Not screened', (await p.getByTestId('flt-sanctions').locator('option').allInnerTexts()).map((x) => x.trim()).join() === 'All,Flagged,Listed,Needs a check,Clear,Not screened') // CHANGED (expected, not loosened): C-09 adds Listed and Needs a check to the sanctions filter (23 Dec brief, task 3)
   const filter = p.getByTestId('flt-sanctions')
   await filter.selectOption('flagged'); await p.waitForTimeout(250)
   const matches = (await p.locator('tbody tr td:nth-child(2) a').allInnerTexts()).map((x) => x.trim())

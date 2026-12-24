@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useC09 } from '../data/credibl/c09'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -38,7 +39,7 @@ export function csvOf(p: PackData, version?: number, c07Numbers = false) {
   L.push(row('2. Suppliers considered'))
   L.push(row('Best choice', p.bestChoice ? p.bestChoice.line : 'Not recorded'))
   L.push(row('Supplier', 'Country', 'Status', 'Best choice', 'Sanctions flag', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
-  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? (p.bestChoice.joint ? 'Joint best choice' : 'Best choice') : '') : 'Not recorded', c.sanctions ?? 'Not recorded', c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
+  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? (p.bestChoice.joint ? 'Joint best choice' : 'Best choice') : '') : 'Not recorded', (c.sanctions ?? 'Not recorded') + (c.screening ? ` (${c.screening.line})` : ''), c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
   L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
@@ -121,7 +122,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
               <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === STATUS_LABEL.excluded || c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
               <td className="small" data-testid={`pack-best-${c.id}`}>{p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? <BestBadge best={p.bestChoice} id={`pack-${c.id}`} /> : '–') : <span className="muted">Not recorded</span>}</td>
-              <td className="small">{c.sanctions ?? 'Not recorded'}</td>
+              <td className="small">{c.sanctions ?? 'Not recorded'}{c.screening && <div className="muted small" data-testid={`pack-screening-${c.id}`}>{c.screening.line}</div>}</td>
               <td className="small">{c.reasons.length ? c.reasons.join('. ') : '–'}{c.missing.length > 0 && <div className="muted">Missing: {c.missing.join('; ')}</div>}</td>
               <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td>
               <td className="small">{c.priceBasis}</td><td className="small">{c.coveragePct}%</td><td className="small">{c.confidence}</td></tr>
@@ -229,6 +230,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 const clientRefText = (r: { usdPerT: number | null; asOf: string; source: string }) => joinParts([`USD ${Math.round(r.usdPerT ?? 0).toLocaleString('en-GB')} per tonne APT, ${fmtDate(r.asOf)}`, r.source])
 
 export function Decision() {
+  useC09() // C-09 loads after first paint; this screen follows it
   const { user } = useAuth()
   const c07Numbers = useC07Numbers()
   const commodity = useActiveCommodity()

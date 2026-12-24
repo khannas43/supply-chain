@@ -2,6 +2,7 @@
 // genuine match: the same country and the same name (the asset's or its operator's), ignoring legal suffixes. Anything less shows "No registry match".
 import { type CFigure, type Envelope } from './envelope'
 import { C, answer, answerOrNull } from './store'
+import { c09Present, confirmedSite, identifierSite } from './c09'
 
 interface Party { name: string; [k: string]: unknown }
 export interface RegistryAsset { site_id: string; name: string; country: string; asset_type: string; operator: Party | null; owner?: Party | null; owners?: Party[]; capacity: CFigure; location: CFigure; [k: string]: unknown }
@@ -37,8 +38,17 @@ export function countryCode(name: string): string | null {
 // names people use that the browser's region list spells another way (for example it writes Myanmar as "Myanmar (Burma)")
 const ALIAS: Record<string, string> = { myanmar: 'MM', burma: 'MM', 'czech republic': 'CZ', czechia: 'CZ', turkey: 'TR', turkiye: 'TR', 'ivory coast': 'CI', swaziland: 'SZ', 'republic of korea': 'KR', 'korea, south': 'KR', 'united states of america': 'US', usa: 'US', uk: 'GB' }
 
-/** The registry record that is the same company or site as a client supplier, or null. */
-export function registryMatch(supplier: { name: string; country: string }, assets: RegistryAsset[] = registryAssets()): RegistryAsset | null {
+/** The registry record that is the same company or site as a client supplier, or null.
+ *
+ * With C-09 stored, Credibl matching decides: a link comes from an equal LEI or registration number, or from a match a person confirmed. A name and
+ * a country never link a supplier any more (a name alone confirms nothing). Without C-09 (the demo builds, or C-09 switched off) the old rule stays:
+ * the same country and the same name.
+ */
+export function registryMatch(supplier: { id?: string; name: string; country: string }, assets: RegistryAsset[] = registryAssets()): RegistryAsset | null {
+  if (c09Present()) {
+    const site = supplier.id ? (confirmedSite(supplier.id) ?? identifierSite(supplier.id)) : null
+    return site ? assets.find((a) => a.site_id === site) ?? null : null
+  }
   const code = countryCode(supplier.country)
   const want = normaliseName(supplier.name)
   if (!code || !want) return null
