@@ -13,7 +13,6 @@ Priority: **P1** before any client use, **P2** before UAT, **P3** later.
 | 7 | C-07 numbers, if Credibl grants a display licence | P3 | Credibl | Bands only for now; `C07_SHOW_NUMBERS` stays false. |
 | 8 | UAT: run the 78 cases (UAT workbook v0.2), fix findings | P2 | items 1 to 4 | Test cases kept by the owner. Confirm with the client before UAT that real supplier names may be sent to Credibl for matching. |
 | 9 | Demo path and talking points | P2 | UAT | Owner-led. |
-| 10 | The 300 ms redirect check (journey suite) is sensitive to machine load in dev mode | P3 | none | Consider timing it against the built app. |
 | 11 | `e2e/roles.mjs` has a stale /network expectation and is not in the gate | P3 | none | Fix the expectation and add it to the gate, or remove it. |
 | 12 | Single-file demo build | P3 | none | Branch archived as tag `archive/feat/single-file-demo`. |
 | 13 | Hide the demo-accounts list in production | P3 | owner decision | Visible behind a setting for now, by the owner's choice. |

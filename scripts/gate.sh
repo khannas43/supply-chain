@@ -21,6 +21,8 @@ unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
 . "$ROOT/scripts/gate-lock.sh"
 
 DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 why bestchoice filters store-loading signin server many credibl-read bands"
+# Suites that are timed, so they run against the production build and not the dev server (whose on-demand compiling makes the time depend on machine load).
+BUILT_SUITES="journey"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"
 
 LABEL=manual; QUICK=""; NAMED=""; VERIFY=""
@@ -56,10 +58,16 @@ export GATE_LOCK_HELD="$$"
 TS="$(date +%Y%m%d-%H%M%S)"
 OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG="$OUT/$TS-$LABEL.log"; LOG_B="$OUT/$TS-$LABEL-lane-b.log"
 ROWDIR="$(mktemp -d)"; T_START="$(date +%s)"
-STARTED_VITE=""; LANE_B_PID=""
+STARTED_VITE=""; STARTED_PREVIEW=""; LANE_B_PID=""
+BUILT_PORT=5185  # the production build (vite preview) for the suites in BUILT_SUITES
 gate_restore() {
   if [ -n "${LANE_B_PID:-}" ]; then pkill -P "$LANE_B_PID" 2>/dev/null; kill "$LANE_B_PID" 2>/dev/null; LANE_B_PID=""; fi
   rm -rf "${ROWDIR:-/nonexistent}" 2>/dev/null || true
+  if [ -n "${STARTED_PREVIEW:-}" ] && [ -f "$OUT/.preview.pid" ]; then
+    kill -- "-$(cat "$OUT/.preview.pid")" 2>/dev/null || kill "$(cat "$OUT/.preview.pid")" 2>/dev/null || true
+    rm -f "$OUT/.preview.pid"
+    STARTED_PREVIEW=""
+  fi
   if [ -n "${STARTED_VITE:-}" ] && [ -f "$OUT/.vite.pid" ]; then
     # vite runs in its own process group (started below), so killing the group takes npm, vite and any child with it
     kill -- "-$(cat "$OUT/.vite.pid")" 2>/dev/null || kill "$(cat "$OUT/.vite.pid")" 2>/dev/null || true
@@ -98,7 +106,8 @@ run() { # key, name, command...
 }
 suite() { # key, e2e suite: pass only if it prints "N/N checks passed" with no FAIL
   local key="$1" s="$2" t0 out; t0=$(date +%s)
-  out="$(cd e2e && APP_URL=http://127.0.0.1:5180 tmo 900 node "$s.mjs" 2>&1)"; echo "=== e2e $s ===" >>"$LOG"; echo "$out" >>"$LOG"
+  local port=5180; case " $BUILT_SUITES " in *" $s "*) port=$BUILT_PORT ;; esac
+  out="$(cd e2e && APP_URL=http://127.0.0.1:$port tmo 900 node "$s.mjs" 2>&1)"; echo "=== e2e $s (port $port) ===" >>"$LOG"; echo "$out" >>"$LOG"
   local line; line="$(echo "$out" | grep -E 'checks passed' | tail -1)"
   if [ -n "$line" ] && ! echo "$out" | grep -q '^FAIL'; then row "$key" "e2e $s" PASS "$line" "$(( $(date +%s) - t0 )) s"; else row "$key" "e2e $s" FAIL "$(echo "$out" | grep -E '^FAIL|Error' | head -1 | cut -c1-90)" "$(( $(date +%s) - t0 )) s"; fi
 }
@@ -167,6 +176,12 @@ if [ -n "$NEED_DEV" ]; then
   credibl_gate_up dev 1
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
   if ! curl -sf http://127.0.0.1:5180/ >/dev/null 2>&1; then python3 -c 'import subprocess,sys; p=subprocess.Popen(["npm","run","dev"],cwd="frontend",stdout=open(sys.argv[2],"a"),stderr=subprocess.STDOUT,start_new_session=True); open(sys.argv[1],"w").write(str(p.pid))' "$OUT/.vite.pid" "$LOG"; STARTED_VITE=1; sleep 8; fi
+  NEED_BUILT=""; for s in $SUITES; do case " $BUILT_SUITES " in *" $s "*) NEED_BUILT=1 ;; esac; done
+  if [ -n "$NEED_BUILT" ]; then
+    # the production build that "vite build" just made, served on a fixed port in its own process group; /api goes to the same API as the dev server
+    python3 -c 'import subprocess,sys; p=subprocess.Popen(["npx","vite","preview","--host","127.0.0.1","--port",sys.argv[3],"--strictPort"],cwd="frontend",stdout=open(sys.argv[2],"a"),stderr=subprocess.STDOUT,start_new_session=True); open(sys.argv[1],"w").write(str(p.pid))' "$OUT/.preview.pid" "$LOG" "$BUILT_PORT"; STARTED_PREVIEW=1
+    for i in $(seq 1 20); do curl -sf "http://127.0.0.1:$BUILT_PORT/" >/dev/null 2>&1 && break; sleep 1; done
+  fi
   n=0; for s in $SUITES; do n=$((n+1)); [ -f "e2e/$s.mjs" ] && suite "$(printf '04%02d' "$n")" "$s"; done
 fi
 
