@@ -16,7 +16,7 @@ def test_everything_is_off_by_default():
 
 def test_the_default_cadence_is_daily_and_weekly_for_reference_data():
     s = Settings()
-    assert {p.key: minutes(s, p) for p in PRODUCTS} == {"health": 1440, "c01": 10080, "c02": 1440, "c03": 1440, "c04": 1440, "c05": 1440, "c07": 1440, "c09": 1440, "c12": 1440}
+    assert {p.key: minutes(s, p) for p in PRODUCTS} == {"health": 1440, "c01": 10080, "c02": 1440, "c03": 1440, "c04": 1440, "c05": 1440, "c07": 1440, "c09": 1440, "c08": 1440, "c11": 1440, "c12": 1440}
 
 
 def test_each_product_has_its_own_switch_and_interval():
@@ -24,12 +24,13 @@ def test_each_product_has_its_own_switch_and_interval():
     assert enabled(s, BY_KEY["c02"]) and minutes(s, BY_KEY["c02"]) == 60 and not enabled(s, BY_KEY["c03"])
 
 
-def test_c12_has_a_source_row_only_and_can_never_be_polled():
+# CHANGED (expected, not loosened): C-12 was a source row only and could never be polled (23 Dec). It is read now (24 Dec), with C-08 and C-11, each behind its own switch that is off by default.
+def test_c12_is_read_with_its_own_switch_off_by_default():
+    assert not enabled(Settings(), BY_KEY["c12"])
     s = Settings(credibl_c12_enabled=True)
-    assert not enabled(s, BY_KEY["c12"]) and not BY_KEY["c12"].plan
+    assert enabled(s, BY_KEY["c12"]) and [r.path for r in BY_KEY["c12"].plan] == [f"{C}/site-hazards", f"{C}/site-hazards/methodology"]
 
 
-# CHANGED (expected, not loosened): C-09 is read from 24 Dec (it was a source row only). It has its own switch and reads the entity list, nothing else.
 def test_c09_is_read_with_its_own_switch_and_reads_only_the_entity_list():
     assert not enabled(Settings(), BY_KEY["c09"])
     s = Settings(credibl_c09_enabled=True, credibl_c09_minutes=60)
@@ -37,10 +38,11 @@ def test_c09_is_read_with_its_own_switch_and_reads_only_the_entity_list():
     assert [r.path for r in BY_KEY["c09"].plan] == [f"{C}/entities"]
 
 
-def test_the_nine_source_ids_use_the_health_product_ids():
-    assert len(SOURCE_IDS) == 9 and len(set(SOURCE_IDS)) == 9
+# CHANGED (expected, not loosened): two more products have a source row (C-08, C-11), so eleven ids, not nine.
+def test_the_eleven_source_ids_use_the_health_product_ids():
+    assert len(SOURCE_IDS) == 11 and len(set(SOURCE_IDS)) == 11
     assert set(SOURCE_IDS) == {"src-credibl-" + k for k in (
-        "health", "c01_commodity_reference", "c02_country_supply", "c03_trade_flows", "c04_price_references", "c05_registry", "c07_risk_scores", "c09_entities", "c12_site_hazard")}
+        "health", "c01_commodity_reference", "c02_country_supply", "c03_trade_flows", "c04_price_references", "c05_registry", "c07_risk_scores", "c08_export_controls", "c09_entities", "c11_sea_routes", "c12_site_hazard")}
 
 
 @pytest.mark.parametrize("missing", ["credibl_base_url", "credibl_client_id", "credibl_client_secret"])
