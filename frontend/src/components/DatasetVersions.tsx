@@ -34,7 +34,7 @@ export function DatasetVersions() {
                   </>
                 ) : (
                   <>
-                    <td>{r.dataset}{r.waitingCandidate && <div><span className="badge b-warn">A newer version is waiting: {r.waitingCandidate}</span></div>}</td>
+                    <td>{r.dataset}{r.waitingCandidate && <div><span className="badge b-warn">A newer version is waiting: {r.waitingCandidate}</span></div>}{r.note && r.sources.length > 0 && <div className="muted small">{r.note}</div>}</td>
                     <td>{dateText(r.publishedOn)}</td>
                     <td>{r.checksum ? <><code title={r.checksum}>{shortChecksum(r.checksum)}</code><details className="figure-details"><summary>Details</summary><span className="muted small figure-details-body">SHA-256 of the version file: {r.checksum}</span></details></> : <span className="muted">{r.product === 'C-02' ? 'One per USGS edition' : 'Not given'}</span>}</td>
                     <td>{r.checks

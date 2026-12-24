@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { crediblMissing, hydrateCredibl, loadC09 } from '../data/credibl/store'
+import { crediblMissing, hydrateCredibl, loadC09, loadExtras } from '../data/credibl/store'
+import { notifyExtras } from '../data/credibl/extras'
 import { notifyC09, refreshC09 } from '../data/credibl/c09'
 import { setReferenceLayer } from '../prototype/reference'
 import { aptReferenceLayer } from '../data/credibl/convert'
@@ -13,6 +14,7 @@ export function CrediblGate({ children }: { children: ReactNode }) {
     hydrateCredibl().then(() => {
       // C-09 and our suppliers' screenings and matches come after first paint (nothing in the demo builds), so the first screen does not wait for them
       void loadC09().then(async (got) => { if (!got) return; notifyC09(); await refreshC09() })
+      void loadExtras().then((got) => { if (got.length) notifyExtras() }) // C-08, C-11 and C-12: after first paint, nothing in the demo builds
       if (!live) return
       try { setReferenceLayer(aptReferenceLayer()); applyCrediblConversion() } catch { /* missing answer: screens say so */ }
       setTick((n) => n + 1)

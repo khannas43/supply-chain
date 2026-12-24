@@ -16,11 +16,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 unset DEMO_USER_PASSWORD AUTH_MODE TEST_ENDPOINTS \
   CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
   CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
-  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED 2>/dev/null || true
+  CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED CREDIBL_C08_ENABLED CREDIBL_C11_ENABLED CREDIBL_C12_ENABLED 2>/dev/null || true
 # shellcheck source=scripts/gate-lock.sh
 . "$ROOT/scripts/gate-lock.sh"
 
-DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 why bestchoice filters store-loading signin server many credibl-read bands"
+DEV_ALL="menu p1 p2 p3 p4 gaps gap-closers tables journey comparison sanctions c09 exports why bestchoice filters store-loading signin server many credibl-read bands"
 # Suites that are timed, so they run against the production build and not the dev server (whose on-demand compiling makes the time depend on machine load).
 BUILT_SUITES="journey"
 DEMO_ALL="standalone walkthrough reference databasis delivery c07 credibl pilot network theme requirement story bestchoice filters many-demo"
@@ -76,7 +76,7 @@ gate_restore() {
   fi
   unset CREDIBL_MODE CREDIBL_HEALTH_ENABLED \
     CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
-    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED \
+    CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED CREDIBL_C08_ENABLED CREDIBL_C11_ENABLED CREDIBL_C12_ENABLED \
     AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
   AUTH_MODE=keycloak TEST_ENDPOINTS=0 docker compose up -d --no-deps api worker >>"${LOG:-/dev/null}" 2>&1 || true
   gate_lock_release
@@ -168,6 +168,9 @@ credibl_gate_up() {
   CREDIBL_C05_ENABLED=false \
   CREDIBL_C07_ENABLED=false \
   CREDIBL_C09_ENABLED=false \
+  CREDIBL_C08_ENABLED=false \
+  CREDIBL_C11_ENABLED=false \
+  CREDIBL_C12_ENABLED=false \
   AUTH_MODE="$1" TEST_ENDPOINTS="$2" \
   docker compose up -d --build --no-deps api worker >>"$LOG" 2>&1
 }

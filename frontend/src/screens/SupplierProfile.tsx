@@ -7,6 +7,7 @@ import {
 import { type Origin, REPRESENTATIVE_SOURCE } from '../prototype/provenance'
 import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
 import { FigureLine } from '../components/FigureLine'
+import { ExportLine, SiteHazardsCard } from '../components/ExtrasViews'
 import { chainOf, locationText, registryMatch, siteRecord } from '../data/credibl/registry'
 import { ProducerScoreNote } from '../components/ProducerScore'
 import { DataValue } from '../components/DataValue'
@@ -123,7 +124,9 @@ export function SupplierProfile() {
         <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
       </section>
 
+      <ExportLine country={s.country} />
       <SanctionsBlock supplierId={s.id} name={s.name} />
+      <SiteHazardsCard s={s} />
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
       {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2></header><ProducerScoreNote s={s} detail /></section>}
 

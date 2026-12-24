@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
+import { ExportCell, exportHead } from '../components/ExtrasViews'
+import { useExtras } from '../data/credibl/extras'
 import { FigureLine } from '../components/FigureLine'
 import { seriesCatalogue } from '../data/credibl/price'
 import { RiskTrend } from '../components/RiskTrend'
@@ -46,6 +48,7 @@ const pct = (x: number) => `${(x * 100).toFixed(0)}%`
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 
 export function Market() {
+  useExtras() // C-08 arrives after first paint
   const active = useActiveCommodity()
   const packs = usePacks()
   const pack = active !== 'tungsten' ? packs.find((p) => p.id === active && p.versions.length > 0) : undefined
@@ -247,7 +250,7 @@ function TungstenMarket() {
               <thead><tr><th>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id}>{c.label}
                 {c.id === 'organised_violence' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
                 {!isDelivered(c.product) && <div><span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}, which is not delivered yet`}>Not available · {c.product}</span></div>}
-              </th>)}<th>Overall</th></tr></thead>
+              </th>)}<th>Overall</th>{exportHead()}</tr></thead>
               <tbody>
                 {RISK_ROWS.map((c) => {
                   const risk = riskFor(c.code)
@@ -256,6 +259,7 @@ function TungstenMarket() {
                       <tr key={c.code ?? c.name} data-testid={`risk-${c.code ?? 'other'}`}>
                         <td>{c.name}</td>
                         <td colSpan={RISK_INDICATORS.length + 1} className="na"><span className="muted">No C-07 sample</span>{c.code == null && <span className="muted small"> (a group of countries, not a country)</span>}</td>
+                        <ExportCell code={c.code ?? null} />
                       </tr>
                     )
                   }
@@ -283,6 +287,7 @@ function TungstenMarket() {
                           <DataTable><thead><tr><th>Indicator</th><th>Rating</th><th>Score</th></tr></thead><tbody>{risk.cells.map((cl, i) => { const def = RISK_INDICATORS[i]; const ok = isDelivered(def.product) && cl.band != null; return <tr key={def.id}><td>{def.label}</td><td>{!isDelivered(def.product) ? `Not available (${def.product})` : cl.band == null ? 'Not reported' : RATING_LABEL[ratingOf(cl.band)]}</td><td>{ok && showScores ? cl.band!.toFixed(1) : ok ? <span className="muted small">Rating only for your role</span> : 'Not supplied'}</td></tr> })}</tbody></DataTable>
                         </WhyButton>
                       </td>
+                      <ExportCell code={risk.code} />
                     </tr>
                   )
                 })}

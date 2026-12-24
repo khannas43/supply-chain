@@ -202,7 +202,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         {p.crediblVersions?.length ? (
           <ul className="small" data-testid="pack-credibl-versions" style={{ margin: '2px 0 0', paddingLeft: 18 }}>
             {p.crediblVersions.map((v) => (
-              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.revisions && Object.keys(v.revisions).length > 0 ? `; revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}{v.inputs && Object.keys(v.inputs).length > 0 ? `; built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'no publication'}`).join(', ')}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}</li>
+              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.revisions && Object.keys(v.revisions).length > 0 ? `; revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}{v.inputs && Object.keys(v.inputs).length > 0 ? `; built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'no publication'}`).join(', ')}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}{v.shown?.length ? <><div className="muted" data-testid={`pack-shown-${v.product}`}>{v.stated ? `${v.stated}. ` : ''}Shown when this pack was built (evidence only, no rating or rank changed):</div><ul style={{ margin: '2px 0 4px', paddingLeft: 18 }}>{v.shown.map((t, n) => <li key={n}>{t}</li>)}</ul></> : null}</li>
             ))}
           </ul>
         ) : <p className="small muted" style={{ margin: '2px 0 0' }}>Credibl versions not recorded.</p>}

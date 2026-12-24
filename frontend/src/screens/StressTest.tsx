@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { ModeBadge, PageHead } from '../components/ui'
+import { ChinaMeasuresPanel } from '../components/ExtrasViews'
 import { CHINA_DEP, DESTINATIONS, DEFAULT_SCENARIO, SUPPLIER_BY_ID, compare, ratingOf, requirementIssues, scenarioEffects, usd } from '../prototype/data'
 import { missingText } from '../data/credibl/envelope'
 import { reserveYearsFor } from '../data/credibl/supply'
@@ -84,6 +85,8 @@ export function StressTest() {
       </div>
 
       {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit!}</Link> to run the scenario.</div>}
+
+      <ChinaMeasuresPanel />
 
       <section className="card">
         <header><h2>Baseline and scenario ranking</h2><span className="muted small">Weightings as set on the comparison</span></header>

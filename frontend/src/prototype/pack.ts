@@ -9,6 +9,7 @@ import { SANCTIONS_PRODUCT, standInLabel } from '../data/products'
 import { aptContentStatement } from './reference'
 import { joinParts } from '../data/text'
 import { crediblStamp, type CrediblVersionStamp } from '../data/credibl/versions'
+import { shownLines } from '../data/credibl/extras'
 import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import { packEvents, type PackEvent } from './pilot'
@@ -150,7 +151,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: joinParts([STAND_IN_NOTE, basis === 'delivered_only' && SANCTIONS_STAND_IN_NOTE]), standIns, leftOut },
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
-    crediblVersions: crediblStamp(),
+    crediblVersions: crediblStamp(shownLines(all.map((a) => ({ id: a.supplier.id, name: a.supplier.name, country: a.supplier.country })), req.delivery)),
   }
 }
 

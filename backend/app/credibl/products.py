@@ -2,7 +2,8 @@
 
 Replay keeps the fixed sample parameters. Live (http) uses latest year, rolling months, and every page.
 C-09 (sanctions and entities) reads the entity list; matching your own suppliers is a POST made on request (see c09.py and routers/c09.py).
-C-12 (site hazard) has a source row only: nothing reads it yet.
+C-08 (export controls), C-11 (sea routes) and C-12 (site hazards) are read-only lists with a methodology note (24 Dec). Each answer carries
+its own dataset version and sources, so the pack and the source-health screen can name them. None of them feeds a score or a rank.
 """
 
 from dataclasses import dataclass
@@ -86,7 +87,12 @@ PRODUCTS: tuple[Product, ...] = (
              Req(f"{C}/scores/history", (("subject", "country:CN"),)), Req(f"{C}/scores/history", (("subject", "country:RU"),)),
              Req(f"{C}/scores/countries/CN"), Req(f"{C}/scores/countries/RU"), Req(f"{C}/scores/countries/KR"))),  # live answered 404 for the two producer-score detail paths
     Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, (Req(f"{C}/entities", pages=1),)),  # live follows next_cursor to the end; replay serves the pages that were saved
-    Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440, supported=False),
+    Product("c08", "src-credibl-c08_export_controls", "Credibl C-08 Export controls", 72, 1440,
+            (Req(f"{C}/export-controls/notices"), Req(f"{C}/export-controls/measures"), Req(f"{C}/export-controls/methodology"))),
+    Product("c11", "src-credibl-c11_sea_routes", "Credibl C-11 Sea routes", 72, 1440,
+            (Req(f"{C}/sea-routes/lanes"), Req(f"{C}/sea-routes/chokepoints"), Req(f"{C}/sea-routes/methodology"))),
+    Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440,
+            (Req(f"{C}/site-hazards"), Req(f"{C}/site-hazards/methodology"))),
 )
 BY_KEY = {p.key: p for p in PRODUCTS}
 SOURCE_IDS = tuple(p.source_id for p in PRODUCTS)
@@ -197,6 +203,13 @@ def path_allowed(product: Product, path: str, *, now: datetime) -> bool:
         return True  # one company: a stored answer is served, a missing one is 404
     if product.key == "c05" and path == f"{C}/publications":
         return True  # the registry's published versions, read with the health poll
+    # One notice, one measure, one lane, one site: a stored answer is served, a missing one is 404.
+    if product.key == "c08" and (path.startswith(f"{C}/export-controls/notices/") or path.startswith(f"{C}/export-controls/measures/")):
+        return True
+    if product.key == "c11" and (path.startswith(f"{C}/sea-routes/lanes/") or path.startswith(f"{C}/sea-routes/chokepoints/")):
+        return True
+    if product.key == "c12" and path.startswith(f"{C}/site-hazards/") and path != f"{C}/site-hazards/methodology":
+        return True
     if product.key == "c07" and (path.startswith(f"{C}/scores/countries/") or path.startswith(f"{C}/scores/producers/")):
         return True
     return False

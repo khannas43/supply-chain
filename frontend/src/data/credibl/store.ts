@@ -21,12 +21,12 @@ export interface StoredAnswer extends Envelope<unknown> {
   degraded?: boolean
 }
 
-type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'c09' | 'health'
+type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'c08' | 'c09' | 'c11' | 'c12' | 'health'
 
 const cache = new Map<string, StoredAnswer>()
 let ready = false
 let missing: string | null = null
-const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', c09: 'sample', health: 'sample' }
+const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', c08: 'sample', c09: 'sample', c11: 'sample', c12: 'sample', health: 'sample' }
 // Products whose stored answers reached this browser. C-09 is optional: it is absent in the demo builds and until its switch is on.
 const present = new Set<ProductKey>()
 export const crediblPresent = (product: ProductKey) => present.has(product)
@@ -109,7 +109,7 @@ function hydrateSamples() {
   fromSample('c07-02-country-KR', `${C}/scores/countries/KR`, '', 'c07')
 }
 
-const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', c09: 'C-09', health: 'health' }
+const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', c08: 'C-08', c09: 'C-09', c11: 'C-11', c12: 'C-12', health: 'health' }
 
 function take(rows: StoredAnswer[], product: ProductKey) {
   if (!rows.length) throw new CrediblMissing(LABEL[product])
@@ -130,6 +130,9 @@ function productOf(path: string): string {
   if (path.includes('/trade')) return 'C-03'
   if (path.includes('/prices')) return 'C-04'
   if (path.includes('/entities')) return 'C-09'
+  if (path.includes('/export-controls')) return 'C-08'
+  if (path.includes('/sea-routes')) return 'C-11'
+  if (path.includes('/site-hazards')) return 'C-12'
   if (path.includes('/sites') || path.includes('/publications')) return 'C-05'
   if (path.includes('/scores')) return 'C-07'
   return 'C-02'
@@ -179,6 +182,20 @@ export async function loadC09(): Promise<boolean> {
     take(rows, 'c09')
     return true
   } catch { return false }
+}
+
+/** C-08 (export controls), C-11 (sea routes) and C-12 (site hazards) are optional like C-09: they load after first paint, and are absent in the demo builds
+ * and until each product's switch is on. Each is read on its own, so one that fails does not hide the others. Returns the products now present. */
+export async function loadExtras(): Promise<ProductKey[]> {
+  if (STANDALONE) return []
+  const got: ProductKey[] = []
+  await Promise.all((['c08', 'c11', 'c12'] as const).map(async (product) => {
+    try {
+      const rows = await api.get<StoredAnswer[]>(`/credibl/answers/${product}`)
+      if (rows.length) { take(rows, product); got.push(product) }
+    } catch { /* not stored: nothing is shown for it */ }
+  }))
+  return got
 }
 
 export async function hydrateCredibl(): Promise<void> {

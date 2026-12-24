@@ -134,7 +134,7 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('the issued pack has its eight sections', (await p.locator('.pack h3').count()) === 8)
   const before = await p.locator('.pack').innerText()
   await p.goto(as('/comparison', 'u-analyst-a')); await p.getByRole('button', { name: 'Cost-led' }).click()
-  await p.goto(as('/decision', 'u-analyst-a')); await p.getByRole('button', { name: 'Open', exact: true }).click()
+  await p.goto(as('/decision', 'u-analyst-a')); await p.getByRole('button', { name: 'Open', exact: true }).click(); await p.waitForSelector('[aria-label="Issued pack version 1"]') // the same wait as before the first read: read the pack once it is drawn, not straight after the click
   ok('an issued pack does not change when weightings change', (await p.locator('.pack').innerText()) === before)
   await p.screenshot({ path: OUT + 'pack.png', fullPage: true }).catch(() => undefined)
   ok('no script errors in the journey', errors.length === 0, errors.join(' | '))
