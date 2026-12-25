@@ -175,6 +175,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow-sm); }
 .card > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 8px; }
 .card > header h2 { font-size: 15.5px; }
+.card > header .fold-toggle { margin-left: auto; flex: none; min-width: 32px; min-height: 32px; padding: 0; align-self: center; }
 .grid { display: grid; gap: 14px; }
 .grid.tiles { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }

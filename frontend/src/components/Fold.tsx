@@ -1,5 +1,5 @@
 // A card whose body can be folded away, so a long screen can be read in parts. The card's <header> stays; the rest hides (it stays in the page, so it keeps its state).
-// Open by default. The choice is kept for the tab's session (not saved on a server) and "Fold all" / "Open all" act on every card of a screen.
+// Open by default. Each section has its own chevron button at the right end of its header; the choice is kept for the tab's session (not saved on a server).
 import { Children, cloneElement, isValidElement, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 
 const closed = new Set<string>()
@@ -13,9 +13,6 @@ try { for (const k of JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as string[
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify([...closed])) } catch { /* private mode */ } }
 const useFolds = () => useSyncExternalStore(subscribe, () => version)
 
-export const foldAll = (screen: string, ids: readonly string[], fold: boolean) => { for (const id of ids) fold ? closed.add(key(screen, id)) : closed.delete(key(screen, id)); save(); emit() }
-export function useAnyFolded(screen: string, ids: readonly string[]) { useFolds(); return ids.some((id) => closed.has(key(screen, id))) }
-
 export function Fold({ screen, id, children, ...rest }: { screen: string; id: string; children: ReactNode } & Record<string, unknown>) {
   useFolds()
   const shut = closed.has(key(screen, id))
@@ -25,12 +22,12 @@ export function Fold({ screen, id, children, ...rest }: { screen: string; id: st
   const body = kids.filter((_, i) => i !== at)
   const toggle = () => { if (shut) closed.delete(key(screen, id)); else closed.add(key(screen, id)); save(); emit() }
   const button = (
-    <button type="button" className="linkbtn fold-toggle" aria-expanded={!shut} aria-controls={`fold-${screen}-${id}`} onClick={toggle} data-testid={`fold-${id}`}
-      title={shut ? 'Open this section' : 'Fold this section away'} style={{ marginRight: 6 }}>{shut ? '▸' : '▾'}<span className="sr-only"> {shut ? 'Open section' : 'Fold section'}</span></button>
+    <button type="button" className="btn fold-toggle" aria-expanded={!shut} aria-controls={`fold-${screen}-${id}`} onClick={toggle} data-testid={`fold-${id}`}
+      title={shut ? 'Open this section' : 'Fold this section away'}><span aria-hidden="true">{shut ? '▸' : '▾'}</span><span className="sr-only"> {shut ? 'Open section' : 'Fold section'}</span></button>
   )
   return (
     <section className="card" {...rest}>
-      {head ? cloneElement(head, undefined, button, ...Children.toArray(head.props.children)) : null}
+      {head ? cloneElement(head, undefined, ...Children.toArray(head.props.children), button) : null}
       <div id={`fold-${screen}-${id}`} hidden={shut}>{body}</div>
     </section>
   )

@@ -8,7 +8,8 @@ const browser = await launch()
 const { page: p, errors } = await devPage(browser)
 await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('[data-testid="risk-CN"]'); await p.waitForTimeout(800)
 const rows = (sel) => p.locator(sel).count()
-const IDS = ['reserve-years', 'import-dependency', 'production', 'reserves', 'price-proxy', 'trade-flows', 'risk-card']
+// CHANGED (expected, not loosened): "Fold all" removed and every section has its own chevron, Source editions included (25 Dec).
+const IDS = ['reserve-years', 'source-editions', 'import-dependency', 'production', 'reserves', 'price-proxy', 'trade-flows', 'risk-card']
 
 ok('every section is open at first, with a fold button', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'true'))
 const before = await rows('[data-testid="risk-card"] tbody tr')
@@ -17,12 +18,15 @@ ok('folding hides the section body and keeps its heading', !(await p.locator('[d
 ok('the fold button says it is closed', (await p.getByTestId('fold-risk-card').getAttribute('aria-expanded')) === 'false')
 await p.getByTestId('fold-risk-card').click()
 ok('opening shows it again with the same rows', (await p.locator('[data-testid="risk-card"] table').first().isVisible()) && (await rows('[data-testid="risk-card"] tbody tr')) === before)
-await p.getByTestId('fold-all').click()
-ok('"Fold all" closes every section', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'false') && /Open all/.test(await p.getByTestId('fold-all').innerText()))
+ok('there is no "Fold all sections" button', (await p.getByTestId('fold-all').count()) === 0)
+for (const id of IDS) await p.getByTestId(`fold-${id}`).click()
+ok('each section folds by its own icon', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'false'))
+const boxes = await Promise.all(IDS.map(async (i) => { const b = await p.getByTestId(`fold-${i}`).boundingBox(); const h = await p.getByTestId(`fold-${i}`).locator('xpath=ancestor::header[1]').boundingBox(); return { size: Math.min(b.width, b.height), gap: h.x + h.width - (b.x + b.width) } }))
+ok('the icon is at least 32 px and sits at the right end of its header', boxes.every((x) => x.size >= 32 && x.gap < 2), JSON.stringify(boxes))
 await p.reload(); await p.waitForSelector('[data-testid="fold-risk-card"]')
 ok('the choice stays when the page is opened again in the tab', (await p.getByTestId('fold-risk-card').getAttribute('aria-expanded')) === 'false')
-await p.getByTestId('fold-all').click()
-ok('"Open all" opens every section', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'true'))
+for (const id of IDS) { await p.getByTestId(`fold-${id}`).focus(); await p.keyboard.press('Enter') }
+ok('and each opens again from the keyboard', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'true'))
 await p.waitForSelector('[data-testid="risk-CN"]')
 
 // filters
@@ -53,6 +57,26 @@ if (await p.locator('#f-measure').count()) {
   ok('"Export measure in force" keeps only countries with a measure (China)', m.includes('risk-CN') && m.length < all, m.join(','))
   await p.uncheck('#f-measure')
 }
+// trade: the year is the one Credibl answered, for every product and importer (25 Dec)
+const dep = p.getByTestId('import-dependency')
+ok('the import dependency section has rows and names the answered year', (await dep.locator('tbody tr').count()) > 1 && /Import dependency, APT \(HS 2841\.80\), 2024/.test(await dep.innerText()))
+ok('it offers every product Credibl answered', (await dep.locator('#f-dep-product option').count()) === 4)
+await p.selectOption('#f-dep-product', 'metal')
+ok('choosing a product shows its importers', /tungsten metal, 2024/.test(await dep.locator('h2').innerText()) && /of 161/.test(await dep.innerText()))
+await p.selectOption('#f-dep-product', 'apt')
+const fl = p.getByTestId('trade-flows')
+await fl.locator('tbody tr td:nth-child(4)').first().waitFor()
+const firstImporter = await p.inputValue('#f-flow-importer')
+ok('main trade flows has rows for the largest importer, ranked, with the coverage said', (await fl.locator('tbody tr').count()) > 0 && /Partner detail for \d+ of \d+ importers/.test(await fl.innerText()), firstImporter)
+await p.selectOption('#f-flow-importer', { index: 1 })
+await p.waitForTimeout(800)
+ok('picking another importer fetches and shows its list', (await p.inputValue('#f-flow-importer')) !== firstImporter && (await fl.locator('tbody tr td:nth-child(4)').count()) > 0)
+// past figures revised by USGS
+const ed = p.getByTestId('source-editions')
+ok('the revisions part is named and explained, with a year for each past year', /Past figures revised by USGS/i.test(await ed.innerText()) && /what the earlier edition said/.test(await ed.innerText()) && (await ed.locator('#f-rev-year option').allInnerTexts()).join() === '2021,2022,2023,2024')
+const none = []
+for (const y of ['2022', '2023', '2024']) { await p.selectOption('#f-rev-year', y); none.push((await ed.getByTestId('revision-none').count()) === 1 || (await ed.locator('[data-testid^="correction-"]').count()) > 0) }
+ok('a year shows its revisions or says it has none', none.every(Boolean))
 await p.fill('#f-reserves', 'chin')
 const resRows = await p.locator('[data-testid="reserve-years"] tbody tr').allInnerTexts()
 ok('the reserves table filters by country', resRows.length >= 1 && resRows.every((t) => /chin/i.test(t)), resRows.join(' | '))

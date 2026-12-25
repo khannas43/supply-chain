@@ -10,7 +10,10 @@ export const COMTRADE_NOTE = 'C-03 figures are derived from UN Comtrade: the dat
 
 interface PartnerRow { commodity: string; partner: string | null; name: string; rank?: number | null; withheld?: boolean; tungsten_t: CFigure; share: CFigure; value_share: CFigure; unit_value: CFigure; other_side: CFigure | null }
 interface PartnersMeta extends Meta { country: string; direction: string; product: string; codes: string[]; year: number; total: { tungsten_t: CFigure; unit_value: CFigure }; basis: string; value_basis: string }
-interface DependencyRow { commodity: string; country: string; imports_t: CFigure; top_source: string | null; top_share: CFigure; source_share: CFigure; source_hhi: CFigure; withheld_share: CFigure }
+interface DependencyRow { commodity: string; /** ISO code; for a group Credibl has no code for ("Other Asia"), its own key. */ country: string; country_key?: string; name?: string; label: string; imports_t: CFigure; top_source: string | null; top_share: CFigure; source_share: CFigure; source_hhi: CFigure; withheld_share: CFigure }
+export const isCountryCode = (c: string) => /^[A-Z]{2}$/.test(c)
+// The API gives the largest source as {name, partner, partner_key}; the draft sample gave the country code alone.
+const sourceCode = (s: unknown): string | null => (s && typeof s === 'object' ? ((s as { partner?: string | null }).partner ?? (s as { name?: string }).name ?? null) : ((s as string | null) ?? null))
 interface DependencyMeta extends Meta { product: string; codes: string[]; year: number; source: string }
 
 export interface Partners { country: string; direction: string; product: string; year: number; total: CFigure; meta: Meta; rows: PartnerRow[]; basis: string }
@@ -47,7 +50,7 @@ export function importDependency(product?: string): Dependency {
   const all = dependencyAnswers()
   const a = all.get(product ?? '') ?? all.get(dependencyProducts()[0] ?? '') ?? answer(`${C}/trade/dependency`)
   const e = a as unknown as Envelope<DependencyRow[]> & { meta: DependencyMeta }
-  return { product: e.meta.product, year: e.meta.year, meta: e.meta, rows: e.data ?? [], reason: e.data?.length ? null : (e.meta.unavailable_reason ?? null) }
+  return { product: e.meta.product, year: e.meta.year, meta: e.meta, rows: (e.data ?? []).map((r) => { const country = r.country ?? r.country_key ?? r.name ?? ''; return { ...r, country, label: isCountryCode(country) ? countryName(country) : r.name ?? country, top_source: sourceCode(r.top_source) } }), reason: e.data?.length ? null : (e.meta.unavailable_reason ?? null) }
 }
 /** A country's dependency row for one product, or null when the supplier gives none. */
 export const dependencyFor = (country: string, product = 'apt') => (dependencyProducts().includes(product) ? importDependency(product).rows.find((r) => r.country === country) ?? null : null)

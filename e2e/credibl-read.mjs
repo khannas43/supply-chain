@@ -16,13 +16,20 @@ const t = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 ok('Market reads stored C-02: China reserves 2,500,000 t W and production 67,000 t W', /2,500,000 t W/.test(t) && /67,000 t W/.test(t), t.slice(0, 200))
 // CHANGED (expected, not loosened): the Market badge "Sample answers" is now the data strip, "Credibl Sample" (owner decision 25 Dec)
 ok('Market labels replayed answers Sample, never Real sample answers', /Credibl Sample/.test(t) && /Sample data: C-02/.test(t) && !/Real sample answers/.test(t) && !/Real data: C-02/.test(t))
-// CHANGED (expected, not loosened): live 2025 trade is not yet published, so US imports are not 2,377.7 t W and are not shown as 0
-ok('Market reads stored C-03: 2025 trade is not yet published, Sample data: C-03, and a missing import is not 0', /Sample data: C-03/.test(t) && !/Real data: C-03/.test(t) && !/2,377\.7 t W/.test(t) && !/\b0 t W\b/.test(t), t.slice(0, 240))
+// CHANGED (expected, not loosened): C-03 is asked with no year, so the screen shows Credibl's newest, 2024, with rows (25 Dec); 2025 is not asked for.
+ok('Market reads stored C-03: the answered year 2024 with rows, Sample data: C-03, and a missing import is not 0', /Sample data: C-03/.test(t) && !/Real data: C-03/.test(t) && /Import dependency, APT \(HS 2841\.80\), 2024/.test(t) && !/(^| )0 t W\b/.test(t) && (await p.locator('[data-testid="import-dependency"] tbody tr').count()) > 1, t.slice(0, 240))
+await p.locator('[data-testid="trade-flows"] tbody tr td:nth-child(4)').first().waitFor()
+ok('main trade flows has rows', (await p.locator('[data-testid="trade-flows"] tbody tr').count()) > 0)
 ok('Market shows ferro-tungsten volatility labelled trend only, and the APT benchmark is not covered', /Volatility, ferro-tungsten/.test(t) && /trend only/.test(await p.locator('[data-testid="price-volatility"]').innerText()) && /Not covered \(no APT benchmark licensed\)/.test(t))
 ok('Kazakhstan reserves stay missing, never 0', /Not available: the source prints NA/.test(await p.locator('[data-testid="reserve-years"] tr', { hasText: 'Kazakhstan' }).innerText()))
 ok('the page called the stored-answer API for C-01 to C-07', ['c01', 'c02', 'c03', 'c04', 'c05', 'c07'].every((k) => calls.some((u) => u.includes(`/api/credibl/answers/${k}`))), calls.filter((u) => /credibl/.test(u)).join(' '))
 ok('the page did not call Credibl itself', !calls.some((u) => /credibl-replay|\/v1\/commodities/.test(u) && !/\/api\//.test(u)))
 ok('no trade value is shown on Market', !/value share|trade value|net weight/i.test(t))
+
+await goto('/network')
+await p.locator('[data-layer="corridors"]').check()
+await p.locator('.react-flow__edge.link-corridor').first().waitFor({ timeout: 30000 }).catch(() => undefined)
+ok('the trade links are on Supply network', (await p.locator('.react-flow__edge.link-corridor').count()) > 0)
 
 await goto('/suppliers/A')
 await p.waitForSelector('[data-testid="conversion-working"]')
