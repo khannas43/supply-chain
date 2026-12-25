@@ -827,3 +827,20 @@ class HitReview(Base):
     dataset_version: Mapped[str | None] = mapped_column(String(100))
     decided_role: Mapped[str | None] = mapped_column(String(40))
     hit_fingerprint: Mapped[str | None] = mapped_column(String(64))  # of every list entry Credibl gave for the company when the person decided
+
+
+class SourceAlert(Base):
+    """An in-app alert on Source health: a Credibl source turned stale, or a product degraded. For the Data Steward and the Platform Admin.
+    One open alert per source and kind; it clears when the condition ends and a new one opens if it returns."""
+
+    __tablename__ = "source_alert"
+    __table_args__ = (
+        CheckConstraint("kind IN ('stale', 'degraded')", name="ck_source_alert_kind"),
+        Index("ux_source_alert_open", "source_id", "kind", unique=True, postgresql_where=text("cleared_at IS NULL")),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    detail: Mapped[str] = mapped_column(Text)
+    raised_at: Mapped[datetime] = mapped_column(TS)
+    cleared_at: Mapped[datetime | None] = mapped_column(TS)

@@ -45,6 +45,7 @@ export function csvOf(p: PackData, version?: number, c07Numbers = false) {
   L.push(row('3. Scores and ratings'))
   L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
   L.push(row('Per tonne WO3 conversion', aptContentStatement()))
+  p.ranked.forEach((r) => L.push(row('WO3 content used', r.name, r.assay === undefined ? 'Not recorded' : r.assay === null ? 'Not available' : `${r.assay.pct}%`, r.assay?.label ?? '')))
   L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, tidy(p.priceReference.detail), p.priceReference.notice] : [PRICE_UNRECORDED])))
   L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
   p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
@@ -87,6 +88,11 @@ export function csvOf(p: PackData, version?: number, c07Numbers = false) {
   L.push(row('Credibl versions in force when issued'))
   if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', [v.methodology, v.revisions && Object.keys(v.revisions).length ? `revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(' ')}` : '', v.inputs && Object.keys(v.inputs).length ? `built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'none'}`).join(' ')}` : ''].filter(Boolean).join('; '), v.fetchedAt ?? '')))
   else L.push(row('Credibl versions not recorded'))
+  L.push('')
+  L.push(row('Credits'))
+  if (p.credits === undefined) L.push(row('Credit lines not recorded: this pack was issued before they were kept'))
+  else if (p.credits.length === 0) L.push(row('No Credibl data in this pack'))
+  else p.credits.forEach((c) => L.push(row('Credit', c)))
   return L.join('\n')
 }
 
@@ -162,9 +168,10 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       <Section n={6} title="Landed-cost build-up">
         <p className="muted small" style={{ margin: '0 0 6px' }}>Per t WO₃ uses {aptContentStatement()}</p>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>Basis</th><th>Source and date</th></tr></thead>
+          <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>WO₃ content used</th><th>Basis</th><th>Source and date</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{(r.perTonneWo3 == null ? '–' : usd(r.perTonneWo3))}</td>
+              <td className="small" data-testid={`pack-assay-${r.id}`}>{r.assay === undefined ? 'Not recorded' : r.assay === null ? 'Not available' : <>{r.assay.pct}% <span className="muted">({r.assay.label})</span></>}</td>
               <td className="small">{r.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>} {r.costNote}</td><td className="small">{r.priceBasis}</td></tr>
           ))}</tbody></DataTable></div>
       </Section>
@@ -207,6 +214,10 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
             ))}
           </ul>
         ) : <p className="small muted" style={{ margin: '2px 0 0' }}>Credibl versions not recorded.</p>}
+        <strong className="small" style={{ display: 'block', marginTop: 6 }}>Credits</strong>
+        {p.credits === undefined ? <p className="small muted" style={{ margin: '2px 0 0' }} data-testid="pack-credits">Credit lines not recorded: this pack was issued before they were kept.</p>
+          : p.credits.length === 0 ? <p className="small muted" style={{ margin: '2px 0 0' }} data-testid="pack-credits">No Credibl data in this pack.</p>
+          : <ul className="small" data-testid="pack-credits" style={{ margin: '2px 0 0', paddingLeft: 18 }}>{p.credits.map((c) => <li key={c}>{c}</li>)}</ul>}
       </Section>
       {p.simulatedEvents && p.simulatedEvents.length > 0 && (
         <Section n={9} title="Simulated events and mitigation">

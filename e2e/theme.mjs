@@ -267,7 +267,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
     ['Simulated (on a box)', '/network', (p) => p.locator('.gnode .gn-sub', { hasText: 'Simulated' }).first(), null, sim],
     ['Simulated (page label)', '/risk-event', (p) => p.locator('.badge', { hasText: /Simulated/ }).first()],
     // CHANGED (expected, not loosened): Market badge reads Sample answers while answers are replayed
-    ['Sample answers (badge)', '/market', (p) => p.locator('.badge', { hasText: /Sample answers/ }).first()],
+    // CHANGED (expected, not loosened): the badge is the data strip's "Credibl Sample" (owner decision 25 Dec)
+    ['Sample answers (badge)', '/market', (p) => p.locator('.badge', { hasText: /Credibl Sample/ }).first()],
     ['Stale (marker)', '/market', (p) => p.locator('.badge', { hasText: /^Stale$/ }).first()],
     ['Not reported (badge)', '/market', (p) => p.locator('.badge', { hasText: /Not reported/ }).first()],
     ['Not available (text)', '/market', (p) => p.getByText(/^Not available/).first()],

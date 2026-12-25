@@ -445,17 +445,18 @@ export function riskView(g: Graph, numbers: boolean): PresetResult {
 const RATING_TEXT: Record<Rating, string> = { green: 'Green', amber: 'Amber', red: 'Red', unknown: 'No rating', insufficient: 'Insufficient data' }
 
 // ---- export ----
-export const CSV_COLUMNS = ['from', 'from_type', 'to', 'to_type', 'link', 'basis', 'source', 'as_of', 'licence', 'confidence', 'valid', 'representative', 'simulated'] as const
+export const CSV_COLUMNS = ['from', 'from_type', 'to', 'to_type', 'link', 'basis', 'source', 'as_of', 'licence', 'confidence', 'valid', 'representative', 'simulated', 'credit'] as const
 const cell = (v: string) => `"${v.replace(/"/g, '""')}"`
 export interface CsvResult { csv: string; rows: number; withheld: number }
 /** The links on screen as CSV: basis, source, as-of date, licence, confidence, validity, and a Representative and a Simulated flag on every row. A link whose licence
  *  does not allow export is left out and counted in `withheld` (the page says so); a link the licence does not allow us to show is not in the graph, so it is not here. */
-export function linksCsv(g: Graph, links: GLink[], exportable: (l: GLink) => boolean, onSimulatedPath: (l: GLink) => boolean): CsvResult {
+/** creditOf: the credit lines the Credibl data behind a link asks for (D-01), joined; empty for a link that rests on none. */
+export function linksCsv(g: Graph, links: GLink[], exportable: (l: GLink) => boolean, onSimulatedPath: (l: GLink) => boolean, creditOf: (l: GLink) => string = () => ''): CsvResult {
   const ok = links.filter(exportable)
   const lines = [CSV_COLUMNS.join(','), ...ok.map((l) => {
     const a = g.byId[l.from]; const b = g.byId[l.to]
     return [a.name, KIND_LABEL[a.kind], b.name, KIND_LABEL[b.kind], LINK_LABEL[l.kind], l.inferred ? 'Inferred' : BASIS_LABEL[l.basis], l.source, l.asOf ?? NOT_SUPPLIED, l.licence, l.confidence, l.validity,
-      l.representative ? 'Representative' : 'No', onSimulatedPath(l) ? 'Simulated' : 'No'].map(cell).join(',')
+      l.representative ? 'Representative' : 'No', onSimulatedPath(l) ? 'Simulated' : 'No', creditOf(l)].map(cell).join(',')
   })]
   return { csv: lines.join('\n') + '\n', rows: ok.length, withheld: links.length - ok.length }
 }

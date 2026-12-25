@@ -113,6 +113,9 @@ def poll_credibl(next_at: dict[str, float] | None = None) -> dict[str, float]:
         if client is not None:
             with Session(get_engine()) as session:
                 nxt.update(credibl.poll_due(session, client, settings, nxt))
+                from . import source_alerts
+                source_alerts.sync(session)  # a source that turned stale or a product that degraded raises its in-app alert
+                session.commit()
                 if settings.credibl_health_enabled and client.mode != "simulated" and time.monotonic() >= nxt.get("publications", 0.0):
                     from .credibl.publications import poll_publications
                     poll_publications(session, client)  # with the health poll: the registry's published versions (a 403 or 404 is a quiet note)

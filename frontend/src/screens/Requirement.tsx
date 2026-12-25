@@ -15,6 +15,7 @@ export function Requirement() {
 
   const volumeOk = Number.isFinite(requirement.volumeT) && requirement.volumeT > 0
   const deliveryOk = requirement.delivery.trim().length > 0
+  const assayBad = requirement.assay != null && !(Number.isFinite(requirement.assay) && requirement.assay > 0 && requirement.assay <= 1)
   // the supplier table: every candidate, with columns that follow the form, grade, volume and timeframe chosen above (nothing to save)
   const [f, setF] = useState({ q: '', country: '', qual: '', emerging: false, offers: false, covers: false })
   const grade = requirement.grade
@@ -83,6 +84,14 @@ export function Requirement() {
             <label htmlFor="r-grade">Grade</label>
             <select id="r-grade" aria-describedby="r-grade-help" value={requirement.grade} onChange={(e) => set('grade', e.target.value)}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select>
             <div id="r-grade-help" className="muted small" data-testid="req-assay-help">Use the assay on your contract or certificate. 0.885 is the minimum specification, used only when you have no assay.</div>
+          </div>
+          <div className="field">
+            <label htmlFor="r-assay">Assay (% WO₃, optional)</label>
+            <input id="r-assay" type="number" min={0} max={100} step="0.01" placeholder="Minimum specification" value={requirement.assay != null && Number.isFinite(requirement.assay) ? Math.round(requirement.assay * 10000) / 100 : ''} aria-invalid={assayBad}
+              onChange={(e) => set('assay', e.target.value === '' ? null : Number(e.target.value) / 100)} />
+            {assayBad
+              ? <span className="bad-text small" role="alert" data-testid="req-assay-error">Enter a WO₃ content above 0 and up to 100, or leave it empty.</span>
+              : <span className="muted small" data-testid="req-assay-note">{requirement.assay != null ? 'Used for every supplier that has no assay of its own on its quote.' : 'Empty: the minimum specification is used (0.885 for APT), and says so.'}</span>}
           </div>
           <div className="field">
             <label htmlFor="r-vol">Volume (tonnes)</label>

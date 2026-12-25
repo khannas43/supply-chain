@@ -173,6 +173,26 @@ export function answer(path: string, paramsKey = ''): StoredAnswer {
   throw new CrediblMissing(productOf(path))
 }
 
+/** The credit lines an export must carry for the Credibl data it rests on (D-01): that the data is Credibl's, and the attribution each source asks for.
+ * `products` limits it to those products (such as "C-03"); empty means every stored product. Sorted, one line each, nothing invented: a source with no attribution adds none. */
+export function creditLines(products: string[] = []): string[] {
+  const wanted = new Set(products)
+  const lines = new Set<string>()
+  const seen = new Set<string>()
+  for (const a of cache.values()) {
+    const product = productOf(a.path)
+    if (product === 'health' || (wanted.size && !wanted.has(product))) continue
+    seen.add(product)
+    for (const src of (a.meta?.sources ?? []) as { attribution?: string | null }[]) {
+      const t = (src.attribution ?? '').trim()
+      if (t) lines.add(t)
+    }
+  }
+  if (!seen.size) return []
+  const words = new Set([...seen].map((p) => crediblWord(p)))
+  return [`Data supplied by Credibl (${[...words].join(', ')})`, ...[...lines].sort((x, y) => x.localeCompare(y))]
+}
+
 /** Every stored answer at this exact path, whatever its parameters (the entity list is stored once per question). */
 export const answersAt = (path: string): StoredAnswer[] => [...cache.values()].filter((x) => x.path === path)
 /** Every stored answer whose path passes the test. */

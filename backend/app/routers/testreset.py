@@ -38,6 +38,7 @@ def reset_stores(session: Session = Depends(get_session)) -> dict:
     if not get_settings().test_endpoints:
         raise HTTPException(404, "Not found")
     session.execute(text("TRUNCATE TABLE quote_file, issued_pack RESTART IDENTITY"))
+    session.execute(text("DELETE FROM source_alert"))
     session.execute(text("DELETE FROM decision_state"))
     session.execute(text("DELETE FROM hit_review"))
     session.execute(text("DELETE FROM supplier_match"))
@@ -49,6 +50,46 @@ def reset_stores(session: Session = Depends(get_session)) -> dict:
     access_store.restore(session)
     session.commit()
     return {"ok": True, "cleared": list(STORES)}
+
+
+_SAVED: dict[str, tuple] = {}
+
+
+@router.post("/source-state")
+def source_state(body: dict, session: Session = Depends(get_session)) -> dict:
+    """Test only: make a source look stale or degraded, or put it back. Body: {sourceId, hoursStale?, degraded?, restore?}. The source is switched on and given a last usable time."""
+    if not get_settings().test_endpoints:
+        raise HTTPException(404, "Not found")
+    from datetime import timedelta
+    from .. import clock
+    from ..models import CreditblResponse, Source, SourceAlert
+    src = session.get(Source, body["sourceId"])
+    if src is None:
+        raise HTTPException(404, "No such source")
+    if body.get("restore"):
+        saved = _SAVED.pop(src.id, None)
+        if saved:
+            src.enabled, src.last_usable, src.last_attempt = saved[0], saved[1], saved[2]
+            for rid in saved[3]:
+                row = session.get(CreditblResponse, rid)
+                if row is not None:
+                    row.degraded = False
+        session.query(SourceAlert).filter(SourceAlert.source_id == src.id).delete()
+        session.commit()
+        return {"ok": True, "restored": bool(saved)}
+    saved = _SAVED.setdefault(src.id, (src.enabled, src.last_usable, src.last_attempt, []))
+    src.enabled = True
+    now = clock.now()
+    src.last_attempt = now
+    src.last_usable = now - timedelta(hours=float(body["hoursStale"])) if body.get("hoursStale") is not None else (src.last_usable or now)
+    if body.get("degraded"):
+        row = session.query(CreditblResponse).filter(CreditblResponse.source_id == src.id, CreditblResponse.page == 1).order_by(CreditblResponse.id.desc()).first()
+        if row is None:
+            raise HTTPException(409, "That source has no stored answer to mark")
+        row.degraded = True
+        saved[3].append(row.id)
+    session.commit()
+    return {"ok": True}
 
 
 @router.post("/audit-tamper")

@@ -5,6 +5,8 @@ import '@xyflow/react/dist/style.css'
 import { useResolvedTheme } from '../theme'
 import { DataTable } from '../components/DataTable'
 import { DataStrip } from '../components/DataStrip'
+import { creditLines } from '../data/credibl/store'
+import { productIdsIn } from '../data/products'
 import { PageHead } from '../components/ui'
 import { useScopeKey } from '../components/ScopeSync'
 import { edgeTypes, nodeTypes, type NodeData } from '../components/netflow'
@@ -218,7 +220,7 @@ function NetworkInner() {
   const countries = useMemo(() => graph.nodes.filter((n) => n.kind === 'country').sort((a, b) => a.name.localeCompare(b.name)), [graph])
   // the export goes through the same licence rule as every other export (prototype/licence.ts). A link of ours that is invented carries no third-party licence;
   // a real one is checked against its licence text.
-  const csvOut = useMemo(() => linksCsv(graph, shown.links, (l) => l.representative || l.kind === 'located' || ruleFor(l.licence).exportable, (l) => !!exposure[l.from] && !!exposure[l.to]), [graph, shown.links, exposure])
+  const csvOut = useMemo(() => linksCsv(graph, shown.links, (l) => l.representative || l.kind === 'located' || ruleFor(l.licence).exportable, (l) => !!exposure[l.from] && !!exposure[l.to], (l) => (l.representative ? '' : creditLines(productIdsIn(l.source)).join(' | '))), [graph, shown.links, exposure])
   const downloadCsv = () => {
     const url = URL.createObjectURL(new Blob([csvOut.csv], { type: 'text/csv' }))
     const a = document.createElement('a'); a.href = url; a.download = `supply-network-links${sim ? '-simulated-preview' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)

@@ -94,6 +94,8 @@ class Quote(_Strict):
     split: Split | None = None
     paymentTerms: str | None = Field(default=None, max_length=200)
     fx: Fx | None = None
+    # the supplier's own assay: WO3 content as a share above 0 and up to 1; absent means the requirement's assay or the minimum specification
+    assay: float | None = Field(default=None, gt=0, le=1)
     missing: list[Literal["freight", "insurance", "handling", "tariff"]] | None = None
 
 

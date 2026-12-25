@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     credibl_token_url: str = ""  # empty: <base address>/oauth/token
     credibl_client_id: str = ""
     credibl_client_secret: str = ""
+    credibl_client_secret_file: str = ""  # a file holding the secret; read again at each token request, so a swapped secret is picked up with no restart
     credibl_token_auth: str = "form"  # how the client id and secret are sent: form body or basic
     credibl_timeout_seconds: float = 30.0
     credibl_samples_dir: str = ""  # empty: backend/seed/credibl-samples (copied from docs/ by scripts/sync-credibl-backend-samples.sh)

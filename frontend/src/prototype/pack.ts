@@ -18,10 +18,13 @@ import {
   type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
 import { packScreening, type PackScreening } from '../data/credibl/c09'
+import { creditLines } from '../data/credibl/store'
 
 // The decision pack as plain data, so an issued pack is a frozen snapshot that later quote or weighting changes cannot alter.
 export interface PackSupplier { id: string; name: string; country: string; emerging: boolean; status: string; sanctions?: string; screening?: PackScreening; reasons: string[]; missing: string[]; total: number; indicative: boolean; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[] }
-export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number | null; indicative: boolean; goods: number; freight: number; tariff: number; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[]; staleMetrics: number; costNote: string }
+export interface PackRanked { rank: number; id: string; name: string; overall: number; dims: Record<Dim, number>; ratings: Record<Dim, string>; total: number; perTonneWo3: number | null; indicative: boolean; goods: number; freight: number; tariff: number; coveragePct: number; confidence: string; priceBasis: string; unknownCosts?: string[]; staleMetrics: number; costNote: string
+  /** The WO3 content this supplier's per-tonne figure used and where it came from (its quote, the requirement, or the minimum specification). Absent on packs issued before this was recorded. */
+  assay?: { pct: number; source: 'quote' | 'requirement' | 'minimum'; label: string } | null }
 export interface PackDetail { name: string; country: string; metrics: { c07?: boolean; representative?: boolean; label: string; score: number | null; rating: string; source: string; asOf: string; licence: string; tier: string; exportable: boolean; stale: boolean; standIn?: string; notAvailable?: string }[] }
 export interface PackData {
   generatedAt: string
@@ -50,6 +53,8 @@ export interface PackData {
   rules: { taxonomyVersion?: number | null; greenBelow: number; redAbove: number; minCoveragePct: number; priceGoodPct: number; priceBadPct: number; defaultWeights: Record<Dim, number>; weightMin: number; weightMax: number; limit: number | null; lastChange: string }
   /** Credibl dataset (and C-07 methodology) in force when issued. Absent on packs issued before this existed. */
   crediblVersions?: CrediblVersionStamp[]
+  /** The credit lines the Credibl data in this pack asks for, recorded when it was issued (D-01). Absent on packs issued before this existed. */
+  credits?: string[]
 }
 
 const priceBasisOf = (indicative: boolean, quotedOn: string | undefined, reference: string) =>
@@ -79,6 +84,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     total: a.landed.total, perTonneWo3: a.landed.perTonneWo3, indicative: a.landed.indicative, goods: a.landed.goods, freight: a.landed.freight, tariff: a.landed.tariff,
     coveragePct: Math.round(a.coverage * 100), confidence: confidenceOf(a.landed, a.coverage, !!quoteOf(a.supplier)?.fx), unknownCosts: a.landed.unknown, priceBasis: priceBasisOf(a.landed.indicative, quoteOf(a.supplier)?.quotedOn, refName),
     staleMetrics: METRICS.filter((m) => (metricStale(m) || lossOf(m.product)) && metricScore(a.supplier, m.id) != null).length, costNote: a.landed.note,
+    assay: a.landed.assay ? { pct: Math.round(a.landed.assay.fraction * 10000) / 100, source: a.landed.assay.source, label: a.landed.assay.label } : null,
   }))
   const top = ranked.find((r) => r.id === recommendId)
   const reasons: string[] = []
@@ -152,6 +158,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
     crediblVersions: crediblStamp(shownLines(all.map((a) => ({ id: a.supplier.id, name: a.supplier.name, country: a.supplier.country })), req.delivery)),
+    credits: creditLines(crediblStamp().map((v) => v.product)),
   }
 }
 
