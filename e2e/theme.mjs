@@ -492,7 +492,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/market', 'u-analyst-a')
     const T = theme[0].toUpperCase() + theme.slice(1)
-    await p.getByTestId('story-menu').click(); await p.waitForTimeout(200)
+    // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; the start dialog opens at /story
+    await p.evaluate(() => { history.pushState({}, '', '/story'); dispatchEvent(new PopStateEvent('popstate')) }); await p.waitForSelector('[data-testid=story-start]'); await p.waitForTimeout(200)
     const dlg = await p.evaluate(() => { const d = document.querySelector('[data-testid=story-start]'); const ms = [d.querySelector('h2'), d.querySelector('p'), ...d.querySelectorAll('button')].map((el) => window.__measure(el)); return { ms, bg: getComputedStyle(d).backgroundColor, border: getComputedStyle(d).borderTopColor } })
     ok(`7d ${T}: the Story start dialog (title, text, Guided, Explore, Cancel) keeps AA contrast (lowest ${Math.min(...dlg.ms.map((m) => m.ratio))}:1)`, dlg.ms.every((m) => m.ratio >= 4.5))
     dlg.ms.forEach((m, i) => row(theme, 'Story mode', `start dialog element ${i + 1}`, m))

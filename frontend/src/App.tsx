@@ -1,4 +1,4 @@
-import { StoryLocked } from './components/StoryMode'
+import { StoryLocked, StoryStart } from './components/StoryMode'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from './components/Shell'
 import { ScopeSync } from './components/ScopeSync'
@@ -71,6 +71,7 @@ export default function App() {
             element={<Guard screen={s.id}>{BUILT[s.id] ?? <Placeholder screen={s} />}</Guard>}
           />
         ))}
+        <Route path="/story" element={<StoryStart />} />
         <Route path="/story/locked/:n" element={<StoryLocked />} />
         <Route path="/market/country/:code" element={<Guard screen="MS11"><Country /></Guard>} />
         <Route path="*" element={<Navigate to="/market" replace />} />

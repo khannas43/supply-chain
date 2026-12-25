@@ -20,6 +20,8 @@ First-time data: `docker compose exec api alembic upgrade head` then `docker com
 
 ## Frontend (`frontend/`)
 
+Story mode is not in the menu; open it at `/story`.
+
 React 18, TypeScript, Vite 5.
 
 | Path | What it is |
