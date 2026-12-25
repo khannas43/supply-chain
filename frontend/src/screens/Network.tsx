@@ -375,8 +375,8 @@ function NetworkInner() {
         <header><h2 id="network-links-heading">Links shown</h2><span className="muted small" data-testid="link-count">{shown.links.length} link{shown.links.length === 1 ? '' : 's'}</span>
           <button type="button" className="btn" data-testid="csv" onClick={downloadCsv} disabled={shown.links.length === 0}>Download CSV</button></header>
         <p className="muted small" style={{ marginTop: 0 }}>The table is the accessible alternative to the picture. The CSV has these rows, with basis, source, as-of date, licence, confidence and a Representative and a Simulated flag on every row.{csvOut.withheld > 0 && <span data-testid="csv-withheld"> {csvOut.withheld} link{csvOut.withheld === 1 ? ' is' : 's are'} shown here but left out of the export: the licence does not allow export.</span>}</p>
-        <div className="table-wrap"><DataTable>
-          <thead><tr><th>From</th><th>To</th><th data-info="linkType">Type</th><th data-info="basis">Basis</th><th data-info="sourceOf">Source</th><th data-info="asOfDate">As of</th><th data-info="licence">Licence</th><th data-info="linkConfidence">Confidence</th></tr></thead>
+        <div className="table-wrap"><DataTable noFilterBar>
+          <thead><tr><th>From</th><th>To</th><th data-info="linkType" data-filter>Type</th><th data-info="basis">Basis</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th><th data-info="licence" data-filter>Licence</th><th data-info="linkConfidence" data-filter>Confidence</th></tr></thead>
           <tbody>{shown.links.map((l) => (
             <tr key={l.id} data-testid={`link-${l.id}`}>
               <td>{nameOf(l.from)}</td><td>{nameOf(l.to)}</td><td>{LINK_LABEL[l.kind]}</td>

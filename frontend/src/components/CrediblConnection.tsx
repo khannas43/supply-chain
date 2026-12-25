@@ -28,7 +28,7 @@ export function CrediblConnection() {
       </div>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th data-info="dqProduct">Product</th><th data-info="schedule">Schedule</th><th data-info="lastPull">Last good pull</th><th data-info="lastAttempt">Last attempt</th><th data-info="fetched">Fetched</th><th data-info="mapped">Mapped</th><th data-info="quarantined">Quarantined</th><th data-info="result">Result</th></tr></thead>
+          <thead><tr><th data-info="dqProduct" data-filter>Product</th><th data-info="schedule">Schedule</th><th data-info="lastPull">Last good pull</th><th data-info="lastAttempt">Last attempt</th><th data-info="fetched">Fetched</th><th data-info="mapped">Mapped</th><th data-info="quarantined">Quarantined</th><th data-info="result" data-filter>Result</th></tr></thead>
           <tbody>
             {FEEDS.map((f) => {
               const a = sync.attempt[f.code], g = sync.lastGood[f.code]

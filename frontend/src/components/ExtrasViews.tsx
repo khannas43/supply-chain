@@ -29,7 +29,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
       {h && (
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="hazardName">Hazard</th><th data-info="hazardLevel">Level</th><th data-info="sourceOf">Source</th><th data-info="hazardDate">Date</th></tr></thead>
+            <thead><tr><th data-info="hazardName">Hazard</th><th data-info="hazardLevel">Level</th><th data-info="sourceOf" data-filter>Source</th><th data-info="hazardDate">Date</th></tr></thead>
             <tbody>
               {h.rows.map((r) => (
                 <tr key={r.id} data-testid={`hazard-${r.id}`}>

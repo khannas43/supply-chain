@@ -1,15 +1,17 @@
 import {
-  Children, Fragment, cloneElement, isValidElement, useLayoutEffect, useMemo, useRef, useState,
+  Children, Fragment, cloneElement, isValidElement, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type ComponentProps, type ReactElement, type ReactNode,
 } from 'react'
 import { ColumnsMenu, useColumns, type ColumnChoice } from './ColumnsMenu'
 import { InfoTip } from './InfoTip'
+import { NO_FILTER, filterOn, filtersVersion, setTableFilter, subscribeFilters, tableFilter } from '../prototype/tablefilters'
 
 // A drop-in for <table>: every header sorts (click to cycle ascending, descending, off) and rows are paged 10, 20, 50 or 100 at a time.
 // It works from the table's own <thead> and <tbody>, so screens keep writing ordinary rows. Sort keys are read from the rendered cells,
 // which means badges and links sort by what the user sees. Every row stays in the page (rows on other pages are hidden), so
 // anything in a row keeps its state while paging.
-// With editable set, sort order is fixed after a header click until the sort changes or a row is added or removed (rows do not jump while typing).
+// A table of more than 5 rows has a search box, and a pick list for each header marked data-filter. A filter only hides rows: nothing is computed from it.
+// A table of 8 or more columns has the "Columns" button. With editable set, sort order is fixed after a header click until the sort changes or a row is added or removed (rows do not jump while typing).
 export const PAGE_SIZES = [10, 20, 50, 100] as const
 const SIZE_KEY = 'proto.pageSize'
 
@@ -72,6 +74,33 @@ export function cellSortText(td: HTMLTableCellElement): string {
 
 type Sort = { col: number; dir: 1 | -1 } | null
 
+const FILTER_FROM = 6 // rows
+const COLUMNS_FROM = 8 // columns
+/** A header's own words (not the small print beside them): the name of the column. */
+const headName = (th: ReactElement): string => {
+  const p = th.props as { 'data-col-label'?: string; children?: ReactNode }
+  return (p['data-col-label'] ?? (Array.isArray(p.children) ? p.children.filter((c) => typeof c === 'string' || typeof c === 'number').join('') : textOfNode(p.children))).trim()
+}
+
+/** What a pick list offers for a cell: its first line, without the small print under it. */
+export function cellLead(td: HTMLTableCellElement): string {
+  const own = td.getAttribute('data-filter-value')
+  if (own != null) return own
+  if (td.querySelector('input, select')) return cellSortText(td).trim()
+  let out = ''
+  const walk = (node: Node): boolean => {
+    for (const c of Array.from(node.childNodes)) {
+      if (c.nodeType === Node.TEXT_NODE) { out += c.textContent ?? ''; continue }
+      if (!(c instanceof HTMLElement) || c.tagName === 'BUTTON') continue
+      if (out.trim() && (['DIV', 'BR', 'P', 'UL'].includes(c.tagName) || c.classList.contains('muted') || c.classList.contains('small'))) return true
+      if (walk(c)) return true
+    }
+    return false
+  }
+  walk(td)
+  return out.replace(/\s+/g, ' ').trim()
+}
+
 type Props = ComponentProps<'table'> & {
   editable?: boolean
   /** Data-row index to show and focus (first input or select) after add-row. */
@@ -81,9 +110,11 @@ type Props = ComponentProps<'table'> & {
   hidePagerUpTo?: number
   /** Adds the "Columns" button. A header with data-col (and data-col-label) may be hidden; data-col-off hides it at first. The name under which the choice is kept. */
   columnsKey?: string
+  /** For a screen that already filters this table itself: no second search bar. */
+  noFilterBar?: boolean
 }
 
-export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo, columnsKey, ...rest }: Props) {
+export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo, columnsKey, noFilterBar, ...rest }: Props) {
   const kids = flat(children)
   const thead = kids.find((k) => k.type === 'thead')
   const tbody = kids.find((k) => k.type === 'tbody')
@@ -93,7 +124,27 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   const [page, setPage] = useState(0)
   const [keys, setKeys] = useState<Map<string, string[]>>(new Map())
   const [frozenOrder, setFrozenOrder] = useState<number[] | null>(null)
-  const columns = useColumns(columnsKey)
+  // the header cells of the last header row, with their position (a spanning header counts its span)
+  const headCells: { th: ReactElement; at: number; name: string }[] = []
+  if (thead) {
+    const last = flat((thead.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr').at(-1)
+    let at = 0
+    for (const th of flat((last?.props as { children?: ReactNode } | undefined)?.children)) {
+      const srOnly = flat((th.props as { children?: ReactNode }).children).some((c) => String((c.props as { className?: string }).className ?? '').includes('sr-only'))
+      headCells.push({ th, at, name: srOnly ? '' : headName(th) })
+      at += (th.props as { colSpan?: number }).colSpan ?? 1
+    }
+  }
+  const tableName = columnsKey ?? headCells.map((h) => h.name).join(',')
+  const autoColumns = !columnsKey && headCells.length >= COLUMNS_FROM
+  const columns = useColumns(columnsKey ?? (autoColumns ? `auto:${window.location.pathname}|${tableName}` : undefined))
+
+  useSyncExternalStore(subscribeFilters, filtersVersion)
+  const filterKey = `${window.location.pathname}|${tableName}`
+  const [cells, setCells] = useState<Map<string, { lead: string[]; all: string }>>(new Map())
+  const cellsSeen = useRef('')
+  // an edited row must not vanish while it is being typed in: an editable table keeps the rows that matched when the filter was last set
+  const [kept, setKept] = useState<Set<string> | null>(null)
 
   // the rows, each with a stable id
   const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr') : []), [tbody])
@@ -161,8 +212,48 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
 
   const liveOrder = sort ? sortIndices(keys, sort) : ids.map((_, i) => i).filter((i) => !messageRows.has(i))
   const rawOrder = editable && sort && frozenOrder ? frozenOrder : liveOrder
-  const order = rawOrder.filter((i) => i >= 0 && i < rows.length)
+  const all = rawOrder.filter((i) => i >= 0 && i < rows.length)
+  const filterable = !noFilterBar && !!thead && all.length >= FILTER_FROM
+  const filter = filterable ? tableFilter(filterKey) : NO_FILTER
+  const on = filterOn(filter)
+  const matches = (id: string): boolean => {
+    const row = cells.get(id)
+    if (!row) return true
+    const words = filter.q.trim().toLowerCase()
+    if (words && !row.all.includes(words)) return false
+    return headCells.every((h) => { const want = filter.picks[h.name]; return !want || row.lead[h.at] === want })
+  }
+  const order = !on ? all : all.filter((i) => (editable && kept ? kept.has(ids[i]) : matches(ids[i])))
   const total = order.length
+
+  // read what each row shows, for the search and the pick lists
+  useLayoutEffect(() => {
+    const body = tbodyRef.current
+    if (!filterable || !body) return
+    const next = new Map<string, { lead: string[]; all: string }>()
+    for (const tr of Array.from(body.rows)) {
+      const id = tr.dataset.rid
+      if (id == null) continue
+      const lead: string[] = []; const words: string[] = []
+      for (const td of Array.from(tr.cells)) {
+        lead.push(cellLead(td))
+        for (let s = 1; s < td.colSpan; s++) lead.push('')
+        if (!td.hidden) words.push(td.querySelector('input, select') ? cellSortText(td) : td.textContent ?? '')
+      }
+      next.set(id, { lead, all: words.join(' ').replace(/\s+/g, ' ').toLowerCase() })
+    }
+    const seen = JSON.stringify([...next])
+    if (seen !== cellsSeen.current) { cellsSeen.current = seen; setCells(next) }
+  })
+  const filterText = JSON.stringify(filter)
+  const rowCount = useRef(ids.length)
+  useLayoutEffect(() => {
+    if (!editable) return
+    const added = ids.length > rowCount.current
+    rowCount.current = ids.length
+    if (added && on) { setTableFilter(filterKey, NO_FILTER); setKept(null); return }
+    setKept(on ? new Set(ids.filter(matches)) : null)
+  }, [editable, filterText, ids.length, cells.size === 0])
   const pages = Math.max(1, Math.ceil(total / size))
   const cur = Math.min(page, pages - 1)
   const from = cur * size
@@ -204,15 +295,12 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   }
 
   const headRows = flat((thead.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr')
-  // columns that can be hidden, by their position (a spanning header counts its span)
+  // columns that can be hidden. A table given a columnsKey names them (data-col); a wide table without one offers every named column but the fixed ones.
   const choices: (ColumnChoice & { at: number })[] = []
-  if (columnsKey) {
-    let at = 0
-    for (const th of flat((headRows[headRows.length - 1]?.props as { children?: ReactNode } | undefined)?.children)) {
-      const p = th.props as { 'data-col'?: string; 'data-col-label'?: string; 'data-col-off'?: boolean; colSpan?: number }
-      if (p['data-col']) choices.push({ id: p['data-col'], label: p['data-col-label'] ?? p['data-col'], hiddenByDefault: !!p['data-col-off'], at })
-      at += p.colSpan ?? 1
-    }
+  for (const h of headCells) {
+    const p = h.th.props as { 'data-col'?: string; 'data-col-off'?: boolean; 'data-col-fixed'?: boolean }
+    if (columnsKey && p['data-col']) choices.push({ id: p['data-col'], label: h.name || p['data-col'], hiddenByDefault: !!p['data-col-off'], at: h.at })
+    else if (autoColumns && h.name && !p['data-col-fixed']) choices.push({ id: h.name, label: h.name, hiddenByDefault: false, at: h.at })
   }
   const off = new Set(choices.filter((c) => !columns.shown(c)).map((c) => c.at))
   // a hidden cell stays in its row, so cell positions and sorting keys do not move
@@ -220,6 +308,10 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
     let at = 0
     return cloneElement(row, undefined, ...cells.map((c) => { const i = at; at += (c.props as { colSpan?: number }).colSpan ?? 1; return off.has(i) ? cloneElement(c, { hidden: true } as object) : c }))
   }
+  const change = (next: typeof filter) => { setPage(0); setTableFilter(filterKey, next) }
+  const picks = headCells.filter((h) => h.name && (h.th.props as { 'data-filter'?: boolean })['data-filter'] && !off.has(h.at))
+    .map((h) => ({ ...h, values: [...new Set([...cells.values()].map((c) => c.lead[h.at]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })) }))
+
   // Hiding the sorted column clears the sort.
   const dropSort = (at: number[]) => setSort((s) => (s && at.includes(s.col) ? null : s))
 
@@ -244,7 +336,8 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
     return off.size ? hideCells(hr, cells) : cloneElement(hr, undefined, ...cells)
   })
 
-  const display = [...order, ...[...messageRows].filter((i) => rows[i])]
+  const inOrder = new Set(order)
+  const display = [...order, ...all.filter((i) => !inOrder.has(i)), ...[...messageRows].filter((i) => rows[i])]
   const newRows = display.map((i) => {
     const row = cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object)
     return off.size && !messageRows.has(i) ? hideCells(row, flat((rows[i].props as { children?: ReactNode }).children)) : row
@@ -257,12 +350,23 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
       {choices.length > 0 && <ColumnsMenu columns={choices} shown={columns.shown}
         onToggle={(c, on) => { columns.set(c.id, on); if (!on) dropSort([(c as ColumnChoice & { at: number }).at]) }}
         onShowAll={() => columns.showAll(choices)} onReset={() => { columns.reset(); dropSort(choices.filter((c) => c.hiddenByDefault).map((c) => c.at)) }} />}
+      {filterable && <div className="table-filters" role="search" data-testid="table-filter">
+        <input type="search" aria-label="Search this table" placeholder="Search this table" value={filter.q} onChange={(e) => change({ ...filter, q: e.target.value })} />
+        {picks.map((h) => <label key={h.name} className="small">{h.name}{' '}
+          <select aria-label={`Filter by ${h.name}`} value={filter.picks[h.name] ?? ''} onChange={(e) => change({ ...filter, picks: { ...filter.picks, [h.name]: e.target.value } })}>
+            <option value="">All</option>
+            {h.values.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        </label>)}
+        {on && <><span className="small" role="status" data-testid="filter-count">Showing {total} of {all.length}</span><button type="button" className="btn" onClick={() => change(NO_FILTER)}>Clear filters</button></>}
+      </div>}
       <table {...rest}>
         {cloneElement(thead, undefined, ...newHead)}
         {cloneElement(tbody, { ref: tbodyRef } as object, ...newRows)}
         {others}
       </table>
-      {!(hidePagerUpTo != null && total <= hidePagerUpTo) && <div className="pager" role="group" aria-label="Table paging">
+      {on && total === 0 && <p className="empty" data-testid="filter-none">No row matches these filters.</p>}
+      {!(hidePagerUpTo != null && all.length <= hidePagerUpTo) && <div className="pager" role="group" aria-label="Table paging">
         <label>Rows per page{' '}
           <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Rows per page">
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}

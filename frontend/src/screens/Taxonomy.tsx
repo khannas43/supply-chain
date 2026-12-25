@@ -106,7 +106,7 @@ export function Taxonomy() {
           ) : (
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th data-info="code">Code</th><th data-info="level1">Level 1</th><th data-info="level2">Level 2 risk</th><th data-info="commodityIndicator">Commodity indicator</th><th data-info="scoredMetric">Scored metric</th><th data-info="sourceOf">Source</th><th data-info="owner">Owner</th></tr></thead>
+                <thead><tr><th data-info="code">Code</th><th data-info="level1">Level 1</th><th data-info="level2">Level 2 risk</th><th data-info="commodityIndicator">Commodity indicator</th><th data-info="scoredMetric">Scored metric</th><th data-info="sourceOf" data-filter>Source</th><th data-info="owner" data-filter>Owner</th></tr></thead>
                 <tbody>{rows.map((r) => <tr key={r.code}><td className="mono">{r.code}</td><td>{r.level1}</td><td>{r.level2}</td><td>{r.indicator}</td><td className="small" title={r.metric || undefined}>{r.metric ? metricLabel(r.metric) || r.metric : <span className="muted">not scored</span>}</td><td className="small">{hasMvpSource(r.source) ? r.source : <span data-testid={`tax-no-source-${r.code}`}>No source</span>}</td><td className="small">{r.owner}</td></tr>)}</tbody>
               </DataTable>
             </div>
@@ -187,7 +187,7 @@ export function Taxonomy() {
             <header><h2>Rule change history</h2><span className="muted small">{settings.log.length} {settings.log.length === 1 ? 'change' : 'changes'}</span></header>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>When</th><th>Who</th><th data-info="rule">Rule</th><th>From</th><th>To</th></tr></thead>
+                <thead><tr><th>When</th><th data-filter>Who</th><th data-info="rule">Rule</th><th>From</th><th>To</th></tr></thead>
                 <tbody>
                   {settings.log.map((e, i) => <tr key={i}><td className="small">{formatTime(e.at)}</td><td>{e.by}</td><td>{e.setting}</td><td className="small">{e.from}</td><td className="small">{e.to}</td></tr>)}
                   {!settings.log.length && <tr><td colSpan={5} className="empty">No changes yet. Every rule is at its proposed value.</td></tr>}
@@ -203,7 +203,7 @@ export function Taxonomy() {
           <header><h2>Taxonomy versions</h2></header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Version</th><th data-info="published">Published</th><th>Drafted by</th><th>Published by</th><th data-info="whatChanged">What changed</th><th data-info="indicators">Indicators</th></tr></thead>
+              <thead><tr><th>Version</th><th data-info="published">Published</th><th data-filter>Drafted by</th><th data-filter>Published by</th><th data-info="whatChanged">What changed</th><th data-info="indicators">Indicators</th></tr></thead>
               <tbody>{tax.versions.map((v) => <tr key={v.v}><td><strong>v{v.v}</strong></td><td className="small">{formatTime(v.at)}</td><td>{v.by}</td><td>{v.approvedBy}</td><td>{v.note}</td><td>{v.rows.length}</td></tr>)}</tbody>
             </DataTable>
           </div>

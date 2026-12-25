@@ -44,7 +44,7 @@ export function SavedComparisons() {
         <header><h2>Saved</h2><span className="muted small">{saved.length} {saved.length === 1 ? 'comparison' : 'comparisons'}</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Name</th><th data-info="commodity">Commodity</th><th data-info="saved">Saved</th><th>By</th><th data-info="visibleTo">Visible to</th><th data-info="requirementCol">Requirement</th><th data-info="supplierCount">Suppliers</th><th data-info="leaderThen">Leader then</th><th data-info="decisionPack">Decision pack</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th>Name</th><th data-info="commodity" data-filter>Commodity</th><th data-info="saved">Saved</th><th data-filter>By</th><th data-info="visibleTo">Visible to</th><th data-info="requirementCol">Requirement</th><th data-info="supplierCount">Suppliers</th><th data-info="leaderThen">Leader then</th><th data-info="decisionPack">Decision pack</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {saved.map((s) => (
                 <tr key={s.id} className={s.id === cur?.id ? 'sel' : ''}>
@@ -94,7 +94,7 @@ export function SavedComparisons() {
             <h3>Results as saved</h3>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="landedCost">Total landed cost</th><th data-info="confidence">Confidence</th></tr></thead>
+                <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="landedCost">Total landed cost</th><th data-info="confidence" data-filter>Confidence</th></tr></thead>
                 <tbody>
                   {cur.ranked.map((r) => (
                     <tr key={r.id}><td><strong>{r.rank}</strong></td><td>{r.name}<div className="muted small">{r.country}</div></td><td>{r.overall.toFixed(2)}</td>

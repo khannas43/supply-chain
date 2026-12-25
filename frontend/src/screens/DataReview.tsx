@@ -60,7 +60,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
           <h3 style={{ margin: '12px 0 6px' }}>{item.kind === 'supplier_match' ? 'Registry candidates' : 'Possible suppliers'}</h3>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th data-info="candidate">Candidate</th>{item.kind === 'supplier_match' && <><th data-info="matchConfidence">Confidence</th><th data-info="registryRecord">Registry record</th></>}<th /></tr></thead>
+              <thead><tr><th data-info="candidate">Candidate</th>{item.kind === 'supplier_match' && <><th data-info="matchConfidence" data-filter>Confidence</th><th data-info="registryRecord">Registry record</th></>}<th /></tr></thead>
               <tbody>
                 {item.candidates.map((c, i) => (
                   <tr key={i}>

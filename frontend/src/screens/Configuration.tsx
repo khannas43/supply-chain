@@ -213,7 +213,7 @@ export function Configuration() {
         {s.log.length === 0 ? <div className="empty">No changes yet. Every setting is at its proposed value.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>When</th><th>Who</th><th data-info="setting">Setting</th><th>From</th><th>To</th></tr></thead>
+              <thead><tr><th>When</th><th data-filter>Who</th><th data-info="setting">Setting</th><th>From</th><th>To</th></tr></thead>
               <tbody>{s.log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.setting}</td><td>{e.from}</td><td>{e.to}</td></tr>)}</tbody>
             </DataTable>
           </div>

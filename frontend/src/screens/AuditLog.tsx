@@ -71,8 +71,8 @@ export function AuditLog() {
           <div className="field"><label>&nbsp;</label><button className="btn" onClick={() => { setArea('any'); setWho(''); setText('') }}>Reset filters</button></div>
         </div>
         <div className="table-wrap">
-          <DataTable>
-            <thead><tr><th>When</th><th>Who</th><th data-info="auditArea">Area</th><th data-info="whatChanged">What changed</th><th>Detail</th></tr></thead>
+          <DataTable noFilterBar>
+            <thead><tr><th>When</th><th data-filter>Who</th><th data-info="auditArea" data-filter>Area</th><th data-info="whatChanged">What changed</th><th>Detail</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}><td className="small">{formatTime(r.at)}</td><td>{r.by}</td><td><span className="badge b-neutral">{r.area}</span></td><td>{r.action}</td><td className="small">{r.detail || <span className="muted">–</span>}</td></tr>

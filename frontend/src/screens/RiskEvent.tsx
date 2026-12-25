@@ -116,7 +116,7 @@ export function RiskEvent() {
         <Fold id="impacts" need={last?.id} data-testid="impacts">
           <header><h2>Affected plants and products</h2><span className="muted small">Exposure for {event.supplier}, <span className="badge b-sim">{SIMULATED}</span></span></header>
           <div className="table-wrap"><DataTable>
-            <thead><tr><th data-info="plant">Plant</th><th data-info="plantProduct">Product</th><th data-info="contractVol">Contract volume (t/yr)</th><th data-info="inventory">Plant inventory (t)</th><th data-info="demand">Product demand (t/yr)</th><th data-info="exposure">Exposure</th><th data-info="ruleConfidence">Rule and confidence</th></tr></thead>
+            <thead><tr><th data-info="plant">Plant</th><th data-info="plantProduct" data-filter>Product</th><th data-info="contractVol">Contract volume (t/yr)</th><th data-info="inventory">Plant inventory (t)</th><th data-info="demand">Product demand (t/yr)</th><th data-info="exposure">Exposure</th><th data-info="ruleConfidence">Rule and confidence</th></tr></thead>
             <tbody>{impacts.map((i) => {
               const focus = i.plant_id === event.plant_id && i.product_id === event.product_id
               return (
@@ -184,7 +184,7 @@ export function RiskEvent() {
           {aMsg && <p role="status" className="small" data-testid="ma-msg">{aMsg}</p>}
           {actions.length === 0 ? <div className="empty">No mitigation actions yet for this event.</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Action</th><th data-info="actionLink">Linked to</th><th data-info="owner">Owner</th><th data-info="due">Due</th><th data-info="status">Status</th><th data-info="evidence">Evidence note</th><th data-info="closure">Closure</th></tr></thead>
+              <thead><tr><th>Action</th><th data-info="actionLink">Linked to</th><th data-info="owner" data-filter>Owner</th><th data-info="due">Due</th><th data-info="status" data-filter>Status</th><th data-info="evidence">Evidence note</th><th data-info="closure" data-filter>Closure</th></tr></thead>
               <tbody>{actions.map((a) => (
                 <tr key={a.action_id} data-testid="action-row">
                   <td><span className="badge b-sim">{SIMULATED}</span> {a.title}</td>

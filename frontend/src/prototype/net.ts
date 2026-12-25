@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { clearFolds } from './folds'
+import { clearTableFilters } from './tablefilters'
 import { ApiError, api } from '../api/client'
 import { clearScreenFilters } from './filterStore'
 
@@ -85,7 +86,7 @@ export function setScope(next: string): boolean {
   return true
 }
 /** The session ends (sign-out, expiry, another person signing in): nothing of it stays shown or counted as ready. */
-export function endSession() { clearSessionCopies(); clearScreenFilters(); clearFolds(); setScope('none') }
+export function endSession() { clearSessionCopies(); clearScreenFilters(); clearFolds(); clearTableFilters(); setScope('none') }
 /** At sign-out: remove every copy of server data this tab holds, for every scope. Unacknowledged writes stay under their own scope and are replayed only for that person. */
 export function clearSessionCopies() {
   try {

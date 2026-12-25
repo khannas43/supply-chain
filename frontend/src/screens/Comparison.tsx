@@ -240,12 +240,12 @@ export function Comparison() {
         )}
         {allRows.length + allUnranked.length > 0 && (
           <div className="table-wrap table-scroll">
-            <DataTable className="rank">
+            <DataTable noFilterBar className="rank">
               <thead>
                 <tr>
-                  <th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="landedCost">Total landed cost</th><th data-info="overallScore">Overall</th>
+                  <th data-info="rank" data-col-fixed>#</th><th data-info="supplierName" data-col-fixed>Supplier</th><th data-info="landedCost">Total landed cost</th><th data-info="overallScore">Overall</th>
                   {DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
-                  <th data-info="sanctionsCol">Sanctions</th>{routeHead()}
+                  <th data-info="sanctionsCol" data-col-fixed data-filter>Sanctions</th>{routeHead()}
                 </tr>
               </thead>
               <tbody>
@@ -325,7 +325,7 @@ export function Comparison() {
           </header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result">Result</th></tr></thead>
+              <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result" data-filter>Result</th></tr></thead>
               <tbody>
                 {robust.rows.map((r) => (
                   <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? <span className="muted">none ranked</span>}</td>

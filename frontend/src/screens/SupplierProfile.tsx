@@ -119,7 +119,7 @@ function RepresentativeProfile() {
         <header><h2>Status, origin and ownership</h2><SectionLabel representative="identity, qualification" />{chain && <SectionLabel credibl="C-05" />}<span className="muted small">Unknown fields stay unknown</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Item</th><th>Value</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceOf">Source</th><th data-info="asOfDate">As of</th></tr></thead>
+            <thead><tr><th>Item</th><th>Value</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th></tr></thead>
             <tbody>
               {rows.map((x) => (
                 <tr key={x.item}>

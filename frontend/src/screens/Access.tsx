@@ -108,7 +108,7 @@ export function Access() {
         <header><h2>Users</h2><span className="muted small">{state.people.length} users</span></header>
         <div className="table-wrap">
           <DataTable className="edit-grid" aria-label="Users" editable>
-            <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th>Role</th><th data-info="commodityScope">Commodity scope</th><th data-info="account">Account</th></tr></thead>
+            <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th data-filter>Role</th><th data-info="commodityScope">Commodity scope</th><th data-info="account">Account</th></tr></thead>
             <tbody>
               {state.people.map((p) => (
                 <tr key={p.username}>
@@ -167,7 +167,7 @@ export function Access() {
         <header><h2>Effective access</h2><span className="muted small">What each user can open, from their role, customer and scope</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>User id</th><th>Customer</th><th>Role</th><th>Commodities</th><th data-info="screens">Screens</th><th data-info="lastChanged">Last changed</th></tr></thead>
+            <thead><tr><th>User id</th><th>Customer</th><th data-filter>Role</th><th>Commodities</th><th data-info="screens">Screens</th><th data-info="lastChanged">Last changed</th></tr></thead>
             <tbody>
               {state.people.map((p) => {
                 const c = state.customers.find((x) => x.id === p.customerId)

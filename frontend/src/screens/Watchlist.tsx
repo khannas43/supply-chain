@@ -62,7 +62,7 @@ export function Watchlist() {
           <header><h2>Watched suppliers</h2><span className="muted small">{ids.length} watched</span></header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="since">Watching since</th><th data-info="by">By</th><th data-info="watchHeadline">Headline</th><th data-info="watchQual">Qualification (APT)</th><th data-info="watchQuote">Quote</th><th data-info="watchedBy">Watched by</th><th data-info="changes">Changes</th><th><span className="sr-only">Stop</span></th></tr></thead>
+              <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="since">Watching since</th><th data-info="by" data-filter>By</th><th data-info="watchHeadline">Headline</th><th data-info="watchQual">Qualification (APT)</th><th data-info="watchQuote">Quote</th><th data-info="watchedBy">Watched by</th><th data-info="changes">Changes</th><th><span className="sr-only">Stop</span></th></tr></thead>
               <tbody>
                 {ids.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
@@ -98,7 +98,7 @@ export function Watchlist() {
           <header><h2>Notifications</h2><span className={notices.length ? 'badge b-warn' : 'muted small'}>{notices.length ? `${notices.length} unseen` : 'Nothing new'}</span></header>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="changed">What changed</th><th data-info="from">From</th><th data-info="to">To</th><th data-info="source">Source</th><th data-info="seen">Seen</th><th><span className="sr-only">Mark as seen</span></th></tr></thead>
+                <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="changed">What changed</th><th data-info="from">From</th><th data-info="to">To</th><th data-info="source" data-filter>Source</th><th data-info="seen">Seen</th><th><span className="sr-only">Mark as seen</span></th></tr></thead>
                 <tbody>
                   {notices.map((n) => (
                     <tr key={`${n.supplierId}-${n.field}`}>
@@ -119,7 +119,7 @@ export function Watchlist() {
         <Fold id="change-log" data-testid="change-log">
           <header><h2>Changes recorded</h2><span className="muted small">{pilot.changes.length} so far, each with its source and the time it was first seen</span></header>
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="changed">What changed</th><th data-info="from">From</th><th data-info="to">To</th><th data-info="source">Source</th><th data-info="firstSeen">First seen</th></tr></thead>
+              <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="changed">What changed</th><th data-info="from">From</th><th data-info="to">To</th><th data-info="source" data-filter>Source</th><th data-info="firstSeen">First seen</th></tr></thead>
               <tbody>{pilot.changes.map((c) => (
                 <tr key={c.event_id}><td>{c.supplier}</td><td>{c.field_label}</td><td className="small">{c.from}</td><td className="small">{c.to}</td><td className="small">{c.source}</td><td className="small">{formatTime(c.observed_at)}</td></tr>
               ))}</tbody>

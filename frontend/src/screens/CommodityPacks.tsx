@@ -56,7 +56,7 @@ export function CommodityPacks() {
         <header><h2>Packs</h2><span className="muted small">{packs.length} {packs.length === 1 ? 'pack' : 'packs'}</span></header>
         <div className="table-wrap row-selectable">
           <DataTable>
-            <thead><tr><th data-info="pack">Pack</th><th data-info="packLevel">Level</th><th data-info="publishedVersion">Published version</th><th data-info="draft">Draft</th><th data-info="status">Status</th><th data-info="lastPublished">Last published</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th data-info="pack">Pack</th><th data-info="packLevel">Level</th><th data-info="publishedVersion">Published version</th><th data-info="draft">Draft</th><th data-info="status" data-filter>Status</th><th data-info="lastPublished">Last published</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {packs.map((p) => {
                 const v = latest(p)
@@ -160,7 +160,7 @@ export function CommodityPacks() {
             {section === 'versions' && (
               <div className="table-wrap">
                 <DataTable>
-                  <thead><tr><th>Version</th><th data-info="published">Published</th><th>By</th><th data-info="whatChanged">What changed</th><th data-info="forms">Forms</th><th data-info="indicators">Indicators</th></tr></thead>
+                  <thead><tr><th>Version</th><th data-info="published">Published</th><th data-filter>By</th><th data-info="whatChanged">What changed</th><th data-info="forms">Forms</th><th data-info="indicators">Indicators</th></tr></thead>
                   <tbody>
                     {pack.versions.map((v) => (
                       <tr key={v.v}><td><strong>v{v.v}</strong></td><td>{formatTime(v.at)}</td><td>{v.by}</td><td>{v.note}</td><td>{v.content.forms.length}</td><td>{v.content.risks.length}</td></tr>

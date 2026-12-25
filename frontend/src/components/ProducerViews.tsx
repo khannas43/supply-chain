@@ -88,9 +88,9 @@ export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[];
       </p>
       {filters}
       <div className="table-wrap">
-        <DataTable columnsKey="producers" className="stick2">
+        <DataTable noFilterBar columnsKey="producers" className="stick2">
           <thead><tr>
-            <th><span className="sr-only">Select</span></th><th data-info="company">Company</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th><th data-info="sites" data-col="sites" data-col-label="Sites">Sites</th><th data-info="stage" data-col="stage" data-col-label="Stage">Stage</th><th data-info="producerCapacity" data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
+            <th><span className="sr-only">Select</span></th><th data-info="company">Company</th><th data-info="supplierCountry" data-col="country" data-col-label="Country" data-filter>Country</th><th data-info="sites" data-col="sites" data-col-label="Sites">Sites</th><th data-info="stage" data-col="stage" data-col-label="Stage" data-filter>Stage</th><th data-info="producerCapacity" data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
             <th data-info="band" data-col="band" data-col-label="Producer band">Producer band (C-07)</th>{c09Present() && <th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions (C-09)</th>}{present.c12() && <th data-info="hazard" data-col="hazard" data-col-label="Site hazard" data-col-off>Highest site hazard (C-12)</th>}{present.c08() && <th data-info="exports" data-col="exports" data-col-label="Export controls" data-col-off>Export controls (C-08)</th>}<th data-info="quote" data-col="quote" data-col-label="Quote" data-col-off>Quote</th>
           </tr></thead>
           <tbody>
@@ -155,7 +155,7 @@ export function ProducerProfile({ id }: { id: string }) {
       <Fold id="producer-identity" data-testid="producer-identity">
         <header><h2>Company and sites</h2><span className="badge b-ok">{WORD()}: C-05</span></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="site">Site</th><th data-info="assetType">Asset type</th><th data-info="siteStage">Stage</th><th data-info="siteCapacity">Capacity</th><th data-info="siteProducts">Products</th></tr></thead>
+          <thead><tr><th data-info="site">Site</th><th data-info="assetType">Asset type</th><th data-info="siteStage" data-filter>Stage</th><th data-info="siteCapacity">Capacity</th><th data-info="siteProducts">Products</th></tr></thead>
           <tbody>{p.sites.map((a) => (
             <tr key={a.site_id}>
               <td>{a.name}<div className="muted small">{a.site_id}</div></td>

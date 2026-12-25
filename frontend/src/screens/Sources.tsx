@@ -40,7 +40,7 @@ function Readiness() {
         </p>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="readyArea">Area</th><th data-info="readyItem">Item</th><th data-info="why_matters">Why it matters</th><th>Ref</th><th data-info="owner">Owner</th><th data-info="status">Status</th><th>Note</th></tr></thead>
+            <thead><tr><th data-info="readyArea" data-filter>Area</th><th data-info="readyItem">Item</th><th data-info="why_matters">Why it matters</th><th>Ref</th><th data-info="owner" data-filter>Owner</th><th data-info="status" data-filter>Status</th><th>Note</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
@@ -72,7 +72,7 @@ function Readiness() {
         <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
         {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
           <div className="table-wrap"><DataTable>
-            <thead><tr><th>When</th><th>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
+            <thead><tr><th>When</th><th data-filter>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
             <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
           </DataTable></div>
         )}
@@ -92,7 +92,7 @@ function Licences() {
       </p>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th data-info="sourceOf">Source</th><th data-info="usedFor">Used for</th><th data-info="licenceRecorded">Licence as recorded</th><th data-info="tier">Tier</th><th data-info="onScreen">On screen</th><th data-info="inExports">In exports</th><th data-info="asOfDate">As of</th></tr></thead>
+          <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="usedFor">Used for</th><th data-info="licenceRecorded">Licence as recorded</th><th data-info="tier">Tier</th><th data-info="onScreen">On screen</th><th data-info="inExports">In exports</th><th data-info="asOfDate">As of</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
@@ -194,7 +194,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="sourceOf">Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state">State</th><th /></tr></thead>
+              <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state" data-filter>State</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
@@ -244,7 +244,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {runs.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="run">Run</th><th data-info="sourceOf">Source</th><th data-info="started">Started</th><th data-info="status">Status</th><th data-info="accepted">Accepted</th><th data-info="duplicate">Duplicate</th><th data-info="quarantined">Quarantined</th><th>Note</th></tr></thead>
+              <thead><tr><th data-info="run">Run</th><th data-info="sourceOf" data-filter>Source</th><th data-info="started">Started</th><th data-info="status" data-filter>Status</th><th data-info="accepted">Accepted</th><th data-info="duplicate">Duplicate</th><th data-info="quarantined">Quarantined</th><th>Note</th></tr></thead>
               <tbody>{runs.data.map((r) => (
                 <tr key={r.id}>
                   <td className="mono">{r.id}</td><td>{name(r.sourceId)}</td><td>{formatTime(r.startedAt)}</td>
@@ -292,7 +292,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {dead.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="record">Record</th><th data-info="sourceOf">Source</th><th data-info="received">Received</th><th data-info="reason">Reason</th><th data-info="attempts">Attempts</th></tr></thead>
+              <thead><tr><th data-info="record">Record</th><th data-info="sourceOf" data-filter>Source</th><th data-info="received">Received</th><th data-info="reason">Reason</th><th data-info="attempts">Attempts</th></tr></thead>
               <tbody>{dead.data.map((d) => (
                 <tr key={d.id}><td className="mono">{d.id}</td><td>{d.sourceName}</td><td>{formatTime(d.receivedAt)}</td><td>{d.reason}<div className="muted small mono">{d.objectKey}</div></td><td>{d.attempts}</td></tr>
               ))}</tbody>

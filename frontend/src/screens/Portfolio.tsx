@@ -76,7 +76,7 @@ export function Portfolio() {
         <header><h2>By commodity</h2></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="commodity">Commodity</th><th data-info="pack">Pack</th><th data-info="supplierCount">Suppliers</th><th data-info="green">Green</th><th data-info="amber">Amber</th><th data-info="red">Red</th><th data-info="insufficient">Insufficient data</th><th data-info="unknown">Unknown</th><th data-info="completeness">Data completeness</th><th data-info="watched">Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th data-info="commodity" data-filter>Commodity</th><th data-info="pack">Pack</th><th data-info="supplierCount">Suppliers</th><th data-info="green">Green</th><th data-info="amber">Amber</th><th data-info="red">Red</th><th data-info="insufficient">Insufficient data</th><th data-info="unknown">Unknown</th><th data-info="completeness">Data completeness</th><th data-info="watched">Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.commodity}>

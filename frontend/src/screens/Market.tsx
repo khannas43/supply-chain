@@ -143,8 +143,8 @@ function TungstenMarket() {
           {shownCount(RY.rows.filter((r) => has(r.name, flt.reserves)).length, RY.rows.length, 'countries')}
         </div>
         <div className="table-wrap">
-          <DataTable>
-            <thead><tr><th data-info="country">Country</th><th data-info="reserves">Reserves</th><th data-info="production">Mine production, {RY.year}</th><th data-info="yearsLeft">Years of reserves</th></tr></thead>
+          <DataTable noFilterBar>
+            <thead><tr><th data-info="country" data-filter>Country</th><th data-info="reserves">Reserves</th><th data-info="production">Mine production, {RY.year}</th><th data-info="yearsLeft">Years of reserves</th></tr></thead>
             <tbody>
               {RY.rows.filter((r) => has(r.name, flt.reserves)).map((r) => (
                 <tr key={r.code ?? r.name}>
@@ -173,7 +173,7 @@ function TungstenMarket() {
         </div>
         {DEP.rows.length === 0 ? <p className="muted" data-testid="dependency-empty">{dependencyWaiting(DEP.product) ? 'Loading the importers…' : missingText(DEP.reason ?? undefined)}</p> : (
           <div className="table-wrap">
-            <DataTable>
+            <DataTable noFilterBar>
               <thead><tr><th data-info="importer">Importer</th><th data-info="imports">Imports</th><th data-info="topSource">Largest source</th><th data-info="topShare">Share from it</th><th data-info="sourceHhi">Concentration (HHI)</th><th data-info="withheld">Share with no named source</th></tr></thead>
               <tbody>
                 {DEP.rows.filter((r) => has(r.label, flt.importers)).map((r) => (
@@ -226,7 +226,7 @@ function TungstenMarket() {
           series: PRICES.map((s, i) => ({ name: s.label, type: 'line', connectNulls: false, showSymbol: true, data: priceMonths.map((m) => { const x = s.months.find((r) => r.month === m); const v = x ? shownValue(x.price) : null; return v == null ? null : Number(v) }), lineStyle: { width: 2.5, color: t.series[i] }, itemStyle: { color: t.series[i] } })),
         })} />
         <div className="table-wrap">
-          <DataTable>
+          <DataTable noFilterBar>
             <thead><tr><th data-info="series">Series</th><th data-info="month">Month</th><th data-info="price">Price (EUR per t)</th><th data-info="change">Change on the month</th><th data-info="traded">Traded (t)</th></tr></thead>
             <tbody>
               {PRICES.flatMap((s) => s.months.map((m) => (
@@ -250,8 +250,8 @@ function TungstenMarket() {
         <SourceNote s={SRC.price} feeds="C-04" />
         <h3 style={{ fontSize: 14, margin: '12px 0 4px' }}>Every price series the data supplier lists</h3>
         <div className="table-wrap" data-testid="price-catalogue">
-          <DataTable>
-            <thead><tr><th data-info="series">Series</th><th data-info="kind">Kind</th><th data-info="seriesStatus">Status</th><th data-info="latest">Latest price</th></tr></thead>
+          <DataTable noFilterBar>
+            <thead><tr><th data-info="series">Series</th><th data-info="kind" data-filter>Kind</th><th data-info="seriesStatus" data-filter>Status</th><th data-info="latest">Latest price</th></tr></thead>
             <tbody>
               {seriesCatalogue().map((r) => (
                 <tr key={r.id} data-testid={`series-${r.id}`}>
@@ -279,8 +279,8 @@ function TungstenMarket() {
                 {flowDep && importers.length < flowDep.rows.length && <span className="muted small" data-testid="flow-coverage">Partner detail for {importers.length} of {flowDep.rows.length} importers</span>}
               </div>
               <div className="table-wrap">
-                <DataTable>
-                  <thead><tr><th data-info="exporter">Exporter</th><th data-info="importer">Importer</th><th data-info="product">Product</th><th data-info="tonnes">Tonnes W</th><th data-info="share">Share</th></tr></thead>
+                <DataTable noFilterBar>
+                  <thead><tr><th data-info="exporter">Exporter</th><th data-info="importer">Importer</th><th data-info="product" data-filter>Product</th><th data-info="tonnes">Tonnes W</th><th data-info="share">Share</th></tr></thead>
                   <tbody>
                     {!flow && <tr><td colSpan={5} className="empty">Loading the partner list…</td></tr>}
                     {flow?.rows.filter((r) => r.partner != null).map((r) => (
@@ -312,8 +312,8 @@ function TungstenMarket() {
           </div>
           {riskRows.length === 0 && <p className="muted" data-testid="risk-none">No country matches these filters.</p>}
           <div className="table-wrap">
-            <DataTable className="rank">
-              <thead><tr><th data-info="country">Country</th>{RISK_INDICATORS.map((c) => <th key={c.id} data-info={c.id}>{c.label}
+            <DataTable noFilterBar className="rank">
+              <thead><tr><th data-info="country" data-filter>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id} data-info={c.id}>{c.label}
                 {c.id === 'organised_violence' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
                 {!isDelivered(c.product) && <div>{c.product === 'C-08' && present.c08()
                   ? <span className="badge b-neutral" title={`${c.note}: C-08 is connected, but it is not part of the score yet`}>Not in the score · {c.product}</span>
@@ -352,7 +352,7 @@ function TungstenMarket() {
                         <WhyButton title={`Why ${c.name} is rated this way`} id={`country-${risk.code}`}>
                           <p style={{ marginTop: 0 }}><strong>{countryWhy(risk.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: isDelivered(RISK_INDICATORS[i].product) ? cl.band : null })), risk.raw, risk.withData, risk.applicable)}</strong></p>
                           <p className="muted small">Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a scale where 1 is most favourable. A country needs enough indicators with data to be rated.</p>
-                          <DataTable><thead><tr><th data-info="indicator">Indicator</th><th data-info="indicatorRating">Rating</th><th data-info="indicatorScore">Score</th></tr></thead><tbody>{risk.cells.map((cl, i) => { const def = RISK_INDICATORS[i]; const ok = isDelivered(def.product) && cl.band != null; return <tr key={def.id}><td>{def.label}</td><td>{!isDelivered(def.product) ? `Not available (${def.product})` : cl.band == null ? 'Not reported' : RATING_LABEL[ratingOf(cl.band)]}</td><td>{ok && showScores ? cl.band!.toFixed(1) : ok ? <span className="muted small">Rating only for your role</span> : 'Not supplied'}</td></tr> })}</tbody></DataTable>
+                          <DataTable noFilterBar><thead><tr><th data-info="indicator">Indicator</th><th data-info="indicatorRating" data-filter>Rating</th><th data-info="indicatorScore">Score</th></tr></thead><tbody>{risk.cells.map((cl, i) => { const def = RISK_INDICATORS[i]; const ok = isDelivered(def.product) && cl.band != null; return <tr key={def.id}><td>{def.label}</td><td>{!isDelivered(def.product) ? `Not available (${def.product})` : cl.band == null ? 'Not reported' : RATING_LABEL[ratingOf(cl.band)]}</td><td>{ok && showScores ? cl.band!.toFixed(1) : ok ? <span className="muted small">Rating only for your role</span> : 'Not supplied'}</td></tr> })}</tbody></DataTable>
                         </WhyButton>
                       </td>
                       <ExportCell code={risk.code} />

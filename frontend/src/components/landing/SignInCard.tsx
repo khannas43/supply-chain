@@ -89,7 +89,7 @@ export default function SignInCard({
           <summary><span>Demo accounts</span><span className="muted small">{DEMO_USERS.length} users, one per role</span></summary>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>User id</th><th>Role</th><th><span className="sr-only">Fill in</span></th></tr></thead>
+              <thead><tr><th>User id</th><th data-filter>Role</th><th><span className="sr-only">Fill in</span></th></tr></thead>
               <tbody>
                 {DEMO_USERS.map((u) => (
                   <tr key={u.username}>

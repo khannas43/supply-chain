@@ -167,7 +167,7 @@ export function Requirement() {
         {droppedLine && <div className="notice" role="status" data-testid="rq-dropped" style={{ marginBottom: 8 }}>{droppedLine} They stay in the list below. The comparison lists them with the reason and does not score them.</div>}
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="reqSelected">Selected</th><th data-info="supplierName">Supplier</th><th data-info="supplierCountry">Country</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="offers">Offers {offerWord}</th><th data-info="reqCapacity">Capacity for {requirement.form} (t/yr)</th><th data-info="capVs">Capacity vs {capHead} t{capHeadYear}</th></tr></thead>
+            <thead><tr><th data-info="reqSelected">Selected</th><th data-info="supplierName">Supplier</th><th data-info="supplierCountry" data-filter>Country</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="offers">Offers {offerWord}</th><th data-info="reqCapacity">Capacity for {requirement.form} (t/yr)</th><th data-info="capVs">Capacity vs {capHead} t{capHeadYear}</th></tr></thead>
             <tbody>
               {shown.map((r) => {
                 const s = r.s; const isSel = selected.includes(s.id); const out = r.out.length > 0
