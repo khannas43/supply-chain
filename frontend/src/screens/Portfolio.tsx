@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -65,16 +66,16 @@ export function Portfolio() {
       )}
 
       <div className="grid tiles">
-        <div className="tile"><h3>Commodities</h3><div className="big">{entitled.length}</div><div className="sub">in your entitlement</div></div>
-        <div className="tile"><h3>Suppliers rated</h3><div className="big">{rows.reduce((a, r) => a + r.suppliers, 0)}</div><div className="sub">across the portfolio</div></div>
-        <div className="tile"><h3>Need attention</h3><div className="big">{open + rows.reduce((a, r) => a + r.unseen, 0)}</div><div className="sub">{open} review items, {rows.reduce((a, r) => a + r.unseen, 0)} watchlist changes</div></div>
+        <div className="tile"><h3>Commodities <InfoTip id="tCommodities" /></h3><div className="big">{entitled.length}</div><div className="sub">in your entitlement</div></div>
+        <div className="tile"><h3>Suppliers rated <InfoTip id="tRated" /></h3><div className="big">{rows.reduce((a, r) => a + r.suppliers, 0)}</div><div className="sub">across the portfolio</div></div>
+        <div className="tile"><h3>Need attention <InfoTip id="tAttention" /></h3><div className="big">{open + rows.reduce((a, r) => a + r.unseen, 0)}</div><div className="sub">{open} review items, {rows.reduce((a, r) => a + r.unseen, 0)} watchlist changes</div></div>
       </div>
 
       <section className="card">
         <header><h2>By commodity</h2></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Commodity</th><th>Pack</th><th>Suppliers</th><th>Green</th><th>Amber</th><th>Red</th><th>Insufficient data</th><th>Unknown</th><th>Data completeness</th><th>Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th data-info="commodity">Commodity</th><th data-info="pack">Pack</th><th data-info="supplierCount">Suppliers</th><th data-info="green">Green</th><th data-info="amber">Amber</th><th data-info="red">Red</th><th data-info="insufficient">Insufficient data</th><th data-info="unknown">Unknown</th><th data-info="completeness">Data completeness</th><th data-info="watched">Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.commodity}>

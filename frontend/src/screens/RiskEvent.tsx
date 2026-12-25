@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -114,7 +115,7 @@ export function RiskEvent() {
         <section className="card" data-testid="impacts">
           <header><h2>Affected plants and products</h2><span className="muted small">Exposure for {event.supplier}, <span className="badge b-sim">{SIMULATED}</span></span></header>
           <div className="table-wrap"><DataTable>
-            <thead><tr><th>Plant</th><th>Product</th><th>Contract volume (t/yr)</th><th>Plant inventory (t)</th><th>Product demand (t/yr)</th><th>Exposure</th><th>Rule and confidence</th></tr></thead>
+            <thead><tr><th data-info="plant">Plant</th><th data-info="plantProduct">Product</th><th data-info="contractVol">Contract volume (t/yr)</th><th data-info="inventory">Plant inventory (t)</th><th data-info="demand">Product demand (t/yr)</th><th data-info="exposure">Exposure</th><th data-info="ruleConfidence">Rule and confidence</th></tr></thead>
             <tbody>{impacts.map((i) => {
               const focus = i.plant_id === event.plant_id && i.product_id === event.product_id
               return (
@@ -141,12 +142,12 @@ export function RiskEvent() {
               <div className="row"><strong>{r.decision_name}</strong><span className="muted small">decision owner {r.decision_owner}</span>
                 {r.material ? <span className="badge b-bad" data-testid="material">Material change</span> : <span className="badge b-neutral" data-testid="material">Not material</span>}</div>
               <div className="grid two" style={{ marginTop: 6 }}>
-                <div className="tile" data-testid="rescore-original"><h3>Original decision snapshot <span className="badge b-neutral">Frozen</span></h3>
+                <div className="tile" data-testid="rescore-original"><h3>Original decision snapshot <span className="badge b-neutral">Frozen</span> <InfoTip id="tSnapshot" /></h3>
                   <div><RagBadge rating={r.original.rating as Rating} score={numbers ? r.original.overall : undefined} /></div>
                   <WhyLine text={overallWhy(asDims(r.original.dims), r.original.overall)} />
                   <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.original.dims[d.id], d.id)]}`).join(' · ')}</div>
                   {DIMS.map((d) => <WhyLine key={d.id} text={dimReason(r.supplier_id, d.id)} />)}</div>
-                <div className="tile" data-testid="rescore-new"><h3>New score under the simulated event</h3>
+                <div className="tile" data-testid="rescore-new"><h3>New score under the simulated event <InfoTip id="tNewScore" /></h3>
                   <div><RagBadge rating={r.rescored.rating as Rating} score={numbers ? r.rescored.overall : undefined} /> {numbers && <span className="muted small">{r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}</span>}</div>
                   <WhyLine text={overallWhy(asDims(r.rescored.dims), r.rescored.overall)} />
                   <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.rescored.dims[d.id], d.id)]}`).join(' · ')}</div>
@@ -182,7 +183,7 @@ export function RiskEvent() {
           {aMsg && <p role="status" className="small" data-testid="ma-msg">{aMsg}</p>}
           {actions.length === 0 ? <div className="empty">No mitigation actions yet for this event.</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Action</th><th>Linked to</th><th>Owner</th><th>Due</th><th>Status</th><th>Evidence note</th><th>Closure</th></tr></thead>
+              <thead><tr><th>Action</th><th data-info="actionLink">Linked to</th><th data-info="owner">Owner</th><th data-info="due">Due</th><th data-info="status">Status</th><th data-info="evidence">Evidence note</th><th data-info="closure">Closure</th></tr></thead>
               <tbody>{actions.map((a) => (
                 <tr key={a.action_id} data-testid="action-row">
                   <td><span className="badge b-sim">{SIMULATED}</span> {a.title}</td>

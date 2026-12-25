@@ -27,7 +27,7 @@ export function CrediblConnection() {
       </div>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th>Product</th><th>Schedule</th><th>Last good pull</th><th>Last attempt</th><th>Fetched</th><th>Mapped</th><th>Quarantined</th><th>Result</th></tr></thead>
+          <thead><tr><th data-info="dqProduct">Product</th><th data-info="schedule">Schedule</th><th data-info="lastPull">Last good pull</th><th data-info="lastAttempt">Last attempt</th><th data-info="fetched">Fetched</th><th data-info="mapped">Mapped</th><th data-info="quarantined">Quarantined</th><th data-info="result">Result</th></tr></thead>
           <tbody>
             {FEEDS.map((f) => {
               const a = sync.attempt[f.code], g = sync.lastGood[f.code]
@@ -64,7 +64,7 @@ export function CrediblConnection() {
           <>
         <div>
           <h3>{label}: mapping</h3>
-          <DataTable aria-label={`Field mapping for ${open}`}><thead><tr><th>Credibl field</th><th>Platform field</th></tr></thead>
+          <DataTable aria-label={`Field mapping for ${open}`}><thead><tr><th data-info="crediblField">Credibl field</th><th data-info="platformField">Platform field</th></tr></thead>
             <tbody>{spec.fields.map(([a, b]) => <tr key={a}><td className="mono">{a}</td><td>{b}</td></tr>)}</tbody></DataTable>
         </div>
         <div>

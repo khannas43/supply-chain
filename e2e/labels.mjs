@@ -1,9 +1,10 @@
+import { readFileSync, readdirSync } from 'node:fs'
 // True data labels: every screen's strip names what it really uses, "Representative" appears only where something is representative, each profile section
 // carries its own label, and Credibl's real producers sit on the Supplier dashboard with Credibl data only. Dev suite (replay API, dev sign-in).
 //   APP_URL=http://127.0.0.1:5180 node labels.mjs
 // The expectations are written out here, independently of the code. C-08, C-09, C-11 and C-12 are optional (stored only when their switch is on), so they may
 // or may not be named; any other product named must be on the list, and every product on the list must be named.
-import { as, devPage, launch, reporter, resetStores, headersWithoutInfo, openSections } from './lib.mjs'
+import { as, devPage, launch, reporter, resetStores, headersWithoutInfo, openSections, exemptHeaders } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -70,6 +71,38 @@ for (const path of ['/market', '/suppliers']) {
   await first.click()
   ok('a click opens it too, and it does not sort the column', (await p.getByRole('tooltip').count()) === 1 && (await p.locator('[data-testid="representative-suppliers"] th[aria-sort="ascending"]').count()) === 0)
   await p.keyboard.press('Escape')
+}
+
+// ---- every column header and tile has its "i", or is a plain one (25 Dec) ----
+{
+  const EVERY = ['/market', '/portfolio', '/suppliers', '/suppliers/A', '/suppliers/A?tab=', '/market/country/CN', '/watchlist', '/network', '/requirement', '/data', '/comparison', '/stress', '/risk-event', '/decision', '/saved', '/sources', '/configuration', '/master', '/master?s=B', '/review', '/commodities', '/taxonomy', '/access', '/audit']
+  for (const path of EVERY) {
+    await p.goto(as(path, 'u-admin')); await p.locator('.page-head h1, h1').first().waitFor(); await p.waitForTimeout(900)
+    if (path === '/market') await openSections(p)
+    const missing = []
+    const tabs = p.locator('.page [role="tab"]'); const n = await tabs.count()
+    for (let i = 0; i < Math.max(n, 1); i++) {
+      if (n) { await tabs.nth(i).click(); await p.waitForTimeout(500) }
+      missing.push(...(await headersWithoutInfo(p)))
+    }
+    ok(`${path}: every column header and tile has its "i" or is plain`, missing.length === 0, [...new Set(missing)].join(' | '))
+  }
+  // tables that only appear after an action are covered by reading the source: every <th has an id, an "i", a plain or unsourced title, or nothing to say
+  const exempt = exemptHeaders()
+  const root = new URL('../frontend/src/', import.meta.url)
+  const bare = []
+  for (const dir of ['screens', 'components', 'prototype']) {
+    for (const f of readdirSync(new URL(dir + '/', root)).filter((x) => x.endsWith('.tsx'))) {
+      const src = readFileSync(new URL(`${dir}/${f}`, root), 'utf8')
+      for (const m of src.matchAll(/<th(?=[\s>])((?:\{(?:[^{}]|\{[^{}]*\})*\}|[^>{])*?)(\/>|>([\s\S]*?)<\/th>)/g)) {
+        const [, attrs, , inner = ''] = m
+        const text = inner.replace(/<[^>]*sr-only[\s\S]*?<\/span>/g, '').trim()
+        if (!text || /data-info|scope="row"/.test(attrs) || /InfoTip/.test(inner) || exempt.includes(text) || /^\{[A-Za-z]+Head\(\)\}$/.test(text)) continue
+        bare.push(`${dir}/${f}: ${text.slice(0, 40)}`)
+      }
+    }
+  }
+  ok('and in the source, no table header is left without one', bare.length === 0, bare.join(' | '))
 }
 
 // ---- Credibl's producers on the Supplier dashboard ----

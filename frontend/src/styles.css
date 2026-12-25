@@ -633,3 +633,5 @@ table.fit thead th .thbtn, table.fit thead th .infotip { vertical-align: top; }
 table.fit.stick2 th:nth-child(2), table.fit.stick2 td:nth-child(2) { min-width: 140px; }
 table.fit thead th[data-col="capacity"] { position: relative; padding-right: 28px; }
 table.fit thead th[data-col="capacity"] .infotip { position: absolute; top: 8px; right: 5px; margin: 0; }
+
+@media print { .infotip { display: none; } } /* a printed pack reads as before */

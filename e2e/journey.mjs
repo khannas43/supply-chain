@@ -1,7 +1,7 @@
 // Browser journey through the tungsten prototype screens. It checks the worked example from the
 // Scope of Work, the rules that gate a recommendation, and the screens that maintain the data.
 // Usage:  node journey.mjs            (APP_URL defaults to the Docker web app on 8095)
-import { APP, OUT, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, OUT, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 
@@ -14,7 +14,7 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
 // ---- 1. dashboard, map, profile, requirement and the comparison limit ----
 {
   const { ctx, page: p, errors } = await devPage(browser)
-  await p.goto(`${APP}/?as=${A}`); await p.waitForSelector('canvas')
+  await p.goto(`${APP}/?as=${A}`); await openSections(p); await p.waitForSelector('canvas')
   ok('the app opens on the market overview', new URL(p.url()).pathname === '/market')
   ok('market overview draws its charts', (await p.locator('canvas').count()) >= 3)
   ok('retired screens are not in the menu', !(await p.locator('nav').innerText()).match(/Risk inbox|Supplier network|Impact assessment|Response comparison|Risk exposure/))

@@ -100,7 +100,7 @@ export function DataQuotes() {
         <header><h2>Credibl data products</h2><span className="muted small">Status and freshness</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Product</th><th>Content</th><th>Source</th><th>As of and rule</th><th>Refreshed</th><th>Status</th></tr></thead>
+            <thead><tr><th data-info="dqProduct">Product</th><th data-info="dqContent">Content</th><th data-info="sourceOf">Source</th><th data-info="asOfRule">As of and rule</th><th data-info="refreshed">Refreshed</th><th data-info="status">Status</th></tr></thead>
             <tbody>
               {fresh.map((f, i) => (
                 <tr key={i}>
@@ -134,7 +134,7 @@ export function DataQuotes() {
             <h3 style={{ marginBottom: 6 }}>Mapping preview</h3>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>Source column</th><th>Business field</th><th>Found</th></tr></thead>
+                <thead><tr><th data-info="sourceColumn">Source column</th><th data-info="businessField">Business field</th><th data-info="found">Found</th></tr></thead>
                 <tbody>
                   {parsed.columns.map((c) => (
                     <tr key={c.column}><td className="mono">{c.column}</td><td>{c.field}{c.required ? '' : ' (optional)'}</td><td>{c.found ? <span className="badge b-ok">Yes</span> : <span className="badge b-neutral">Not in file</span>}</td></tr>
@@ -146,7 +146,7 @@ export function DataQuotes() {
             <h3 style={{ margin: '16px 0 6px' }}>Row check: {file.name}</h3>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>Line</th><th>Supplier in file</th><th>Matched to</th><th>Unit price (USD/t)</th><th>Freight</th><th>Insurance</th><th>Handling</th><th>Tariff</th><th>Terms</th><th>Lead</th><th>Result</th></tr></thead>
+                <thead><tr><th>Line</th><th data-info="fileSupplier">Supplier in file</th><th data-info="matchedTo">Matched to</th><th data-info="unitPrice">Unit price (USD/t)</th><th data-info="freight">Freight</th><th data-info="insurance">Insurance</th><th data-info="handling">Handling</th><th data-info="tariff">Tariff</th><th data-info="terms">Terms</th><th data-info="lead">Lead</th><th data-info="result">Result</th></tr></thead>
                 <tbody>
                   {parsed.rows.map((r) => (
                     <tr key={r.line}>
@@ -182,7 +182,7 @@ export function DataQuotes() {
         {selected.length === 0 ? <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Supplier</th><th>Quote</th><th>Unit price</th><th>Freight</th><th>Insurance</th><th>Handling</th><th>Tariff</th><th>Terms</th><th>Lead</th><th>Quote date</th><th>Source</th><th>Landed cost</th><th /></tr></thead>
+              <thead><tr><th data-info="supplierName">Supplier</th><th data-info="quoteStatus">Quote</th><th data-info="unitPrice">Unit price</th><th data-info="freight">Freight</th><th data-info="insurance">Insurance</th><th data-info="handling">Handling</th><th data-info="tariff">Tariff</th><th data-info="terms">Terms</th><th data-info="lead">Lead</th><th data-info="quoteDate">Quote date</th><th data-info="sourceOf">Source</th><th data-info="landedCost">Landed cost</th><th /></tr></thead>
               <tbody>
                 {selected.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
@@ -222,7 +222,7 @@ export function DataQuotes() {
         {log.length === 0 ? <div className="empty">No file loaded yet. The preloaded representative quotes are in use.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>When</th><th>Who</th><th>File</th><th>Accepted</th><th>Rejected</th><th>Note</th></tr></thead>
+              <thead><tr><th>When</th><th>Who</th><th>File</th><th data-info="accepted">Accepted</th><th data-info="rejected">Rejected</th><th>Note</th></tr></thead>
               <tbody>{log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.file}</td><td>{e.accepted}</td><td>{e.rejected}</td><td className="small">{e.note ?? ''}</td></tr>)}</tbody>
             </DataTable>
           </div>

@@ -54,7 +54,7 @@ export function CommodityPacks() {
         <header><h2>Packs</h2><span className="muted small">{packs.length} {packs.length === 1 ? 'pack' : 'packs'}</span></header>
         <div className="table-wrap row-selectable">
           <DataTable>
-            <thead><tr><th>Pack</th><th>Level</th><th>Published version</th><th>Draft</th><th>Status</th><th>Last published</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th data-info="pack">Pack</th><th data-info="packLevel">Level</th><th data-info="publishedVersion">Published version</th><th data-info="draft">Draft</th><th data-info="status">Status</th><th data-info="lastPublished">Last published</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {packs.map((p) => {
                 const v = latest(p)
@@ -110,11 +110,11 @@ export function CommodityPacks() {
               <>
                 <h3>Product forms and trade codes</h3>
                 <EditGrid label="Product forms" editable={editing} rows={content.forms} onChange={(forms) => set({ forms })}
-                  columns={[{ key: 'form', label: 'Product form' }, { key: 'hs', label: 'Trade code (HS)' }, { key: 'note', label: 'Note', width: 220 }]}
+                  columns={[{ key: 'form', label: 'Product form', info: 'productForm' }, { key: 'hs', label: 'Trade code (HS)', info: 'hsCode' }, { key: 'note', label: 'Note', width: 220 }]}
                   makeRow={() => ({ form: '', hs: '', note: '' })} addLabel="Add a product form" />
                 <h3>Units and conversion factors</h3>
                 <EditGrid label="Unit conversions" editable={editing} rows={content.units} onChange={(units) => set({ units })}
-                  columns={[{ key: 'from', label: 'From' }, { key: 'to', label: 'To' }, { key: 'factor', label: 'Factor', type: 'number' }]}
+                  columns={[{ key: 'from', label: 'From' }, { key: 'to', label: 'To' }, { key: 'factor', label: 'Factor', info: 'factor', type: 'number' }]}
                   makeRow={() => ({ from: '', to: '', factor: 1 })} addLabel="Add a conversion" />
               </>
             )}
@@ -122,7 +122,7 @@ export function CommodityPacks() {
               <>
                 <h3>Registry, price references and other sources</h3>
                 <EditGrid label="Sources" editable={editing} rows={content.sources} onChange={(sources) => set({ sources })}
-                  columns={[{ key: 'name', label: 'Source', width: 260 }, { key: 'product', label: 'Credibl product' }, { key: 'role', label: 'Used as', type: 'select', options: SOURCE_ROLES }]}
+                  columns={[{ key: 'name', label: 'Source', info: 'sourceOf', width: 260 }, { key: 'product', label: 'Credibl product', info: 'crediblProductCol' }, { key: 'role', label: 'Used as', info: 'usedAs', type: 'select', options: SOURCE_ROLES }]}
                   makeRow={() => ({ name: '', product: '', role: 'Reference' })} addLabel="Add a source" />
               </>
             )}
@@ -130,7 +130,7 @@ export function CommodityPacks() {
               <>
                 <h3>Commodity risks and indicators</h3>
                 <EditGrid label="Risk indicators" editable={editing} rows={content.risks} onChange={(risks) => set({ risks })}
-                  columns={[{ key: 'name', label: 'Risk or indicator', width: 300 }, { key: 'dimension', label: 'Scoring dimension', type: 'select', options: DIMENSION_OPTIONS }, { key: 'indicator', label: 'Source product' }]}
+                  columns={[{ key: 'name', label: 'Risk or indicator', info: 'riskOrIndicator', width: 300 }, { key: 'dimension', label: 'Scoring dimension', info: 'scoringDimension', type: 'select', options: DIMENSION_OPTIONS }, { key: 'indicator', label: 'Source product', info: 'sourceProduct' }]}
                   makeRow={() => ({ name: '', dimension: 'security', indicator: '' })} addLabel="Add an indicator" />
               </>
             )}
@@ -138,7 +138,7 @@ export function CommodityPacks() {
               <>
                 <h3>Thresholds by dimension</h3>
                 <EditGrid label="Thresholds" editable={editing} rows={content.thresholds} onChange={(thresholds) => set({ thresholds })}
-                  columns={[{ key: 'dimension', label: 'Dimension', readOnly: true }, { key: 'green', label: 'Green below', type: 'number', step: 0.1 }, { key: 'red', label: 'Red above', type: 'number', step: 0.1 }]} />
+                  columns={[{ key: 'dimension', label: 'Dimension', info: 'dimension', readOnly: true }, { key: 'green', label: 'Green below', info: 'greenBelow', type: 'number', step: 0.1 }, { key: 'red', label: 'Red above', info: 'redAbove', type: 'number', step: 0.1 }]} />
                 <h3>Default weightings</h3>
                 <div className="row" style={{ alignItems: 'flex-end' }}>
                   {DIMS.map((d) => (
@@ -151,14 +151,14 @@ export function CommodityPacks() {
                 </div>
                 <h3>Scenario templates</h3>
                 <EditGrid label="Scenario templates" editable={editing} rows={content.scenarios} onChange={(scenarios) => set({ scenarios })}
-                  columns={[{ key: 'name', label: 'Scenario', width: 260 }, { key: 'severity', label: 'Default severity %', type: 'number' }, { key: 'months', label: 'Default months', type: 'number' }]}
+                  columns={[{ key: 'name', label: 'Scenario', info: 'scenarioName', width: 260 }, { key: 'severity', label: 'Default severity %', info: 'defSeverity', type: 'number' }, { key: 'months', label: 'Default months', info: 'defMonths', type: 'number' }]}
                   makeRow={() => ({ name: '', severity: 50, months: 6 })} addLabel="Add a scenario" empty="No scenarios. A basic pack does not need one." />
               </>
             )}
             {section === 'versions' && (
               <div className="table-wrap">
                 <DataTable>
-                  <thead><tr><th>Version</th><th>Published</th><th>By</th><th>What changed</th><th>Forms</th><th>Indicators</th></tr></thead>
+                  <thead><tr><th>Version</th><th data-info="published">Published</th><th>By</th><th data-info="whatChanged">What changed</th><th data-info="forms">Forms</th><th data-info="indicators">Indicators</th></tr></thead>
                   <tbody>
                     {pack.versions.map((v) => (
                       <tr key={v.v}><td><strong>v{v.v}</strong></td><td>{formatTime(v.at)}</td><td>{v.by}</td><td>{v.note}</td><td>{v.content.forms.length}</td><td>{v.content.risks.length}</td></tr>

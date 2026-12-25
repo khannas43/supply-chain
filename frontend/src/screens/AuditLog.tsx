@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { DataStrip } from '../components/DataStrip'
@@ -35,10 +36,10 @@ export function AuditLog() {
       <DataStrip >Records are kept on the server in a table that rejects edits and deletes, each sealed to the one before with SHA-256. The demo build keeps them in the browser.</DataStrip>
 
       <div className="grid tiles">
-        <div className="tile"><h3>Events recorded</h3><div className="big">{all.length}</div><div className="sub">across {new Set(all.map((r) => r.area)).size} {new Set(all.map((r) => r.area)).size === 1 ? 'area' : 'areas'}</div></div>
-        <div className="tile"><h3>People</h3><div className="big">{people}</div><div className="sub">named on at least one event</div></div>
-        <div className="tile"><h3>Integrity</h3><div className="big">{(checked ?? chain).ok ? 'Intact' : 'Broken'}</div><div className="sub">{(checked ?? chain).ok ? `${(checked ?? chain).checked} events chained` : `breaks at one event`}</div></div>
-        <div className="tile"><h3>Showing</h3><div className="big">{rows.length}</div><div className="sub">after the filters below</div></div>
+        <div className="tile"><h3>Events recorded <InfoTip id="tEvents" /></h3><div className="big">{all.length}</div><div className="sub">across {new Set(all.map((r) => r.area)).size} {new Set(all.map((r) => r.area)).size === 1 ? 'area' : 'areas'}</div></div>
+        <div className="tile"><h3>People <InfoTip id="tPeople" /></h3><div className="big">{people}</div><div className="sub">named on at least one event</div></div>
+        <div className="tile"><h3>Integrity <InfoTip id="tIntegrity" /></h3><div className="big">{(checked ?? chain).ok ? 'Intact' : 'Broken'}</div><div className="sub">{(checked ?? chain).ok ? `${(checked ?? chain).checked} events chained` : `breaks at one event`}</div></div>
+        <div className="tile"><h3>Showing <InfoTip id="tShowing" /></h3><div className="big">{rows.length}</div><div className="sub">after the filters below</div></div>
       </div>
 
       <section className="card">
@@ -70,7 +71,7 @@ export function AuditLog() {
         </div>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>When</th><th>Who</th><th>Area</th><th>What changed</th><th>Detail</th></tr></thead>
+            <thead><tr><th>When</th><th>Who</th><th data-info="auditArea">Area</th><th data-info="whatChanged">What changed</th><th>Detail</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}><td className="small">{formatTime(r.at)}</td><td>{r.by}</td><td><span className="badge b-neutral">{r.area}</span></td><td>{r.action}</td><td className="small">{r.detail || <span className="muted">–</span>}</td></tr>

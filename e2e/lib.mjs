@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
 // the Credibl sample answers are copied in, not committed: stop with a clear message if they are not there
@@ -95,11 +96,16 @@ export async function openMoreFilters(page) {
   if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
 }
 
-/** Every header with text in the page's tables has its "i" beside it (not inside the sort button). Returns the headers that do not. */
-export const headersWithoutInfo = (page) => page.locator('.page table thead th').evaluateAll((ths) => ths.filter((th) => {
-  const text = [...th.childNodes].filter((n) => !(n.classList && n.classList.contains('sr-only'))).map((n) => n.textContent).join('').trim()
-  return text && !th.querySelector(':scope > .infotip')
-}).map((th) => th.textContent.trim()))
+/** The headers that need no "i": the "plain" list and the list with no written source, read from the definitions file. */
+export function exemptHeaders() {
+  const src = readFileSync(new URL('../frontend/src/data/definitions.ts', import.meta.url), 'utf8')
+  return ['PLAIN', 'NO_SOURCE'].flatMap((n) => [...src.match(new RegExp(`export const ${n} = \\[([^\\]]*)\\]`))[1].matchAll(/'([^']*)'/g)].map((m) => m[1]))
+}
+/** Every column header with text has its "i" beside it (not inside the sort button) or is a plain one; so has every tile's title. Returns those that do not. */
+export const headersWithoutInfo = (page) => page.locator('.page table thead th, .page .tile h3').evaluateAll((els, exempt) => els.filter((el) => {
+  const text = [...el.childNodes].filter((n) => !(n.classList && (n.classList.contains('sr-only') || n.classList.contains('infotip') || n.classList.contains('badge')))).map((n) => n.textContent).join('').replace(/[↕▲▼]/g, '').trim()
+  return text && !el.querySelector(':scope > .infotip') && !exempt.includes(text)
+}).map((el) => el.textContent.trim()), exemptHeaders())
 
 /** Market overview opens folded (25 Dec): open every folded section before reading inside it. */
 export async function openSections(page) {

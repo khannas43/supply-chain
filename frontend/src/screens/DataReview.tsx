@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
@@ -37,7 +38,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
           <h3 style={{ margin: '12px 0 6px' }}>Original and corrected values</h3>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Field</th><th>Original</th><th>{open ? 'Corrected' : 'Final'}</th></tr></thead>
+              <thead><tr><th data-info="field">Field</th><th data-info="original">Original</th><th data-info="corrected">{open ? 'Corrected' : 'Final'}</th></tr></thead>
               <tbody>
                 {FIELDS.map((f) => (
                   <tr key={f.column}>
@@ -58,7 +59,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
           <h3 style={{ margin: '12px 0 6px' }}>{item.kind === 'supplier_match' ? 'Registry candidates' : 'Possible suppliers'}</h3>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Candidate</th>{item.kind === 'supplier_match' && <><th>Confidence</th><th>Registry record</th></>}<th /></tr></thead>
+              <thead><tr><th data-info="candidate">Candidate</th>{item.kind === 'supplier_match' && <><th data-info="matchConfidence">Confidence</th><th data-info="registryRecord">Registry record</th></>}<th /></tr></thead>
               <tbody>
                 {item.candidates.map((c, i) => (
                   <tr key={i}>
@@ -128,11 +129,11 @@ export function DataReview() {
       <DataStrip credibl={['C-05', 'C-09']} representative={['quotes']}>Quote rows rejected on <Link to="/data">Data &amp; quotes</Link> arrive here, with the registry matches Credibl’s C-05 and C-09 give.</DataStrip>
 
       <div className="grid tiles">
-        <div className="tile"><h3>Open items</h3><div className="big">{open.length}</div><div className="sub">{open.filter((i) => i.severity === 'high').length} high severity</div></div>
-        <div className="tile"><h3>Quote rows</h3><div className="big">{open.filter((i) => i.kind === 'quote_row').length}</div><div className="sub">waiting; their quotes are not in any score</div></div>
-        <div className="tile"><h3>Registry matches</h3><div className="big">{open.filter((i) => i.kind === 'supplier_match').length}</div><div className="sub">below the auto-accept confidence</div></div>
-        {c09Present() && <div className="tile"><h3>Possible sanctions matches</h3><div className="big" data-testid="c09-open-count">{pendingMatches().length + waitingHits().length}</div><div className="sub">waiting for a person</div></div>}
-        <div className="tile"><h3>Resolved or dismissed</h3><div className="big">{items.length - open.length}</div><div className="sub">kept with their history</div></div>
+        <div className="tile"><h3>Open items <InfoTip id="tOpenItems" /></h3><div className="big">{open.length}</div><div className="sub">{open.filter((i) => i.severity === 'high').length} high severity</div></div>
+        <div className="tile"><h3>Quote rows <InfoTip id="tQuoteRows" /></h3><div className="big">{open.filter((i) => i.kind === 'quote_row').length}</div><div className="sub">waiting; their quotes are not in any score</div></div>
+        <div className="tile"><h3>Registry matches <InfoTip id="tRegMatches" /></h3><div className="big">{open.filter((i) => i.kind === 'supplier_match').length}</div><div className="sub">below the auto-accept confidence</div></div>
+        {c09Present() && <div className="tile"><h3>Possible sanctions matches <InfoTip id="tSancMatches" /></h3><div className="big" data-testid="c09-open-count">{pendingMatches().length + waitingHits().length}</div><div className="sub">waiting for a person</div></div>}
+        <div className="tile"><h3>Resolved or dismissed <InfoTip id="tResolved" /></h3><div className="big">{items.length - open.length}</div><div className="sub">kept with their history</div></div>
       </div>
 
       <div className="row"><Tabs tabs={[{ id: 'open', label: 'Open' }, { id: 'done', label: 'Closed' }, { id: 'all', label: 'All' }]} value={filter} onChange={setFilter} /></div>

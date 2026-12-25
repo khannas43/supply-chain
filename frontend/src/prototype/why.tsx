@@ -148,7 +148,7 @@ export function SupplierWhyPanel({ s }: { s: Supplier }) {
       <p style={{ marginTop: 0 }}><strong>{w.line}</strong></p>
       <p className="muted small">{RULES}</p>
       <DataTable hidePagerUpTo={10}>
-        <thead><tr><th>Dimension</th><th>Rating</th><th>What drives it</th></tr></thead>
+        <thead><tr><th data-info="dimension">Dimension</th><th data-info="rating">Rating</th><th data-info="driver">What drives it</th></tr></thead>
         <tbody>
           <tr><td>Price and total cost</td><td>Scored per requirement</td><td className="small">{priceWhy(s)}</td></tr>
           {RISK_DIMS.map((d) => {
@@ -158,7 +158,7 @@ export function SupplierWhyPanel({ s }: { s: Supplier }) {
       </DataTable>
       <h3 style={{ margin: '14px 0 6px' }}>Metrics behind it</h3>
       <DataTable hidePagerUpTo={10}>
-        <thead><tr><th>Metric</th><th>Rating</th><th>Score</th></tr></thead>
+        <thead><tr><th data-info="metric">Metric</th><th data-info="rating">Rating</th><th data-info="score">Score</th></tr></thead>
         <tbody>{METRICS.filter((m) => !excludedByBasis(m)).map((m) => {
           const v = metricScore(s, m.id)
           const showNum = !isC07Derived(m.product) || c07
@@ -176,7 +176,7 @@ export function OverallWhyPanel({ dims, overall, weights, coveragePct }: { dims:
       <p style={{ marginTop: 0 }}><strong>{overallWhy(dims, overall)}</strong></p>
       <p className="muted small">{RULES} The overall result is the weighted average of the four dimensions, using the weightings on this screen.</p>
       <DataTable hidePagerUpTo={10}>
-        <thead><tr><th>Dimension</th><th>Weight</th><th>Rating</th><th>Score</th></tr></thead>
+        <thead><tr><th data-info="dimension">Dimension</th><th data-info="weight">Weight</th><th data-info="rating">Rating</th><th data-info="score">Score</th></tr></thead>
         <tbody>{DIMS.map((d) => <tr key={d.id}><td>{d.label}</td><td>{weights[d.id]}%</td><td>{dims[d.id] == null ? 'No rating' : RATING_LABEL[ratingOf(dims[d.id])]}</td><td>{dims[d.id] == null ? 'Not available' : dims[d.id]!.toFixed(1)}</td></tr>)}</tbody>
       </DataTable>
       <p className="muted small" style={{ marginBottom: 0 }}>{coveragePct}% of applicable metrics have data.</p>

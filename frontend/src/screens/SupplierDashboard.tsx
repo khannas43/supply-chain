@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link, useNavigate } from 'react-router-dom'
@@ -99,12 +100,12 @@ export function SupplierDashboard() {
 
       <DataBasisNote />
       <div className="grid tiles">
-        <div className="tile"><h3>Suppliers in registry</h3><div className="big">{SUPPLIERS.length}</div><div className="sub">{rows.length} match the filters</div></div>
-        {producers.length > 0 && <div className="tile" data-testid="tile-credibl-producers"><h3>Credibl producers</h3><div className="big">{producers.length}</div><div className="sub">{producerRows.length} match the filters. Real operating companies from Credibl’s registry</div></div>}
-        <div className="tile"><h3>Emerging suppliers</h3><div className="big">{emerging.length}</div><div className="sub">Asset at exploration, development or ramp-up stage (definition to be confirmed with Credibl)</div></div>
-        <div className="tile"><h3>Sanctions or RMI flags</h3><div className="big">{flagged}</div><div className="sub">Shown as a flag. A flagged supplier stays in the ranking</div></div>
+        <div className="tile"><h3>Suppliers in registry <InfoTip id="tInRegistry" /></h3><div className="big">{SUPPLIERS.length}</div><div className="sub">{rows.length} match the filters</div></div>
+        {producers.length > 0 && <div className="tile" data-testid="tile-credibl-producers"><h3>Credibl producers <InfoTip id="tProducers" /></h3><div className="big">{producers.length}</div><div className="sub">{producerRows.length} match the filters. Real operating companies from Credibl’s registry</div></div>}
+        <div className="tile"><h3>Emerging suppliers <InfoTip id="tEmerging" /></h3><div className="big">{emerging.length}</div><div className="sub">Asset at exploration, development or ramp-up stage (definition to be confirmed with Credibl)</div></div>
+        <div className="tile"><h3>Sanctions or RMI flags <InfoTip id="tFlags" /></h3><div className="big">{flagged}</div><div className="sub">Shown as a flag. A flagged supplier stays in the ranking</div></div>
         <div className="tile">
-          <h3>Selected for comparison</h3>
+          <h3>Selected for comparison <InfoTip id="tSelected" /></h3>
           <div className={limit != null && selected.length > limit ? 'big bad-text' : 'big'} data-testid="dash-selected-count">{formatSelectionCount(selected.length, limit)}</div>
           {limit != null && selected.length > limit && <div className="small bad-text" role="alert">Over the cap by {selected.length - limit}; remove suppliers to compare.</div>}
           <div className="row">

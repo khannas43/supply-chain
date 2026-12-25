@@ -39,7 +39,7 @@ function Readiness() {
         </p>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Area</th><th>Item</th><th>Why it matters</th><th>Ref</th><th>Owner</th><th>Status</th><th>Note</th></tr></thead>
+            <thead><tr><th data-info="readyArea">Area</th><th data-info="readyItem">Item</th><th data-info="why_matters">Why it matters</th><th>Ref</th><th data-info="owner">Owner</th><th data-info="status">Status</th><th>Note</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
@@ -91,7 +91,7 @@ function Licences() {
       </p>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th>Source</th><th>Used for</th><th>Licence as recorded</th><th>Tier</th><th>On screen</th><th>In exports</th><th>As of</th></tr></thead>
+          <thead><tr><th data-info="sourceOf">Source</th><th data-info="usedFor">Used for</th><th data-info="licenceRecorded">Licence as recorded</th><th data-info="tier">Tier</th><th data-info="onScreen">On screen</th><th data-info="inExports">In exports</th><th data-info="asOfDate">As of</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
@@ -193,7 +193,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Source</th><th>Mode</th><th>Last attempt</th><th>Last usable data</th><th>Policy</th><th>State</th><th /></tr></thead>
+              <thead><tr><th data-info="sourceOf">Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state">State</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
@@ -221,7 +221,7 @@ export function Sources() {
             <div className="empty">No external data yet. Set CREDIBL_MODE=mock in .env to load sample Credibl data, or http once Credibl gives access.</div>
           ) : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Indicator</th><th>Value</th><th>As of</th><th>Freshness</th><th>Completeness</th><th>Upstream source</th><th>Evidence</th></tr></thead>
+              <thead><tr><th data-info="indicator">Indicator</th><th data-info="figureValue">Value</th><th data-info="asOfDate">As of</th><th data-info="freshness">Freshness</th><th data-info="completenessValue">Completeness</th><th data-info="upstream">Upstream source</th><th data-info="evidenceView">Evidence</th></tr></thead>
               <tbody>{external.data.map((v) => (
                 <tr key={v.id}>
                   <td><strong>{v.indicator.replace(/_/g, ' ')}</strong><div className="muted small">{v.country}</div></td>
@@ -243,7 +243,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {runs.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Run</th><th>Source</th><th>Started</th><th>Status</th><th>Accepted</th><th>Duplicate</th><th>Quarantined</th><th>Note</th></tr></thead>
+              <thead><tr><th data-info="run">Run</th><th data-info="sourceOf">Source</th><th data-info="started">Started</th><th data-info="status">Status</th><th data-info="accepted">Accepted</th><th data-info="duplicate">Duplicate</th><th data-info="quarantined">Quarantined</th><th>Note</th></tr></thead>
               <tbody>{runs.data.map((r) => (
                 <tr key={r.id}>
                   <td className="mono">{r.id}</td><td>{name(r.sourceId)}</td><td>{formatTime(r.startedAt)}</td>
@@ -260,7 +260,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {quarantine.data === null ? <div className="empty" role="status">Loading…</div> : quarantine.data.length === 0 ? <div className="empty">Nothing in quarantine.</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Record</th><th>Reason</th><th>Bad value</th><th>Evidence</th><th>Correction and replay</th></tr></thead>
+              <thead><tr><th data-info="record">Record</th><th data-info="reason">Reason</th><th data-info="badValue">Bad value</th><th data-info="evidenceView">Evidence</th><th data-info="correction">Correction and replay</th></tr></thead>
               <tbody>{quarantine.data.map((q) => (
                 <tr key={q.id}>
                   <td><strong className="mono">{q.id}</strong><div className="muted small">{q.sourceName} · {q.sourceRow}</div></td>
@@ -291,7 +291,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {dead.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Record</th><th>Source</th><th>Received</th><th>Reason</th><th>Attempts</th></tr></thead>
+              <thead><tr><th data-info="record">Record</th><th data-info="sourceOf">Source</th><th data-info="received">Received</th><th data-info="reason">Reason</th><th data-info="attempts">Attempts</th></tr></thead>
               <tbody>{dead.data.map((d) => (
                 <tr key={d.id}><td className="mono">{d.id}</td><td>{d.sourceName}</td><td>{formatTime(d.receivedAt)}</td><td>{d.reason}<div className="muted small mono">{d.objectKey}</div></td><td>{d.attempts}</td></tr>
               ))}</tbody>

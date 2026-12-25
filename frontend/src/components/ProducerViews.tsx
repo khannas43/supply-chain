@@ -154,7 +154,7 @@ export function ProducerProfile({ id }: { id: string }) {
       <section className="card" data-testid="producer-identity">
         <header><h2>Company and sites</h2><span className="badge b-ok">{WORD()}: C-05</span></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Site</th><th>Asset type</th><th>Stage</th><th>Capacity</th><th>Products</th></tr></thead>
+          <thead><tr><th data-info="site">Site</th><th data-info="assetType">Asset type</th><th data-info="siteStage">Stage</th><th data-info="siteCapacity">Capacity</th><th data-info="siteProducts">Products</th></tr></thead>
           <tbody>{p.sites.map((a) => (
             <tr key={a.site_id}>
               <td>{a.name}<div className="muted small">{a.site_id}</div></td>

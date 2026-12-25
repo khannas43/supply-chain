@@ -198,7 +198,7 @@ export function Configuration() {
         <header><h2>Other settings</h2><span className="muted small">Read-only: fixed by data, not by buyers</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+            <thead><tr><th data-info="setting">Setting</th><th data-info="settingValue">Value</th></tr></thead>
             <tbody>
               <tr><td>Price reference, used for the price score and for indicative cost</td><td>{joinParts(['Taken from the client\u2019s reference price on the Requirement screen. With none entered, or none usable, the median of quoted landed costs is used', 'Not a market benchmark', 'A benchmark is not licensed'])}</td></tr>
               <tr><td>Indicative freight, insurance and handling</td><td>{Math.round(CONFIG.indicativeFreightPct * 1000) / 10}% of goods value</td></tr>
@@ -212,7 +212,7 @@ export function Configuration() {
         {s.log.length === 0 ? <div className="empty">No changes yet. Every setting is at its proposed value.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>When</th><th>Who</th><th>Setting</th><th>From</th><th>To</th></tr></thead>
+              <thead><tr><th>When</th><th>Who</th><th data-info="setting">Setting</th><th>From</th><th>To</th></tr></thead>
               <tbody>{s.log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.setting}</td><td>{e.from}</td><td>{e.to}</td></tr>)}</tbody>
             </DataTable>
           </div>

@@ -47,7 +47,7 @@ export function NetworkWhatIf({ node, suppliers, sim, onChange, onStart, onClear
           <p className="small" style={{ margin: '6px 0' }}><span className="badge b-sim">Simulated</span> Preview only: not saved, not an incident, worked out from invented inputs. {result.per.every((x) => x.rows.length === 0) ? 'No plant is linked to it, so nothing is affected.' : ''}</p>
           {result.per.some((x) => x.rows.length > 0) && (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Supplier</th><th>Plant</th><th>Product</th><th>Affected</th><th>Not covered by stock</th></tr></thead>
+              <thead><tr><th data-info="supplierName">Supplier</th><th data-info="plant">Plant</th><th data-info="plantProduct">Product</th><th data-info="affected">Affected</th><th data-info="uncovered">Not covered by stock</th></tr></thead>
               <tbody>{result.per.flatMap((x) => x.rows.map((r) => (
                 <tr key={`${x.supplier}-${r.plant_id}-${r.product_id}`} data-testid={`sim-row-${x.supplier}-${r.plant_id}-${r.product_id}`}>
                   <td className="small">{suppliers.find((s) => s.ref === x.supplier)?.name ?? x.supplier}</td><td>{r.plant}</td><td>{r.product}</td>

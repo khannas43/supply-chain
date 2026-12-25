@@ -124,7 +124,7 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
         <header><h2>Qualification by product form</h2><span className="muted small">Confirmed by the client’s Engineering/Quality Lead; entered by the delivery team</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Form</th><th>Status</th><th>Evidence</th><th>Confirmed by</th><th>Valid from</th><th>Entered by</th></tr></thead>
+            <thead><tr><th data-info="productForm">Form</th><th data-info="qualStatus">Status</th><th data-info="evidenceCol">Evidence</th><th data-info="confirmedBy">Confirmed by</th><th data-info="validFrom">Valid from</th><th data-info="enteredBy">Entered by</th></tr></thead>
             <tbody>
               {(rec.forms ?? s.forms).map((f) => {
                 const r = rec.qualifications[f]
@@ -165,7 +165,7 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
         {rec.versions.length === 0 ? <div className="empty">No changes recorded yet. The preloaded representative record is unchanged.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Version</th><th>When</th><th>Who</th><th>Changes</th></tr></thead>
+              <thead><tr><th>Version</th><th>When</th><th>Who</th><th data-info="changesMade">Changes</th></tr></thead>
               <tbody>{rec.versions.map((v) => <tr key={v.version}><td>v{v.version}</td><td>{formatTime(v.at)}</td><td>{v.by}</td><td className="small">{v.changes.map((c) => <div key={c}>{c}</div>)}</td></tr>)}</tbody>
             </DataTable>
           </div>
@@ -280,7 +280,7 @@ export function SupplierMaster() {
         <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={() => { reset(); setQ('') }} />
         <div className="table-wrap">
           <DataTable>
-            <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th>Supplier</th><th>Country</th><th>Identifiers</th><th>Aliases</th><th>Registry link</th>{c09Present() && <th>Sanctions screening</th>}<th>Forms</th><th>Qualification ({requirement.form})</th><th>Version</th></tr></thead>
+            <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th data-info="supplierName">Supplier</th><th data-info="supplierCountry">Country</th><th data-info="identifiers">Identifiers</th><th data-info="aliases">Aliases</th><th data-info="registryLink">Registry link</th>{c09Present() && <th data-info="screening">Sanctions screening</th>}<th data-info="forms">Forms</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="recordVersion">Version</th></tr></thead>
             <tbody>
               {rows.map((s) => {
                 const r = recordOf(s.id)

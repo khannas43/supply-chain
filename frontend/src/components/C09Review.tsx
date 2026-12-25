@@ -100,7 +100,7 @@ export function C09Review({ filter }: { filter: Filter }) {
       {hitRows.length === 0 ? <div className="empty" data-testid="c09-hit-empty">{filter === 'open' ? 'No list entry is waiting for review.' : 'No list entry decided yet.'}</div> : (
         <div className="table-wrap" data-testid="c09-hits">
           <DataTable>
-            <thead><tr><th>Company</th><th>List entry</th><th>Match</th><th>State</th><th>Decision</th></tr></thead>
+            <thead><tr><th data-info="company">Company</th><th data-info="listEntry">List entry</th><th data-info="matchWith">Match</th><th data-info="matchState">State</th><th data-info="reviewDecision">Decision</th></tr></thead>
             <tbody>{hitRows.map((r) => <HitRow key={`${r.entity.entity_id}-${r.hit.designation_key}-${r.review?.state ?? 'w'}`} entity={r.entity} hit={r.hit} review={r.review} editable={editable} />)}</tbody>
           </DataTable>
         </div>
@@ -109,7 +109,7 @@ export function C09Review({ filter }: { filter: Filter }) {
       {shown.length === 0 ? <div className="empty" data-testid="c09-empty">{filter === 'open' ? 'No possible matches are waiting.' : 'Nothing decided yet.'}</div> : (
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Your supplier</th><th>Credibl company</th><th>Match</th><th>Company screening</th><th>State</th><th>Decision</th></tr></thead>
+            <thead><tr><th data-info="yourSupplier">Your supplier</th><th data-info="crediblCompany">Credibl company</th><th data-info="matchWith">Match</th><th data-info="screening">Company screening</th><th data-info="matchState">State</th><th data-info="reviewDecision">Decision</th></tr></thead>
             <tbody>{shown.map((m) => <Row key={`${m.id}-${m.state}`} m={m} editable={editable} />)}</tbody>
           </DataTable>
         </div>

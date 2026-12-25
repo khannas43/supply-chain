@@ -50,7 +50,7 @@ export function PerformanceCheck() {
         <>
           <div className="table-wrap">
             <DataTable aria-label="Performance results">
-              <thead><tr><th>Suppliers compared</th><th>Time (ms)</th><th>Share of the 3 s target</th><th>Result</th></tr></thead>
+              <thead><tr><th data-info="suppliersCompared">Suppliers compared</th><th data-info="timeMs">Time (ms)</th><th data-info="shareTarget">Share of the 3 s target</th><th data-info="result">Result</th></tr></thead>
               <tbody>
                 {run.rows.map((r) => <tr key={r.n}><td>{r.n}</td><td>{r.ms}</td><td>{Math.max(0.01, Math.round((r.ms / TARGET_MS) * 10000) / 100)}%</td><td><span className={`badge ${r.ms <= TARGET_MS ? 'b-ok' : 'b-bad'}`}>{r.ms <= TARGET_MS ? 'Within target' : 'Too slow'}</span></td></tr>)}
                 {run.page != null && <tr><td>Page load (this visit)</td><td>{run.page}</td><td>{Math.round((run.page / TARGET_MS) * 100)}%</td><td><span className={`badge ${run.page <= TARGET_MS ? 'b-ok' : 'b-bad'}`}>{run.page <= TARGET_MS ? 'Within target' : 'Too slow'}</span></td></tr>}
