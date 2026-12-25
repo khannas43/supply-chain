@@ -81,7 +81,8 @@ await goto('/market'); await p.waitForSelector('canvas'); t = await body()
 ok('the not-licensed line shows its label once, then the message', /APT benchmark price: Not licensed\. No licensed APT benchmark: the data supplier lists benchmark series as not covered\. The proxy is therefore not compared with one\./.test(t) && !/Not licensed Benchmark not licensed/i.test(t))
 const sourceLines = (await p.locator('p', { hasText: /^Source:/ }).allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim())
 ok('every Market source line is Source, as-of, refreshed and licence, each ended with a full stop', sourceLines.length >= 4 && sourceLines.every((l) => /^Source: .+?\. As of .+?\. Refreshed \d+ \w+ \d{4}\. .+\.$/.test(l)), sourceLines.find((l) => !/^Source: .+?\. As of .+?\. Refreshed \d+ \w+ \d{4}\. .+\.$/.test(l)) ?? '')
-ok('no source line runs on without a stop or doubles one', !/(delay|behind|\d{4}) (Refreshed|Attribution|Shown|Derived|Credibl)/.test(t) && !/\.\./.test(sourceLines.join(' ')))
+// CHANGED (expected, not loosened): one label style (page clean-up, 26 Dec): a section heading that ends in a year is followed by its badge "Credibl Sample: C-02", which is a label, not a source line
+ok('no source line runs on without a stop or doubles one', !/(delay|behind|\d{4}) (Refreshed|Attribution|Shown|Derived|Credibl(?! (Sample|Sandbox|Production): C-))/.test(t) && !/\.\./.test(sourceLines.join(' ')))
 // CHANGED (expected, not loosened): the approved volatility note adds one “benchmark” (“no APT benchmark licensed”); the proxy is still not called a benchmark price
 ok('the price panel does not say the proxy is not a benchmark three times', (t.match(/benchmark/gi) ?? []).length <= 6)
 await goto('/data'); t = await body()
