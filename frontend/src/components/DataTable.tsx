@@ -3,6 +3,7 @@ import {
   type ComponentProps, type ReactElement, type ReactNode,
 } from 'react'
 import { ColumnsMenu, useColumns, type ColumnChoice } from './ColumnsMenu'
+import { InfoTip } from './InfoTip'
 
 // A drop-in for <table>: every header sorts (click to cycle ascending, descending, off) and rows are paged 10, 20, 50 or 100 at a time.
 // It works from the table's own <thead> and <tbody>, so screens keep writing ordinary rows. Sort keys are read from the rendered cells,
@@ -236,7 +237,9 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
       const active = sort?.col === i
       return cloneElement(th, {
         'aria-sort': active ? (sort!.dir === 1 ? 'ascending' : 'descending') : 'none',
-      } as object, <button type="button" className="thbtn" onClick={() => cycle(i)}>{label}<span className="sortmark" aria-hidden="true">{active ? (sort!.dir === 1 ? ' ▲' : ' ▼') : ' ↕'}</span></button>)
+      } as object, <button type="button" className="thbtn" onClick={() => cycle(i)}>{label}<span className="sortmark" aria-hidden="true">{active ? (sort!.dir === 1 ? ' ▲' : ' ▼') : ' ↕'}</span></button>,
+      // the "i" sits beside the sort button, never inside it
+      (th.props as { 'data-info'?: string })['data-info'] ? <InfoTip id={(th.props as { 'data-info'?: string })['data-info']!} /> : null)
     })
     return off.size ? hideCells(hr, cells) : cloneElement(hr, undefined, ...cells)
   })

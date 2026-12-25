@@ -16,6 +16,7 @@ import { COMTRADE_NOTE, countryName, dependencyProducts, dependencyWaiting, impo
 import { useC07Numbers } from '../prototype/c07'
 import { refreshSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
+import { InfoTip } from '../components/InfoTip'
 import { PageHead } from '../components/ui'
 import { DataStrip } from '../components/DataStrip'
 import { CONFIG, RATING_LABEL, fmtDate, ratingOf } from '../prototype/data'
@@ -122,10 +123,10 @@ function TungstenMarket() {
       <EvidenceStrip products={['C-02', 'C-03', 'C-04', 'C-07']} />
 
       <div className="grid tiles">
-        <div className="tile" data-testid="tile-world"><h3>World mine supply</h3><div className="big">{world == null ? 'Not reported' : `${(world / 1000).toFixed(0)} kt`}</div><div className="sub">tungsten content, {CONC.year}</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.worldTotal} compact /></div>
-        <div className="tile" data-testid="tile-top1"><h3>Largest producer</h3><div className="big">{num(CONC.top1) == null ? 'Not reported' : pct(num(CONC.top1)!)}</div><div className="sub">{top?.name}’s share of mine supply</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top1} compact /></div>
-        <div className="tile" data-testid="tile-top3"><h3>Top-three share</h3><div className="big">{pct(num(CONC.top3)!)}</div><div className="sub">HHI {num(CONC.hhiLow)?.toLocaleString('en-GB')} to {num(CONC.hhiHigh)?.toLocaleString('en-GB')} (low to high; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top3} compact /></div>
-        <div className="tile" data-testid="tile-price"><h3>Price proxy, APT <span className="badge b-neutral">trend only</span></h3>
+        <div className="tile" data-testid="tile-world"><h3>World mine supply <InfoTip id="worldSupply" /></h3><div className="big">{world == null ? 'Not reported' : `${(world / 1000).toFixed(0)} kt`}</div><div className="sub">tungsten content, {CONC.year}</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.worldTotal} compact /></div>
+        <div className="tile" data-testid="tile-top1"><h3>Largest producer <InfoTip id="top1" /></h3><div className="big">{num(CONC.top1) == null ? 'Not reported' : pct(num(CONC.top1)!)}</div><div className="sub">{top?.name}’s share of mine supply</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top1} compact /></div>
+        <div className="tile" data-testid="tile-top3"><h3>Top-three share <InfoTip id="top3" /></h3><div className="big">{pct(num(CONC.top3)!)}</div><div className="sub">HHI <InfoTip id="hhi" /> {num(CONC.hhiLow)?.toLocaleString('en-GB')} to {num(CONC.hhiHigh)?.toLocaleString('en-GB')} (low to high; 10,000 = one supplier)</div><div><FreshnessNote product={SRC.supply.product} asOf={asOf(SRC.supply)} /></div><FigureLine f={CONC.top3} compact /></div>
+        <div className="tile" data-testid="tile-price"><h3>Price proxy, APT <span className="badge b-neutral">trend only</span> <InfoTip id="priceProxy" /></h3>
           <div className="big">{lastApt ? `EUR ${num(lastApt.price)!.toLocaleString('en-GB')}/t` : 'Not reported'}</div>
           <div className="sub">{PRICES[0].label}{lastApt ? `, ${monthLabel(lastApt.month)}` : ''}. {lastApt ? `${num(lastApt.traded_tonnes)!.toLocaleString('en-GB')} t traded. ` : ''}{lastApt && lastApt.change.value == null ? `No change figure: ${missingText(lastApt.change.missing_reason).toLowerCase()}.` : lastApt ? `${changeText(lastApt.change)} on the month, on ${num(lastApt.traded_tonnes)!.toLocaleString('en-GB')} t traded.` : ''}</div>
           {lastApt && <div><FreshnessNote product={SRC.price.product} asOf={monthEnd(lastApt.month)} /></div>}
@@ -143,7 +144,7 @@ function TungstenMarket() {
         </div>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Country</th><th>Reserves</th><th>Mine production, {RY.year}</th><th>Years of reserves</th></tr></thead>
+            <thead><tr><th data-info="country">Country</th><th data-info="reserves">Reserves</th><th data-info="production">Mine production, {RY.year}</th><th data-info="yearsLeft">Years of reserves</th></tr></thead>
             <tbody>
               {RY.rows.filter((r) => has(r.name, flt.reserves)).map((r) => (
                 <tr key={r.code ?? r.name}>
@@ -173,7 +174,7 @@ function TungstenMarket() {
         {DEP.rows.length === 0 ? <p className="muted" data-testid="dependency-empty">{dependencyWaiting(DEP.product) ? 'Loading the importers…' : missingText(DEP.reason ?? undefined)}</p> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Importer</th><th>Imports</th><th>Largest source</th><th>Share from it</th><th>Concentration (HHI)</th><th>Share with no named source</th></tr></thead>
+              <thead><tr><th data-info="importer">Importer</th><th data-info="imports">Imports</th><th data-info="topSource">Largest source</th><th data-info="topShare">Share from it</th><th data-info="sourceHhi">Concentration (HHI)</th><th data-info="withheld">Share with no named source</th></tr></thead>
               <tbody>
                 {DEP.rows.filter((r) => has(r.label, flt.importers)).map((r) => (
                   <tr key={r.country}>
@@ -226,7 +227,7 @@ function TungstenMarket() {
         })} />
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Series</th><th>Month</th><th>Price (EUR per t)</th><th>Change on the month</th><th>Traded (t)</th></tr></thead>
+            <thead><tr><th data-info="series">Series</th><th data-info="month">Month</th><th data-info="price">Price (EUR per t)</th><th data-info="change">Change on the month</th><th data-info="traded">Traded (t)</th></tr></thead>
             <tbody>
               {PRICES.flatMap((s) => s.months.map((m) => (
                 <tr key={`${s.id}-${m.month}`}>
@@ -241,7 +242,7 @@ function TungstenMarket() {
         </div>
         <p className="small" style={{ marginBottom: 6 }}>APT benchmark price: <DataValue figure={{ value: null, unit: 'USD per tonne', state: 'not_licensed', displayClass: 'free' }} />. <span className="muted">{PRICE_BENCHMARK_NOTE} A month with under 10 tonnes imported has no price (“thin trade”).</span></p>
         <div data-testid="price-volatility" className="small" style={{ marginBottom: 6 }}>
-          <strong>Volatility, ferro-tungsten</strong> <span className="badge b-neutral">trend only</span>
+          <strong>Volatility, ferro-tungsten</strong> <InfoTip id="volatility" /> <span className="badge b-neutral">trend only</span>
           {' '}<FigureLine f={VOL.volatility} />
           <span className="muted"> {VOL.from && VOL.to ? `Window ${VOL.from} to ${VOL.to}, ${VOL.months} months with a price.` : 'Window not stated.'} Trend and volatility only.</span>
           <div className="muted">{BENCHMARK_VOLATILITY_NOTE}.</div>
@@ -250,7 +251,7 @@ function TungstenMarket() {
         <h3 style={{ fontSize: 14, margin: '12px 0 4px' }}>Every price series the data supplier lists</h3>
         <div className="table-wrap" data-testid="price-catalogue">
           <DataTable>
-            <thead><tr><th>Series</th><th>Kind</th><th>Status</th><th>Latest price</th></tr></thead>
+            <thead><tr><th data-info="series">Series</th><th data-info="kind">Kind</th><th data-info="seriesStatus">Status</th><th data-info="latest">Latest price</th></tr></thead>
             <tbody>
               {seriesCatalogue().map((r) => (
                 <tr key={r.id} data-testid={`series-${r.id}`}>
@@ -279,7 +280,7 @@ function TungstenMarket() {
               </div>
               <div className="table-wrap">
                 <DataTable>
-                  <thead><tr><th>Exporter</th><th>Importer</th><th>Product</th><th>Tonnes W</th><th>Share</th></tr></thead>
+                  <thead><tr><th data-info="exporter">Exporter</th><th data-info="importer">Importer</th><th data-info="product">Product</th><th data-info="tonnes">Tonnes W</th><th data-info="share">Share</th></tr></thead>
                   <tbody>
                     {!flow && <tr><td colSpan={5} className="empty">Loading the partner list…</td></tr>}
                     {flow?.rows.filter((r) => r.partner != null).map((r) => (
@@ -312,12 +313,12 @@ function TungstenMarket() {
           {riskRows.length === 0 && <p className="muted" data-testid="risk-none">No country matches these filters.</p>}
           <div className="table-wrap">
             <DataTable className="rank">
-              <thead><tr><th>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id}>{c.label}
+              <thead><tr><th data-info="country">Country</th>{RISK_INDICATORS.map((c) => <th key={c.id} data-info={c.id}>{c.label}
                 {c.id === 'organised_violence' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
                 {!isDelivered(c.product) && <div>{c.product === 'C-08' && present.c08()
                   ? <span className="badge b-neutral" title={`${c.note}: C-08 is connected, but it is not part of the score yet`}>Not in the score · {c.product}</span>
                   : <span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}, which is not delivered yet`}>Not available · {c.product}</span>}</div>}
-              </th>)}<th>Overall</th>{exportHead()}</tr></thead>
+              </th>)}<th data-info="overall">Overall</th>{exportHead()}</tr></thead>
               <tbody>
                 {riskRows.map((c) => {
                   const risk = riskFor(c.code)
@@ -351,7 +352,7 @@ function TungstenMarket() {
                         <WhyButton title={`Why ${c.name} is rated this way`} id={`country-${risk.code}`}>
                           <p style={{ marginTop: 0 }}><strong>{countryWhy(risk.cells.map((cl, i) => ({ label: RISK_INDICATORS[i].label, band: isDelivered(RISK_INDICATORS[i].product) ? cl.band : null })), risk.raw, risk.withData, risk.applicable)}</strong></p>
                           <p className="muted small">Ratings: green below {CONFIG.greenBelow}, red above {CONFIG.redAbove} on a scale where 1 is most favourable. A country needs enough indicators with data to be rated.</p>
-                          <DataTable><thead><tr><th>Indicator</th><th>Rating</th><th>Score</th></tr></thead><tbody>{risk.cells.map((cl, i) => { const def = RISK_INDICATORS[i]; const ok = isDelivered(def.product) && cl.band != null; return <tr key={def.id}><td>{def.label}</td><td>{!isDelivered(def.product) ? `Not available (${def.product})` : cl.band == null ? 'Not reported' : RATING_LABEL[ratingOf(cl.band)]}</td><td>{ok && showScores ? cl.band!.toFixed(1) : ok ? <span className="muted small">Rating only for your role</span> : 'Not supplied'}</td></tr> })}</tbody></DataTable>
+                          <DataTable><thead><tr><th data-info="indicator">Indicator</th><th data-info="indicatorRating">Rating</th><th data-info="indicatorScore">Score</th></tr></thead><tbody>{risk.cells.map((cl, i) => { const def = RISK_INDICATORS[i]; const ok = isDelivered(def.product) && cl.band != null; return <tr key={def.id}><td>{def.label}</td><td>{!isDelivered(def.product) ? `Not available (${def.product})` : cl.band == null ? 'Not reported' : RATING_LABEL[ratingOf(cl.band)]}</td><td>{ok && showScores ? cl.band!.toFixed(1) : ok ? <span className="muted small">Rating only for your role</span> : 'Not supplied'}</td></tr> })}</tbody></DataTable>
                         </WhyButton>
                       </td>
                       <ExportCell code={risk.code} />

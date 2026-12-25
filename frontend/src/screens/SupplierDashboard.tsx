@@ -173,12 +173,12 @@ export function SupplierDashboard() {
             <thead>
               <tr>
                 <th><span className="sr-only">Select</span></th>
-                <th>Supplier</th><th className="col-headline" data-col="headline" data-col-label="Headline">Headline</th><th data-col="country" data-col-label="Country">Country</th>
-                <th data-col="asset" data-col-label="Asset and stage">Asset and stage</th>
-                <th data-col="capacity" data-col-label="Capacity">Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
-                <th data-col="qualification" data-col-label="Qualification">Qualification ({requirement.form})</th><th data-col="sanctions" data-col-label="Sanctions">Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
-                <th data-col="security" data-col-label="Supply security" data-col-off>Supply security</th><th data-col="logistics" data-col-label="Logistics" data-col-off>Logistics</th><th data-col="geo" data-col-label="Geo & regulatory" data-col-off>Geo & regulatory</th>
-                <th data-col="data" data-col-label="Data" data-col-off>Data</th>
+                <th data-info="supplier">Supplier</th><th data-info="headline" className="col-headline" data-col="headline" data-col-label="Headline">Headline</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th>
+                <th data-info="asset" data-col="asset" data-col-label="Asset and stage">Asset and stage</th>
+                <th data-info="capacity" data-col="capacity" data-col-label="Capacity">Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
+                <th data-info="qualification" data-col="qualification" data-col-label="Qualification">Qualification ({requirement.form})</th><th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
+                <th data-info="security" data-col="security" data-col-label="Supply security" data-col-off>Supply security</th><th data-info="logistics" data-col="logistics" data-col-label="Logistics" data-col-off>Logistics</th><th data-info="geo" data-col="geo" data-col-label="Geo & regulatory" data-col-off>Geo & regulatory</th>
+                <th data-info="data" data-col="data" data-col-label="Data" data-col-off>Data</th>
               </tr>
             </thead>
             <tbody>

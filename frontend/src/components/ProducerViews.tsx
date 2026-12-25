@@ -89,8 +89,8 @@ export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[];
       <div className="table-wrap">
         <DataTable columnsKey="producers" className="stick2">
           <thead><tr>
-            <th><span className="sr-only">Select</span></th><th>Company</th><th data-col="country" data-col-label="Country">Country</th><th data-col="sites" data-col-label="Sites">Sites</th><th data-col="stage" data-col-label="Stage">Stage</th><th data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
-            <th data-col="band" data-col-label="Producer band">Producer band (C-07)</th>{c09Present() && <th data-col="sanctions" data-col-label="Sanctions">Sanctions (C-09)</th>}{present.c12() && <th data-col="hazard" data-col-label="Site hazard" data-col-off>Highest site hazard (C-12)</th>}{present.c08() && <th data-col="exports" data-col-label="Export controls" data-col-off>Export controls (C-08)</th>}<th data-col="quote" data-col-label="Quote" data-col-off>Quote</th>
+            <th><span className="sr-only">Select</span></th><th data-info="company">Company</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th><th data-info="sites" data-col="sites" data-col-label="Sites">Sites</th><th data-info="stage" data-col="stage" data-col-label="Stage">Stage</th><th data-info="producerCapacity" data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
+            <th data-info="band" data-col="band" data-col-label="Producer band">Producer band (C-07)</th>{c09Present() && <th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions (C-09)</th>}{present.c12() && <th data-info="hazard" data-col="hazard" data-col-label="Site hazard" data-col-off>Highest site hazard (C-12)</th>}{present.c08() && <th data-info="exports" data-col="exports" data-col-label="Export controls" data-col-off>Export controls (C-08)</th>}<th data-info="quote" data-col="quote" data-col-label="Quote" data-col-off>Quote</th>
           </tr></thead>
           <tbody>
             {rows.map((p) => {

@@ -1,6 +1,6 @@
 // Prototype phase P2: Portfolio overview (MS16), Saved comparisons (MS17), Watchlist and notifications (MS19).
 // Usage:  APP_URL=http://127.0.0.1:5180 node p2.mjs
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, headersWithoutInfo } from './lib.mjs'
 
 await resetStores()
 
@@ -94,6 +94,7 @@ ok('a change to a watched supplier shows as a notification', notices.length >= 1
 ok('and the bell at the top right counts it', Number(await p.locator('.bell-count').innerText()) === notices.length)
 await p.getByRole('button', { name: /^Mark the changes to .* as seen/ }).first().click(); await p.waitForTimeout(200)
 const left = await p.locator('[data-testid="notifications"]').locator('tbody tr:not([hidden])').count()
+ok('every Watchlist column has its "i"', (await headersWithoutInfo(p)).length === 0, (await headersWithoutInfo(p)).join(' | '))
 ok('marking a supplier as seen clears its notifications', left < notices.length || (await p.getByText('No change to a watched supplier').count()) === 1, `${notices.length} → ${left}`)
 const real = errors.filter((e) => !/401/.test(e))
 ok('no page errors', real.length === 0, real.join(' | '))

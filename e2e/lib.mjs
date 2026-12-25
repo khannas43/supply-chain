@@ -94,3 +94,9 @@ export async function openMoreFilters(page) {
   if (!(await b.count())) return
   if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
 }
+
+/** Every header with text in the page's tables has its "i" beside it (not inside the sort button). Returns the headers that do not. */
+export const headersWithoutInfo = (page) => page.locator('.page table thead th').evaluateAll((ths) => ths.filter((th) => {
+  const text = [...th.childNodes].filter((n) => !(n.classList && n.classList.contains('sr-only'))).map((n) => n.textContent).join('').trim()
+  return text && !th.querySelector(':scope > .infotip')
+}).map((th) => th.textContent.trim()))

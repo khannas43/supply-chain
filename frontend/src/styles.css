@@ -618,3 +618,10 @@ table.stick2 th:nth-child(1), table.stick2 td:nth-child(1):not(.empty) { left: 0
 table.stick2 th:nth-child(2), table.stick2 td:nth-child(2) { left: 44px; min-width: 180px; }
 table.stick2 thead th:nth-child(-n+2) { background-color: var(--surface-2); }
 table.stick2 tbody tr.sel td:nth-child(-n+2) { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); }
+
+/* The "i" beside a column or measure. The letter is drawn by CSS, so a header's text stays as it was. */
+.infotip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; padding: 0; vertical-align: middle; border: 1px solid var(--border-strong); border-radius: 50%; background: transparent; color: var(--muted); font: italic 600 11px/1 serif; text-transform: none; cursor: help; }
+.infotip::before { content: 'i'; }
+.infotip:hover, .infotip[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.infotip-bubble { position: fixed; z-index: 60; width: 280px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); font-size: 12.5px; line-height: 1.45; text-align: left; white-space: normal; }
+.infotip-from { font-size: 11px; }
