@@ -8,7 +8,7 @@ await resetStores()
 const { ok, finish } = reporter()
 const browser = await launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-// CHANGED (expected, not loosened): a first visit is Dark; this suite checks that a saved Light choice still paints the sign-in page.
+// CHANGED (expected, not loosened): the sign-in page is always Dark (25 Dec). Light is saved here to show that it does not follow it.
 await ctx.addInitScript(() => { try { if (!localStorage.getItem('proto.theme.v1')) localStorage.setItem('proto.theme.v1', 'light') } catch { /* ignore */ } })
 const p = await ctx.newPage()
 await p.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'keycloak', authority: 'http://localhost:8180/realms/supplychain', clientId: 'supplychain-web' } }))
@@ -17,13 +17,13 @@ p.on('pageerror', (e) => errors.push(String(e)))
 await p.goto(`${APP}/`); await p.locator('#login-user').waitFor()
 ok('the root URL shows the sign-in box', new URL(p.url()).pathname === '/')
 ok('it has user name and password fields', (await p.locator('#login-pass').getAttribute('type')) === 'password')
-// CHANGED (expected, not loosened): the new landing page keeps .login-page; Light is no longer a plain white sheet because the globe sits behind the card.
-ok('the landing page is present in the Light theme', (await p.locator('.login-page').count()) === 1)
+const themeNow = (q) => q.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.style.colorScheme, bg: getComputedStyle(document.body).backgroundColor, saved: localStorage.getItem('proto.theme.v1') }))
+const isDark = (t) => t.theme === 'dark' && t.bg === 'rgb(15, 19, 25)'
+ok('the landing page is Dark with Light saved, and the saved choice is kept', (await p.locator('.login-page').count()) === 1 && isDark(await themeNow(p)) && (await themeNow(p)).saved === 'light', JSON.stringify(await themeNow(p)))
 ok('the sign-in page shows the globe', (await p.locator('.landing-globe canvas').count()) === 1)
 ok('the card is usable on first paint', await p.locator('#login-user').isVisible() && await p.locator('#login-submit').isVisible())
 await p.locator('.landing-globe canvas').waitFor()
 await p.waitForTimeout(1500)
-await p.screenshot({ path: `${OUT}landing-light.png` })
 ok('Sign in stays disabled until both fields are filled', await p.getByRole('button', { name: 'Sign in', exact: true }).isDisabled())
 await p.fill('#login-user', 'platform.admin'); await p.fill('#login-pass', 'x')
 ok('and is enabled once they are', await p.getByRole('button', { name: 'Sign in', exact: true }).isEnabled())
@@ -73,11 +73,42 @@ const contrast = async (page, sel) => {
   return (L1 + 0.05) / (L2 + 0.05)
   })
 }
-await p.fill('#login-user', 'platform.admin'); await p.fill('#login-pass', 'x')
-const lightHead = await contrast(p, '.landing-heading')
-const lightCard = await contrast(p, '.scr-login-card, .login-box')
-const lightBtn = await contrast(p, '#login-submit')
-ok('Light: heading, card text and Sign in meet 4.5:1', lightHead >= 4.5 && lightCard >= 4.5 && lightBtn >= 4.5, JSON.stringify({ lightHead, lightCard, lightBtn }))
+// the other saved choices, on a computer set to light: still Dark, from the first paint
+for (const [saved, label] of [['system', 'System on a light computer'], [null, 'nothing saved'], ['light', 'Light']]) {
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
+  await c.addInitScript((v) => { if (v) localStorage.setItem('proto.theme.v1', v) }, saved)
+  await c.route('**/src/main.tsx', async (r) => { await new Promise((res) => setTimeout(res, 1200)); await r.continue() })
+  const q = await c.newPage()
+  await q.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'keycloak', authority: 'http://localhost:8180/realms/supplychain', clientId: 'supplychain-web' } }))
+  await q.goto(`${APP}/`, { waitUntil: 'commit' }); await q.waitForTimeout(600)
+  const first = await themeNow(q)
+  await q.locator('#login-user').waitFor()
+  ok(`${label}: the sign-in page is Dark, before the app loads and after`, first.theme === 'dark' && first.scheme === 'dark' && isDark(await themeNow(q)) && (await themeNow(q)).saved === saved, JSON.stringify({ first, after: await themeNow(q) }))
+  await c.close()
+}
+
+// sign in with Light saved: the app is Light; signing out returns to Dark. Keycloak is stubbed; the API answers as the dev identity.
+{
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  await c.addInitScript(() => localStorage.setItem('proto.theme.v1', 'light'))
+  const q = await c.newPage()
+  const realm = 'http://localhost:8180/realms/supplychain'
+  const jwt = `x.${Buffer.from(JSON.stringify({ sub: 'u-analyst-a', name: 'Risk Analyst A', preferred_username: 'risk.analyst.a', realm_access: { roles: ['analyst'] } })).toString('base64url')}.x`
+  await q.route(`${realm}/**`, (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: r.request().url().includes('openid-configuration')
+    ? { issuer: realm, authorization_endpoint: `${APP}/`, token_endpoint: `${realm}/protocol/openid-connect/token`, end_session_endpoint: `${APP}/` }
+    : { access_token: jwt, id_token: jwt, token_type: 'Bearer', expires_in: 300 } }))
+  await q.route('**/api/**', (r) => (r.request().url().includes('/api/auth/config')
+    ? r.fulfill({ json: { mode: 'keycloak', authority: realm, clientId: 'supplychain-web' } })
+    : r.continue({ headers: { ...r.request().headers(), authorization: '', 'x-actor-id': 'u-analyst-a', 'x-actor-name': 'Risk Analyst A', 'x-actor-role': 'analyst' } })))
+  await q.goto(`${APP}/`); await q.locator('#login-user').waitFor()
+  await q.fill('#login-user', 'risk.analyst.a'); await q.fill('#login-pass', 'x'); await q.locator('#login-submit').click()
+  await q.locator('.user-trigger').waitFor()
+  const inside = await themeNow(q)
+  ok('after sign-in the app uses the saved Light choice', inside.theme === 'light' && inside.saved === 'light', JSON.stringify(inside))
+  await q.locator('.user-trigger').click(); await q.getByRole('menuitem', { name: /Sign out/ }).click(); await q.locator('#login-user').waitFor()
+  ok('and signing out returns to Dark, with the saved choice kept', isDark(await themeNow(q)) && (await themeNow(q)).saved === 'light', JSON.stringify(await themeNow(q)))
+  await c.close()
+}
 
 await p.evaluate(() => { try { localStorage.setItem('proto.theme.v1', 'dark') } catch { /* ignore */ } })
 await p.reload(); await p.locator('#login-user').waitFor()
