@@ -31,7 +31,7 @@ export function DatasetVersions() {
                   <>
                     <td colSpan={4}><NotDelivered product={r.product} /></td>
                     <td>{r.sources.length
-                      ? r.sources.map((s) => <div key={s.id} className="small">{HEALTH_SOURCE_NAME[s.id] ?? s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
+                      ? r.sources.map((s) => <div key={s.id} className="small">{HEALTH_SOURCE_NAME[s.id] ?? s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && s.state !== 'stale' && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
                       : <span className="muted small">{r.note}</span>}</td>
                   </>
                 ) : (
@@ -43,7 +43,7 @@ export function DatasetVersions() {
                       ? <><span className={`badge ${r.checks.status === 'ok' ? 'b-ok' : r.checks.status === 'needs_review' ? 'b-warn' : 'b-neutral'}`}>{CHECK_LABEL[r.checks.status]}</span><div className="muted small">{r.checks.lastChecked ? `Last checked ${dateText(r.checks.lastChecked)}` : 'Never run'} · {r.checks.findings} finding{r.checks.findings === 1 ? '' : 's'}</div></>
                       : <span className="muted small">Credibl gives no checks for this product</span>}</td>
                     <td>{r.sources.length
-                      ? r.sources.map((s) => <div key={s.id} className="small">{s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
+                      ? r.sources.map((s) => <div key={s.id} className="small">{s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && s.state !== 'stale' && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
                       : <span className="muted small">{r.note ?? 'No source detail'}</span>}</td>
                   </>
                 )}

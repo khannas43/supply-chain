@@ -219,7 +219,7 @@ function TungstenMarket() {
       </div>
 
       <Fold id="price-proxy" data-testid="price-proxy">
-        <header><h2>Price proxy <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. {Math.max(...PRICES.map((s) => s.months.length))} months are held per series, so it shows direction only.</span></header>
+        <header><h2>Price proxy <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. {Math.max(...PRICES.map((s) => s.months.length))} {Math.max(...PRICES.map((s) => s.months.length)) === 1 ? 'month is' : 'months are'} held per series, so it shows direction only.</span></header>
         <Chart height={240} label={`Monthly price proxy, euro per tonne of product: ${PRICES.map((s) => `${s.label}: ${s.months.map((m) => `${m.month} ${shownValue(m.price) ?? 'no price'}`).join(', ')}`).join('; ')}. Trend only, not a benchmark.`} build={(t) => ({
           grid: { left: 64, right: 16, top: 28, bottom: 28 }, legend: { top: 0, textStyle: { color: t.muted } }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => (v == null ? 'No price' : `EUR ${Number(v).toLocaleString('en-GB')}/t`) },
           xAxis: { type: 'category', data: priceMonths.map(monthLabel), ...axisStyle(t) },

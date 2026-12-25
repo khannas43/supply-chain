@@ -159,7 +159,8 @@ export function storedStamp(product: string): { asOf: string | null; fetched: st
   const a = FETCH_PATH[product] ? answerOrNull(...FETCH_PATH[product]) : null
   if (!r?.dataset) return null
   const dates = r.sources.map((s) => s.releaseDate).filter((d): d is string => !!d).sort()
-  return { asOf: r.publishedOn ?? dates.pop() ?? null, fetched: a?.fetched_at ?? null, stale: !!a?.stale || r.sources.some((s) => s.stale) }
+  // the date of the newest source behind the answer; the dataset's own publication date only when no source is listed
+  return { asOf: dates.pop() ?? r.publishedOn, fetched: a?.fetched_at ?? null, stale: !!a?.stale || r.sources.some((s) => s.stale) }
 }
 
 /** The one line a screen or pack states about the data it rests on. Full text: no abbreviation. */
