@@ -133,7 +133,7 @@ export function Comparison() {
       </PageHead>
       <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-11']} representative={repOfSelection(selected)}>Scoring follows the proposed rules. Quotes and supplier ratings are representative until the client loads its own. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> follow this comparison.</DataStrip>
 
-      <Fold id="requirement" need={paused} state={`${selected.length} selected`}>
+      <Fold id="requirement" need={paused}>
         <header>
           <h2>Requirement and suppliers</h2>
           <span className={overLimit ? 'bad-text small' : 'muted small'} data-testid="cmp-count">{formatSelectionCount(selected.length, limit, ' suppliers')} (<Link to="/configuration">cap is a setting</Link>)</span>

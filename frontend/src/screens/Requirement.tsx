@@ -132,7 +132,7 @@ export function Requirement() {
         {issues.length > 0 && <div className="notice" role="alert" style={{ marginTop: 10 }}>The requirement is incomplete, so no comparison is shown: {issues.join(' ')}</div>}
       </Fold>
 
-      <Fold id="suppliers-to-compare" need={overLimit} state={`${selected.length} selected`}>
+      <Fold id="suppliers-to-compare" need={overLimit}>
         <header>
           <h2>Suppliers to compare</h2>
           <span className="muted small" data-testid="rq-selected-count">{formatSelectionCount(selected.length, limit)}. Add or remove at any stage.</span>

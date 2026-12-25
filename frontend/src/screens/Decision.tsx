@@ -350,7 +350,7 @@ export function Decision() {
         )}
       </Fold>
 
-      <Fold id="issue" need={(confirmed && !!preview) || exportMsg || failed === 'issue'} state={`${shownPacks.length} issued`}>
+      <Fold id="issue" need={(confirmed && !!preview) || exportMsg || failed === 'issue'}>
         <header><h2>Issue the pack</h2><span className="muted small">{shownPacks.length} issued so far</span></header>
         {exportMsg && <div className="notice" role="alert">{exportMsg}</div>}
         {failed === 'issue' && <div className="notice" role="alert" data-testid="save-failed">The pack was not issued: the server did not confirm it. Try again.</div>}

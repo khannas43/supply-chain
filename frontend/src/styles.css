@@ -641,4 +641,5 @@ table.fit thead th[data-col="capacity"] .infotip { position: absolute; top: 8px;
 
 .table-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
 .table-filters input[type=search] { min-width: 220px; }
+.table-filters select { max-width: 260px; }
 @media print { .table-filters { display: none; } }

@@ -58,7 +58,7 @@ export function Watchlist() {
       {!ids.length ? (
         <Line testid="watched" title="Watched suppliers">Nothing watched yet.</Line>
       ) : (
-        <Fold id="watched" state={`${ids.length} watched`} data-testid="watched">
+        <Fold id="watched" data-testid="watched">
           <header><h2>Watched suppliers</h2><span className="muted small">{ids.length} watched</span></header>
           <div className="table-wrap">
             <DataTable>
@@ -94,7 +94,7 @@ export function Watchlist() {
       {notices.length === 0 ? (
         <Line testid="notifications" title="Notifications">{ids.length ? 'No change to a watched supplier since you last looked.' : 'You are not watching any supplier yet.'} To see one, load a quote on <Link to="/data">Data & quotes</Link> or record a qualification in <Link to="/master">Supplier master</Link>.</Line>
       ) : (
-        <Fold id="notifications" need={notices.length > 0 && 'unseen'} state={`${notices.length} unseen`} data-testid="notifications">
+        <Fold id="notifications" need={notices.length > 0 && 'unseen'} data-testid="notifications">
           <header><h2>Notifications</h2><span className={notices.length ? 'badge b-warn' : 'muted small'}>{notices.length ? `${notices.length} unseen` : 'Nothing new'}</span></header>
             <div className="table-wrap">
               <DataTable>
