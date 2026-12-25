@@ -85,7 +85,8 @@ await pageSize()
   ok('C Flagged = a match or a possible match: Dnepr, Nay Pyi and Orvane Quillon', same(await dashNames(), DATA.flagged))
   ok('C the row chips still tell them apart (Sanctions match vs Possible sanctions match)', (await p.locator('[data-testid="representative-suppliers"] [data-flag="match"]').count()) === 2 && (await p.locator('[data-testid="representative-suppliers"] [data-flag="possible"]').count()) === 1)
   // CHANGED (expected, not loosened): a supplier-only filter no longer hides Credibl's producers (25 Dec).
-  ok('C the Credibl producers table stays in place under a supplier-only filter', (await p.locator('[data-testid="credibl-producers"] tbody tr').count()) > 0)
+  // the demo build stores no Credibl producers, so only the dev server has a table to keep
+  if (DEV) ok('C the Credibl producers table stays in place under a supplier-only filter', (await p.locator('[data-testid="credibl-producers"] tbody tr').count()) > 0)
   await T('flt-sanctions').selectOption('clear'); await p.waitForTimeout(150)
   ok('C Clear lists the other 18, none of them flagged', (await dashNames()).length === 18 && !(await dashNames()).some((n) => DATA.flagged.includes(n)) && (await showing()) === 'Showing 18 of 21 suppliers')
   await T('flt-sanctions').selectOption('unscreened'); await p.waitForTimeout(150)
