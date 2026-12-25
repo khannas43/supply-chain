@@ -20,7 +20,7 @@ export function SourceEditions() {
   const co = corrections(year)
   const rows = co.rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
   return (
-    <Fold screen="market" id="source-editions" defaultShut data-testid="source-editions">
+    <Fold id="source-editions" data-testid="source-editions">
       <header><h2>Source editions and corrections</h2><span className="badge b-ok" title="The editions list and the 2021 country list (C-02)">{crediblBadge('C-02')}</span></header>
       <div className="table-wrap">
         <DataTable>

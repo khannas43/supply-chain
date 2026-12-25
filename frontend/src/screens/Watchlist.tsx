@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useState, type ReactNode } from 'react'
 import { useC09 } from '../data/credibl/c09'
 import { Link } from 'react-router-dom'
@@ -39,7 +40,7 @@ export function Watchlist() {
       </PageHead>
       <DataStrip credibl={watchesProducer ? ['C-05', 'C-07', 'C-09'] : ids.length ? ['C-09'] : []} representative={ids.some((id) => !isCrediblProducer(id)) ? ['suppliers'] : []} simulated={simulated ? ['risk event changes'] : []}>Changes come from what you do in the app and from the simulated event on Risk event and mitigation. Notices are in-app only.</DataStrip>
 
-      <section className="card" data-testid="watch-add">
+      <Fold id="watch-add" data-testid="watch-add">
         <header><h2>Watch a supplier</h2></header>
         {editor ? (
           <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -52,12 +53,12 @@ export function Watchlist() {
           </div>
         ) : <p className="muted small">Your role can read the watchlist but not change it.</p>}
         <p className="muted small" style={{ marginBottom: 0 }} data-testid="watch-definition">A change is any difference in headline rating, sanctions or RMI status, qualification, quote, data completeness or supplier record since you last marked it as seen. For a Credibl producer it is its producer band, sanctions result, stage or capacity.</p>
-      </section>
+      </Fold>
 
       {!ids.length ? (
         <Line testid="watched" title="Watched suppliers">Nothing watched yet.</Line>
       ) : (
-        <section className="card" data-testid="watched">
+        <Fold id="watched" state={`${ids.length} watched`} data-testid="watched">
           <header><h2>Watched suppliers</h2><span className="muted small">{ids.length} watched</span></header>
           <div className="table-wrap">
             <DataTable>
@@ -87,13 +88,13 @@ export function Watchlist() {
               </tbody>
             </DataTable>
           </div>
-        </section>
+        </Fold>
       )}
 
       {notices.length === 0 ? (
         <Line testid="notifications" title="Notifications">{ids.length ? 'No change to a watched supplier since you last looked.' : 'You are not watching any supplier yet.'} To see one, load a quote on <Link to="/data">Data & quotes</Link> or record a qualification in <Link to="/master">Supplier master</Link>.</Line>
       ) : (
-        <section className="card" data-testid="notifications">
+        <Fold id="notifications" need={notices.length > 0 && 'unseen'} state={`${notices.length} unseen`} data-testid="notifications">
           <header><h2>Notifications</h2><span className={notices.length ? 'badge b-warn' : 'muted small'}>{notices.length ? `${notices.length} unseen` : 'Nothing new'}</span></header>
             <div className="table-wrap">
               <DataTable>
@@ -109,13 +110,13 @@ export function Watchlist() {
                 </tbody>
               </DataTable>
             </div>
-        </section>
+        </Fold>
       )}
 
       {pilot.changes.length === 0 ? (
         <Line testid="change-log" title="Changes recorded">No change has been recorded yet.</Line>
       ) : (
-        <section className="card" data-testid="change-log">
+        <Fold id="change-log" data-testid="change-log">
           <header><h2>Changes recorded</h2><span className="muted small">{pilot.changes.length} so far, each with its source and the time it was first seen</span></header>
             <div className="table-wrap"><DataTable>
               <thead><tr><th data-info="watchSupplier">Supplier</th><th data-info="changed">What changed</th><th data-info="from">From</th><th data-info="to">To</th><th data-info="source">Source</th><th data-info="firstSeen">First seen</th></tr></thead>
@@ -124,13 +125,13 @@ export function Watchlist() {
               ))}</tbody>
             </DataTable></div>
           <p className="muted small" style={{ marginBottom: 0 }}>Each change has a stable identity (supplier, field, old value, new value); seeing the same change again does not create a second record.</p>
-        </section>
+        </Fold>
       )}
 
       {pilot.notifications.length === 0 ? (
         <Line testid="delivery-log" title="Delivery of notifications">Nothing has been sent yet.</Line>
       ) : (
-        <section className="card" data-testid="delivery-log">
+        <Fold id="delivery-log" data-testid="delivery-log">
           <header><h2>Delivery of notifications</h2><span className="muted small">In-app only in the pilot</span></header>
             <div className="table-wrap"><DataTable>
               <thead><tr><th data-info="recipient">Recipient</th><th data-info="event">Event</th><th data-info="why">Why</th><th data-info="delivery">Delivery</th><th data-info="checked">Checked</th></tr></thead>
@@ -145,7 +146,7 @@ export function Watchlist() {
               ))}</tbody>
             </DataTable></div>
           <p className="muted small" style={{ marginBottom: 0 }}>Role, customer, commodity scope and account state are checked again at the moment of delivery. A person without current entitlement is sent nothing, and the row says so.</p>
-        </section>
+        </Fold>
       )}
     </div>
   )

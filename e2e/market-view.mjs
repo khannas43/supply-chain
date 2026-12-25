@@ -4,7 +4,7 @@ import { as, devPage, launch, openSections, reporter, resetStores } from './lib.
 
 await resetStores()
 const { ok, finish } = reporter()
-const browser = await launch()
+const browser = await launch({ folds: 'default' })
 const { page: p, errors } = await devPage(browser)
 await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('[data-testid="fold-risk-card"]'); await p.waitForTimeout(800)
 const rows = (sel) => p.locator(sel).count()

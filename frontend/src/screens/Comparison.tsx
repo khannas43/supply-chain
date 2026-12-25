@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { RouteCell, routeHead } from '../components/ExtrasViews'
@@ -131,7 +132,7 @@ export function Comparison() {
       </PageHead>
       <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-11']} representative={repOfSelection(selected)}>Scoring follows the proposed rules. Quotes and supplier ratings are representative until the client loads its own. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> follow this comparison.</DataStrip>
 
-      <section className="card">
+      <Fold id="requirement" need={paused} state={`${selected.length} selected`}>
         <header>
           <h2>Requirement and suppliers</h2>
           <span className={overLimit ? 'bad-text small' : 'muted small'} data-testid="cmp-count">{formatSelectionCount(selected.length, limit, ' suppliers')} (<Link to="/configuration">cap is a setting</Link>)</span>
@@ -167,12 +168,12 @@ export function Comparison() {
             {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
           </div>
         )}
-      </section>
+      </Fold>
 
       {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete, so no comparison is shown: {reqIssues.join(' ')} <Link to="/requirement">Complete the requirement</Link>.</div>}
       {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the configured cap is {limit}. Remove {selected.length - limit!} to run the comparison.</div>}
 
-      <section className="card">
+      <Fold id="weightings" need={!valid}>
         <header>
           <h2>Weightings</h2>
           <span className={valid ? 'muted small' : 'bad-text small'} role="status">Total {total}% {valid ? '' : '— must equal 100% before the ranking updates'} · each weighting {CONFIG.weightMin}% to {CONFIG.weightMax}%</span>
@@ -194,9 +195,9 @@ export function Comparison() {
           {PROFILES.map((p) => <button key={p.id} className="btn" onClick={() => applyProfile(p.weights)} title={DIMS.map((d) => `${d.short} ${p.weights[d.id]}%`).join(', ')}>{p.label}</button>)}
         </div>
         {!isDefault && <p className="muted small" style={{ marginBottom: 0 }}>Weightings differ from the defaults; the decision pack will also show the ranking under the defaults ({defaultRank.map((id) => SUPPLIER_BY_ID[id].name).join(' › ') || 'none'}).</p>}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="ranking">
         <header><h2>Ranking</h2><span className="muted small">1 = most favourable · green below {CONFIG.greenBelow} · red above {CONFIG.redAbove}</span></header>
         <div className="row small" style={{ marginBottom: 8, alignItems: 'center' }} data-testid="price-reference">
           <label htmlFor="price-basis"><strong>Price reference</strong></label>
@@ -307,17 +308,17 @@ export function Comparison() {
             `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one`,
           ])}
         </p>
-      </section>
+      </Fold>
 
       {summary.length > 0 && (
-        <section className="card">
+        <Fold id="tradeoffs">
           <header><h2>Trade-offs in plain language</h2><span className="muted small">Generated from the figures above</span></header>
           {summary.map((t, i) => <p key={i} style={{ margin: '0 0 6px' }}>{t}</p>)}
-        </section>
+        </Fold>
       )}
 
       {robust && robust.currentLeader && (
-        <section className="card">
+        <Fold id="robustness">
           <header>
             <h2>Robustness check</h2>
             <span className="muted small">Does the leader change?</span>
@@ -336,7 +337,7 @@ export function Comparison() {
           <p className="muted small" style={{ marginBottom: 0 }}>
             Current leader: {robust.currentLeader}. {robust.rows.every((r) => r.same) ? 'It leads in every case tested, so the recommendation does not depend on the weightings or on the export-licence scenario.' : `It does not lead in every case: ${robust.rows.filter((r) => !r.same).length} of ${robust.rows.length} cases change the leader. Review before recommending.`} Set the scenario on the <Link to="/stress">Stress test</Link> screen.
           </p>
-        </section>
+        </Fold>
       )}
 
       {open && <SupplierDrawer s={open.s} dim={open.dim} onClose={() => setOpen(null)} />}

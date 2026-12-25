@@ -635,3 +635,6 @@ table.fit thead th[data-col="capacity"] { position: relative; padding-right: 28p
 table.fit thead th[data-col="capacity"] .infotip { position: absolute; top: 8px; right: 5px; margin: 0; }
 
 @media print { .infotip { display: none; } } /* a printed pack reads as before */
+
+/* printing shows every section (Fold opens them); the chevrons are not printed */
+@media print { .fold-toggle { display: none; } .fold-state { display: none; } }

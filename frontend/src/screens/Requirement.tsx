@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
@@ -66,7 +67,7 @@ export function Requirement() {
       </PageHead>
       <DataStrip representative={['requirement values']}>The buyer sets these values. They start representative; the delivery team records the client’s own from its requirement template.</DataStrip>
 
-      <section className="card">
+      <Fold id="requirement" need={issues.length > 0}>
         <header><h2>Purchase requirement</h2></header>
         <div className="filters">
           <div className="field">
@@ -129,9 +130,9 @@ export function Requirement() {
           </div>
         </div>
         {issues.length > 0 && <div className="notice" role="alert" style={{ marginTop: 10 }}>The requirement is incomplete, so no comparison is shown: {issues.join(' ')}</div>}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="suppliers-to-compare" need={overLimit} state={`${selected.length} selected`}>
         <header>
           <h2>Suppliers to compare</h2>
           <span className="muted small" data-testid="rq-selected-count">{formatSelectionCount(selected.length, limit)}. Add or remove at any stage.</span>
@@ -208,7 +209,7 @@ export function Requirement() {
         <p className="muted small" style={{ marginBottom: 0 }}>
           Qualification is confirmed by the client’s Engineering/Quality Lead and recorded per product form in the Supplier Master; this prototype holds it for APT, WO3 and FeW (invented, Representative). A supplier that does not offer the chosen form and grade, is not qualified for it, or has a sanctions match is excluded in the comparison.
         </p>
-      </section>
+      </Fold>
     </div>
   )
 }

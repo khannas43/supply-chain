@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -77,7 +78,7 @@ export function Taxonomy() {
       ]} />
 
       {tab === 'taxonomy' && (
-        <section className="card">
+        <Fold id="indicators">
           <header>
             <h2>Level 1, Level 2 and commodity indicators</h2>
             <span>{tax.draft ? <span className="badge b-warn">Draft, {tax.draftBy}</span> : <span className="badge b-ok">Published v{current.v}</span>}</span>
@@ -124,11 +125,11 @@ export function Taxonomy() {
               {(problems.length ? problems : live).length > 0 && <ul className="problems" role={problems.length ? 'alert' : undefined}>{(problems.length ? problems : live).map((x) => <li key={x}>{x}</li>)}</ul>}
             </div>
           )}
-        </section>
+        </Fold>
       )}
 
       {tab === 'rollup' && (
-        <section className="card">
+        <Fold id="rollup">
           <header><h2>How a supplier's scores roll up</h2><span className="muted small">Indicators, then Level 2, then Level 1</span></header>
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <div className="field"><label htmlFor="ru-sup">Supplier</label>
@@ -159,12 +160,12 @@ export function Taxonomy() {
             </DataTable>
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>A Level 2 score is the average of its indicators; a Level 1 score is the average of its Level 2 risks. A missing indicator is left out, never counted as a good score. Price uses the {volume} t requirement.</p>
-        </section>
+        </Fold>
       )}
 
       {tab === 'rules' && (
         <>
-          <section className="card">
+          <Fold id="rules">
             <header><h2>Scoring rules in force</h2>{can('config.edit') && <Link to="/configuration" className="small">Change them on Configuration</Link>}</header>
             <div className="table-wrap">
               <DataTable>
@@ -181,8 +182,8 @@ export function Taxonomy() {
               </DataTable>
             </div>
             <p className="muted small" style={{ marginBottom: 0 }}>These are the values every comparison and every issued pack uses; each pack records the values it was built with.</p>
-          </section>
-          <section className="card">
+          </Fold>
+          <Fold id="rule-history">
             <header><h2>Rule change history</h2><span className="muted small">{settings.log.length} {settings.log.length === 1 ? 'change' : 'changes'}</span></header>
             <div className="table-wrap">
               <DataTable>
@@ -193,12 +194,12 @@ export function Taxonomy() {
                 </tbody>
               </DataTable>
             </div>
-          </section>
+          </Fold>
         </>
       )}
 
       {tab === 'versions' && (
-        <section className="card">
+        <Fold id="taxonomy-versions">
           <header><h2>Taxonomy versions</h2></header>
           <div className="table-wrap">
             <DataTable>
@@ -206,7 +207,7 @@ export function Taxonomy() {
               <tbody>{tax.versions.map((v) => <tr key={v.v}><td><strong>v{v.v}</strong></td><td className="small">{formatTime(v.at)}</td><td>{v.by}</td><td>{v.approvedBy}</td><td>{v.note}</td><td>{v.rows.length}</td></tr>)}</tbody>
             </DataTable>
           </div>
-        </section>
+        </Fold>
       )}
     </div>
   )

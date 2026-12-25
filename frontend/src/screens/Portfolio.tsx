@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -71,7 +72,7 @@ export function Portfolio() {
         <div className="tile"><h3>Need attention <InfoTip id="tAttention" /></h3><div className="big">{open + rows.reduce((a, r) => a + r.unseen, 0)}</div><div className="sub">{open} review items, {rows.reduce((a, r) => a + r.unseen, 0)} watchlist changes</div></div>
       </div>
 
-      <section className="card">
+      <Fold id="by-commodity">
         <header><h2>By commodity</h2></header>
         <div className="table-wrap">
           <DataTable>
@@ -92,7 +93,7 @@ export function Portfolio() {
           </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Ratings are each supplier's headline, the worst of its three risk dimensions. Only commodities you are entitled to are listed; others never appear here.</p>
-      </section>
+      </Fold>
     </div>
   )
 }

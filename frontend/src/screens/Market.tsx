@@ -135,7 +135,7 @@ function TungstenMarket() {
         </div>
       </div>
 
-      <Fold screen="market" id="reserve-years" data-testid="reserve-years">
+      <Fold id="reserve-years" data-testid="reserve-years">
         <header><h2>Years of reserves by country, {RY.year}</h2><span className="badge b-ok" title="USGS figures served by the data supplier's country product (C-02)">{crediblBadge('C-02')}</span></header>
         <div className="row" style={{ marginBottom: 6 }}>
           <label htmlFor="f-reserves" className="small">Country</label>
@@ -162,7 +162,7 @@ function TungstenMarket() {
 
       <SourceEditions />
 
-      <Fold screen="market" id="import-dependency" defaultShut data-testid="import-dependency">
+      <Fold id="import-dependency" data-testid="import-dependency">
         <header><h2>Import dependency, {productLabel(DEP.product)}, {DEP.year}</h2><span className="badge b-ok" title={`${DEP.year} figures worked out by the data supplier from UN Comtrade`}>{crediblBadge('C-03')}</span></header>
         <div className="row" style={{ marginBottom: 6 }}>
           <label htmlFor="f-dep-product" className="small">Product</label>
@@ -194,7 +194,7 @@ function TungstenMarket() {
       </Fold>
 
       <div className="grid two">
-        <Fold screen="market" id="production" defaultShut>
+        <Fold id="production">
           <header><h2>Mine production by country</h2><span className="badge b-ok">{crediblBadge('C-02')}</span><span className="muted small">kt tungsten content, {RY.year}</span></header>
           <Chart height={300} label={`Mine production by country in kilotonnes, ${RY.year}: ${chartRows.map((s) => `${s.country} ${s.productionKt}`).join(', ')}`} build={(t) => ({
             grid: { left: 110, right: 40, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -204,7 +204,7 @@ function TungstenMarket() {
           })} />
           <SourceNote s={SRC.supply} feeds="C-02" />
         </Fold>
-        <Fold screen="market" id="reserves" defaultShut>
+        <Fold id="reserves">
           <header><h2>Reserves by country</h2><span className="badge b-ok">{crediblBadge('C-02')}</span><span className="muted small">kt tungsten content, {RY.year}</span></header>
           <Chart height={300} label={`Reserves by country in kilotonnes: ${resRows.map((s) => `${s.country} ${s.reservesKt}`).join(', ')}`} build={(t) => ({
             grid: { left: 110, right: 50, top: 8, bottom: 24 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -217,7 +217,7 @@ function TungstenMarket() {
         </Fold>
       </div>
 
-      <Fold screen="market" id="price-proxy" defaultShut data-testid="price-proxy">
+      <Fold id="price-proxy" data-testid="price-proxy">
         <header><h2>Price proxy <span className="badge b-neutral">trend only</span></h2><span className="muted small">{PRICE_UNIT}, monthly. {Math.max(...PRICES.map((s) => s.months.length))} months are held per series, so it shows direction only.</span></header>
         <Chart height={240} label={`Monthly price proxy, euro per tonne of product: ${PRICES.map((s) => `${s.label}: ${s.months.map((m) => `${m.month} ${shownValue(m.price) ?? 'no price'}`).join(', ')}`).join('; ')}. Trend only, not a benchmark.`} build={(t) => ({
           grid: { left: 64, right: 16, top: 28, bottom: 28 }, legend: { top: 0, textStyle: { color: t.muted } }, tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => (v == null ? 'No price' : `EUR ${Number(v).toLocaleString('en-GB')}/t`) },
@@ -267,7 +267,7 @@ function TungstenMarket() {
       </Fold>
 
       <div className="grid two">
-        <Fold screen="market" id="trade-flows" defaultShut data-testid="trade-flows">
+        <Fold id="trade-flows" data-testid="trade-flows">
           <header><h2>Main trade flows</h2><span className="badge b-ok" title={`${flow?.year ?? DEP.year} figures worked out by the data supplier from UN Comtrade`}>{crediblBadge('C-03')}</span></header>
           {!flowProduct ? <p className="muted" data-testid="flows-empty">{missingText(DEP.reason ?? undefined)}</p> : (
             <>
@@ -297,7 +297,7 @@ function TungstenMarket() {
       </div>
 
       <div>
-        <Fold screen="market" id="risk-card" defaultShut data-testid="risk-card">
+        <Fold id="risk-card" data-testid="risk-card">
           <header><h2>Current risk by country</h2><span className="badge b-ok">{crediblBadge('C-07')}</span><span className="muted small">{showScores ? '1 = most favourable' : 'Ratings only: green, amber or red'}</span></header>
           {!showScores && <div className="notice info" role="note">Credibl asks for bands only until a display licence is confirmed, so every role sees the band and no number. <Link to="/configuration">Display tier setting</Link> · <Link to="/sources">Licences</Link></div>}
           <div className="row" style={{ margin: '6px 0' }}>

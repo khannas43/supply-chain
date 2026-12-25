@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { PerformanceCheck } from '../components/PerformanceCheck'
 import { useState, type ReactNode } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -24,7 +25,7 @@ function Group({ title, current, children, error, dirty, editable, onSave, onPro
 }) {
   const [saved, setSaved] = useState(false)
   return (
-    <section className="card">
+    <Fold id={`setting:${title}`} need={dirty && !!error} state={dirty ? 'Not saved' : null}>
       <header><h2>{title}</h2><span className="muted small">Current: {current}</span></header>
       <div onChange={() => setSaved(false)}>{children}</div>
       <div className="row" style={{ marginTop: 10 }}>
@@ -35,7 +36,7 @@ function Group({ title, current, children, error, dirty, editable, onSave, onPro
       {saved && !dirty && <p className="ok-text small" role="status">Saved and logged. It applies immediately.</p>}
       {!editable && <p className="muted small">Your role can view but not change settings.</p>}
       {note && <p className="muted small" style={{ marginBottom: 0 }}>{note}</p>}
-    </section>
+    </Fold>
   )
 }
 
@@ -194,7 +195,7 @@ export function Configuration() {
         </div>
       </Group>
 
-      <section className="card">
+      <Fold id="other-settings">
         <header><h2>Other settings</h2><span className="muted small">Read-only: fixed by data, not by buyers</span></header>
         <div className="table-wrap">
           <DataTable>
@@ -205,9 +206,9 @@ export function Configuration() {
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="change-log">
         <header><h2>Change log</h2><span className="muted small">{s.log.length} {s.log.length === 1 ? 'change' : 'changes'}</span></header>
         {s.log.length === 0 ? <div className="empty">No changes yet. Every setting is at its proposed value.</div> : (
           <div className="table-wrap">
@@ -218,7 +219,7 @@ export function Configuration() {
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>This prototype keeps the log in the browser. The build stores it server-side as an immutable audit record (NFR-06).</p>
-      </section>
+      </Fold>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { Fold } from './Fold'
 import { Link } from 'react-router-dom'
 import { DataTable } from './DataTable'
 import { crediblBadge } from '../data/credibl/store'
@@ -16,7 +17,7 @@ export function SanctionsBlock({ supplierId, name }: { supplierId: string; name:
   const r = screeningOf(supplierId)
   const lists = listsChecked()
   return (
-    <section className="card" data-testid="sanctions-block">
+    <Fold id="sanctions" need={r?.status === 'possible_match' || r?.status === 'listed'} state={r ? STATUS_WORD[r.status] : null} data-testid="sanctions-block">
       <header><h2>Sanctions screening</h2><span className="badge b-ok" title="Credibl C-09, screened against the US, UK and EU lists">{crediblBadge('C-09')}</span></header>
       <p style={{ marginTop: 0 }} data-testid="sanc-result">
         {r ? <><C09Badge id={supplierId} flag={flagOf(r.status)} /> <span className="muted small" data-testid="sanc-result-word">Result: {STATUS_WORD[r.status]}</span></> : <><span className="badge b-neutral" data-testid="sanc-result-word">{STATUS_WORD.not_screened}</span> <span className="muted small" data-testid="sanc-reason">{name} has not been checked with Credibl yet. This is not "no match". The Supplier master has "Check with Credibl".</span></>}
@@ -54,6 +55,6 @@ export function SanctionsBlock({ supplierId, name }: { supplierId: string; name:
       <p className="muted small" style={{ marginBottom: 0 }} data-testid="sanc-source">
         {r ? <>Checked {day(r.checkedAt)} by {r.checkedBy ?? 'not recorded'} · dataset {r.datasetVersion ?? 'not given'}. </> : <>Company list dataset {datasetVersion() ?? 'not given'}. </>}A possible match is a similar name a person should check. It does not mean the company is listed. {FLAG_WORD.listed === 'Listed' ? 'The supplier stays in the comparison whatever the result.' : ''}
       </p>
-    </section>
+    </Fold>
   )
 }

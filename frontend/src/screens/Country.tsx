@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
@@ -37,7 +38,7 @@ export function Country() {
       <PageHead title={supply?.name ?? countryName(code)}>Supply and trade figures for this country from the data supplier. {crediblBadge('C-02')} (USGS) and C-03 (derived from UN Comtrade).</PageHead>
       <div className="row small"><Link to="/market">Back to Market overview</Link></div>
 
-      <section className="card" data-testid="country-reserve-years">
+      <Fold id="country-reserve-years" data-testid="country-reserve-years">
         <header><h2>Years of reserves</h2><span className="muted small">{ry.year}</span></header>
         {supply ? (
           <>
@@ -54,9 +55,9 @@ export function Country() {
           </>
         ) : <div className="empty">No C-02 supply record for this country.</div>}
         <CorrectionNote code={code} />
-      </section>
+      </Fold>
 
-      <section className="card" data-testid="country-dependency">
+      <Fold id="country-dependency" data-testid="country-dependency">
         <header><h2>Import dependency, {productLabel(dependency.product)}</h2><span className="muted small">{dependency.year}</span></header>
         {products.length > 1 && (
           <div className="row" style={{ marginBottom: 6 }}>
@@ -77,10 +78,10 @@ export function Country() {
           </DataTable>
         ) : <div className="empty">{dependency.reason ? missingText(dependency.reason) : `No C-03 import-dependency figure for this country in ${crediblWord('C-03') === 'Sample' ? 'the sample' : "Credibl's answer"}.`}</div>}
         <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE}</p>
-      </section>
+      </Fold>
 
       {lists.map((l) => (
-        <section className="card" key={`${l.direction}-${l.product}`} data-testid="country-partners">
+        <Fold id={`partners:${l.direction}-${l.product}`} key={`${l.direction}-${l.product}`} data-testid="country-partners">
           <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total <FigureLine f={l.total} compact /></span></header>
           <div className="table-wrap">
             <DataTable>
@@ -98,7 +99,7 @@ export function Country() {
             </DataTable>
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE} Tonnes of tungsten use the C-01 content figures; concentrate tonnes are approximate.</p>
-        </section>
+        </Fold>
       ))}
     </div>
   )

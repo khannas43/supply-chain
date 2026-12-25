@@ -1,3 +1,4 @@
+import { Fold } from './Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from './DataTable'
@@ -92,7 +93,7 @@ export function C09Review({ filter }: { filter: Filter }) {
   const hitRows = filter === 'open' ? waiting.map((w) => ({ ...w, review: null as HitReview | null })) : filter === 'done' ? decided : [...waiting.map((w) => ({ ...w, review: null as HitReview | null })), ...decided]
   const shown = matches.filter((m) => (filter === 'all' ? true : filter === 'open' ? m.state === 'needs_review' : m.state !== 'needs_review' && m.state !== 'confirmed_identifier'))
   return (
-    <section className="card" data-testid="c09-review">
+    <Fold id="c09" need={editable && (waiting.length > 0 || matches.some((m) => m.state === 'needs_review'))} state={`${waiting.length + matches.filter((m) => m.state === 'needs_review').length} waiting`} data-testid="c09-review">
       <header><h2>Possible sanctions matches</h2><span className="badge b-ok">{crediblBadge('C-09')}</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>A supplier name that scores 0.85 or more against a company Credibl knows is shown for a person to check. A confirm or reject is recorded in the audit log with your name, the time and your reason. The supplier stays in every comparison either way.</p>
       {!editable && <div className="notice info" data-testid="c09-viewonly">Your role can view but not confirm or reject possible matches.</div>}
@@ -114,6 +115,6 @@ export function C09Review({ filter }: { filter: Filter }) {
           </DataTable>
         </div>
       )}
-    </section>
+    </Fold>
   )
 }

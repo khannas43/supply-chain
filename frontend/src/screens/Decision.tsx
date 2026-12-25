@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useEffect, useMemo, useState } from 'react'
 import { useC09 } from '../data/credibl/c09'
 import { DataTable } from '../components/DataTable'
@@ -288,7 +289,7 @@ export function Decision() {
       </PageHead>
       <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-08', 'C-11', 'C-12']} representative={repOfSelection(selected)}>The pack prints to PDF and downloads a CSV summary; PDF, Excel or both is still to be confirmed. Saved comparisons are built: they are the decision snapshot a simulated event is re-scored against. Formal client approval is still to come.</DataStrip>
 
-      <section className="card">
+      <Fold id="recommendation" need={reqIssues.length > 0 || overLimit || stale || failed === 'submit'}>
         <header><h2>Recommendation</h2><span className={`badge ${status[0]}`}>{status[1]}</span></header>
         {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete: {reqIssues.join(' ')} <Link to="/requirement">Complete it</Link>.</div>}
         {limit != null && selected.length > limit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
@@ -317,9 +318,9 @@ export function Decision() {
           </>
         )}
         {failed === 'submit' && <div className="notice" role="alert" data-testid="save-failed">The recommendation was not submitted: the server did not confirm the save. What you wrote is still here; try again.</div>}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="review" need={(awaiting && !sameUser) || failed === 'confirm' || failed === 'return'} state={awaiting ? 'Awaiting review' : review ? (confirmed ? 'Confirmed' : 'Returned') : null}>
         <header><h2>Second-person review</h2></header>
         {(failed === 'confirm' || failed === 'return') && <div className="notice" role="alert" data-testid="save-failed">The review was not saved: the server did not confirm it. Your comment is still here; try again.</div>}
         {!awaiting && !review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
@@ -346,9 +347,9 @@ export function Decision() {
             {review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
           </p>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="issue" need={(confirmed && !!preview) || exportMsg || failed === 'issue'} state={`${shownPacks.length} issued`}>
         <header><h2>Issue the pack</h2><span className="muted small">{shownPacks.length} issued so far</span></header>
         {exportMsg && <div className="notice" role="alert">{exportMsg}</div>}
         {failed === 'issue' && <div className="notice" role="alert" data-testid="save-failed">The pack was not issued: the server did not confirm it. Try again.</div>}
@@ -373,24 +374,24 @@ export function Decision() {
             </DataTable>
           </div>
         )}
-      </section>
+      </Fold>
 
       {viewing && (
-        <section className="card" aria-label={`Issued pack version ${viewing.version}`}>
+        <Fold id="pack-view" need={viewing?.version} aria-label={`Issued pack version ${viewing.version}`}>
           <header>
             <h2>Issued pack v{viewing.version} <span className="badge b-ok">Issued, read-only</span></h2>
             <span className="row no-print"><button className="btn" onClick={() => window.print()}>Print or save as PDF</button><button className="btn" onClick={() => setViewing(null)}>Close</button></span>
           </header>
           <p className="muted small" style={{ marginTop: 0 }}>Issued {formatTime(viewing.issuedAt)} by {viewing.issuedBy}; reviewed by {viewing.reviewedBy}. This snapshot does not change when quotes or weightings change.</p>
           <PackView p={viewing.data} withhold />
-        </section>
+        </Fold>
       )}
 
       {preview && !viewing && (
-        <section className="card">
+        <Fold id="preview">
           <header><h2>Pack preview</h2><span className="badge b-warn">Not issued</span></header>
           <PackView p={preview} />
-        </section>
+        </Fold>
       )}
     </div>
   )

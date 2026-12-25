@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -17,6 +18,7 @@ export function CommodityPacks() {
   const packs = usePacks()
   const editor = can('pack.edit')
   const [selectedId, setSelectedId] = useState('tungsten')
+  const [clicked, setClicked] = useState(0)
   const [section, setSection] = useState<Section>('forms')
   const [note, setNote] = useState('')
   const [problems, setProblems] = useState<string[]>([])
@@ -50,7 +52,7 @@ export function CommodityPacks() {
       </PageHead>
       <DataStrip >Tungsten is set up in full and the proposed second commodity at a basic level. PRD v4 puts configuration packs in Phase 2. Packs are kept in this browser.</DataStrip><div className="row"><span className="badge b-neutral" title="PRD v4: in the MVP tungsten is set up directly; configuration packs arrive in Phase 2 (open query CQ-34)">Phase 2 candidate</span></div>
 
-      <section className="card">
+      <Fold id="packs">
         <header><h2>Packs</h2><span className="muted small">{packs.length} {packs.length === 1 ? 'pack' : 'packs'}</span></header>
         <div className="table-wrap row-selectable">
           <DataTable>
@@ -66,7 +68,7 @@ export function CommodityPacks() {
                     <td>{p.draft ? <span className="badge b-warn">In draft{p.draftBy ? `, ${p.draftBy}` : ''}</span> : <span className="muted">No draft</span>}</td>
                     <td>{v ? <span className="badge b-ok">Available</span> : <span className="badge b-neutral">Not published</span>}</td>
                     <td className="small">{v ? `${formatTime(v.at)} by ${v.by}` : '–'}</td>
-                    <td><button className="btn" onClick={() => { setSelectedId(p.id); setProblems([]) }} aria-label={`Open ${p.name}`}>Open</button></td>
+                    <td><button className="btn" onClick={() => { setSelectedId(p.id); setProblems([]); setClicked((n) => n + 1) }} aria-label={`Open ${p.name}`}>Open</button></td>
                   </tr>
                 )
               })}
@@ -84,9 +86,9 @@ export function CommodityPacks() {
           </div>
         )}
         {createError && <p className="bad-text small" role="alert">{createError}</p>}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="pack" need={clicked}>
         <header>
           <h2>{pack.name}</h2>
           <span>
@@ -187,7 +189,7 @@ export function CommodityPacks() {
             <p className="muted small" style={{ marginBottom: 0 }}>Publishing makes this version the one in force and records it in the audit log. In the prototype the commodity switch in the top bar still shows tungsten only.</p>
           </div>
         )}
-      </section>
+      </Fold>
     </div>
   )
 }

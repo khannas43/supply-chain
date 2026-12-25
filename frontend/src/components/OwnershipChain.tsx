@@ -1,3 +1,4 @@
+import { Fold } from './Fold'
 import { Link } from 'react-router-dom'
 
 import { FigureLine, confidenceText } from './FigureLine'
@@ -57,10 +58,10 @@ function Companies({ chain }: { chain: Chain }) {
 }
 
 /** Owner > operator > site from a real C-05 record. Every null stays "Not reported", with the registry's reason where it gives one. */
-export function OwnershipChain({ chain }: { chain: Chain }) {
+export function OwnershipChain({ chain, need }: { chain: Chain; need?: unknown }) {
   const st = registryStats()
   return (
-    <section className="card" data-testid="ownership-chain">
+    <Fold id={`ownership-chain:${chain.siteId}`} need={need} data-testid="ownership-chain">
       <header><h2>Ownership chain</h2><span className="badge b-ok" title="A C-05 registry record, matched on country and name">{crediblBadge('C-05')}</span></header>
       {!chain.detailStored && <p className="muted small">Site detail is not stored. The list row is shown; nothing is filled in from a bundled file.</p>}
       <ol className="small" style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
@@ -76,7 +77,7 @@ export function OwnershipChain({ chain }: { chain: Chain }) {
         <dt>Registry record</dt><dd>{chain.completeness.status === 'complete' ? 'Complete' : `Partial, missing: ${chain.completeness.missing.map((m) => m.replace(/_/g, ' ')).join(', ') || 'none named'}`}</dd>
       </dl>
       <p className="muted small" style={{ marginBottom: 0 }} data-testid="registry-honesty">In the registry sample, capacity is known for {st.capacity} of {st.sites} sites, location for {st.location}, and {st.complete} record{st.complete === 1 ? ' is' : 's are'} complete. <Link to="/suppliers">Back to suppliers</Link></p>
-    </section>
+    </Fold>
   )
 }
 
@@ -84,10 +85,10 @@ export function OwnershipChain({ chain }: { chain: Chain }) {
 export function NoRegistryChain() {
   const st = registryStats()
   return (
-    <section className="card" data-testid="ownership-chain-none">
+    <Fold id="ownership-chain" data-testid="ownership-chain-none">
       <header><h2>Ownership chain</h2><span className="badge b-neutral">No registry match</span></header>
       <p className="small" style={{ marginTop: 0 }}>No C-05 registry record has this supplier’s name in this supplier’s country, so no owner, operator or site chain is shown. The ownership and capacity on this page are representative values for a client candidate, not registry facts.</p>
       <p className="muted small" style={{ marginBottom: 0 }}>In the registry sample, capacity is known for {st.capacity} of {st.sites} sites, location for {st.location}, and {st.complete} record{st.complete === 1 ? ' is' : 's are'} complete.</p>
-    </section>
+    </Fold>
   )
 }

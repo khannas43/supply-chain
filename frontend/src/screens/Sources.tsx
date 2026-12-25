@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { api } from '../api/client'
@@ -32,7 +33,7 @@ function Readiness() {
   const done = items.filter((i) => i.status === 'confirmed').length
   return (
     <>
-      <section className="card">
+      <Fold id="readiness">
         <header><h2>Credibl and input readiness</h2><span className="muted small">{done} of {items.length} confirmed</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>
           Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
@@ -66,8 +67,8 @@ function Readiness() {
           </DataTable>
         </div>
         {!editable && <p className="muted small" style={{ marginBottom: 0 }}>Your role can view but not change readiness.</p>}
-      </section>
-      <section className="card">
+      </Fold>
+      <Fold id="readiness-changes">
         <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
         {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
           <div className="table-wrap"><DataTable>
@@ -75,7 +76,7 @@ function Readiness() {
             <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
           </DataTable></div>
         )}
-      </section>
+      </Fold>
     </>
   )
 }
@@ -84,7 +85,7 @@ function Licences() {
   const rows = licenceRows()
   const unconfirmed = rows.filter((r) => r.rule.tier === 'unconfirmed').length
   return (
-    <section className="card">
+    <Fold id="licences">
       <header><h2>Source licences</h2><span className="muted small">{rows.length} sources · {unconfirmed} to be confirmed</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>
         What each source allows on screen and in an export. The display and export rules are proposed; Credibl must confirm data rights before client-facing exports are accepted. An item whose licence is not confirmed is shown with a flag and withheld from exports.
@@ -107,7 +108,7 @@ function Licences() {
           </tbody>
         </DataTable>
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -301,7 +302,7 @@ export function Sources() {
       )}
 
       {tab === 'queue' && (
-        <section className="card">
+        <Fold id="queue">
           <header><h2>Processing queue</h2></header>
           {queue.data === null ? <div className="muted" role="status">Loading…</div> : (
             <dl className="kv">
@@ -311,7 +312,7 @@ export function Sources() {
               <dt>NiFi</dt><dd className={queue.data.nifi === 'connected' ? '' : 'muted'}>{queue.data.nifi === 'connected' ? 'Connected' : 'Not connected yet. Flow status and a link to NiFi will appear here.'}</dd>
             </dl>
           )}
-        </section>
+        </Fold>
       )}
     </div>
   )

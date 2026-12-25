@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -42,7 +43,7 @@ export function AuditLog() {
         <div className="tile"><h3>Showing <InfoTip id="tShowing" /></h3><div className="big">{rows.length}</div><div className="sub">after the filters below</div></div>
       </div>
 
-      <section className="card">
+      <Fold id="tamper">
         <header><h2>Tamper evidence</h2><span className="muted small">Each event is sealed with the one before it</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>The app has no way to edit or delete an event, and every event carries a seal built from its own content and the event before it. If a record were changed or removed some other way, Verify shows the first event that no longer matches.</p>
         <div className="row">
@@ -57,7 +58,7 @@ export function AuditLog() {
         {checked && (checked.ok
           ? <p className="ok-text small" role="status" style={{ margin: '8px 0 0' }}>Verified: all {checked.checked} events match their seals, in order. Nothing has been changed or removed.</p>
           : <p className="bad-text small" role="alert" style={{ margin: '8px 0 0' }}>The chain is broken after {checked.checked} events: the event recorded {checked.brokenAt?.slice(0, 19).replace('T', ' ')} {checked.reason}.</p>)}
-      </section>
+      </Fold>
 
       <section className="card">
         <div className="filters">

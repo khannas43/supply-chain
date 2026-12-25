@@ -1,0 +1,116 @@
+// Every page opens with its first section open and the rest folded; what is chosen is kept for the session and forgotten at sign-out; a section opens by
+// itself when something in it needs the person. Runs with the real defaults (no open-everything script).   APP_URL=http://127.0.0.1:5180 node folds.mjs
+import { SECTIONS, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+
+await resetStores()
+const { ok, finish } = reporter()
+const browser = await launch({ folds: 'default' })
+const { page: p, errors } = await devPage(browser)
+
+const PAGES = [
+  ['market', '/market'], ['country', '/market/country/CN'], ['portfolio', '/portfolio'], ['suppliers', '/suppliers'], ['profile', '/suppliers/A'], ['producer', '/suppliers/cr-drakelands-restoration'],
+  ['requirement', '/requirement'], ['data', '/data'], ['comparison', '/comparison'], ['saved', '/saved'], ['watchlist', '/watchlist'], ['network', '/network'], ['risk-event', '/risk-event'],
+  ['stress', '/stress'], ['decision', '/decision'], ['sources', '/sources'], ['configuration', '/configuration'], ['master', '/master'], ['commodities', '/commodities'],
+  ['taxonomy', '/taxonomy'], ['access', '/access'], ['audit', '/audit'], ['review', '/review'],
+]
+// may open because this person has something to do there (checked one by one further down)
+const MAY_OPEN = { review: ['c09', 'review-item'], profile: ['sanctions'], producer: ['producer-sanctions'] }
+const open = async (path, id = 'u-admin') => { await p.goto(as(path, id)); await p.locator('.page h1').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(1500) }
+const read = () => p.locator('.page .fold-toggle').evaluateAll((buttons) => buttons.map((b) => ({ id: b.getAttribute('data-testid').slice(5), open: b.getAttribute('aria-expanded') === 'true' })))
+const isOpen = async (id) => (await p.getByTestId(`fold-${id}`).first().getAttribute('aria-expanded')) === 'true'
+
+const seen = new Set()
+for (const user of ['u-admin', 'u-steward', 'u-analyst-a', 'u-manager', 'u-viewer']) {
+  const bad = []
+  for (const [page, path] of PAGES) {
+    await open(path, user)
+    if (new URL(p.url()).pathname !== path) continue // this role may not open it
+    const got = await read()
+    if (!got.length) continue // no titled section for this role
+    seen.add(page)
+    const order = SECTIONS[page]
+    const at = (s) => order.indexOf(s.id.split(':')[0])
+    const first = got.reduce((a, b) => (at(b) < at(a) ? b : a))
+    const also = page === 'comparison' ? ['ranking'] : []
+    for (const s of got) {
+      const base = s.id.split(':')[0]
+      const want = s === first || also.includes(base)
+      if (at(s) < 0) bad.push(`${page}: ${s.id} is not in sections.ts`)
+      else if (s.open !== want && !(s.open && MAY_OPEN[page]?.includes(base))) bad.push(`${page}: ${s.id} ${s.open ? 'open' : 'folded'}`)
+    }
+  }
+  ok(`${user}: each page opens its first section and folds the rest`, bad.length === 0, bad.join(' | '))
+}
+ok('every page with sections was walked', seen.size >= 21, `${seen.size} pages: ${[...seen].join(' ')}`)
+
+await open('/comparison')
+ok('Comparison opens Ranking as well as the first section', (await isOpen('requirement')) && (await isOpen('ranking')) && !(await isOpen('weightings')))
+ok('a folded header keeps its title and label, and says its state', /Trade-offs|Robustness/.test(await p.locator('.page').innerText()) && (await p.getByTestId('state-requirement').count()) === 0)
+await p.getByTestId('fold-requirement').click()
+ok('folded, it shows "N selected"', /\d+ selected/.test(await p.getByTestId('state-requirement').innerText()))
+await p.getByTestId('fold-weightings').click(); await p.reload(); await p.waitForTimeout(1500)
+ok('the choice survives a reload', (await isOpen('weightings')) && !(await isOpen('requirement')))
+
+// a section holding an error opens by itself
+await open('/requirement'); await p.fill('#r-vol', '0').catch(() => {})
+await open('/comparison')
+ok('an incomplete requirement opens the section that says so', await isOpen('requirement'))
+await resetStores()
+
+// a link, or a #section address, is about it
+await p.evaluate(() => sessionStorage.removeItem('proto.folds.v2'))
+await p.goto(`${as('/decision', 'u-admin')}#review`); await p.locator('.page h1').first().waitFor(); await p.waitForTimeout(1500)
+ok('a #section address opens it', await isOpen('review'))
+
+// the person's own click fills it
+await p.evaluate(() => sessionStorage.removeItem('proto.folds.v2'))
+await open('/commodities')
+ok('the pack is folded until one is picked', !(await isOpen('pack')))
+await p.getByRole('button', { name: /^Open Tungsten/ }).click(); await p.waitForTimeout(300)
+ok('picking a pack opens it', await isOpen('pack'))
+
+// it waits for this person: a watch notification
+await p.evaluate(() => sessionStorage.removeItem('proto.folds.v2'))
+await open('/watchlist', 'u-analyst-a')
+await p.selectOption('#wl-add', 'A'); await p.getByRole('button', { name: 'Watch', exact: true }).click(); await p.waitForTimeout(500)
+ok('with nothing unseen there is no notifications section, and the watched list says how many', (await p.getByTestId('fold-notifications').count()) === 0 && /1 watched/.test(await p.getByTestId('state-watched').innerText()))
+await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('proto.watch.v1')); v.watched.A.snap.qualification = 'changed for the test'; localStorage.setItem('proto.watch.v1', JSON.stringify(v)) })
+await p.reload(); await p.waitForTimeout(1500)
+ok('an unseen notification opens the section', await isOpen('notifications'))
+
+// it waits for this person: a review they can confirm (the author's own page stays folded)
+await resetStores()
+await p.evaluate(() => { sessionStorage.clear(); localStorage.clear() })
+await open('/decision', 'u-admin')
+await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
+await p.getByRole('button', { name: 'Submit for review' }).click(); await p.getByText('Awaiting second-person review').waitFor()
+ok('for the person who recorded it, the review stays folded and says it is awaited', !(await isOpen('review')) && /Awaiting review/.test(await p.getByTestId('state-review').innerText()))
+await open('/decision', 'u-analyst-a')
+ok('for a second person the awaited review is open', await isOpen('review'))
+await p.getByTestId('fold-review').click()
+ok('and stays as they leave it', !(await isOpen('review')))
+
+// Story mode: the step's section is open
+await resetStores()
+await p.evaluate(() => { sessionStorage.clear(); localStorage.clear(); localStorage.setItem('proto.story.v1', JSON.stringify({ v: 1, active: true, mode: 'guided', step: 9, startedAt: new Date().toISOString(), inputs: null, before: null, watchedBefore: [], menuOpen: false })) })
+await open('/stress', 'u-analyst-a')
+ok('the current Story step opens its section', await isOpen('ranking'))
+await p.evaluate(() => localStorage.removeItem('proto.story.v1'))
+
+// printing shows every section
+await open('/decision')
+await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')))
+ok('printing opens every section', (await read()).every((s) => s.open))
+await p.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+ok('and puts them back', (await read()).some((s) => !s.open))
+
+// forgotten at sign-out
+await open('/comparison')
+await p.getByTestId('fold-weightings').click()
+await p.evaluate(async () => { (await import('/src/prototype/net.ts')).endSession() })
+ok('sign-out forgets what was opened', !(await isOpen('weightings')))
+
+const real = errors.filter((e) => !/401|403|React Router Future/.test(e))
+ok('no page errors', real.length === 0, real.slice(0, 3).join(' | '))
+await resetStores()
+await finish(browser)

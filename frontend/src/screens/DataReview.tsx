@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -25,7 +26,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
   const changedKeys = Object.keys(edit).filter((k) => edit[k] !== item.raw[k])
 
   return (
-    <section className="card" aria-label={`Review item ${item.id}`}>
+    <Fold id={`review-item:${item.id}`} need={open && editable} state={open ? 'Waiting' : 'Resolved'} aria-label={`Review item ${item.id}`}>
       <header>
         <h2 style={{ fontSize: 15 }}>{CODE_LABEL[item.code]}: {item.raw.supplier}</h2>
         <span className="row"><span className={`badge ${SEV[item.severity]}`}>{item.severity} severity</span><span className={`badge ${STATE[item.state][0]}`}>{STATE[item.state][1]}</span></span>
@@ -108,7 +109,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
       <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
         {item.events.map((e, i) => <li key={i}>{formatTime(e.at)} · {e.by} · <strong>{e.action}</strong>: {e.detail}</li>)}
       </ul>
-    </section>
+    </Fold>
   )
 }
 

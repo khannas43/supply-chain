@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { revisedSince } from '../data/credibl/risk'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -23,6 +24,7 @@ export function SavedComparisons() {
   useQuotes(); useSettings() // today's result moves when quotes or rules change
   const [openId, setOpenId] = useState(saved[0]?.id)
   const cur = saved.find((s) => s.id === openId) ?? saved[0]
+  const [clicked, setClicked] = useState(0) // the person's own click on Open fills the two cards below
 
   // the same inputs, worked out with today's data and rules
   const today = useMemo(() => (cur ? snapshot(cur.selected, cur.weights, cur.requirement, cur.priceReference?.basis ?? 'placeholder', cur.dataBasis ?? 'demonstration') : null), [cur, saved]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,7 +40,7 @@ export function SavedComparisons() {
       </PageHead>
       <DataStrip credibl={['C-07']} representative={['suppliers', 'quotes']}>Save a comparison from the <Link to="/comparison">Comparison</Link> screen. They are kept in this browser, and belong to a customer and commodity in the build.</DataStrip><div className="row"><span className="badge b-neutral">Pilot path: the decision snapshot</span></div>
 
-      <section className="card">
+      <Fold id="saved">
         <header><h2>Saved</h2><span className="muted small">{saved.length} {saved.length === 1 ? 'comparison' : 'comparisons'}</span></header>
         <div className="table-wrap">
           <DataTable>
@@ -50,18 +52,18 @@ export function SavedComparisons() {
                   <td className="small">{s.requirement.volumeT} t {s.requirement.form}, {s.requirement.timeframe}</td>
                   <td>{s.selected.length}</td><td>{s.ranked[0]?.name ?? '–'}</td>
                   <td className="small">{s.pack ? `v${s.pack.version}, ${s.pack.recommended}` : <span className="muted">None issued</span>}</td>
-                  <td><button className="btn" onClick={() => setOpenId(s.id)} aria-label={`Open ${s.name}`}>Open</button></td>
+                  <td><button className="btn" onClick={() => { setOpenId(s.id); setClicked((n) => n + 1) }} aria-label={`Open ${s.name}`}>Open</button></td>
                 </tr>
               ))}
               {!saved.length && <tr><td colSpan={10} className="empty">No saved comparisons for the commodities you are entitled to.</td></tr>}
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
 
       {cur && today && (
         <>
-          <section className="card">
+          <Fold id="saved-current" need={clicked}>
             <header><h2>{cur.name}</h2><span className="badge b-neutral">Historical result</span></header>
             <dl className="kv" style={{ gridTemplateColumns: '190px 1fr' }}>
               <dt>Saved</dt><dd>{formatTime(cur.savedAt)} by {cur.savedBy}</dd>
@@ -103,9 +105,9 @@ export function SavedComparisons() {
               </DataTable>
             </div>
             {cur.notRanked.length > 0 && <p className="muted small" style={{ marginBottom: 0 }}>Not ranked then: {cur.notRanked.map((n) => `${n.name} (${n.reasons[0] ?? n.status})`).join('; ')}.</p>}
-          </section>
+          </Fold>
 
-          <section className="card">
+          <Fold id="saved-today" need={clicked}>
             <header><h2>The same inputs today</h2><span className="badge b-live">Newly calculated</span></header>
             <p className={changed ? 'small' : 'muted small'} style={{ marginTop: 0 }} role="status">
               {changed
@@ -128,7 +130,7 @@ export function SavedComparisons() {
               </DataTable>
             </div>
             <p className="muted small" style={{ marginBottom: 0 }}>Today's figures use the quotes and rules in force now. Load new quotes on Data & quotes or change a rule on Configuration, then come back to see the difference.</p>
-          </section>
+          </Fold>
         </>
       )}
     </div>

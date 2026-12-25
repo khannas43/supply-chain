@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { clearFolds } from '../components/Fold'
+import { clearFolds } from './folds'
 import { ApiError, api } from '../api/client'
 import { clearScreenFilters } from './filterStore'
 
