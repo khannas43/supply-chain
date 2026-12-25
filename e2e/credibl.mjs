@@ -1,7 +1,7 @@
 // The data supplier's real sample answers on screen: each figure with its source, licence, display class and as-of date; a missing figure is
 // never zero; confidence reads "Not scaled" until a scale is agreed. Runs on the standalone demo.
 //   APP_URL=http://127.0.0.1:5190 node credibl.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, showAllColumns } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -137,6 +137,7 @@ ok('10 and South Korea still has no overall score, and says why (not enough data
 
 // supplier list: the client's 20 (CHANGED from 14: six invented suppliers added), registry link only on a genuine match
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
+await showAllColumns(p) // the Data column is hidden at first (25 Dec)
 const regs = await p.locator('table tbody tr').filter({ hasText: 'Registry (C-05)' }).evaluateAll((rows) => rows.map((r) => /No registry match/.test(r.innerText)))
 const links = await p.locator('a', { hasText: 'Registry record' }).count()
 ok('10 supplier list: every candidate reads "No registry match" and none is linked (no name and country matches a C-05 record)', regs.length >= 9 && regs.every(Boolean) && links === 0, `${regs.length} rows, ${links} links`)
