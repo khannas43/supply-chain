@@ -26,3 +26,6 @@ frontend/src/data/credibl/samples/
 backend/seed/credibl-samples/
 frontend/dist-single/
 frontend/dist-single-masked/
+
+# Secret files read by the worker (see handover/credibl-http.md); never committed
+secrets/

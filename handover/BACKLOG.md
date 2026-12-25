@@ -19,3 +19,5 @@ Priority: **P1** before any client use, **P2** before UAT, **P3** later.
 | 14 | Production deployment (hosting, TLS, backups, monitoring, Keycloak hardening) | P3 | items 1 to 3 | The development environment on GCP is being set up with the IIP team. |
 | 15 | Wheat as a second commodity (Credibl reference, supply, trade and prices are on the sandbox; no registry) | Phase 2 | none | |
 | 16 | Client-facing documents | P3 | UAT | Kept outside the repository. |
+| 17 | Count single GET reads against the 600-a-minute budget | P3 | none | Today only batch (POST) calls spend the budget; a full poll is 66 calls, worst case 2,400, so there is room (see handover/credibl-http.md). |
+| 18 | Alert badge in the menu for Data Steward and Platform Admin (email alerts are Phase 2) | P3 | none | Source health already shows the alert card; this adds a badge on the menu entry. |
