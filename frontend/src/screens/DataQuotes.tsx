@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Fold } from '../components/Fold'
 import { useMemo, useRef, useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -235,7 +236,7 @@ export function DataQuotes() {
 
       {can('feed.simulate') && (
         <Fold id="feed-loss">
-          <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
+          <header><h2>Feed loss demonstration <InfoTip id="secFeedLoss" /></h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
           <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards. Only delivered products are listed: a product that has not been delivered cannot be lost.</p>
           <div className="row" role="group" aria-label="Credibl feeds">
             {LOSABLE_FEEDS.map((f) => {

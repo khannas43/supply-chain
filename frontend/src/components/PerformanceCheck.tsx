@@ -1,3 +1,4 @@
+import { InfoTip } from './InfoTip'
 import { Fold } from './Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
@@ -44,7 +45,7 @@ export function PerformanceCheck() {
   const pass = run ? worst <= TARGET_MS : null
   return (
     <Fold id="performance">
-      <header><h2>Performance check</h2><span className="muted small">Target: ready within {TARGET_MS / 1000} seconds</span></header>
+      <header><h2>Performance check <InfoTip id="secPerformance" /></h2><span className="muted small">Target: ready within {TARGET_MS / 1000} seconds</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>Runs the comparison on this device at each size and shows how long it takes. Prototype: it uses simulated suppliers in memory only, not live data, so the build repeats it on the agreed dataset (CQ-02).</p>
       <div className="row"><button className="btn primary" onClick={go} disabled={!can('config.edit')}>Run the check</button>{run && <span className="muted small">Last run {formatTime(run.at)} by {run.by}</span>}</div>
       {run && (

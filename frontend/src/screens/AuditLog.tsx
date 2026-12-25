@@ -44,7 +44,7 @@ export function AuditLog() {
       </div>
 
       <Fold id="tamper">
-        <header><h2>Tamper evidence</h2><span className="muted small">Each event is sealed with the one before it</span></header>
+        <header><h2>Tamper evidence <InfoTip id="secTamper" /></h2><span className="muted small">Each event is sealed with the one before it</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>The app has no way to edit or delete an event, and every event carries a seal built from its own content and the event before it. If a record were changed or removed some other way, Verify shows the first event that no longer matches.</p>
         <div className="row">
           <button className="btn primary" onClick={() => { verifyChain().then(setChecked).catch(reportWriteError) }}>Verify the log</button>

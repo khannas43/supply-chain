@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Fold } from '../components/Fold'
 import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -175,7 +176,7 @@ export function Comparison() {
 
       <Fold id="weightings" need={!valid}>
         <header>
-          <h2>Weightings</h2>
+          <h2>Weightings <InfoTip id="secWeightings" /></h2>
           <span className={valid ? 'muted small' : 'bad-text small'} role="status">Total {total}% {valid ? '' : '— must equal 100% before the ranking updates'} · each weighting {CONFIG.weightMin}% to {CONFIG.weightMax}%</span>
         </header>
         <div className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
@@ -312,7 +313,7 @@ export function Comparison() {
 
       {summary.length > 0 && (
         <Fold id="tradeoffs">
-          <header><h2>Trade-offs in plain language</h2><span className="muted small">Generated from the figures above</span></header>
+          <header><h2>Trade-offs in plain language <InfoTip id="secTradeoffs" /></h2><span className="muted small">Generated from the figures above</span></header>
           {summary.map((t, i) => <p key={i} style={{ margin: '0 0 6px' }}>{t}</p>)}
         </Fold>
       )}
@@ -320,7 +321,7 @@ export function Comparison() {
       {robust && robust.currentLeader && (
         <Fold id="robustness">
           <header>
-            <h2>Robustness check</h2>
+            <h2>Robustness check <InfoTip id="secRobustness" /></h2>
             <span className="muted small">Does the leader change?</span>
           </header>
           <div className="table-wrap">

@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
@@ -164,7 +165,7 @@ export function Access() {
       </Fold>
 
       <Fold id="effective-access">
-        <header><h2>Effective access</h2><span className="muted small">What each user can open, from their role, customer and scope</span></header>
+        <header><h2>Effective access <InfoTip id="secAccess" /></h2><span className="muted small">What each user can open, from their role, customer and scope</span></header>
         <div className="table-wrap">
           <DataTable>
             <thead><tr><th>User id</th><th>Customer</th><th data-filter>Role</th><th>Commodities</th><th data-info="screens">Screens</th><th data-info="lastChanged">Last changed</th></tr></thead>

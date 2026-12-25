@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Fold } from '../components/Fold'
 import { useEffect, useMemo, useState } from 'react'
 import { useC09 } from '../data/credibl/c09'
@@ -321,7 +322,7 @@ export function Decision() {
       </Fold>
 
       <Fold id="review" need={(awaiting && !sameUser) || failed === 'confirm' || failed === 'return'} state={awaiting ? 'Awaiting review' : review ? (confirmed ? 'Confirmed' : 'Returned') : null}>
-        <header><h2>Second-person review</h2></header>
+        <header><h2>Second-person review <InfoTip id="secReview" /></h2></header>
         {(failed === 'confirm' || failed === 'return') && <div className="notice" role="alert" data-testid="save-failed">The review was not saved: the server did not confirm it. Your comment is still here; try again.</div>}
         {!awaiting && !review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
         {awaiting && (

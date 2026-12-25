@@ -137,7 +137,7 @@ export function RiskEvent() {
 
       {event && (
         <Fold id="rescore" data-testid="rescore">
-          <header><h2>Re-score against the original decision</h2><span className="badge b-sim">{SIMULATED}</span></header>
+          <header><h2>Re-score against the original decision <InfoTip id="secRescore" /></h2><span className="badge b-sim">{SIMULATED}</span></header>
           {runs.length === 0 ? <div className="empty" data-testid="rescore-none">No saved decision ranked this supplier, so there is no original snapshot to compare with. Save a comparison that includes it, then run the event again.</div> : runs.map((r) => (
             <div key={r.score_run_id} className="rescore-run" data-testid={`rescore-${r.decision_id}`} style={{ marginBottom: 14 }}>
               <div className="row"><strong>{r.decision_name}</strong><span className="muted small">decision owner {r.decision_owner}</span>
@@ -165,7 +165,7 @@ export function RiskEvent() {
 
       {event && (
         <Fold id="mitigation" data-testid="mitigation">
-          <header><h2>Mitigation</h2><span className="badge b-sim">{SIMULATED}</span><span className="muted small">Event, impact and action stay linked. Statuses and closure evidence are a prototype policy to be confirmed with the client (BR-28).</span></header>
+          <header><h2>Mitigation <InfoTip id="secMitigation" /></h2><span className="badge b-sim">{SIMULATED}</span><span className="muted small">Event, impact and action stay linked. Statuses and closure evidence are a prototype policy to be confirmed with the client (BR-28).</span></header>
           {mitigate ? (
             <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
               <div className="field"><label htmlFor="ma-impact">Impact</label>
@@ -204,7 +204,7 @@ export function RiskEvent() {
       )}
 
       <Fold id="rule" data-testid="rule-card">
-        <header><h2>Material-change rule</h2><span className="badge b-neutral">Prototype rule, to be approved by the client</span></header>
+        <header><h2>Material-change rule <InfoTip id="secMaterial" /></h2><span className="badge b-neutral">Prototype rule, to be approved by the client</span></header>
         <p className="small" style={{ marginTop: 0 }} data-testid="rule-text">A re-score is material when the rating band changes{pilot.rule.bandChange ? '' : ' (currently switched off)'} or the overall score moves by {pilot.rule.minDelta} or more. The rule in force when an event is recorded is saved with that event.</p>
         {configure ? (
           <div className="row" style={{ alignItems: 'flex-end' }}>

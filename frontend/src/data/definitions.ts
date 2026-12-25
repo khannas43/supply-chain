@@ -358,6 +358,22 @@ export const DEFINITIONS: Record<string, Definition> = {
   aliases: def('Aliases', 'Other names the company goes by.', SCREEN),
   registryLink: def('Registry link', 'The Credibl registry record the supplier is linked to, if any.', doc('C-05')),
   recordVersion: def('Version', 'How many times the record has been changed.', SCREEN),
+  // section titles
+  secRobustness: def('Robustness check', 'The ranking is worked out again under other weightings and the licence-tightening scenario, to show whether the same supplier still leads.', SCREEN),
+  secWeightings: def('Weightings', 'How much each risk dimension counts in the overall score. They must add up to 100% before the ranking updates.', RULES),
+  secTradeoffs: def('Trade-offs in plain language', 'Sentences made from the figures in the ranking, saying where the leading suppliers differ. They add no judgement of their own.', SCREEN),
+  secReview: def('Second-person review', 'A team member other than the person who recorded the recommendation confirms it or returns it with a comment. A pack can be issued only after it is confirmed.', SCREEN),
+  secTamper: def('Tamper evidence', 'Each event carries a seal built from its own content and the event before it. Verify shows the first event that no longer matches.', SCREEN),
+  secRescore: def('Re-score against the original decision', 'The supplier is scored again with the simulated event and set beside the frozen snapshot of a saved decision that ranked it.', SCREEN),
+  secMitigation: def('Mitigation', 'Actions that answer an impact, each with an owner, a due date, a status and closure evidence, linked to the event.', SCREEN),
+  secMaterial: def('Material-change rule', 'Decides whether a re-score matters: a change of rating band, or an overall score that moves by at least the set amount. A prototype rule, to be approved by the client.', SCREEN),
+  secReadiness: def('Credibl and input readiness', 'What still has to be delivered or confirmed before the prototype’s stand-ins can be replaced. Kept by the delivery team.', SCREEN),
+  secQueue: def('Processing queue', 'Messages waiting for the background worker, and those it gave up on after repeated failures.', SCREEN),
+  secAccess: def('Effective access', 'What each user can actually open, once their role, customer and commodity scope are combined.', SCREEN),
+  secFeedLoss: def('Feed loss demonstration', 'Marks a Credibl feed as lost on purpose, to show last-known values marked Stale while the rest keeps working.', SCREEN),
+  secAlternatives: def('Alternative origins with spare capacity', 'Other countries of origin that could supply more, with how much tungsten content is spare. Representative figures.', SCREEN),
+  secDatasets: def('Dataset versions and checks', 'For each Credibl product, which dataset version is held here, when it was published and whether its checks passed.', SCREEN),
+  secPerformance: def('Performance check', 'Times the comparison on this device with simulated suppliers of several numbers, against the target.', SCREEN),
 }
 
 /** Column headers that say all there is to say: they get no "i". The check in e2e/labels reads this list. */

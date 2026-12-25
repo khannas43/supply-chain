@@ -126,7 +126,7 @@ export function StressTest() {
 
       <div className="grid two">
         <Fold id="alternatives">
-          <header><h2>Alternative origins with spare capacity</h2><span className="muted small">kt tungsten content, representative</span></header>
+          <header><h2>Alternative origins with spare capacity <InfoTip id="secAlternatives" /></h2><span className="muted small">kt tungsten content, representative</span></header>
           <div className="table-wrap">
             <DataTable>
               <thead><tr><th data-info="origin">Origin</th><th data-info="spare">Spare (kt)</th><th>Note</th></tr></thead>

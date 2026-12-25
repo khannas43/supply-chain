@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -34,7 +35,7 @@ function Readiness() {
   return (
     <>
       <Fold id="readiness">
-        <header><h2>Credibl and input readiness</h2><span className="muted small">{done} of {items.length} confirmed</span></header>
+        <header><h2>Credibl and input readiness <InfoTip id="secReadiness" /></h2><span className="muted small">{done} of {items.length} confirmed</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>
           Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
         </p>
@@ -303,7 +304,7 @@ export function Sources() {
 
       {tab === 'queue' && (
         <Fold id="queue">
-          <header><h2>Processing queue</h2></header>
+          <header><h2>Processing queue <InfoTip id="secQueue" /></h2></header>
           {queue.data === null ? <div className="muted" role="status">Loading…</div> : (
             <dl className="kv">
               <dt>Worker backlog</dt><dd>{queue.data.workerBacklog} message{queue.data.workerBacklog === 1 ? '' : 's'} waiting{queue.data.oldestPendingSeconds != null && <span className="muted small"> (oldest {queue.data.oldestPendingSeconds} s)</span>}</dd>
