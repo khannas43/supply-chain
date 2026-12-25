@@ -10,7 +10,7 @@ Product table is `frontend/src/data/products.ts` (screens) and `backend/app/cred
 | --- | --- | --- | --- |
 | C-01 | Commodity reference | Live in the sandbox; reader built | Polled (`CREDIBL_C01_ENABLED`) |
 | C-02 | Country supply and reserves | Live in the sandbox; reader built | Polled |
-| C-03 | Trade flows | Live in the sandbox; reader built (2025 not yet published: shown as not published, never 0) | Polled |
+| C-03 | Trade flows | Live in the sandbox; reader built: asked with no year, so the newest is shown (2024 on 25 Dec); partner lists capped at 250 requests (largest importers covering 95% of imports); an unpublished figure shows its reason, never 0 | Polled |
 | C-04 | Price references | Live in the sandbox; reader built (volatility window not yet published) | Polled |
 | C-05 | Producer and asset registry | Live in the sandbox; reader built | Polled |
 | C-07 | Country risk scores | Live in the sandbox; reader built (shape changed 20 Dec; final shape to be confirmed) | Polled; numbers withheld when the World Monitor licence tier does not allow them |

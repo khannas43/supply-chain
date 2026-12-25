@@ -8,7 +8,7 @@ The tungsten supply-chain risk MVP runs end to end on `main`: sign-in through Ke
 |---|---|---|
 | C-01 Reference | forms, units, codes, conversion | Connected (Sandbox) |
 | C-02 Country supply | reserves, production, shares | Connected (Sandbox) |
-| C-03 Trade flows | imports, exports, dependency | Connected (Sandbox); tungsten covers 2023 and 2024 |
+| C-03 Trade flows | imports, exports, dependency | Connected (Sandbox); the newest year Credibl has (2024 on 25 Dec), all importers, partner lists for those covering 95% of imports |
 | C-04 Price references | EU import proxies, trend only | Connected (Sandbox); APT and ferro-tungsten benchmarks listed without figures (licence needed) |
 | C-05 Registry | sites, owners, products, Credibl producers on the dashboard | Connected (Sandbox) |
 | C-07 Risk scores | bands, confidence, the Why panel | Connected (Sandbox); bands only for every role (Credibl, 22 Dec) |
