@@ -44,7 +44,9 @@ const pilot = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('proto.pil
 const auditLen = (p) => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('proto.audit.v1') ?? '[]').length ?? (JSON.parse(localStorage.getItem('proto.audit.v1')).entries?.length ?? 0) } catch { return -1 } })
 
 // ===== A. no menu entry; /story opens the start dialog, for every role =====
-for (const [role, id] of Object.entries(PERSONA)) {
+// all five roles (PERSONA, used by the other sections, holds three)
+const ALL_ROLES = { ...PERSONA, steward: 'u-steward', admin: 'u-admin' }
+for (const [role, id] of Object.entries(ALL_ROLES)) {
   const { ctx, p } = await newPage('dark', id)
   const inMenu = await p.locator('nav, .sidebar, aside').first().innerText().catch(() => '')
   const noEntry = (await p.getByTestId('story-menu').count()) === 0 && !/Story mode|Resume story/.test(inMenu) && (await p.locator('.nav-story').count()) === 0
@@ -55,6 +57,15 @@ for (const [role, id] of Object.entries(PERSONA)) {
   ok(`A ${role}: /story opens a dialog with Guided and Explore`, vis && both && new URL(p.url()).pathname === '/story')
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
   ok(`A ${role}: Escape closes it and leaves /story`, !(await p.getByTestId('story-start').isVisible()) && new URL(p.url()).pathname !== '/story')
+  await ctx.close()
+}
+// a typed address: a real page load, the persona added as as=
+{
+  const { ctx, p } = await newPage('dark', 'u-analyst-a')
+  await p.goto(`${APP}/story?as=u-analyst-a`); await p.waitForSelector('[data-testid=story-start]'); await p.waitForTimeout(300)
+  ok('A typed /story (page load) opens the start dialog with Guided and Explore', await p.getByTestId('story-start').isVisible() && (await p.getByTestId('story-start-guided').count()) === 1 && (await p.getByTestId('story-start-explore').count()) === 1 && new URL(p.url()).pathname === '/story')
+  await p.goto(`${APP}/story?step=3&as=u-analyst-a`); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500)
+  ok('A typed /story?step=3 (page load) opens step 3 on /network', (await stepNo(p)) === 3 && new URL(p.url()).pathname === '/network')
   await ctx.close()
 }
 {

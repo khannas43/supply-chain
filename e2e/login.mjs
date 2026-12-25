@@ -145,4 +145,12 @@ await page.goto(APP + '/sources'); await page.getByRole('heading', { name: /Sour
 ok('an admin can pause sources', (await page.getByRole('button', { name: 'Pause' }).count()) > 0)
 await ctx.close()
 
+// 5. Story mode is not in the menu: a typed /story, signed out, opens the start dialog after sign-in
+ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); page = await ctx.newPage()
+await login(page, 'platform.admin', '/story')
+await page.getByTestId('story-start').waitFor({ state: 'visible' })
+ok('/story typed while signed out: after sign-in the Story mode start dialog opens (Guided and Explore)', new URL(page.url()).pathname === '/story' && (await page.getByTestId('story-start-guided').count()) === 1 && (await page.getByTestId('story-start-explore').count()) === 1, page.url())
+ok('and the left menu has no Story mode entry', (await page.getByTestId('story-menu').count()) === 0)
+await ctx.close()
+
 await finish(browser)
