@@ -1,6 +1,6 @@
 // 5180: screens read stored Credibl answers from the API. Same figures as the bundled samples.
 //   APP_URL=http://127.0.0.1:5180 node credibl-read.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -8,7 +8,7 @@ const p = await (await browser.newContext({ viewport: { width: 1440, height: 100
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const calls = []
 p.on('request', (r) => { const u = r.url(); if (/credibl/i.test(u) || /\/api\//.test(u)) calls.push(u) })
-const goto = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1') }
+const goto = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 
 await goto('/market')
 await p.waitForSelector('[data-testid="reserve-years"]')

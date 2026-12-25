@@ -1,17 +1,24 @@
 // Market overview: sections fold and open, and the country tables filter. Dev suite (API in replay, dev sign-in, test endpoints on).
 //   APP_URL=http://127.0.0.1:5180 node market-view.mjs
-import { as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { as, devPage, launch, openSections, reporter, resetStores } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
 const browser = await launch()
 const { page: p, errors } = await devPage(browser)
-await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('[data-testid="risk-CN"]'); await p.waitForTimeout(800)
+await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('[data-testid="fold-risk-card"]'); await p.waitForTimeout(800)
 const rows = (sel) => p.locator(sel).count()
 // CHANGED (expected, not loosened): "Fold all" removed and every section has its own chevron, Source editions included (25 Dec).
 const IDS = ['reserve-years', 'source-editions', 'import-dependency', 'production', 'reserves', 'price-proxy', 'trade-flows', 'risk-card']
 
-ok('every section is open at first, with a fold button', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'true'))
+// CHANGED (expected, not loosened): Market overview opens folded, all but the first section (25 Dec).
+const open = async () => Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))
+ok('on a first visit only the first section, years of reserves, is open', (await open()).join() === IDS.map((i) => String(i === 'reserve-years')).join(), (await open()).join())
+ok('a folded section still shows its title and its data label', (await Promise.all(IDS.slice(1).map(async (i) => { const h = p.locator(`section.card:has([data-testid="fold-${i}"]) > header`); return (await h.locator('h2').isVisible()) && (await h.locator('.badge').first().isVisible()) }))).every(Boolean))
+await p.getByTestId('fold-production').click(); await p.waitForTimeout(700)
+const widths = await p.locator('section.card:has([data-testid="fold-production"]) [data-drawn-theme]').evaluate((el) => [el.clientWidth, el.querySelector('canvas')?.clientWidth ?? 0])
+ok('a chart draws at its full width when its section is opened for the first time', widths[0] > 200 && widths[1] === widths[0], widths.join(' / '))
+await openSections(p)
 const before = await rows('[data-testid="risk-card"] tbody tr')
 await p.getByTestId('fold-risk-card').click()
 ok('folding hides the section body and keeps its heading', !(await p.locator('[data-testid="risk-card"] table').first().isVisible()) && /Current risk by country/.test(await p.getByTestId('risk-card').locator('h2').innerText()))
@@ -28,6 +35,11 @@ ok('the choice stays when the page is opened again in the tab', (await p.getByTe
 for (const id of IDS) { await p.getByTestId(`fold-${id}`).focus(); await p.keyboard.press('Enter') }
 ok('and each opens again from the keyboard', (await Promise.all(IDS.map((i) => p.getByTestId(`fold-${i}`).getAttribute('aria-expanded')))).every((v) => v === 'true'))
 await p.waitForSelector('[data-testid="risk-CN"]')
+// a link to a section opens it, on a tab that has not chosen anything (sign-out, which clears the choices, is checked in signin)
+await p.evaluate(() => sessionStorage.removeItem('proto.folds.v2'))
+await p.goto(as('/market', 'u-analyst-a') + '#trade-flows'); await p.reload(); await p.waitForSelector('[data-testid="fold-trade-flows"]'); await p.waitForTimeout(500)
+ok('a link to a section opens it, and only it besides the first', (await open()).join() === IDS.map((i) => String(i === 'reserve-years' || i === 'trade-flows')).join(), (await open()).join())
+await openSections(p)
 
 // filters
 const risk = async () => (await p.locator('[data-testid^="risk-"]').evaluateAll((r) => r.map((x) => x.getAttribute('data-testid')))).filter((t) => /^risk-[A-Z]{2}$|^risk-other$/.test(t))

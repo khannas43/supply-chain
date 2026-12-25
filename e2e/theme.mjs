@@ -1,7 +1,7 @@
 // Light, Dark and System, on the standalone demo build. A check that cannot run throws; nothing is skipped behind an "if".
 //   APP_URL=http://127.0.0.1:5190 node theme.mjs        (writes the contrast table to e2e/out/theme-contrast.md)
 import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync } from 'node:fs'
-import { APP, OUT, launch, reporter } from './lib.mjs'
+import { APP, OUT, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -20,6 +20,7 @@ const open = async (ctx, path, as = 'u-admin') => {
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/willReadFrequently/.test(m.text())) problems.push(`${m.type()}: ${m.text().slice(0, 160)}`) })
   await p.goto(`${APP}${path}${as ? (path.includes('?') ? '&' : '?') + 'as=' + as : ''}`)
   await p.waitForTimeout(700)
+  if (path === '/market') await openSections(p)
   return p
 }
 const html = (p) => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, choice: document.documentElement.dataset.themeChoice, scheme: document.documentElement.style.colorScheme }))

@@ -1,6 +1,6 @@
 // Every table pages (10, 20, 50 or 100 rows) and sorts from any header. Checked on each screen that has tables.
 // Usage:  APP_URL=http://127.0.0.1:5180 node tables.mjs
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 
@@ -23,6 +23,7 @@ const tableScan = () => p.evaluate(() => {
 const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist', '/sources']
 for (const path of SCREENS) {
   await p.goto(as(path, A)); await p.waitForTimeout(500)
+  if (path === '/market') await openSections(p)
   const r = await tableScan()
   ok(`${path}: every table has paging and every named header sorts`, r.tables > 0 ? r.tables === r.pagers && r.plain === 0 : true, `${r.tables} tables, ${r.pagers} pagers, ${r.plain} with unsortable headers`)
 }

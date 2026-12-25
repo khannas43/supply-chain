@@ -2,14 +2,14 @@
 // its pack (PF-01, NFR-09, PF-05), customers and entitlements that are honoured (PF-04, PF-06, NFR-09), saved comparisons scoped to
 // the commodity (SC-10).
 // Usage:  APP_URL=http://127.0.0.1:5180 DEMO_USER_PASSWORD=... node p3.mjs   (the password is only needed for the last block)
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch()
 const { ctx, page: p, errors } = await devPage(browser)
-const go = async (path, id = 'u-admin') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1') }
+const go = async (path, id = 'u-admin') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const switchTo = async (name) => { await p.locator('.user-trigger').click(); await p.getByRole('menuitemradio', { name: new RegExp(name) }).click(); await p.waitForTimeout(250) }
 const logisticsOf = async (supplier) => (await p.locator('table.rank tbody tr', { has: p.locator(`a:text("${supplier}")`) }).locator('td').nth(6).innerText()).replace(/\s+/g, ' ').trim()
 

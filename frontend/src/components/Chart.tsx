@@ -54,15 +54,23 @@ export function Chart({ build, height = 240, label, onClick }: { build: (t: Them
 
   useEffect(() => {
     if (!ref.current) return
-    const chart = echarts.init(ref.current)
-    const t = readTheme()
-    chart.on('click', (p) => click.current?.(p as { data?: unknown }))
-    chart.setOption({ textStyle: { color: t.text }, aria: { enabled: true }, animationDuration: 400, ...themed(t, build(t)) })
-    const ro = new ResizeObserver(() => chart.resize())
-    ro.observe(ref.current)
+    const el = ref.current
+    let chart: echarts.ECharts | null = null
+    // a chart in a folded section has no width yet: it is drawn when it first has one, at its full width
+    const draw = () => {
+      if (chart) return chart.resize()
+      if (!el.clientWidth) return
+      chart = echarts.init(el)
+      const t = readTheme()
+      chart.on('click', (p) => click.current?.(p as { data?: unknown }))
+      chart.setOption({ textStyle: { color: t.text }, aria: { enabled: true }, animationDuration: 400, ...themed(t, build(t)) })
+    }
+    draw()
+    const ro = new ResizeObserver(draw)
+    ro.observe(el)
     return () => {
       ro.disconnect()
-      chart.dispose()
+      chart?.dispose()
     }
   }, [build, scheme])
 

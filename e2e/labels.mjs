@@ -3,7 +3,7 @@
 //   APP_URL=http://127.0.0.1:5180 node labels.mjs
 // The expectations are written out here, independently of the code. C-08, C-09, C-11 and C-12 are optional (stored only when their switch is on), so they may
 // or may not be named; any other product named must be on the list, and every product on the list must be named.
-import { as, devPage, launch, reporter, resetStores, headersWithoutInfo } from './lib.mjs'
+import { as, devPage, launch, reporter, resetStores, headersWithoutInfo, openSections } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -38,6 +38,7 @@ const body = () => p.locator('body').innerText()
 
 for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
   await p.goto(as(path, ['/access', '/audit', '/commodities', '/taxonomy'].includes(path) ? 'u-admin' : 'u-analyst-a')); await p.getByTestId('data-strip').first().waitFor({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500)
+  if (path === '/market') await openSections(p)
   if (!(await p.getByTestId('data-strip').count())) { ok(`${path}: has a data strip`, false); continue }
   const cred = await attr('data-credibl'); const reps = await attr('data-representative')
   const allowed = [...req, ...opt]
@@ -53,7 +54,8 @@ for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
 
 // ---- what each column means (25 Dec) ----
 for (const path of ['/market', '/suppliers']) {
-  await p.goto(as(path, 'u-analyst-a')); await p.getByTestId(path === '/market' ? 'risk-CN' : 'representative-suppliers').waitFor(); await p.waitForTimeout(800)
+  await p.goto(as(path, 'u-analyst-a')); if (path === '/market') await openSections(p)
+  await p.getByTestId(path === '/market' ? 'risk-CN' : 'representative-suppliers').waitFor(); await p.waitForTimeout(800)
   const missing = await headersWithoutInfo(p)
   ok(`${path}: every column has its "i"`, missing.length === 0 && (await p.locator('.page thead .infotip').count()) > 8, missing.join(' | '))
 }

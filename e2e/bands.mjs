@@ -1,7 +1,7 @@
 // Credibl asked for bands only (23 Dec): no role sees a World Monitor (C-07) number. The data label reads Sample (replay), Sandbox or Production (live).
 // Runs on the dev server (5180) with the API in replay. Live answers are simulated by rewriting the answers the browser receives; the server side is in pytest.
 //   APP_URL=http://127.0.0.1:5180 node bands.mjs
-import { APP, as, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 await resetStores()
@@ -25,7 +25,7 @@ await p.route('**/api/credibl/answers/*', async (route) => {
   return route.fulfill({ response: res, json: out })
 })
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
-const goto = async (path, id = 'u-analyst-a') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(200) }
+const goto = async (path, id = 'u-analyst-a') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(200); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const HAS_NUMBER = /\b\d\.\d\b/
 const risk = (code) => p.locator(`[data-testid="risk-${code}"]`)
 const rt = async (code) => (await risk(code).innerText()).replace(/\s+/g, ' ')

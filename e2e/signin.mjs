@@ -105,8 +105,14 @@ for (const [saved, label] of [['system', 'System on a light computer'], [null, '
   await q.locator('.user-trigger').waitFor()
   const inside = await themeNow(q)
   ok('after sign-in the app uses the saved Light choice', inside.theme === 'light' && inside.saved === 'light', JSON.stringify(inside))
+  // what was opened on Market overview is forgotten at sign-out
+  await q.goto(`${APP}/market`); await q.getByTestId('fold-trade-flows').click()
+  ok('a folded section of Market overview can be opened', (await q.getByTestId('fold-trade-flows').getAttribute('aria-expanded')) === 'true')
   await q.locator('.user-trigger').click(); await q.getByRole('menuitem', { name: /Sign out/ }).click(); await q.locator('#login-user').waitFor()
   ok('and signing out returns to Dark, with the saved choice kept', isDark(await themeNow(q)) && (await themeNow(q)).saved === 'light', JSON.stringify(await themeNow(q)))
+  await q.fill('#login-user', 'risk.analyst.a'); await q.fill('#login-pass', 'x'); await q.locator('#login-submit').click(); await q.locator('.user-trigger').waitFor()
+  await q.goto(`${APP}/market`); await q.getByTestId('fold-trade-flows').waitFor()
+  ok('the next sign-in starts from the default again: folded', (await q.getByTestId('fold-trade-flows').getAttribute('aria-expanded')) === 'false' && (await q.getByTestId('fold-reserve-years').getAttribute('aria-expanded')) === 'true')
   await c.close()
 }
 

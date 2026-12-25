@@ -100,3 +100,12 @@ export const headersWithoutInfo = (page) => page.locator('.page table thead th')
   const text = [...th.childNodes].filter((n) => !(n.classList && n.classList.contains('sr-only'))).map((n) => n.textContent).join('').trim()
   return text && !th.querySelector(':scope > .infotip')
 }).map((th) => th.textContent.trim()))
+
+/** Market overview opens folded (25 Dec): open every folded section before reading inside it. */
+export async function openSections(page) {
+  await page.locator('.page .fold-toggle').first().waitFor({ timeout: 10000 }).catch(() => {})
+  await page.waitForTimeout(500) // sections whose data arrives after the first one
+  const shut = page.locator('.page .fold-toggle[aria-expanded="false"]')
+  for (let i = await shut.count(); i > 0; i--) await shut.first().click()
+  await page.waitForTimeout(300)
+}

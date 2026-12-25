@@ -1,7 +1,7 @@
 // The data supplier's real sample answers on screen: each figure with its source, licence, display class and as-of date; a missing figure is
 // never zero; confidence reads "Not scaled" until a scale is agreed. Runs on the standalone demo.
 //   APP_URL=http://127.0.0.1:5190 node credibl.mjs
-import { APP, launch, reporter, showAllColumns } from './lib.mjs'
+import { APP, launch, reporter, showAllColumns, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -9,7 +9,7 @@ const p = await (await browser.newContext({ viewport: { width: 1440, height: 100
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const net = []; p.on('request', (r) => net.push(r.url()))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
-const gotoClosed = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1') }
+const gotoClosed = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const openAll = () => p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true }))
 // the full-text checks read every figure's Details too, so they are opened after each navigation
 const goto = async (path, as = 'u-analyst-a') => { await gotoClosed(path, as); await p.waitForTimeout(150); await openAll() }

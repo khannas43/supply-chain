@@ -1,7 +1,7 @@
 // C-08 export controls, C-11 sea routes and C-12 site hazards (24 Dec). Dev suite: the dev server (5180) with the API in replay, dev sign-in, test endpoints on.
 // The replay holds Credibl's saved answers for the three products. They are evidence beside a rating: none of them may change a band or a rank.
 //   APP_URL=http://127.0.0.1:5180 node exports.mjs
-import { APP, as, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 await resetStores()
@@ -14,7 +14,7 @@ await p.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'dev' } }))
 await p.route('**/api/credibl/answers/c09', (r) => r.fulfill({ json: [] }))
 const A = 'u-analyst-a'
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
-const goto = async (path, id = A) => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(600) }
+const goto = async (path, id = A) => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(600); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 
 // ===== A. Source health: the three products are connected, with versions, sources and dates; a stale source says so =====
 await goto('/sources')
