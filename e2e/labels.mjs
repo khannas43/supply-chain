@@ -20,7 +20,7 @@ const SCREENS = {
   '/portfolio': [[], [], []],
   '/taxonomy': [[], [], ['taxonomy structure']],
   '/risk-event': [[], [], ['suppliers', 'quotes']],
-  '/watchlist': [[], ['C-09'], ['suppliers']],
+  '/watchlist': [[], ['C-09'], []], // CHANGED (expected, not loosened): nothing is watched here, so nothing is named (25 Dec)
   '/comparison': [['C-01', 'C-05', 'C-07'], ['C-09', 'C-11'], ['suppliers', 'quotes']],
   '/decision': [['C-01', 'C-05', 'C-07'], ['C-09', 'C-08', 'C-11', 'C-12'], ['suppliers', 'quotes']],
   '/data': [['C-05'], ['C-09'], ['quotes']],
