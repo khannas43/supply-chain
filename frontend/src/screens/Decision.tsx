@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useC09 } from '../data/credibl/c09'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DataStrip, repOfSelection } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, SANCTIONS_FLAG_LABEL, STATUS_LABEL, SUPPLIER_BY_ID, compare, isSanctionsFlagged, sanctionsFlagOf, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
-import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
+import { buildPack, editDraft, issuePack, recordReview, refreshDecision, resetDecision, submitForReview, useDecision, useSaving, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge } from '../prototype/parts'
 import { WhyLine, overallWhy } from '../prototype/why'
 import { useC07Numbers } from '../prototype/c07'
@@ -260,12 +260,26 @@ export function Decision() {
   const recId = draft.recommendId && rankedIds.includes(draft.recommendId) ? draft.recommendId : null
   const rationaleOk = draft.rationale.trim().length >= 10
   const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale, priceBasis, dataBasis }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv, priceBasis, dataBasis])
-  const confirmed = draft.review?.outcome === 'confirmed'
-  const awaiting = draft.submitted && !draft.review
+  const { saving, failed } = useSaving()
+  const reviewing = saving === 'confirm' || saving === 'return'
+  // nothing reads as done until the server has confirmed it
+  const review = reviewing ? null : draft.review
+  const submitted = draft.submitted && saving !== 'submit'
+  const confirmed = review?.outcome === 'confirmed'
+  const awaiting = (submitted || reviewing) && !review
+  const shownPacks = saving === 'issue' ? packs.slice(0, -1) : packs
+  // another person may submit or review while this page is open
+  const typing = () => ['why', 'rec'].includes(document.activeElement?.id ?? '')
+  useEffect(() => {
+    const read = () => { void refreshDecision(typing) }
+    window.addEventListener('focus', read)
+    const timer = draft.submitted && !draft.review ? window.setInterval(read, 15000) : undefined
+    return () => { window.removeEventListener('focus', read); window.clearInterval(timer) }
+  }, [draft.submitted, draft.review])
   const sameUser = draft.recordedBy === user.name
   const stale = draft.recommendId && !recId
 
-  const status = confirmed ? ['b-ok', 'Reviewed and confirmed'] : draft.review?.outcome === 'returned' ? ['b-bad', 'Returned for changes'] : awaiting ? ['b-warn', 'Awaiting second-person review'] : ['b-neutral', 'Draft']
+  const status = confirmed ? ['b-ok', 'Reviewed and confirmed'] : review?.outcome === 'returned' ? ['b-bad', 'Returned for changes'] : awaiting ? ['b-warn', 'Awaiting second-person review'] : ['b-neutral', 'Draft']
 
   return (
     <div className="page">
@@ -296,17 +310,19 @@ export function Decision() {
               <textarea id="why" rows={3} value={draft.rationale} onChange={(e) => editDraft({ rationale: e.target.value })} placeholder="Why this supplier, and what the buyer should watch." />
             </div>
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn primary" onClick={() => submitForReview(user.name)} disabled={!recId || !rationaleOk || draft.submitted || confirmed}>Submit for review</button>
+              <button className="btn primary" onClick={() => submitForReview(user.name)} disabled={!recId || !rationaleOk || draft.submitted || confirmed || !!saving}>{saving === 'submit' ? 'Saving…' : 'Submit for review'}</button>
               {!recId || !rationaleOk ? <span className="muted small">Choose a supplier and write a rationale to submit.</span> : null}
               {draft.recordedBy && <span className="muted small">Recorded by {draft.recordedBy}{draft.recordedAt && `, ${formatTime(draft.recordedAt)}`}</span>}
             </div>
           </>
         )}
+        {failed === 'submit' && <div className="notice" role="alert" data-testid="save-failed">The recommendation was not submitted: the server did not confirm the save. What you wrote is still here; try again.</div>}
       </section>
 
       <section className="card">
         <header><h2>Second-person review</h2></header>
-        {!draft.submitted && !draft.review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
+        {(failed === 'confirm' || failed === 'return') && <div className="notice" role="alert" data-testid="save-failed">The review was not saved: the server did not confirm it. Your comment is still here; try again.</div>}
+        {!awaiting && !review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
         {awaiting && (
           <>
             <p style={{ marginTop: 0 }}>Awaiting review of the recommendation by a second team member.</p>
@@ -316,36 +332,37 @@ export function Decision() {
                 <>
                   <div className="field"><label htmlFor="rc">Review comment</label><textarea id="rc" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} /></div>
                   <div className="row" style={{ marginTop: 10 }}>
-                    <button className="btn primary" onClick={() => { recordReview(user.name, 'confirmed', comment); setComment('') }}>Confirm the comparison and pack</button>
-                    <button className="btn" onClick={() => { recordReview(user.name, 'returned', comment); setComment('') }} disabled={comment.trim() === ''} title={comment.trim() === '' ? 'Say what needs changing' : undefined}>Return for changes</button>
+                    <button className="btn primary" disabled={!!saving} onClick={() => recordReview(user.name, 'confirmed', comment, () => setComment(''))}>{saving === 'confirm' ? 'Saving…' : 'Confirm the comparison and pack'}</button>
+                    <button className="btn" onClick={() => recordReview(user.name, 'returned', comment, () => setComment(''))} disabled={comment.trim() === '' || !!saving} title={comment.trim() === '' ? 'Say what needs changing' : undefined}>{saving === 'return' ? 'Saving…' : 'Return for changes'}</button>
                   </div>
                 </>
               )}
           </>
         )}
-        {draft.review && (
+        {review && (
           <p style={{ margin: 0 }}>
-            <span className={`badge ${draft.review.outcome === 'confirmed' ? 'b-ok' : 'b-bad'}`}>{draft.review.outcome === 'confirmed' ? 'Confirmed' : 'Returned'}</span> by {draft.review.by}, {formatTime(draft.review.at)}.
-            {draft.review.comment && <> “{draft.review.comment}”</>}
-            {draft.review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
+            <span className={`badge ${review.outcome === 'confirmed' ? 'b-ok' : 'b-bad'}`}>{review.outcome === 'confirmed' ? 'Confirmed' : 'Returned'}</span> by {review.by}, {formatTime(review.at)}.
+            {review.comment && <> “{review.comment}”</>}
+            {review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
           </p>
         )}
       </section>
 
       <section className="card">
-        <header><h2>Issue the pack</h2><span className="muted small">{packs.length} issued so far</span></header>
+        <header><h2>Issue the pack</h2><span className="muted small">{shownPacks.length} issued so far</span></header>
         {exportMsg && <div className="notice" role="alert">{exportMsg}</div>}
+        {failed === 'issue' && <div className="notice" role="alert" data-testid="save-failed">The pack was not issued: the server did not confirm it. Try again.</div>}
         <div className="row">
-          <button className="btn primary" disabled={!confirmed || !preview} onClick={() => preview && issuePack(user.name, preview)}>Issue pack version {packs.length + 1}</button>
+          <button className="btn primary" disabled={!confirmed || !preview || !!saving} onClick={() => preview && issuePack(user.name, preview)}>{saving === 'issue' ? 'Saving…' : `Issue pack version ${packs.length + 1}`}</button>
           {!confirmed && <span className="muted small">A pack can be issued only after the review is confirmed.</span>}
           <button className="btn" onClick={resetDecision} disabled={!draft.recommendId && !draft.rationale}>Start a new decision</button>
         </div>
-        {packs.length > 0 && (
+        {shownPacks.length > 0 && (
           <div className="table-wrap" style={{ marginTop: 12 }}>
             <DataTable>
               <thead><tr><th>Version</th><th data-info="issued">Issued</th><th>By</th><th data-info="reviewedBy">Reviewed by</th><th data-info="recommended">Recommended</th><th /></tr></thead>
               <tbody>
-                {[...packs].reverse().map((k) => (
+                {[...shownPacks].reverse().map((k) => (
                   <tr key={k.version}>
                     <td><strong>v{k.version}</strong></td><td>{formatTime(k.issuedAt)}</td><td>{k.issuedBy}</td><td>{k.reviewedBy}</td><td>{k.data.recommendation.name}</td>
                     <td className="row"><button className="btn" onClick={() => setViewing(k)}>Open</button>

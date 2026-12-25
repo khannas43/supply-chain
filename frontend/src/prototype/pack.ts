@@ -220,17 +220,31 @@ onRescope(() => { state = load(); baseline = { draft: { ...state.draft }, packs:
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 export const useDecision = () => useSyncExternalStore(subscribe, () => state)
 
-export async function refreshDecision() {
+/** `typing`: the person is in the recommendation or rationale field, so those two stay as they are on screen. */
+export async function refreshDecision(typing?: () => boolean) {
   await syncStore<DecisionRemote>(STORE, '/decision', reflects, (remote) => {
     baseline = fromRemote(remote)
+    if (typing?.()) baseline = { ...baseline, draft: { ...baseline.draft, recommendId: state.draft.recommendId, rationale: state.draft.rationale } }
     show(baseline)
   }, resend)
 }
 
-function send(next: State, request: { method: 'POST' | 'PUT'; path: string; body?: unknown }) {
+// ---- what is being saved now ----
+// The screen shows a submit, a review or an issue as done only when the server has confirmed it. A refused or lost write is said, and what the person wrote is kept.
+export type Saving = 'submit' | 'confirm' | 'return' | 'issue'
+export interface SaveState { saving: Saving | null; failed: Saving | null }
+let saveState: SaveState = { saving: null, failed: null }
+const saveListeners = new Set<() => void>()
+const setSave = (next: SaveState) => { saveState = next; saveListeners.forEach((l) => l()) }
+const subscribeSave = (l: () => void) => { saveListeners.add(l); return () => { saveListeners.delete(l) } }
+export const useSaving = () => useSyncExternalStore(subscribeSave, () => saveState)
+onRescope(() => setSave({ saving: null, failed: null }))
+
+type Done = (ok: boolean) => void
+function send(next: State, request: { method: 'POST' | 'PUT'; path: string; body?: unknown }, done?: Done) {
   const refused = prepareWrite()
   if (refused) return false
-  if (OFFLINE_PROTOTYPE) { show(next); baseline = { draft: { ...next.draft }, packs: [...next.packs] }; return true }
+  if (OFFLINE_PROTOTYPE) { show(next); baseline = { draft: { ...next.draft }, packs: [...next.packs] }; done?.(true); return true }
   const id = nextId(STORE)
   show(next)
   const queued = request.path === '/decision/draft' && request.body && typeof request.body === 'object'
@@ -240,11 +254,13 @@ function send(next: State, request: { method: 'POST' | 'PUT'; path: string; body
     adopt: (saved) => {
       baseline = fromRemote(saved)
       if (latest(STORE, id)) show(baseline)
+      done?.(true)
     },
     restore: (remote) => {
       const got = remote ? fromRemote(remote) : { draft: { ...baseline.draft }, packs: [...baseline.packs] }
       baseline = got
       show(got)
+      done?.(false)
     },
   })
   return true
@@ -254,23 +270,34 @@ export const editDraft = (patch: Partial<DecisionDraft>) => {
   // any change to the recommendation or rationale after submission reopens the review
   const reopen = ('recommendId' in patch || 'rationale' in patch) && (state.draft.submitted || state.draft.review)
   const draft = { ...state.draft, ...patch, ...(reopen ? { submitted: false, review: null } : {}) }
+  setSave({ ...saveState, failed: null })
   send({ ...state, draft }, { method: 'PUT', path: '/decision/draft', body: { recommendId: draft.recommendId, rationale: draft.rationale } })
 }
-export const submitForReview = (by: string) => {
-  const draft = { ...state.draft, recordedBy: by, recordedAt: new Date().toISOString(), submitted: true, review: null }
-  if (!send({ ...state, draft }, { method: 'PUT', path: '/decision/draft', body: { recommendId: draft.recommendId, rationale: draft.rationale } })) return
-  send({ ...state, draft }, { method: 'POST', path: '/decision/submit' })
+// Mark one write as being saved, and end it on the server's answer.
+const tracked = (kind: Saving, run: (done: Done) => boolean, keep?: () => void) => {
+  if (saveState.saving) return
+  setSave({ saving: kind, failed: null })
+  const sent = run((ok) => { if (!ok) keep?.(); setSave({ saving: null, failed: ok ? null : kind }) })
+  if (!sent) setSave({ saving: null, failed: kind })
 }
-export const recordReview = (by: string, outcome: ReviewOutcome, comment: string) => {
+export const submitForReview = (by: string) => {
+  const { recommendId, rationale } = state.draft
+  const draft = { ...state.draft, recordedBy: by, recordedAt: new Date().toISOString(), submitted: true, review: null }
+  // if the save fails, the server's copy comes back; the choice and the text the person wrote stay on screen
+  const keep = () => show({ ...state, draft: { ...state.draft, recommendId, rationale, submitted: false } })
+  tracked('submit', (done) => send({ ...state, draft }, { method: 'PUT', path: '/decision/draft', body: { recommendId, rationale } }, (ok) => { if (!ok) done(false) })
+    && send({ ...state, draft }, { method: 'POST', path: '/decision/submit' }, done), keep)
+}
+export const recordReview = (by: string, outcome: ReviewOutcome, comment: string, saved?: () => void) => {
   const draft = { ...state.draft, submitted: outcome === 'confirmed', review: { by, at: new Date().toISOString(), outcome, comment } }
-  send({ ...state, draft }, { method: 'POST', path: '/decision/review', body: { outcome, comment } })
+  tracked(outcome === 'confirmed' ? 'confirm' : 'return', (done) => send({ ...state, draft }, { method: 'POST', path: '/decision/review', body: { outcome, comment } }, (ok) => { done(ok); if (ok) saved?.() }))
 }
 // Issuing creates a new frozen version; earlier versions are never changed.
 export function issuePack(by: string, data: PackData) {
   const reviewedBy = state.draft.review?.by ?? ''
   const version = state.packs.length + 1
   const next = { ...state, packs: [...state.packs, { version, issuedAt: new Date().toISOString(), issuedBy: by, reviewedBy, data: structuredClone(data) }] }
-  send(next, { method: 'POST', path: '/decision/issue', body: { data } })
+  tracked('issue', (done) => send(next, { method: 'POST', path: '/decision/issue', body: { data } }, done))
   return state.packs.length
 }
 export const resetDecision = () => {
