@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from datetime import datetime
 
 from sqlalchemy import select
@@ -122,7 +123,31 @@ def _current_plan_keys(product: str, mode: str) -> tuple[set[str], set[tuple[str
     return _keys_of(reqs)
 
 
-def latest_answers(session: Session, product: str) -> list[dict]:
+FIRST_PAINT_PRODUCT = "apt"  # the C-03 dependency rows the first screen shows; the other products are fetched when picked
+
+
+def _head(row: CreditblResponse) -> dict:
+    return {"product": row.product, "path": row.path, "params_key": row.params_key, "dataset_version": row.dataset_version,
+            "fetched_at": _iso(row.fetched_at), "mode": row.mode, "stale": bool(row.stale), "degraded": bool(row.degraded), "data": [], "lazy": True}
+
+
+def c03_first_paint(session: Session, row: CreditblResponse) -> dict | None:
+    """C-03 is large. The first screen gets the partner lists named but not carried (from the stored row alone, no body read), and the
+    dependency rows of one product. None means: send the whole answer."""
+    env = {"environment": get_settings().credibl_environment}
+    if is_partner_path(row.path):
+        q = dict(row.params or {})
+        meta = {**env, "country": row.path.split("/")[-2], "direction": q.get("direction"), "product": q.get("product"),
+                "year": int(q["year"]) if str(q.get("year", "")).isdigit() else None, "dataset_version": row.dataset_version}
+        return {**_head(row), "meta": meta, "rows": 0 if row.unavailable_reason else 1}
+    if row.path.endswith("/trade/dependency") and (row.params or {}).get("product") != FIRST_PAINT_PRODUCT:
+        full = envelope_of(session, row)
+        meta = {k: full["meta"].get(k) for k in ("product", "year", "source", "dataset_version", "unavailable_reason")}
+        return {**_head(row), "meta": {**env, **meta}, "rows": len(full["data"] or [])}
+    return None
+
+
+def latest_answers(session: Session, product: str, light: Callable[[Session, CreditblResponse], dict | None] | None = None) -> list[dict]:
     src = BY_KEY[product].source_id
     rows = session.scalars(
         select(CreditblResponse).where(CreditblResponse.source_id == src, CreditblResponse.page == 1)
@@ -144,14 +169,8 @@ def latest_answers(session: Session, product: str) -> list[dict]:
         if r.path in plan_paths and k not in plan_keys:
             continue
         seen.add(k)
-        out.append(envelope_of(session, r))
+        out.append((light(session, r) if light else None) or envelope_of(session, r))
     return out
-
-
-def partner_stub(row: dict) -> dict:
-    """A partner list named but not carried: the first screen says which importers have one and fetches it when picked."""
-    meta = {k: row["meta"].get(k) for k in ("country", "direction", "product", "year", "dataset_version", "environment", "c07_numbers")}
-    return {**{k: row[k] for k in ("product", "path", "params_key", "dataset_version", "fetched_at", "mode", "stale", "degraded")}, "data": [], "meta": meta, "lazy": True, "rows": len(row["data"] or [])}
 
 
 def question_ok(product: str, path: str, key: str | None) -> bool:

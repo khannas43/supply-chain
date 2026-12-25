@@ -1,7 +1,7 @@
 // Checks for the Requirement and Comparison changes: incomplete requirement is blocked, the ranked table
 // sorts and stays readable at the limit, and the comparison loads inside 3 seconds (IIP-11, NFR-07).
 // Usage:  APP_URL=http://127.0.0.1:4173 node gaps.mjs     (APP_URL defaults to the Docker web app on 8095)
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openMoreFilters } from './lib.mjs'
 
 await resetStores()
 
@@ -53,15 +53,17 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   ok('The ranked table header is sticky', pos === 'sticky')
   // ---- Supplier dashboard: qualification and data-completeness filters, optional map ----
   await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
+  // CHANGED (expected, not loosened): the Credibl producers table stays under a supplier-only filter (25 Dec), so rows are counted in the suppliers' table.
+  await openMoreFilters(p) // Data completeness is behind "More filters" (25 Dec)
   const filterBy = async (label, value) => p.locator('.field', { hasText: label }).locator('select').selectOption(value)
   await filterBy('Qualification', 'qualified'); await p.waitForTimeout(200)
-  const qualRows = await p.locator('tbody tr').count()
+  const qualRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
   ok('Qualification filter narrows the list', qualRows > 0 && qualRows < 20, `${qualRows} of 20 qualified for APT`)
   await p.locator('.field', { hasText: 'Qualification' }).locator('select').selectOption('any')
   await filterBy('Data completeness', 'short'); await p.waitForTimeout(200)
-  const shortRows = await p.locator('tbody tr').count()
+  const shortRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
   await filterBy('Data completeness', 'enough'); await p.waitForTimeout(200)
-  const enoughRows = await p.locator('tbody tr').count()
+  const enoughRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
   ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 21, `${enoughRows} rankable, ${shortRows} short`)
   await p.locator('.field', { hasText: 'Data completeness' }).locator('select').selectOption('any')
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas')

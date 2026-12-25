@@ -64,14 +64,20 @@ function Sel({ label, value, onChange, options, testid, title }: { label: string
 }
 
 /** Rating, sanctions and best choice only: the three filters every screen shares. */
-export function SharedFilterFields({ f, set }: { f: SharedFilters; set: (p: Partial<SharedFilters>) => void }) {
+export function BestOnly({ f, set }: { f: SharedFilters; set: (p: Partial<SharedFilters>) => void }) {
+  return (
+    <div className="field"><label>&nbsp;</label>
+      <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={f.best} onChange={(e) => set({ best: e.target.checked })} data-testid="flt-best" />Best choice only</label>
+    </div>
+  )
+}
+
+export function SharedFilterFields({ f, set, noBest = false }: { f: SharedFilters; set: (p: Partial<SharedFilters>) => void; noBest?: boolean }) {
   return (
     <>
       <Sel label="Rating" value={f.rating} onChange={(v) => set({ rating: v })} options={RATING_OPTIONS} testid="flt-rating" title={RATING_TITLE} />
       <Sel label="Sanctions" value={f.sanctions} onChange={(v) => set({ sanctions: v })} options={SANCTIONS_OPTIONS} testid="flt-sanctions" title={SANCTIONS_TITLE} />
-      <div className="field"><label>&nbsp;</label>
-        <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={f.best} onChange={(e) => set({ best: e.target.checked })} data-testid="flt-best" />Best choice only</label>
-      </div>
+      {!noBest && <BestOnly f={f} set={set} />}
     </>
   )
 }

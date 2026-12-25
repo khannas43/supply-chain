@@ -62,6 +62,7 @@ const dep = p.getByTestId('import-dependency')
 ok('the import dependency section has rows and names the answered year', (await dep.locator('tbody tr').count()) > 1 && /Import dependency, APT \(HS 2841\.80\), 2024/.test(await dep.innerText()))
 ok('it offers every product Credibl answered', (await dep.locator('#f-dep-product option').count()) === 4)
 await p.selectOption('#f-dep-product', 'metal')
+await dep.locator('tbody tr td').first().waitFor() // the other products' rows are fetched when picked
 ok('choosing a product shows its importers', /tungsten metal, 2024/.test(await dep.locator('h2').innerText()) && /of 161/.test(await dep.innerText()))
 await p.selectOption('#f-dep-product', 'apt')
 const fl = p.getByTestId('trade-flows')

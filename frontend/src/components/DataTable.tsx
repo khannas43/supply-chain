@@ -2,6 +2,7 @@ import {
   Children, Fragment, cloneElement, isValidElement, useLayoutEffect, useMemo, useRef, useState,
   type ComponentProps, type ReactElement, type ReactNode,
 } from 'react'
+import { ColumnsMenu, useColumns, type ColumnChoice } from './ColumnsMenu'
 
 // A drop-in for <table>: every header sorts (click to cycle ascending, descending, off) and rows are paged 10, 20, 50 or 100 at a time.
 // It works from the table's own <thead> and <tbody>, so screens keep writing ordinary rows. Sort keys are read from the rendered cells,
@@ -77,9 +78,11 @@ type Props = ComponentProps<'table'> & {
   onFocusRowDone?: () => void
   /** Leave out the page-size choice and the paging when there are this many rows or fewer (a small table in a panel). */
   hidePagerUpTo?: number
+  /** Adds the "Columns" button. A header with data-col (and data-col-label) may be hidden; data-col-off hides it at first. The name under which the choice is kept. */
+  columnsKey?: string
 }
 
-export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo, ...rest }: Props) {
+export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo, columnsKey, ...rest }: Props) {
   const kids = flat(children)
   const thead = kids.find((k) => k.type === 'thead')
   const tbody = kids.find((k) => k.type === 'tbody')
@@ -89,6 +92,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   const [page, setPage] = useState(0)
   const [keys, setKeys] = useState<Map<string, string[]>>(new Map())
   const [frozenOrder, setFrozenOrder] = useState<number[] | null>(null)
+  const columns = useColumns(columnsKey)
 
   // the rows, each with a stable id
   const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr') : []), [tbody])
@@ -198,8 +202,27 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
     setSort((s) => (!s || s.col !== col ? { col, dir: 1 } : s.dir === 1 ? { col, dir: -1 } : null))
   }
 
-  // header cells: a button that sorts. Cells with no text (a checkbox column) or a column span stay plain.
   const headRows = flat((thead.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr')
+  // columns that can be hidden, by their position (a spanning header counts its span)
+  const choices: (ColumnChoice & { at: number })[] = []
+  if (columnsKey) {
+    let at = 0
+    for (const th of flat((headRows[headRows.length - 1]?.props as { children?: ReactNode } | undefined)?.children)) {
+      const p = th.props as { 'data-col'?: string; 'data-col-label'?: string; 'data-col-off'?: boolean; colSpan?: number }
+      if (p['data-col']) choices.push({ id: p['data-col'], label: p['data-col-label'] ?? p['data-col'], hiddenByDefault: !!p['data-col-off'], at })
+      at += p.colSpan ?? 1
+    }
+  }
+  const off = new Set(choices.filter((c) => !columns.shown(c)).map((c) => c.at))
+  // a hidden cell stays in its row, so cell positions and sorting keys do not move
+  const hideCells = (row: ReactElement, cells: ReactElement[]) => {
+    let at = 0
+    return cloneElement(row, undefined, ...cells.map((c) => { const i = at; at += (c.props as { colSpan?: number }).colSpan ?? 1; return off.has(i) ? cloneElement(c, { hidden: true } as object) : c }))
+  }
+  // Hiding the sorted column clears the sort.
+  const dropSort = (at: number[]) => setSort((s) => (s && at.includes(s.col) ? null : s))
+
+  // header cells: a button that sorts. Cells with no text (a checkbox column) or a column span stay plain.
   let col = 0
   const newHead = headRows.map((hr, hi) => {
     if (hi !== headRows.length - 1) return hr // only the last header row names columns
@@ -215,16 +238,22 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
         'aria-sort': active ? (sort!.dir === 1 ? 'ascending' : 'descending') : 'none',
       } as object, <button type="button" className="thbtn" onClick={() => cycle(i)}>{label}<span className="sortmark" aria-hidden="true">{active ? (sort!.dir === 1 ? ' ▲' : ' ▼') : ' ↕'}</span></button>)
     })
-    return cloneElement(hr, undefined, ...cells)
+    return off.size ? hideCells(hr, cells) : cloneElement(hr, undefined, ...cells)
   })
 
   const display = [...order, ...[...messageRows].filter((i) => rows[i])]
-  const newRows = display.map((i) => cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object))
+  const newRows = display.map((i) => {
+    const row = cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object)
+    return off.size && !messageRows.has(i) ? hideCells(row, flat((rows[i].props as { children?: ReactNode }).children)) : row
+  })
   const shown = total === 0 ? '0' : `${from + 1} to ${Math.min(total, from + size)}`
   const others = kids.filter((k) => k !== thead && k !== tbody)
 
   return (
     <>
+      {choices.length > 0 && <ColumnsMenu columns={choices} shown={columns.shown}
+        onToggle={(c, on) => { columns.set(c.id, on); if (!on) dropSort([(c as ColumnChoice & { at: number }).at]) }}
+        onShowAll={() => columns.showAll(choices)} onReset={() => { columns.reset(); dropSort(choices.filter((c) => c.hiddenByDefault).map((c) => c.at)) }} />}
       <table {...rest}>
         {cloneElement(thead, undefined, ...newHead)}
         {cloneElement(tbody, { ref: tbodyRef } as object, ...newRows)}

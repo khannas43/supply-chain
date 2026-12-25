@@ -59,7 +59,7 @@ await p.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exa
 await p.waitForTimeout(300)
 await become('risk.analyst.a')
 await open('/suppliers'); await p.waitForSelector('table'); await shot(2)
-ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test(await p.locator('.filters').innerText()))
+ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test((await p.locator('.filters').allTextContents()).join(' ')))
 await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.getByRole('tab', { name: 'List' }).click()
 await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
 let unchecked = p.locator('tbody tr:not([hidden]) input[type=checkbox]:not(:checked)')

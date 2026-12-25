@@ -31,7 +31,7 @@ const rank = (p: string) => { const i = ORDER.indexOf(p); return i < 0 ? ORDER.l
 
 /** One dependency answer per product: a live answer before a sample one, one with rows before an empty one, then the newest year. */
 function dependencyAnswers(): Map<string, StoredAnswer> {
-  const score = (a: StoredAnswer) => (a.mode === 'live' ? 4 : 0) + ((a.data as unknown[]).length ? 2 : 0)
+  const score = (a: StoredAnswer) => (a.mode === 'live' ? 4 : 0) + ((a.lazy ? a.rows : (a.data as unknown[]).length) ? 2 : 0)
   const year = (a: StoredAnswer) => (a.meta as DependencyMeta).year ?? 0
   const out = new Map<string, StoredAnswer>()
   for (const a of answersAt(`${C}/trade/dependency`)) {
@@ -50,8 +50,22 @@ export function importDependency(product?: string): Dependency {
   const all = dependencyAnswers()
   const a = all.get(product ?? '') ?? all.get(dependencyProducts()[0] ?? '') ?? answer(`${C}/trade/dependency`)
   const e = a as unknown as Envelope<DependencyRow[]> & { meta: DependencyMeta }
-  return { product: e.meta.product, year: e.meta.year, meta: e.meta, rows: (e.data ?? []).map((r) => { const country = r.country ?? r.country_key ?? r.name ?? ''; return { ...r, country, label: isCountryCode(country) ? countryName(country) : r.name ?? country, top_source: sourceCode(r.top_source) } }), reason: e.data?.length ? null : (e.meta.unavailable_reason ?? null) }
+  return { product: e.meta.product, year: e.meta.year, meta: e.meta, rows: (e.data ?? []).map((r) => { const country = r.country ?? r.country_key ?? r.name ?? ''; return { ...r, country, label: isCountryCode(country) ? countryName(country) : r.name ?? country, top_source: sourceCode(r.top_source) } }), reason: e.data?.length || a.lazy ? null : (e.meta.unavailable_reason ?? null) }
 }
+/** Fetch the dependency rows of the products only named so far, when a screen needs them (the number changes when they arrive). */
+export function useDependencies(needed = true): number {
+  const [loaded, setLoaded] = useState(0)
+  const waiting = needed && [...dependencyAnswers().values()].some((a) => a.lazy)
+  useEffect(() => {
+    if (!waiting) return
+    let live = true
+    void loadAnswers('c03', `${C}/trade/dependency`).then((got) => { if (live && got) setLoaded((n) => n + 1) })
+    return () => { live = false }
+  }, [waiting])
+  return loaded
+}
+/** True while a product's rows are on their way. */
+export const dependencyWaiting = (product: string) => !!dependencyAnswers().get(product)?.lazy
 /** A country's dependency row for one product, or null when the supplier gives none. */
 export const dependencyFor = (country: string, product = 'apt') => (dependencyProducts().includes(product) ? importDependency(product).rows.find((r) => r.country === country) ?? null : null)
 /** The products a country has a dependency row for, in picker order. */

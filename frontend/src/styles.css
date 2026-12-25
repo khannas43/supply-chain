@@ -607,3 +607,14 @@ a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; d
 /* Best choice: a marker and a banner, in the accent colours so they read in Light and Dark and are not mistaken for a green rating */
 .b-best { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
 .best-banner { border: 1px solid var(--accent); border-left-width: 4px; background: var(--accent-soft); color: var(--text); border-radius: 8px; padding: 10px 14px; margin: 8px 0; display: grid; gap: 4px; }
+
+.filters[hidden] { display: none; }
+/* Columns button above a table. It stays put while the table scrolls sideways. */
+.columns-bar { position: sticky; left: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.columns-panel { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin: 0; }
+/* The tick box and the name stay at the left while the table scrolls sideways. */
+table.stick2 th:nth-child(-n+2), table.stick2 td:nth-child(-n+2):not(.empty) { position: sticky; z-index: 1; background-color: var(--surface); }
+table.stick2 th:nth-child(1), table.stick2 td:nth-child(1):not(.empty) { left: 0; width: 44px; min-width: 44px; max-width: 44px; }
+table.stick2 th:nth-child(2), table.stick2 td:nth-child(2) { left: 44px; min-width: 180px; }
+table.stick2 thead th:nth-child(-n+2) { background-color: var(--surface-2); }
+table.stick2 tbody tr.sel td:nth-child(-n+2) { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); }

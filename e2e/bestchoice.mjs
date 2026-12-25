@@ -4,7 +4,7 @@
 // from the invented supplier data, not from the code under test. Sections marked (dev) import the data module and need the dev server.
 //   APP_URL=http://127.0.0.1:5190 node bestchoice.mjs      (demo build: every section but the dev ones)
 //   APP_URL=http://127.0.0.1:5180 node bestchoice.mjs      (dev server: all)
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openMoreFilters } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -74,7 +74,7 @@ await go(p, '/suppliers')
   ok('D after the reset every filter is off, 21 rows show and the marker is back on Ardenne', (await T(p, 'best-hidden').count()) === 0 && /Showing 21 of 21/.test(await txt(p, 'flt-showing')) && (await markedNames(p)).join() === 'Ardenne Tungsten Refining')
   await T(p, 'flt-sanctions').selectOption('flagged'); await p.waitForTimeout(200)
   ok('D the flagged-only view lists Dnepr, Nay Pyi and Orvane, marks none of them, and still says who the best choice is', (await markers(p).count()) === 0 && (await txt(p, 'best-head')) === 'Best choice: Ardenne Tungsten Refining' && (await T(p, 'best-hidden').count()) === 1)
-  await T(p, 'flt-sanctions').selectOption('any'); await T(p, 'flt-best').check(); await p.waitForTimeout(200)
+  await T(p, 'flt-sanctions').selectOption('any'); await openMoreFilters(p); await T(p, 'flt-best').check(); await p.waitForTimeout(200)
   ok('D "Best choice only" shows exactly the one supplier and the count says 1 of 21', (await markedNames(p)).join() === 'Ardenne Tungsten Refining' && /Showing 1 of 21 suppliers/.test(await txt(p, 'flt-showing')))
   await T(p, 'flt-best').uncheck()
 }

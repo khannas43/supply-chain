@@ -7,7 +7,7 @@ import { chainOf } from '../data/credibl/registry'
 import { RISK_INDICATORS, confidenceLine, riskFor } from '../data/credibl/risk'
 import { WhyLine, countryWhy } from '../prototype/why'
 import { reserveYearsFor } from '../data/credibl/supply'
-import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, productLabel } from '../data/credibl/trade'
+import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, productLabel, useDependencies } from '../data/credibl/trade'
 import { crediblWord } from '../data/credibl/store'
 import { SUPPLIERS, CHINA_DEP, fmtDate, qualFor, ratingOf } from '../prototype/data'
 import { DEMAND_T, EDGES, INVENTORY_T, PLANTS, PRODUCTS, VOLUME_T } from '../prototype/network'
@@ -142,6 +142,7 @@ function OwnerBody({ node, graph, onPick }: { node: GNode; graph: Graph; onPick:
 function CountryBody({ node, numbers }: { node: GNode; numbers: boolean }) {
   const code = node.ref!
   const ry = reserveYearsFor(code)
+  useDependencies()
   const product = dependencyProductsFor(code)[0] ?? 'apt' // APT first, then the other products Credibl gives
   const dep = dependencyFor(code, product)
   return (

@@ -5,7 +5,7 @@ import { FigureLine } from '../components/FigureLine'
 import { CorrectionNote } from '../components/SourceEditions'
 import { PageHead } from '../components/ui'
 import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
-import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, importDependency, partnerIndex, partnersFor, productLabel, usePartners } from '../data/credibl/trade'
+import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, importDependency, partnerIndex, partnersFor, productLabel, useDependencies, usePartners } from '../data/credibl/trade'
 import { crediblBadge, crediblWord } from '../data/credibl/store'
 import { missingText } from '../data/credibl/envelope'
 
@@ -16,6 +16,7 @@ export function Country() {
   const code = raw.toUpperCase()
   const ry = reserveYears()
   const supply = reserveYearsFor(code)
+  useDependencies()
   const products = dependencyProductsFor(code)
   const [picked, setPicked] = useState('')
   const product = products.includes(picked) ? picked : products[0] ?? 'apt'

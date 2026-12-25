@@ -76,3 +76,21 @@ export async function unregisterSimulatedSuppliers(page, ids) {
     unregisterSimulatedSuppliers(list)
   }, ids)
 }
+
+/** Show every column of the tables on the page (the dashboard hides some at first): a suite that reads a hidden column calls this first. */
+export async function showAllColumns(page) {
+  const buttons = page.getByTestId('columns-button')
+  await buttons.first().waitFor()
+  for (let i = 0; i < await buttons.count(); i++) {
+    await buttons.nth(i).click()
+    await page.getByTestId('columns-all').click()
+    await buttons.nth(i).click()
+  }
+}
+
+/** Open the dashboard's "More filters" panel if it is closed. */
+export async function openMoreFilters(page) {
+  const b = page.getByTestId('more-filters') // only the dashboard has one
+  if (!(await b.count())) return
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
+}

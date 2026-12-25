@@ -12,7 +12,7 @@ import { RiskTrend } from '../components/RiskTrend'
 import { EvidenceStrip } from '../components/EvidenceStrip'
 import { SourceEditions } from '../components/SourceEditions'
 import { reserveYears } from '../data/credibl/supply'
-import { COMTRADE_NOTE, countryName, dependencyProducts, importDependency, isCountryCode, partnerIndex, partnersFor, productLabel, usePartners } from '../data/credibl/trade'
+import { COMTRADE_NOTE, countryName, dependencyProducts, dependencyWaiting, importDependency, useDependencies, isCountryCode, partnerIndex, partnersFor, productLabel, usePartners } from '../data/credibl/trade'
 import { useC07Numbers } from '../prototype/c07'
 import { refreshSettings } from '../prototype/settings'
 import { Chart, axisStyle } from '../components/Chart'
@@ -97,13 +97,14 @@ function TungstenMarket() {
   const flowProducts = [...new Set(INDEX.map((r) => r.product))]
   const [flowPick, setFlowPick] = useState('apt')
   const flowProduct = flowProducts.includes(flowPick) ? flowPick : flowProducts[0] ?? ''
+  useDependencies(dependencyWaiting(depPick) || dependencyWaiting(flowProduct))
   const withDetail = INDEX.filter((r) => r.product === flowProduct).map((r) => r.country)
   const flowDep = depProducts.includes(flowProduct) ? importDependency(flowProduct) : null
   const tonnesOf = (code: string) => { const r = flowDep?.rows.find((x) => x.country === code); return (r && num(r.imports_t)) ?? -1 }
   const importers = [...withDetail].sort((a, b) => tonnesOf(b) - tonnesOf(a) || a.localeCompare(b))
   const [importerPick, setImporter] = useState('')
   const importer = importers.includes(importerPick) ? importerPick : importers[0] ?? ''
-  usePartners(importer ? [importer] : [])
+  usePartners(importer && !dependencyWaiting(flowProduct) ? [importer] : [])
   const flow = partnersFor(importer).find((l) => l.product === flowProduct)
   const has = (name: string, q: string) => !q.trim() || name.toLowerCase().includes(q.trim().toLowerCase())
   const ratingKey = (code: string | null) => { const r = riskFor(code); return !r ? 'none' : r.raw == null ? 'insufficient' : ratingOf(r.raw) }
@@ -169,7 +170,7 @@ function TungstenMarket() {
           <input id="f-importers" type="search" value={flt.importers} placeholder="Search an importer" onChange={(e) => setF({ importers: e.target.value })} />
           {shownCount(DEP.rows.filter((r) => has(r.label, flt.importers)).length, DEP.rows.length, 'importers')}
         </div>
-        {DEP.rows.length === 0 ? <p className="muted" data-testid="dependency-empty">{missingText(DEP.reason ?? undefined)}</p> : (
+        {DEP.rows.length === 0 ? <p className="muted" data-testid="dependency-empty">{dependencyWaiting(DEP.product) ? 'Loading the importers…' : missingText(DEP.reason ?? undefined)}</p> : (
           <div className="table-wrap">
             <DataTable>
               <thead><tr><th>Importer</th><th>Imports</th><th>Largest source</th><th>Share from it</th><th>Concentration (HHI)</th><th>Share with no named source</th></tr></thead>
