@@ -108,6 +108,7 @@ ok('and puts them back', (await read()).some((s) => !s.open))
 await open('/comparison')
 await p.getByTestId('fold-weightings').click()
 await p.evaluate(async () => { (await import('/src/prototype/net.ts')).endSession() })
+await p.reload(); await p.getByTestId('fold-weightings').waitFor()
 ok('sign-out forgets what was opened', !(await isOpen('weightings')))
 
 const real = errors.filter((e) => !/401|403|React Router Future/.test(e))
