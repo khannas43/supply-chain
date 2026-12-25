@@ -7,7 +7,8 @@ import { chainOf } from '../data/credibl/registry'
 import { RISK_INDICATORS, confidenceLine, riskFor } from '../data/credibl/risk'
 import { WhyLine, countryWhy } from '../prototype/why'
 import { reserveYearsFor } from '../data/credibl/supply'
-import { COMTRADE_NOTE, dependencyFor } from '../data/credibl/trade'
+import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, productLabel } from '../data/credibl/trade'
+import { crediblWord } from '../data/credibl/store'
 import { SUPPLIERS, CHINA_DEP, fmtDate, qualFor, ratingOf } from '../prototype/data'
 import { DEMAND_T, EDGES, INVENTORY_T, PLANTS, PRODUCTS, VOLUME_T } from '../prototype/network'
 import { BASIS_LABEL, KIND_LABEL, LINK_LABEL, NOT_SUPPLIED, type GLink, type GNode, type Graph } from '../prototype/netgraph'
@@ -141,7 +142,8 @@ function OwnerBody({ node, graph, onPick }: { node: GNode; graph: Graph; onPick:
 function CountryBody({ node, numbers }: { node: GNode; numbers: boolean }) {
   const code = node.ref!
   const ry = reserveYearsFor(code)
-  const dep = dependencyFor(code)
+  const product = dependencyProductsFor(code)[0] ?? 'apt' // APT first, then the other products Credibl gives
+  const dep = dependencyFor(code, product)
   return (
     <div className="np-sec">
       <h3>Country</h3>
@@ -149,7 +151,7 @@ function CountryBody({ node, numbers }: { node: GNode; numbers: boolean }) {
         <dt>Share of supply</dt><dd data-testid="panel-share">{node.shareFigure ? <FigureLine f={node.shareFigure} format={(n) => `${(n * 100).toFixed(1)}% of world mine production`} /> : <span className="muted">Not reported</span>}</dd>
         <dt>Reserves</dt><dd>{ry ? <FigureLine f={ry.reserves} /> : <span className="muted">Not reported</span>}</dd>
         <dt>Years of reserves</dt><dd>{ry ? <FigureLine f={ry.yearsLeft} /> : <span className="muted">Not reported</span>}</dd>
-        <dt>Import dependency</dt><dd data-testid="panel-dependency">{dep ? <><FigureLine f={dep.source_share} /><div className="muted small">APT imports, top source {dep.top_source ?? 'not given'}</div></> : <span className="muted">Not in the C-03 sample (it covers only some importing countries)</span>}</dd>
+        <dt>Import dependency</dt><dd data-testid="panel-dependency">{dep ? <><FigureLine f={dep.source_share} /><div className="muted small">{productLabel(product)} imports, top source {dep.top_source ? countryName(dep.top_source) : 'not given'}</div></> : <span className="muted">{crediblWord('C-03') === 'Sample' ? 'Not in the C-03 sample (it covers only some importing countries)' : 'Credibl gives no C-03 import figure for this country'}</span>}</dd>
         <dt>Rating</dt><dd><CountryRating code={code} numbers={numbers} /></dd>
       </dl>
       <p className="muted small">{numbers ? '' : 'World Monitor scores (C-07) show as bands only (Credibl asks for this for now). '}Sample figures (C-02, C-03, C-07), each with its own source and date.</p>

@@ -14,7 +14,7 @@ from ..models import CreditblFigure, CreditblResponse, Ingestion
 from ..settings_rules import migrate_settings_doc, tunables_of
 from ..storage import get_store
 from .adapt import adapt_envelope
-from .products import BY_KEY, C, live_plan, path_allowed
+from .products import _PARTNER_KEY, BY_KEY, C, is_partner_path, live_plan, path_allowed
 from .store import params_key
 
 
@@ -148,6 +148,12 @@ def latest_answers(session: Session, product: str) -> list[dict]:
     return out
 
 
+def partner_stub(row: dict) -> dict:
+    """A partner list named but not carried: the first screen says which importers have one and fetches it when picked."""
+    meta = {k: row["meta"].get(k) for k in ("country", "direction", "product", "year", "dataset_version", "environment", "c07_numbers")}
+    return {**{k: row[k] for k in ("product", "path", "params_key", "dataset_version", "fetched_at", "mode", "stale", "degraded")}, "data": [], "meta": meta, "lazy": True, "rows": len(row["data"] or [])}
+
+
 def question_ok(product: str, path: str, key: str | None) -> bool:
     p = BY_KEY.get(product)
     if p is None or not p.supported:
@@ -164,6 +170,8 @@ def question_ok(product: str, path: str, key: str | None) -> bool:
         pass
     if product == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
         return True
+    if product == "c03" and is_partner_path(path):
+        return key == "" or bool(_PARTNER_KEY.fullmatch(key))
     if product == "c05" and path == f"{C}/publications":
         return key in ("", "product=c05_registry")
     if product == "c09" and path.startswith(f"{C}/entities/"):

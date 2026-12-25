@@ -99,7 +99,7 @@ def replay_plan(product) -> tuple:
     out = []
     seen = set()
     for method, path, query in answers:
-        if method != "GET" or not path_allowed(product, path, now=now):
+        if method != "GET" or not path_allowed(product, path, now=now) or "cursor=" in query:
             continue
         mark = (path, query)
         if mark in seen:

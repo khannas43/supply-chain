@@ -19,6 +19,9 @@ export interface StoredAnswer extends Envelope<unknown> {
   dataset_version?: string | null
   stale?: boolean
   degraded?: boolean
+  /** Named on first load without its rows (C-03 partner lists): fetched when a screen asks. `rows` is how many it holds. */
+  lazy?: boolean
+  rows?: number
 }
 
 type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'c08' | 'c09' | 'c11' | 'c12' | 'health'
@@ -130,7 +133,7 @@ function take(rows: StoredAnswer[], product: ProductKey) {
     const meta = (r.meta ?? {}) as Meta & { environment?: string; c07_numbers?: boolean }
     if (meta.environment) envs[product] = meta.environment
     if (meta.c07_numbers !== undefined) c07On = meta.c07_numbers === true
-    put(r.path, r.params_key ?? '', { data: r.data, meta }, r.mode, { fetched_at: r.fetched_at, dataset_version: r.dataset_version, stale: r.stale, degraded: r.degraded })
+    put(r.path, r.params_key ?? '', { data: r.data, meta }, r.mode, { fetched_at: r.fetched_at, dataset_version: r.dataset_version, stale: r.stale, degraded: r.degraded, lazy: r.lazy, rows: r.rows })
   }
 }
 
@@ -226,6 +229,20 @@ export async function loadExtras(): Promise<ProductKey[]> {
     } catch { /* not stored: nothing is shown for it */ }
   }))
   return got
+}
+
+const loading = new Map<string, Promise<boolean>>()
+/** The full answers at one path, for a list the first load only named. True when they arrived. The demo builds hold everything already. */
+export function loadAnswers(product: ProductKey, path: string): Promise<boolean> {
+  if (STANDALONE) return Promise.resolve(false)
+  let p = loading.get(path)
+  if (!p) {
+    p = api.get<StoredAnswer[]>(`/credibl/answers/${product}?path=${encodeURIComponent(path)}`)
+      .then((rows) => { if (rows.length) take(rows, product); return rows.length > 0 }, () => false)
+      .finally(() => loading.delete(path))
+    loading.set(path, p)
+  }
+  return p
 }
 
 const hydrated: (() => void)[] = []

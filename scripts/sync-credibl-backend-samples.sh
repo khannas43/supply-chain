@@ -70,6 +70,28 @@ PY
   else
     echo "sync-credibl-backend-samples: no Postman collection at docs/Credibl-23Dec; C-09 replay answers not added" >&2
   fi
+  # The 25 Dec capture: trade for the year Credibl actually has and the C-02 country years. Its trade answers replace the empty 2025 ones;
+  # C-02 years already saved on 20 Dec are kept as they were. Local only.
+  TRADE="$ROOT/docs/Credibl-25Dec-live"
+  if [ ! -f "$TRADE/index.json" ]; then echo "sync-credibl-backend-samples: missing $TRADE; replay needs it (scripts/credibl-capture-trade.py)" >&2; exit 1; fi
+  python3 - "$TRADE" "$DEST/live" <<'PY'
+import json, shutil, sys
+src, dest = sys.argv[1], sys.argv[2]
+index = json.load(open(f"{dest}/index.json"))
+new = json.load(open(f"{src}/index.json"))["answers"]
+key = lambda a: (a.get("method") or "GET", a["path"], a.get("query") or "")
+have = {key(a) for a in index["answers"]}
+new = [a for a in new if "/trade/" in a["path"] or key(a) not in have]
+drop = {key(a) for a in new}
+# the empty 2025 partner lists stay: they are Credibl's "not yet published" answer, and no screen asks for that year
+index["answers"] = [a for a in index["answers"] if key(a) not in drop and not a["path"].endswith(("/trade/dependency", "/trade/world"))]
+for a in new:
+    name = "t" + a["file"]
+    shutil.copy(f"{src}/{a['file']}", f"{dest}/{name}")
+    index["answers"].append({**a, "file": name})
+json.dump(index, open(f"{dest}/index.json", "w"), indent=2)
+print(f"sync-credibl-backend-samples: {len(new)} trade and country-year answers from 25 Dec")
+PY
 else
   echo "sync-credibl-backend-samples: live fixtures missing at $LIVE; replay needs them" >&2
   exit 1
