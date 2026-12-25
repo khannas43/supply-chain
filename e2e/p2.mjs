@@ -96,6 +96,68 @@ await p.getByRole('button', { name: /^Mark the changes to .* as seen/ }).first()
 const left = await p.locator('[data-testid="notifications"]').locator('tbody tr:not([hidden])').count()
 ok('every Watchlist column has its "i"', (await headersWithoutInfo(p)).length === 0, (await headersWithoutInfo(p)).join(' | '))
 ok('marking a supplier as seen clears its notifications', left < notices.length || (await p.getByText('No change to a watched supplier').count()) === 1, `${notices.length} → ${left}`)
+// ---- watching a Credibl producer (25 Dec) ----
+// The first stored answer is the replayed one; the second is the same answer with one value changed per field. A product "off" answers with nothing.
+{
+  const { ctx: c2, page: q, errors: err2 } = await devPage(browser)
+  const site = 'gb-hemerdon'
+  const state = { second: false, off: [] }
+  const change = (o) => {
+    if (Array.isArray(o)) return o.forEach(change)
+    if (!o || typeof o !== 'object') return
+    if (o.site_id === site && o.capacity) { o.capacity.value = '3500'; if (o.stage && typeof o.stage === 'object') o.stage.value = 'producing'; else o.stage = 'producing' }
+    if (o.subject?.id === site) { o.raw = '4.50'; o.band = 5 }
+    if (o.entity_id && /Drakelands/.test(o.name ?? '') && o.screening) o.screening.status = 'possible_match'
+    Object.values(o).forEach(change)
+  }
+  await q.route('**/api/credibl/answers/**', async (r) => {
+    const product = new URL(r.request().url()).pathname.split('/').pop()
+    if (product === 'c09' && state.off.includes('c09')) return r.fulfill({ json: [] })
+    const res = await r.fetch(); let body = await res.json()
+    // the core products cannot be empty (the app then shows no screen at all): "off" is the producer scores, or this site, not held
+    if (product === 'c07' && state.off.includes('c07')) body = body.filter((a) => !a.path.includes('/scores/producers'))
+    if (product === 'c05' && state.off.includes('c05')) body = body.filter((a) => !a.path.endsWith(`/sites/${site}`)).map((a) => (Array.isArray(a.data) ? { ...a, data: a.data.filter((x) => x.site_id !== site) } : a))
+    if (state.second) change(body)
+    await r.fulfill({ response: res, json: body })
+  })
+  const open = async () => { await q.goto(as('/watchlist', 'u-analyst-a')); await q.getByTestId('watch-add').waitFor({ timeout: 15000 }); await q.waitForTimeout(1800) }
+  const id = 'cr-drakelands-restoration'
+  await open()
+  const values = () => q.locator('#wl-add option').evaluateAll((o) => o.map((x) => x.value))
+  const before = await values()
+  ok('Credibl producers can be chosen in "Watch a supplier"', before.includes(id) && before.filter((v) => v.startsWith('cr-')).length === 9, `${before.length} choices`)
+  await q.selectOption('#wl-add', id); await q.getByRole('button', { name: 'Watch', exact: true }).click(); await q.waitForTimeout(600)
+  const now = () => q.getByTestId(`producer-now-${id}`).innerText()
+  ok('a watched producer shows band, sanctions result, stage and capacity, the band as a band and never a number', /Band Amber · sanctions no match · .+ · capacity 3,320 t WO₃ per year/i.test(await now()) && !/band \d/i.test(await now()), await now())
+  const row = () => q.locator('[data-testid="watched"] tbody tr:not([hidden])').first().innerText()
+  ok('it has no headline, qualification or quote', (await row()).split('None held').length === 4, await row())
+  const strip = () => q.getByTestId('data-strip').getAttribute('data-credibl')
+  ok('the strip names the Credibl products the producer brings, and no representative supplier', (await strip()) === 'C-05,C-07,C-09' && (await q.getByTestId('data-strip').getAttribute('data-representative')) === '', await strip())
+  const notices = async () => (await q.locator('[data-testid="notifications"] tbody tr:not([hidden])').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '))
+  ok('nothing has changed yet', (await notices()).length === 0)
+  state.second = true; await open()
+  const got = await notices()
+  const has = (re) => got.some((n) => re.test(n))
+  ok('one change per field, each naming its Credibl product', got.length === 4 && has(/Producer band Amber Red Credibl risk scores \(C-07\)/) && has(/Sanctions result No match Needs a check Credibl sanctions screening \(C-09\)/) && has(/Stage .*producing.*Credibl producer registry \(C-05\)/i) && has(/Capacity 3,320 t WO₃ per year 3,500 t WO₃ per year Credibl producer registry \(C-05\)/), got.join(' || '))
+  await q.getByRole('button', { name: /^Mark the changes to Drakelands/ }).first().click(); await q.waitForTimeout(400)
+  await open()
+  ok('marked as seen, they are gone and stay gone', (await notices()).length === 0)
+  for (const off of [['c07'], ['c09'], ['c07', 'c09'], ['c05']]) {
+    state.off = off; await open()
+    ok(`with ${off.join(', ')} switched off nothing is a change, and the producer stays listed`, (await notices()).length === 0 && /Drakelands/.test(await row()), (await notices()).join(' || '))
+  }
+  state.off = []; await open()
+  ok('and nothing is raised when they come back', (await notices()).length === 0)
+  await q.getByRole('button', { name: /^Stop watching Drakelands/ }).click(); await q.waitForTimeout(400)
+  ok('stop watching removes it, and it can be chosen again', (await q.locator(`[data-testid="producer-now-${id}"]`).count()) === 0 && (await values()).includes(id))
+  // a watch saved before this change (no producer values) keeps working
+  await q.evaluate((k) => localStorage.setItem('proto.watch.v1', JSON.stringify({ watched: { [k]: { since: '2026-12-20T10:00:00Z', by: 'Risk Analyst A', snap: {} } } })), id)
+  await open()
+  ok('a watch already saved keeps working: listed, no change raised', (await notices()).length === 0 && /Band Red/.test(await now()), await now())
+  ok('no page errors while watching producers', err2.filter((e) => !/401/.test(e)).length === 0, err2.join(' | '))
+  await c2.close()
+  await resetStores()
+}
 const real = errors.filter((e) => !/401/.test(e))
 ok('no page errors', real.length === 0, real.join(' | '))
 await ctx.close()

@@ -157,6 +157,9 @@ function fromProducer(r: ProducerRow): ProducerScore {
   }
 }
 
+/** True once C-07's producer scores are stored (the list, or one site's answer). */
+export const producerScoresStored = (siteIds: string[]) => !!answerOrNull(`${C}/scores/producers`) || siteIds.some((id) => !!answerOrNull(`${C}/scores/producers/${id}`))
+
 /** Producer score for a registry site. Shown only after a genuine C-05 match; never invented for an unmatched supplier. */
 export function producerScore(siteId: string): ProducerScore | null {
   const detail = answerOrNull(`${C}/scores/producers/${siteId}`)

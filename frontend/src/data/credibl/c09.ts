@@ -52,6 +52,8 @@ export const reasonText = (r: string | null | undefined) => (r ? NOT_SCREENED_RE
 
 /** True when stored C-09 answers reached this browser. False in the demo builds and until C-09 is switched on. */
 export const c09Present = () => !STANDALONE && crediblPresent('c09')
+/** True once the company records themselves are held: before that, "no company" would be a guess. */
+export const entitiesLoaded = () => c09Present() && listAnswers().length > 0
 
 const listAnswers = () => answersAt(`${C}/entities`)
 const newest = (rows: StoredAnswer[]) => [...rows].sort((a, b) => (b.fetched_at ?? '').localeCompare(a.fetched_at ?? ''))[0]
