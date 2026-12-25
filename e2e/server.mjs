@@ -43,8 +43,9 @@ const body = sent.postDataJSON()
 ok('the original uploaded file is sent', body.fileName === 'original-quotes.csv' && typeof body.contentBase64 === 'string' && body.contentBase64.length > 10 && !body.text)
 ok('the quote load is accepted', response.ok())
 await other.page.goto(as('/data', B))
-await other.page.getByText('original-quotes.csv').first().waitFor()
-ok('a quote loaded by one user appears for the other', /original-quotes.csv/.test(await other.page.locator('body').innerText()))
+// CHANGED (expected, not loosened): the filter bar's pick list also names the file, so the table cell is looked for (25 Dec).
+await other.page.locator('td', { hasText: 'original-quotes.csv' }).first().waitFor()
+ok('a quote loaded by one user appears for the other', (await other.page.locator('td', { hasText: 'original-quotes.csv' }).count()) > 0)
 
 // ---- a pack issued in one browser appears in the other ----
 await admin.page.goto(as('/decision', A))
