@@ -228,7 +228,8 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('7 the no-match card says so and still states the registry honestly (capacity 3 of 10 sites, location 2, 1 complete)', /No registry match/.test(await p.locator('[data-testid="ownership-chain-none"]').innerText()) && /capacity is known for 3 of 10 sites, location for 2, and 1 record is complete/.test(await p.locator('[data-testid="ownership-chain-none"]').innerText()))
 }
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
-ok('7 the dashboard capacity column is labelled Representative (client candidate)', /Capacity \(t\/yr\)[\s\S]*Representative \(client candidate\)/.test(await p.locator('thead').first().innerText()))
+// CHANGED (expected, not loosened): the header says Representative; "(client candidate)" is in its tooltip (25 Dec)
+ok('7 the dashboard capacity column is labelled Representative, with (client candidate) in its tooltip', /Capacity \(t\/yr\)[\s\S]*Representative/i.test(await p.locator('thead').first().innerText()) && /Representative \(client candidate\)/.test(await p.locator('thead th[data-col="capacity"] .badge').first().getAttribute('title')))
 {
   const url = await addSupplier('Hemerdon', 'United Kingdom')
   const id = url.match(/[?&]s=([^&]+)/)?.[1]

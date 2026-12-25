@@ -65,6 +65,20 @@ await go('/suppliers')
   ok('A the table still pages 21 rows by 10 (the pager is there where it is needed)', /1 to 10 of 21/.test(await p.locator('.pager').first().innerText()))
 }
 
+// the default columns fit a 1440 screen (25 Dec)
+{
+  const fit = await p.locator('[data-testid="representative-suppliers"] .table-wrap').first().evaluate((w) => {
+    const r = w.getBoundingClientRect(); const ths = [...w.querySelectorAll('thead th')].filter((t) => !t.hidden)
+    const cap = w.querySelector('th[data-col="capacity"]'); const i = cap.querySelector('.infotip').getBoundingClientRect()
+    return { over: w.scrollWidth - w.clientWidth, cut: ths.filter((t) => t.getBoundingClientRect().right > r.right + 1).map((t) => t.textContent), headers: ths.map((t) => t.textContent.trim().slice(0, 14)),
+      iTop: Math.round(i.top - cap.getBoundingClientRect().top), cap: cap.innerText.replace(/\s+/g, ' '), tip: cap.querySelector('.badge')?.title ?? '',
+      lines: Math.max(...[...w.querySelectorAll('.col-headline .why-line')].map((l) => Math.round(l.clientHeight / parseFloat(getComputedStyle(l).lineHeight)))) }
+  })
+  ok('L at 1440 the default columns, Sanctions included, fit with no sideways scroll', fit.over <= 0 && fit.cut.length === 0 && fit.headers.some((h) => /Sanctions/i.test(h)), JSON.stringify(fit))
+  ok('L the Capacity header says Representative, "(client candidate)" is in its tooltip, and its "i" is on the first line', /representative/i.test(fit.cap) && !/client candidate/i.test(fit.cap) && /client candidate/.test(fit.tip) && fit.iTop < 24, JSON.stringify(fit))
+  ok('L a headline reason takes two lines at most', fit.lines <= 2, `${fit.lines}`)
+}
+
 // ===== B. Rating =====
 await pageSize()
 {
