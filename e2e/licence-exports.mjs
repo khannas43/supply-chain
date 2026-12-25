@@ -2,7 +2,7 @@
 // A restricted figure is one the supplier marks derived_only or never_show: its raw value may be shown to nobody and is never exported. A source whose licence is not confirmed is
 // withheld from exports. Dev suite (replay API, dev sign-in).   APP_URL=http://127.0.0.1:5180 node licence-exports.mjs
 import { readFileSync } from 'node:fs'
-import { as, launch, reporter, resetStores } from './lib.mjs'
+import { as, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -11,7 +11,7 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, 
 const p = await ctx.newPage()
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 await p.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'dev' } }))
-const goto = async (path, id = 'u-analyst-a') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(600) }
+const goto = async (path, id = 'u-analyst-a') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(600); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const grab = async (click) => { const [dl] = await Promise.all([p.waitForEvent('download'), click()]); return readFileSync(await dl.path(), 'utf8') }
 
 // the raw values the supplier marks restricted, read from the answers the app holds

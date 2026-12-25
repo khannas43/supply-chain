@@ -1,6 +1,6 @@
 // Every table pages (10, 20, 50 or 100 rows) and sorts from any header. Checked on each screen that has tables.
 // Usage:  APP_URL=http://127.0.0.1:5180 node tables.mjs
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 
@@ -23,6 +23,7 @@ const tableScan = () => p.evaluate(() => {
 const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist', '/sources']
 for (const path of SCREENS) {
   await p.goto(as(path, A)); await p.waitForTimeout(500)
+  if (path === '/market') await openSections(p)
   const r = await tableScan()
   ok(`${path}: every table has paging and every named header sorts`, r.tables > 0 ? r.tables === r.pagers && r.plain === 0 : true, `${r.tables} tables, ${r.pagers} pagers, ${r.plain} with unsortable headers`)
 }
@@ -100,8 +101,8 @@ ok('a selection survives paging', await p.locator('[data-testid="representative-
 await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')
 const rankByName = async () => Object.fromEntries((await p.locator('table.rank tbody tr:not([hidden])').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('td:nth-child(2) a')?.textContent ?? '', tr.querySelector('td:first-child')?.textContent ?? '']))))
 const before = await rankByName()
-await p.locator('table.rank thead th', { hasText: 'Total landed cost' }).locator('button').click(); await p.waitForTimeout(200)
-await p.locator('table.rank thead th', { hasText: 'Total landed cost' }).locator('button').click(); await p.waitForTimeout(200)
+await p.locator('table.rank thead th', { hasText: 'Total landed cost' }).locator('button.thbtn').click(); await p.waitForTimeout(200)
+await p.locator('table.rank thead th', { hasText: 'Total landed cost' }).locator('button.thbtn').click(); await p.waitForTimeout(200)
 const after = await rankByName()
 ok('Comparison: sorting by landed cost keeps every supplier on its own rank number', Object.keys(before).length > 1 && Object.entries(before).every(([n, r]) => after[n] === r), `${Object.keys(before).length} suppliers`)
 
@@ -118,14 +119,14 @@ ok('Credibl readiness table pages and sorts', (await p.locator('.pager').count()
 await p.getByRole('tab', { name: 'Licences' }).click(); await p.waitForTimeout(300)
 const lic = await p.locator('table').count()
 ok('Licences table pages and sorts', lic >= 1 && (await p.locator('.pager').count()) === lic)
-await p.locator('thead th', { hasText: 'Tier' }).locator('button').click(); await p.waitForTimeout(200)
+await p.locator('thead th', { hasText: 'Tier' }).locator('button.thbtn').click(); await p.waitForTimeout(200)
 const tiers = await p.locator('tbody tr:not([hidden]) td:nth-child(4)').allInnerTexts()
 ok('Licences sorts by tier', tiers.length > 3 && tiers.every((t, i) => i === 0 || tiers[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), tiers.slice(0, 4).join(', '))
 
 // ---- Users table: role column sorts by the label shown ----
 await p.goto(as('/access', A)); await p.waitForSelector('table[aria-label="Users"]')
 const roleHead = p.locator('table[aria-label="Users"] thead th', { hasText: 'Role' })
-await roleHead.locator('button').click(); await p.waitForTimeout(250)
+await roleHead.locator('button.thbtn').click(); await p.waitForTimeout(250)
 const roles = await p.locator('table[aria-label="Users"] tbody tr:not([hidden]) td:nth-child(4) select option:checked').allInnerTexts()
 ok('Access Users: sorting Role orders by the role label shown', roles.length > 2 && roles.every((t, i) => i === 0 || roles[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), roles.slice(0, 5).join(', '))
 
@@ -135,7 +136,7 @@ const start = p.getByRole('button', { name: /^Start a draft from/ })
 if (await start.count()) await start.click()
 await p.waitForTimeout(300)
 const grid = p.locator('table[aria-label="Product forms"]')
-await grid.locator('thead th', { hasText: 'Product form' }).locator('button').click(); await p.waitForTimeout(250)
+await grid.locator('thead th', { hasText: 'Product form' }).locator('button.thbtn').click(); await p.waitForTimeout(250)
 const firstRow = grid.locator('tbody tr:not([hidden])').first()
 const firstLabel = await firstRow.locator('input').first().getAttribute('aria-label')
 const firstVal = await firstRow.locator('input').first().inputValue()

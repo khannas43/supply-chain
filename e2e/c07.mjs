@@ -1,14 +1,14 @@
 // World Monitor scores (product C-07) show as bands only for every role, whatever the display tier (Credibl: bands only, 23 Dec).
 // (This suite used to expect numbers for the delivery team and for the Business tier; those checks now expect bands only.) Our own dimension and overall scores are not affected. Runs on the standalone demo.
 //   APP_URL=http://127.0.0.1:5190 node c07.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
 const p = await (await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })).newPage()
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
-const goto = async (path, as) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1') }
+const goto = async (path, as) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const CLIENT = [['Executive Viewer', 'u-viewer'], ['Risk Analyst', 'u-analyst-a'], ['Procurement Manager', 'u-manager']]
 const DELIVERY = [['Data Steward', 'u-steward'], ['Platform Admin', 'u-admin']]
 const setTier = async (tier) => { await goto('/configuration', 'u-admin'); await p.waitForSelector('#cfg-tier'); if ((await p.locator('#cfg-tier').inputValue()) === tier) return; await p.selectOption('#cfg-tier', tier); await p.locator('section, .card', { has: p.locator('#cfg-tier') }).last().getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(400) }

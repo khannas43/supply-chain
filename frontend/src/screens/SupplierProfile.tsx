@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
@@ -108,16 +109,16 @@ function RepresentativeProfile() {
       <DataBasisNote />
       <div className="grid tiles">
         {([['Supply security', r.security], ['Logistics', r.logistics], ['Geopolitical and regulatory', r.geo]] as const).map(([label, rating]) => (
-          <div className="tile" key={label}><h3>{label}</h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><WhyLine text={dimWhy(s, label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo')} id={`profile-${label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'}`} /><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
+          <div className="tile" key={label}><h3>{label} <InfoTip id={label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'} /></h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><WhyLine text={dimWhy(s, label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo')} id={`profile-${label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'}`} /><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
         ))}
-        <div className="tile"><h3>Data completeness</h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
+        <div className="tile"><h3>Data completeness <InfoTip id="completeness" /></h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
       </div>
 
       <section className="card">
         <header><h2>Status, origin and ownership</h2><SectionLabel representative="identity, qualification" />{chain && <SectionLabel credibl="C-05" />}<span className="muted small">Unknown fields stay unknown</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Item</th><th>Value</th><th>Supplied by</th><th>Source</th><th>As of</th></tr></thead>
+            <thead><tr><th>Item</th><th>Value</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceOf">Source</th><th data-info="asOfDate">As of</th></tr></thead>
             <tbody>
               {rows.map((x) => (
                 <tr key={x.item}>

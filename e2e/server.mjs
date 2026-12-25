@@ -1,6 +1,6 @@
 // Two browsers, one API. A change saved by one user is what the other user sees after a refresh.
 // Usage:  APP_URL=http://127.0.0.1:5180 node server.mjs     (the API must be AUTH_MODE=dev and TEST_ENDPOINTS=1)
-import { as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { as, devPage, launch, openSections, reporter, resetStores } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -71,6 +71,8 @@ ok('a decision pack issued by one user appears for the other', /1 issued so far/
 // Configuration is not on a viewer's menu, so the write uses the same store call that screen's Save button makes.
 const viewer = await devPage(browser)
 await viewer.page.goto(as('/market', 'u-viewer'))
+// CHANGED (expected, not loosened): Market overview sections are folded at first, so the chart is waited for after opening them.
+await openSections(viewer.page)
 await viewer.page.waitForSelector('canvas')
 const [refused] = await Promise.all([
   viewer.page.waitForResponse((r) => r.url().includes('/api/settings') && r.request().method() === 'PUT'),

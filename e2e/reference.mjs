@@ -1,7 +1,7 @@
 // The price reference on Comparison: which basis is in use, the plain statement that it is not a market benchmark, the units line,
 // and that the basis is kept with a saved comparison and shown on the decision pack. Runs on the standalone demo (no server).
 //   APP_URL=http://127.0.0.1:5190 node reference.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -10,7 +10,7 @@ const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 const CLIENT_NOTICE = 'Reference price supplied by the client, 15 Nov 2026: USD 41,000 per tonne APT. Not a market benchmark.'
 const MEDIAN_NOTICE = 'Reference price is the median of quoted landed costs. Not a market benchmark.'
-const goto = async (path) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=u-analyst-a`); await p.waitForSelector('.page-head h1') }
+const goto = async (path) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=u-analyst-a`); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 
 // ---- the default is the client's reference, and nothing says placeholder or calls 41,000 a market price ----
 await goto('/comparison'); await p.waitForSelector('table.rank')

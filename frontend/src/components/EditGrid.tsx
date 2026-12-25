@@ -6,6 +6,7 @@ import { DataTable } from './DataTable'
 export interface Col<T> {
   key: keyof T & string
   label: string
+  info?: string // the column's entry in data/definitions.ts
   type?: 'text' | 'number' | 'select'
   options?: string[]
   step?: number
@@ -36,7 +37,7 @@ export function EditGrid<T extends object>({ label, columns, rows, onChange, edi
     <div className="table-wrap">
       <DataTable className="edit-grid" aria-label={label} editable={editable} focusRowIndex={focusRow} onFocusRowDone={() => setFocusRow(null)}>
         <thead>
-          <tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}{editable && makeRow && <th><span className="sr-only">Remove</span></th>}</tr>
+          <tr>{columns.map((c) => <th key={c.key} data-info={c.info}>{c.label}</th>)}{editable && makeRow && <th><span className="sr-only">Remove</span></th>}</tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (

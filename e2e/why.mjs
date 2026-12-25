@@ -1,7 +1,7 @@
 // Every rating says why, in words, and has a way to open the full explanation. Words only: a number shows only where the role already sees it
 // (World Monitor, C-07, figures follow the licence-tier rule; our own scores show as they do today). A rating with a data gap reads "No rating: x of y ... have data".
 // Dev suite (it reads the data module through the dev server).   APP_URL=http://127.0.0.1:5180 node why.mjs
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -105,7 +105,7 @@ await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForSelector('table.r
 }
 
 // ===== F. the Market overview: a country says what drives its rating, or "No rating: x of y indicators have data" =====
-await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('[data-testid^="risk-"]')
+await p.goto(as('/market', 'u-analyst-a')); await openSections(p); await p.waitForSelector('[data-testid^="risk-"]')
 {
   const kr = (await flat(p.getByTestId('risk-KR')))
   ok('F South Korea reads "No rating: 1 of 4 indicators have data."', /No rating: 1 of 4 indicators have data\./.test(kr), kr)

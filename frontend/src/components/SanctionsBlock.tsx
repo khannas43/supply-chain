@@ -26,7 +26,7 @@ export function SanctionsBlock({ supplierId, name }: { supplierId: string; name:
       {r && r.hits.length > 0 && (
         <div className="table-wrap" data-testid="sanc-hits">
           <DataTable>
-            <thead><tr><th>List entry</th><th>List</th><th>Matched on</th><th>Score</th><th>Listed on</th><th>Measures</th><th>For</th></tr></thead>
+            <thead><tr><th data-info="listEntry">List entry</th><th data-info="list">List</th><th data-info="matchedOn">Matched on</th><th data-info="matchScore">Score</th><th data-info="listedOn">Listed on</th><th data-info="sanctionMeasures">Measures</th><th data-info="listedFor">For</th></tr></thead>
             <tbody>
               {r.hits.map((h, i) => (
                 <tr key={`${h.designation_key ?? i}-${h.from}`}>

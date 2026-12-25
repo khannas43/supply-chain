@@ -124,7 +124,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       <Section n={2} title="Suppliers considered">
         <p className="small" style={{ margin: '0 0 6px' }} data-testid="pack-best-line"><strong>Best choice:</strong> {p.bestChoice ? p.bestChoice.line : 'Not recorded: this pack was issued before the best choice was kept.'}{p.bestChoice && p.bestChoice.ids.length > 0 && !p.bestChoice.ids.includes(p.recommendation.id) && <> The recommended supplier is not the best choice; the recommendation and its recorded rationale stand.</>}</p>
         <div className="table-wrap"><DataTable hidePagerUpTo={10}>
-          <thead><tr><th>Supplier</th><th>Status</th><th>Best choice</th><th>Sanctions flag</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
+          <thead><tr><th data-info="supplierName">Supplier</th><th data-info="status">Status</th><th data-info="bestChoice">Best choice</th><th data-info="sanctionsFlag">Sanctions flag</th><th data-info="reason">Reason</th><th data-info="landedCost">Total landed cost</th><th data-info="priceBasis">Price basis</th><th data-info="dataShare">Data</th><th data-info="confidence">Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
               <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === STATUS_LABEL.excluded || c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
@@ -144,7 +144,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           <strong>Price reference:</strong> {p.priceReference ? joinParts([`${p.priceReference.label}, ${usd(p.priceReference.usdPerT)} per tonne`, p.priceReference.detail, p.priceReference.notice]) : PRICE_UNRECORDED}
         </p>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>
+          <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="dataShare">Data</th><th data-info="confidence">Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /><WhyLine text={overallWhy(r.dims, r.overall)} id={`pack-${r.id}`} /></td>
               {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}
@@ -161,14 +161,14 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 
       <Section n={5} title="Robustness">
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Case</th><th>Leading supplier</th><th>Result</th></tr></thead>
+          <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result">Result</th></tr></thead>
           <tbody>{p.robustness.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? 'none ranked'}</td><td>{r.same ? 'Same leader' : 'Leader changes'}</td></tr>)}</tbody></DataTable></div>
       </Section>
 
       <Section n={6} title="Landed-cost build-up">
         <p className="muted small" style={{ margin: '0 0 6px' }}>Per t WO₃ uses {aptContentStatement()}</p>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>WO₃ content used</th><th>Basis</th><th>Source and date</th></tr></thead>
+          <thead><tr><th data-info="supplierName">Supplier</th><th data-info="goods">Goods</th><th data-info="freightAll">Freight, insurance, handling</th><th data-info="duties">Duties and tariffs</th><th data-info="landedTotal">Total</th><th data-info="perWo3">Per t WO₃</th><th data-info="wo3Used">WO₃ content used</th><th data-info="basis">Basis</th><th data-info="sourceAsOf">Source and date</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{(r.perTonneWo3 == null ? '–' : usd(r.perTonneWo3))}</td>
               <td className="small" data-testid={`pack-assay-${r.id}`}>{r.assay === undefined ? 'Not recorded' : r.assay === null ? 'Not available' : <>{r.assay.pct}% <span className="muted">({r.assay.label})</span></>}</td>
@@ -181,7 +181,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           <div key={d.name} style={{ marginBottom: 12 }}>
             <strong>{d.name}</strong> <span className="muted small">{d.country}</span>
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Metric</th><th>Score</th><th>Source</th><th>As of</th></tr></thead>
+              <thead><tr><th data-info="metric">Metric</th><th data-info="score">Score</th><th data-info="sourceOf">Source</th><th data-info="asOfDate">As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
                 <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.c07 && !c07Numbers ? undefined : m.score} />}</td>
@@ -343,7 +343,7 @@ export function Decision() {
         {packs.length > 0 && (
           <div className="table-wrap" style={{ marginTop: 12 }}>
             <DataTable>
-              <thead><tr><th>Version</th><th>Issued</th><th>By</th><th>Reviewed by</th><th>Recommended</th><th /></tr></thead>
+              <thead><tr><th>Version</th><th data-info="issued">Issued</th><th>By</th><th data-info="reviewedBy">Reviewed by</th><th data-info="recommended">Recommended</th><th /></tr></thead>
               <tbody>
                 {[...packs].reverse().map((k) => (
                   <tr key={k.version}>

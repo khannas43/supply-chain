@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { useMemo } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
@@ -79,10 +80,10 @@ export function StressTest() {
       </section>
 
       <div className="grid tiles">
-        <div className="tile"><h3>World supply affected</h3>{china.share != null ? <><div className="big">{pct(china.share * fx.sev)}</div><div className="sub">China’s {pct(china.share)} mine-supply share × {scenario.severity}% withdrawn</div></> : <><div className="big">—</div><div className="sub">{china.reason}</div></>}</div>
-        <div className="tile"><h3>Indicative price effect</h3><div className="big">+{pct(fx.priceLow)} to +{pct(fx.priceHigh)}</div><div className="sub">on suppliers fully dependent on China; scaled by each supplier’s dependence</div></div>
-        <div className="tile"><h3>Lead-time effect</h3><div className="big">+{fx.leadLow.toFixed(1)} to +{fx.leadHigh.toFixed(1)} wk</div><div className="sub">range, for delivery to {scenario.destination}</div></div>
-        <div className="tile"><h3>Suppliers moving down</h3><div className="big">{moved}</div><div className="sub">of {stress.ranked.length} ranked in the baseline</div></div>
+        <div className="tile"><h3>World supply affected <InfoTip id="tSupplyHit" /></h3>{china.share != null ? <><div className="big">{pct(china.share * fx.sev)}</div><div className="sub">China’s {pct(china.share)} mine-supply share × {scenario.severity}% withdrawn</div></> : <><div className="big">—</div><div className="sub">{china.reason}</div></>}</div>
+        <div className="tile"><h3>Indicative price effect <InfoTip id="tPriceEffect" /></h3><div className="big">+{pct(fx.priceLow)} to +{pct(fx.priceHigh)}</div><div className="sub">on suppliers fully dependent on China; scaled by each supplier’s dependence</div></div>
+        <div className="tile"><h3>Lead-time effect <InfoTip id="tLeadEffect" /></h3><div className="big">+{fx.leadLow.toFixed(1)} to +{fx.leadHigh.toFixed(1)} wk</div><div className="sub">range, for delivery to {scenario.destination}</div></div>
+        <div className="tile"><h3>Suppliers moving down <InfoTip id="tMovingDown" /></h3><div className="big">{moved}</div><div className="sub">of {stress.ranked.length} ranked in the baseline</div></div>
       </div>
 
       {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit!}</Link> to run the scenario.</div>}
@@ -94,7 +95,7 @@ export function StressTest() {
         {stress.ranked.length === 0 ? <div className="empty">No supplier can be ranked. Select suppliers and check the <Link to="/comparison">comparison</Link>.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Scenario rank</th><th>Supplier</th><th>Dependence on China</th><th>Baseline rank</th><th>Overall: baseline → scenario</th><th>Supply security</th><th>Geo & regulatory</th><th>Landed cost: baseline → scenario</th></tr></thead>
+              <thead><tr><th data-info="scenarioRank">Scenario rank</th><th data-info="supplierName">Supplier</th><th data-info="chinaDependence">Dependence on China</th><th data-info="baselineRank">Baseline rank</th><th data-info="overallShift">Overall: baseline → scenario</th><th data-info="dim_security">Supply security</th><th data-info="dim_geo">Geo & regulatory</th><th data-info="costShift">Landed cost: baseline → scenario</th></tr></thead>
               <tbody>
                 {stress.ranked.map((a) => {
                   const b = base.ranked.find((x) => x.supplier.id === a.supplier.id)
@@ -127,7 +128,7 @@ export function StressTest() {
           <header><h2>Alternative origins with spare capacity</h2><span className="muted small">kt tungsten content, representative</span></header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Origin</th><th>Spare (kt)</th><th>Note</th></tr></thead>
+              <thead><tr><th data-info="origin">Origin</th><th data-info="spare">Spare (kt)</th><th>Note</th></tr></thead>
               <tbody>{SPARE.map((s) => <tr key={s.country}><td>{s.country}</td><td>{s.kt}</td><td className="small">{s.note}</td></tr>)}</tbody>
             </DataTable>
           </div>

@@ -95,7 +95,7 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
 // ===== D. sorting moves the ranked rows only; the unranked rows stay last, in their order =====
 {
   const tail0 = (await names()).slice(6)
-  const sortBy = async (label) => { await p.locator('table.rank thead th', { hasText: label }).locator('button').click(); await p.waitForTimeout(200) }
+  const sortBy = async (label) => { await p.locator('table.rank thead th', { hasText: label }).locator('button.thbtn').click(); await p.waitForTimeout(200) } // the header also holds its "i"
   await sortBy('Total landed cost')
   const asc = await names(); const ascCosts = (await rowsOf().locator('td:nth-child(3) .linkbtn').allInnerTexts()).map((t) => Number(t.replace(/[^0-9]/g, '')))
   ok('D sorting by landed cost (ascending) orders the six ranked rows by cost', ascCosts.length === 6 && ascCosts.every((c, i) => i === 0 || ascCosts[i - 1] <= c), ascCosts.join(', '))

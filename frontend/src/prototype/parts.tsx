@@ -127,7 +127,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
   return (
     <div className="table-wrap">
       <DataTable>
-        <thead><tr><th>Metric</th><th>Score</th><th>Supplied by</th><th>Source and date</th></tr></thead>
+        <thead><tr><th data-info="metric">Metric</th><th data-info="score">Score</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceAsOf">Source and date</th></tr></thead>
         <tbody>
           {rows.map((m) => {
             const v = metricScore(s, m.id)

@@ -601,8 +601,8 @@ a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; d
 .why-btn { margin-top: 2px; }
 
 /* Supplier dashboard: the Headline column (chip, Why? and its reason) sits right after the Supplier name, so the reason is in view without sideways scrolling */
-.col-headline { width: 280px; min-width: 280px; max-width: 280px; }
-.col-headline .why-line { max-width: none; }
+.col-headline { width: 210px; min-width: 210px; max-width: 210px; }
+.col-headline .why-line { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* two lines; the whole reason is under "Why?" */
 
 /* Best choice: a marker and a banner, in the accent colours so they read in Light and Dark and are not mistaken for a green rating */
 .b-best { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
@@ -625,3 +625,13 @@ table.stick2 tbody tr.sel td:nth-child(-n+2) { background-image: linear-gradient
 .infotip:hover, .infotip[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
 .infotip-bubble { position: fixed; z-index: 60; width: 280px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); font-size: 12.5px; line-height: 1.45; text-align: left; white-space: normal; }
 .infotip-from { font-size: 11px; }
+
+/* The representative suppliers' table fits 1440 with its default columns: headers wrap, cells are a little tighter, and a header's "i" stays on its first line. */
+table.fit th, table.fit td { padding-left: 8px; padding-right: 8px; }
+table.fit thead th { white-space: normal; letter-spacing: .02em; }
+table.fit thead th .thbtn, table.fit thead th .infotip { vertical-align: top; }
+table.fit.stick2 th:nth-child(2), table.fit.stick2 td:nth-child(2) { min-width: 140px; }
+table.fit thead th[data-col="capacity"] { position: relative; padding-right: 28px; }
+table.fit thead th[data-col="capacity"] .infotip { position: absolute; top: 8px; right: 5px; margin: 0; }
+
+@media print { .infotip { display: none; } } /* a printed pack reads as before */

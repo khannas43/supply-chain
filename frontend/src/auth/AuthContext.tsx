@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { PREFILL_KEY } from '../components/SignIn'
@@ -10,6 +10,7 @@ import { applyAssignment, useAccess } from '../prototype/access'
 import { hydratePrototypeStores } from '../prototype/hydrate'
 import { endSession } from '../prototype/net'
 import { STANDALONE } from '../api/standalone'
+import { setSignedOut } from '../theme'
 import { PersonaPicker } from '../components/PersonaPicker'
 import { DEMO_USERS, SEEDED_PASSWORD } from './demoUsers'
 
@@ -71,6 +72,7 @@ function DevAuth({ children }: { children: ReactNode }) {
     setUserId(key)
   }
   const access = useAccess()
+  useLayoutEffect(() => { setSignedOut(userId === null) }, [userId])
   useEffect(() => {
     const identity = IDENTITIES.find((i) => i.id === userId)
     void hydratePrototypeStores(identity ? [identity.role] : [])
@@ -183,6 +185,7 @@ function KeycloakAuth({ config, children }: { config: { authority: string; clien
   useEffect(() => { if (oidcUser) void hydratePrototypeStores(sessionFrom(oidcUser).roles) }, [oidcUser])
 
   const session = useMemo(() => (oidcUser ? sessionFrom(oidcUser) : null), [oidcUser])
+  useLayoutEffect(() => { if (oidcUser !== undefined) setSignedOut(!oidcUser) }, [oidcUser])
 
   // The password grant against Keycloak's token endpoint, stored as the same session the redirect flow makes. Returns what went wrong, or null.
   const requestSession = async (username: string, password: string): Promise<string | null> => {

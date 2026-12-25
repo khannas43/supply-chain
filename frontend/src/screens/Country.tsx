@@ -42,7 +42,7 @@ export function Country() {
         {supply ? (
           <>
             <DataTable>
-              <thead><tr><th>Figure</th><th>Value</th></tr></thead>
+              <thead><tr><th data-info="figure">Figure</th><th data-info="figureValue">Value</th></tr></thead>
               <tbody>
                 <tr><td>Reserves</td><td><FigureLine f={supply.reserves} label="reserves" /></td></tr>
                 <tr><td>Mine production, {supply.year}</td><td><FigureLine f={supply.production} label="production" /></td></tr>
@@ -66,7 +66,7 @@ export function Country() {
         )}
         {dep ? (
           <DataTable>
-            <thead><tr><th>Figure</th><th>Value</th></tr></thead>
+            <thead><tr><th data-info="figure">Figure</th><th data-info="figureValue">Value</th></tr></thead>
             <tbody>
               <tr><td>Imports</td><td><FigureLine f={dep.imports_t} label="imports" /></td></tr>
               <tr><td>Largest source</td><td>{dep.top_source ? <strong>{countryName(dep.top_source)}</strong> : <span className="muted">Not named: the country withheld its sources</span>}</td></tr>
@@ -84,7 +84,7 @@ export function Country() {
           <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total <FigureLine f={l.total} compact /></span></header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>#</th><th>Partner</th><th>Tonnes W</th><th>Share</th></tr></thead>
+              <thead><tr><th data-info="rank">#</th><th data-info="exporter">Partner</th><th data-info="tonnes">Tonnes W</th><th data-info="share">Share</th></tr></thead>
               <tbody>
                 {l.rows.map((r) => (
                   <tr key={`${r.partner ?? r.name}`}>

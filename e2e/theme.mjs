@@ -1,7 +1,7 @@
 // Light, Dark and System, on the standalone demo build. A check that cannot run throws; nothing is skipped behind an "if".
 //   APP_URL=http://127.0.0.1:5190 node theme.mjs        (writes the contrast table to e2e/out/theme-contrast.md)
 import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync } from 'node:fs'
-import { APP, OUT, launch, reporter } from './lib.mjs'
+import { APP, OUT, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -20,6 +20,7 @@ const open = async (ctx, path, as = 'u-admin') => {
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/willReadFrequently/.test(m.text())) problems.push(`${m.type()}: ${m.text().slice(0, 160)}`) })
   await p.goto(`${APP}${path}${as ? (path.includes('?') ? '&' : '?') + 'as=' + as : ''}`)
   await p.waitForTimeout(700)
+  if (path === '/market') await openSections(p)
   return p
 }
 const html = (p) => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, choice: document.documentElement.dataset.themeChoice, scheme: document.documentElement.style.colorScheme }))
@@ -99,8 +100,17 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
   ok('3 the sign-in page follows the saved Dark choice (it is no longer always white)', dark === 'rgb(15, 19, 25)' && (await html(p)).theme === 'dark', dark)
   const card = await measure(p.locator('.persona-card').first())
   ok('3 sign-in in Dark: the persona cards are dark with readable text', card.bgLum < 0.1 && card.ratio >= 7, JSON.stringify(card))
+  // CHANGED (expected, not loosened): the sign-in page is Dark with Light or System saved too (25 Dec); it was white in Light.
+  const signedOutDark = async () => (await html(p)).theme === 'dark' && (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(15, 19, 25)'
+  for (const saved of ['light', 'system', null]) {
+    await p.evaluate(([k, v]) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k)), [KEY, saved]); await p.reload(); await p.waitForSelector('.login-page')
+    ok(`3 sign-in is Dark with ${saved ?? 'nothing'} saved on a light computer, and the choice is left alone`, (await signedOutDark()) && (await stored(p)) === saved, JSON.stringify(await html(p)))
+  }
   await p.evaluate((k) => localStorage.setItem(k, 'light'), KEY); await p.reload(); await p.waitForSelector('.login-page')
-  ok('3 sign-in in Light is white', (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(255, 255, 255)')
+  await p.locator('.persona-card').first().click(); await p.waitForSelector('.user-trigger'); await p.waitForTimeout(300)
+  ok('3 after sign-in the app is Light, as saved', (await html(p)).theme === 'light')
+  await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: 'Choose another persona' }).click(); await p.waitForSelector('.login-page')
+  ok('3 and signing out returns to Dark', (await signedOutDark()) && (await stored(p)) === 'light')
   await p.evaluate((k) => localStorage.setItem(k, 'dark'), KEY)
   await p.goto(`${APP}/market?as=u-admin`); await p.waitForTimeout(500)
   await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: /Reset demo data/ }).click(); await p.getByRole('menuitem', { name: /Click again/ }).click(); await p.waitForTimeout(900)

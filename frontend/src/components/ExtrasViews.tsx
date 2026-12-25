@@ -28,7 +28,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
       {h && (
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Hazard</th><th>Level</th><th>Source</th><th>Date</th></tr></thead>
+            <thead><tr><th data-info="hazardName">Hazard</th><th data-info="hazardLevel">Level</th><th data-info="sourceOf">Source</th><th data-info="hazardDate">Date</th></tr></thead>
             <tbody>
               {h.rows.map((r) => (
                 <tr key={r.id} data-testid={`hazard-${r.id}`}>
@@ -68,9 +68,9 @@ export function RouteCell({ s, delivery }: { s: Sup; delivery: string }) {
     </td>
   )
 }
-/** A plain function, not a component: the table's header must stay a real <th> in the <thead> so it sorts. The screen calls useExtras() to redraw when C-11 arrives. */
+/** A plain function, not a component: the table's header must stay a real <th data-info="measures"> in the <thead> so it sorts. The screen calls useExtras() to redraw when C-11 arrives. */
 export function routeHead() {
-  return present.c11() ? <th title={`Worst chokepoint status on the main sea route. Evidence only: it changes no rating and no rank. ${PROPOSED_NOTE}`}>Sea route (C-11)</th> : null
+  return present.c11() ? <th data-info="searoute" title={`Worst chokepoint status on the main sea route. Evidence only: it changes no rating and no rank. ${PROPOSED_NOTE}`}>Sea route (C-11)</th> : null
 }
 
 /** One line for the supplier's country: the strictest measure in force today, or "None in force", or "Not covered". */
@@ -111,7 +111,7 @@ export function ChinaMeasuresPanel() {
       {list.length === 0 ? <p className="muted" data-testid="china-measures-none">None in force on the day of the answer.</p> : (
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Measure</th><th>Items</th><th>Destinations</th><th>End users</th><th>Quantity</th><th>Dates</th><th>Notice</th></tr></thead>
+            <thead><tr><th data-info="measure">Measure</th><th data-info="items">Items</th><th data-info="destinations">Destinations</th><th data-info="endUsers">End users</th><th data-info="quantity">Quantity</th><th data-info="dates">Dates</th><th data-info="notice">Notice</th></tr></thead>
             <tbody>
               {list.map((m) => {
                 const url = noticeUrl(m.notice_id)

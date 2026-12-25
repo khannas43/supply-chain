@@ -7,7 +7,8 @@ import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID } from '../prototype/data'
 import { SanctionsFlagChip } from '../prototype/parts'
-import { FIELD_LABEL, acknowledge, isWatchedBy, snapOf, unwatch, useWatch, watch } from '../prototype/watch'
+import { FIELD_LABEL, acknowledge, isWatchedBy, producerValues, snapOf, unwatch, useWatch, watch, watchedCountry, watchedName } from '../prototype/watch'
+import { countryLabel, crediblProducers, ensureProducers, isCrediblProducer } from '../data/credibl/producers'
 import { usePilot, watchersOf } from '../prototype/pilot'
 import { ROLE_LABEL, type Role } from '../auth/roles'
 
@@ -24,7 +25,10 @@ export function Watchlist() {
   const editor = can('watch.edit')
   const [add, setAdd] = useState('')
   const ids = Object.keys(watched)
+  ensureProducers()
+  const producers = crediblProducers().filter((p) => !(p.id in watched))
   const choices = SUPPLIERS.filter((s) => !(s.id in watched))
+  const watchesProducer = ids.some(isCrediblProducer)
   // the strip names only what is on the page: the watched suppliers, and anything listed that came from a simulated event
   const simulated = pilot.notifications.some((n) => n.simulated) || [...notices, ...pilot.changes].some((n) => /simulat/i.test(n.source))
 
@@ -33,7 +37,7 @@ export function Watchlist() {
       <PageHead title="Watchlist and notifications">
         Suppliers you want to hear about. Any change to a watched supplier shows here, and in the bell at the top right.
       </PageHead>
-      <DataStrip credibl={ids.length ? ['C-09'] : []} representative={ids.some((id) => !id.startsWith('cr-')) ? ['suppliers'] : []} simulated={simulated ? ['risk event changes'] : []}>Changes come from what you do in the app and from the simulated event on Risk event and mitigation. Notices are in-app only.</DataStrip>
+      <DataStrip credibl={watchesProducer ? ['C-05', 'C-07', 'C-09'] : ids.length ? ['C-09'] : []} representative={ids.some((id) => !isCrediblProducer(id)) ? ['suppliers'] : []} simulated={simulated ? ['risk event changes'] : []}>Changes come from what you do in the app and from the simulated event on Risk event and mitigation. Notices are in-app only.</DataStrip>
 
       <section className="card" data-testid="watch-add">
         <header><h2>Watch a supplier</h2></header>
@@ -42,11 +46,12 @@ export function Watchlist() {
             <div className="field"><label htmlFor="wl-add">Watch a supplier</label>
               <select id="wl-add" value={add} onChange={(e) => setAdd(e.target.value)}>
                 <option value="">Choose a supplier…</option>{choices.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.country})</option>)}
+                {producers.length > 0 && <optgroup label="Credibl producers">{producers.map((p) => <option key={p.id} value={p.id}>{p.company} ({countryLabel(p.country)})</option>)}</optgroup>}
               </select></div>
             <button className="btn primary" disabled={!add} onClick={() => { watch(add, user.name); setAdd('') }}>Watch</button>
           </div>
         ) : <p className="muted small">Your role can read the watchlist but not change it.</p>}
-        <p className="muted small" style={{ marginBottom: 0 }} data-testid="watch-definition">A change is any difference in headline rating, sanctions or RMI status, qualification, quote, data completeness or supplier record since you last marked it as seen.</p>
+        <p className="muted small" style={{ marginBottom: 0 }} data-testid="watch-definition">A change is any difference in headline rating, sanctions or RMI status, qualification, quote, data completeness or supplier record since you last marked it as seen. For a Credibl producer it is its producer band, sanctions result, stage or capacity.</p>
       </section>
 
       {!ids.length ? (
@@ -60,18 +65,22 @@ export function Watchlist() {
               <tbody>
                 {ids.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
-                  const now = snapOf(s)
+                  const producer = isCrediblProducer(id)
+                  const now = !producer && s ? snapOf(s) : null
+                  const values = producer ? producerValues(id) : null
+                  const name = watchedName(id)
                   const count = notices.filter((n) => n.supplierId === id).length
                   return (
                     <tr key={id}>
-                      <td><Link to={`/suppliers/${id}`}>{s.name}</Link><div className="muted small">{s.country}</div><SanctionsFlagChip s={s} /></td>
+                      <td>{s ? <Link to={`/suppliers/${id}`}>{name}</Link> : name}<div className="muted small">{watchedCountry(id)}</div>{s && <SanctionsFlagChip s={s} />}
+                        {values && <div className="muted small" data-testid={`producer-now-${id}`}>{!s ? 'Credibl’s registry is not loaded.' : `Band ${values.band ?? 'not loaded'} · sanctions ${(values.screening ?? 'not loaded').toLowerCase()} · ${values.stage ?? 'stage not loaded'} · capacity ${values.capacity ?? 'not loaded'}`}</div>}</td>
                       <td className="small">{formatTime(watched[id].since)}</td><td>{watched[id].by}</td>
-                      <td>{now.headline}</td><td>{now.qualification}</td><td className="small">{now.quote}</td>
+                      <td>{now ? now.headline : <span className="muted">None held</span>}</td><td>{now ? now.qualification : <span className="muted">None held</span>}</td><td className="small">{now ? now.quote : <span className="muted">None held</span>}</td>
                       <td className="small" data-testid={`watchers-${id}`}>{watchersOf(id).length ? watchersOf(id).map((w) => w.user).join(', ') : <span className="muted">Team watch (no named follower)</span>}</td>
                       <td>{count ? <span className="badge b-warn">{count} unseen</span> : <span className="muted">None</span>}</td>
                       <td>{editor && (isWatchedBy(id, user.name)
-                        ? <button className="btn" onClick={() => unwatch(id, user.name)} aria-label={`Stop watching ${s.name}`}>Stop watching</button>
-                        : <button className="btn" onClick={() => watch(id, user.name)} aria-label={`Follow ${s.name}`}>Follow</button>)}</td>
+                        ? <button className="btn" onClick={() => unwatch(id, user.name)} aria-label={`Stop watching ${name}`}>Stop watching</button>
+                        : <button className="btn" onClick={() => watch(id, user.name)} aria-label={`Follow ${name}`}>Follow</button>)}</td>
                     </tr>
                   )
                 })}

@@ -3,7 +3,7 @@
 // that the named persona can open the screen and that what the step says to show is there and usable. Every /api request is blocked.
 // Run against the demo build:  APP_URL=http://127.0.0.1:5190 node walkthrough.mjs     (screenshots go to e2e/out/walkthrough/)
 import fs from 'node:fs'
-import { APP, OUT, launch, reporter } from './lib.mjs'
+import { APP, OUT, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const SHOTS = OUT + 'walkthrough/'; fs.mkdirSync(SHOTS, { recursive: true })
@@ -24,7 +24,7 @@ async function become(user) {
   else { await p.locator('.user-trigger').click(); await p.getByRole('menuitemradio', { name: new RegExp(NAME[user]) }).click() }
   await p.locator('.user-trigger').waitFor(); who = user
 }
-const open = async (route) => { await p.locator(`nav a[href="${route}"]`).first().click({ timeout: 3000 }).catch(async () => { await p.goto(`${APP}${route}`) }); await p.waitForSelector('.page-head h1, .center-card h1', { timeout: 8000 }); await p.waitForTimeout(250) }
+const open = async (route) => { await p.locator(`nav a[href="${route}"]`).first().click({ timeout: 3000 }).catch(async () => { await p.goto(`${APP}${route}`) }); await p.waitForSelector('.page-head h1, .center-card h1', { timeout: 8000 }); await p.waitForTimeout(250); if (route === '/market') await openSections(p) }
 const shot = (n) => p.screenshot({ path: `${SHOTS}step-${String(n).padStart(2, '0')}.png`, fullPage: true }).catch(() => undefined)
 const text = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 const can = async (loc) => (await loc.count()) > 0 && (await loc.first().isEnabled())

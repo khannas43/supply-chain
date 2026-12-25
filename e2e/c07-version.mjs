@@ -1,7 +1,7 @@
 // C7-04: a new published C-07 version updates the current ratings and leaves issued decision packs unchanged.
 // The new version is simulated by rewriting the C-07 country answer the browser receives (the server side is in pytest): dataset c07_risk_scores@2, China one band worse.
 // Dev suite (replay API, dev sign-in).   APP_URL=http://127.0.0.1:5180 node c07-version.mjs
-import { as, launch, reporter, resetStores } from './lib.mjs'
+import { as, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -24,7 +24,7 @@ await p.route('**/api/credibl/answers/c07', async (route) => {
   return route.fulfill({ response: res, json: out })
 })
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
-const goto = async (path, id = 'u-analyst-a') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(400) }
+const goto = async (path, id = 'u-analyst-a') => { await p.goto(as(path, id)); await p.waitForSelector('.page-head h1'); await p.waitForTimeout(400); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const risk = async (code) => (await p.locator(`[data-testid="risk-${code}"]`).innerText()).replace(/\s+/g, ' ')
 
 // version 1: China is Amber, band 3

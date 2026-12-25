@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/InfoTip'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -31,16 +32,16 @@ export function CommodityBasic({ pack }: { pack: Pack }) {
       </div>
 
       <div className="grid tiles">
-        <div className="tile"><h3>Product forms</h3><div className="big">{c.forms.length}</div><div className="sub">{c.forms.map((f) => f.form).join(', ')}</div></div>
-        <div className="tile"><h3>Risk indicators</h3><div className="big">{c.risks.length}</div><div className="sub">across {new Set(c.risks.map((r) => r.dimension)).size} dimensions</div></div>
-        <div className="tile"><h3>Sources</h3><div className="big">{c.sources.length}</div><div className="sub">none connected yet</div></div>
-        <div className="tile"><h3>Scenarios</h3><div className="big">{c.scenarios.length}</div><div className="sub">{c.scenarios.length ? c.scenarios.map((s) => s.name).join(', ') : 'none defined'}</div></div>
+        <div className="tile"><h3>Product forms <InfoTip id="productForm" /></h3><div className="big">{c.forms.length}</div><div className="sub">{c.forms.map((f) => f.form).join(', ')}</div></div>
+        <div className="tile"><h3>Risk indicators <InfoTip id="riskOrIndicator" /></h3><div className="big">{c.risks.length}</div><div className="sub">across {new Set(c.risks.map((r) => r.dimension)).size} dimensions</div></div>
+        <div className="tile"><h3>Sources <InfoTip id="tSources" /></h3><div className="big">{c.sources.length}</div><div className="sub">none connected yet</div></div>
+        <div className="tile"><h3>Scenarios <InfoTip id="scenarioName" /></h3><div className="big">{c.scenarios.length}</div><div className="sub">{c.scenarios.length ? c.scenarios.map((s) => s.name).join(', ') : 'none defined'}</div></div>
       </div>
 
       <section className="card">
         <header><h2>Product forms and units</h2></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Product form</th><th>Trade code (HS)</th><th>Note</th></tr></thead>
+          <thead><tr><th data-info="productForm">Product form</th><th data-info="hsCode">Trade code (HS)</th><th>Note</th></tr></thead>
           <tbody>{c.forms.map((f) => <tr key={f.form}><td>{f.form}</td><td className="mono">{f.hs}</td><td>{f.note}</td></tr>)}</tbody>
         </DataTable></div>
         <p className="muted small">Unit conversions: {c.units.length ? c.units.map((u) => `1 ${u.from} = ${u.factor} ${u.to}`).join('; ') : 'none'}.</p>
@@ -49,7 +50,7 @@ export function CommodityBasic({ pack }: { pack: Pack }) {
       <section className="card">
         <header><h2>Risks and indicators</h2><span className="muted small">Weightings {DIMS.map((d) => `${d.short} ${c.weights[d.id]}%`).join(' · ')}</span></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Risk or indicator</th><th>Scoring dimension</th><th>Source product</th><th>Status</th></tr></thead>
+          <thead><tr><th data-info="riskOrIndicator">Risk or indicator</th><th data-info="scoringDimension">Scoring dimension</th><th data-info="sourceProduct">Source product</th><th data-info="status">Status</th></tr></thead>
           <tbody>{c.risks.map((r) => <tr key={r.name}><td>{r.name}</td><td>{dimLabel(r.dimension)}</td><td className="mono">{r.indicator}</td><td><span className="badge b-neutral">No data connected</span></td></tr>)}</tbody>
         </DataTable></div>
         <p className="muted small" style={{ marginBottom: 0 }}>
@@ -60,7 +61,7 @@ export function CommodityBasic({ pack }: { pack: Pack }) {
       <section className="card">
         <header><h2>Sources</h2></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Source</th><th>Credibl product</th><th>Used as</th><th>Status</th></tr></thead>
+          <thead><tr><th data-info="sourceOf">Source</th><th data-info="crediblProductCol">Credibl product</th><th data-info="usedAs">Used as</th><th data-info="status">Status</th></tr></thead>
           <tbody>{c.sources.map((s) => <tr key={s.name}><td>{s.name}</td><td className="mono">{s.product}</td><td>{s.role}</td><td><span className="badge b-warn">Not connected</span></td></tr>)}</tbody>
         </DataTable></div>
       </section>
