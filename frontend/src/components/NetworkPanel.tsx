@@ -81,7 +81,7 @@ export const NetworkPanel = forwardRef<HTMLElement, PanelProps>(function Network
       {node && <Common x={node} />}
       {link && <Common x={link} />}
       {node?.kind === 'supplier' && <SupplierBody node={node} graph={graph} numbers={numbers} onPick={onPick} />}
-      {node?.kind === 'site' && node.registry && <OwnershipChain chain={chainOf(node.registry)} />}
+      {node?.kind === 'site' && node.registry && <OwnershipChain chain={chainOf(node.registry)} need={node.id} />}
       {node?.kind === 'owner' && <OwnerBody node={node} graph={graph} onPick={onPick} />}
       {node?.kind === 'country' && <CountryBody node={node} numbers={numbers} />}
       {node?.kind === 'plant' && <PlantBody node={node} graph={graph} />}

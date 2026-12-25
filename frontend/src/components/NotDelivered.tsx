@@ -24,7 +24,7 @@ export function NotDelivered({ product, text = 'Not delivered' }: { product: str
   }
   return (
     <>
-      <span className="badge b-sim" title="The firm has not delivered this product. Any value shown for it is an invented stand-in.">{text}</span>
+      <span className="badge b-sim" title="Credibl has not delivered this product. Any value shown for it is an invented stand-in.">{text}</span>
       {ids.length > 0 && <span className="muted small"> {ids.join(', ')}{when}</span>}
     </>
   )

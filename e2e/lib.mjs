@@ -11,8 +11,24 @@ if (!_exists(_samples) || !_ls(_samples).some((f) => f.endsWith('.json'))) {
 
 export const APP = process.env.APP_URL ?? 'http://127.0.0.1:8095'
 export const OUT = new URL('./out/', import.meta.url).pathname
-export const launch = () =>
-  chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+// Pages open with only their first section unfolded. A suite that is not about folding sees every section open: each new context writes the app's own
+// session entry from the list in sections.ts, when there is none. No test-only code in the app. `folds: 'default'` leaves the real defaults.
+const PAGES = [...readFileSync(new URL('../frontend/src/data/sections.ts', import.meta.url), 'utf8').split('export const ALSO_OPEN')[0].matchAll(/^ {2}'?([a-z-]+)'?: \[(.*)\],$/gm)]
+export const SECTIONS = Object.fromEntries(PAGES.map(([, page, ids]) => [page, [...ids.matchAll(/'([^']+)'/g)].map((m) => m[1])]))
+const ALL_OPEN = JSON.stringify(Object.fromEntries(Object.entries(SECTIONS).flatMap(([page, ids]) => ids.map((id) => [`${page}:${id}`, false]))))
+export async function launch({ folds = 'open' } = {}) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true })
+  if (folds === 'open') {
+    const make = browser.newContext.bind(browser)
+    browser.newContext = async (options) => {
+      const ctx = await make(options)
+      await ctx.addInitScript((entry) => { try { if (!sessionStorage.getItem('proto.folds.v2')) sessionStorage.setItem('proto.folds.v2', entry) } catch { /* no storage on this page */ } }, ALL_OPEN)
+      return ctx
+    }
+    browser.newPage = async (options) => (await browser.newContext(options)).newPage()
+  }
+  return browser
+}
 
 export function reporter() {
   const results = []

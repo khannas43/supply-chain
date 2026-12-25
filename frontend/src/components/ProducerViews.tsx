@@ -1,6 +1,7 @@
 // Credibl's real tungsten producers on the Supplier dashboard, and the profile built from Credibl data only.
 // Every field here is something Credibl said. What Credibl does not give is shown as missing with its reason; a quote, a qualification and a logistics
 // rating are not Credibl's, so they read "No quote yet" and "Not assessed" and nothing else.
+import { Fold } from './Fold'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from './DataTable'
@@ -78,7 +79,7 @@ export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[];
   useC09(); useExtras()
   const { selected, toggle, limit, atLimit } = useSelection()
   return (
-    <section className="card" data-testid="credibl-producers">
+    <Fold id="credibl-producers" data-testid="credibl-producers">
       <header><h2>Credibl producers</h2><span className="badge b-ok" data-testid="cr-source-badge">{WORD()}: C-05</span></header>
       <p className="muted small" style={{ margin: '0 0 6px' }}>
         One record per operating company of the tungsten sites in Credibl’s producer registry, with only what Credibl says about it. A figure Credibl does not give shows its reason.
@@ -87,9 +88,9 @@ export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[];
       </p>
       {filters}
       <div className="table-wrap">
-        <DataTable columnsKey="producers" className="stick2">
+        <DataTable noFilterBar columnsKey="producers" className="stick2">
           <thead><tr>
-            <th><span className="sr-only">Select</span></th><th data-info="company">Company</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th><th data-info="sites" data-col="sites" data-col-label="Sites">Sites</th><th data-info="stage" data-col="stage" data-col-label="Stage">Stage</th><th data-info="producerCapacity" data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
+            <th><span className="sr-only">Select</span></th><th data-info="company">Company</th><th data-info="supplierCountry" data-col="country" data-col-label="Country" data-filter>Country</th><th data-info="sites" data-col="sites" data-col-label="Sites">Sites</th><th data-info="stage" data-col="stage" data-col-label="Stage" data-filter>Stage</th><th data-info="producerCapacity" data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
             <th data-info="band" data-col="band" data-col-label="Producer band">Producer band (C-07)</th>{c09Present() && <th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions (C-09)</th>}{present.c12() && <th data-info="hazard" data-col="hazard" data-col-label="Site hazard" data-col-off>Highest site hazard (C-12)</th>}{present.c08() && <th data-info="exports" data-col="exports" data-col-label="Export controls" data-col-off>Export controls (C-08)</th>}<th data-info="quote" data-col="quote" data-col-label="Quote" data-col-off>Quote</th>
           </tr></thead>
           <tbody>
@@ -117,7 +118,7 @@ export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[];
           </tbody>
         </DataTable>
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -151,10 +152,10 @@ export function ProducerProfile({ id }: { id: string }) {
         {on && <Link to="/comparison" className="btn">Open comparison</Link>}
       </div>
 
-      <section className="card" data-testid="producer-identity">
+      <Fold id="producer-identity" data-testid="producer-identity">
         <header><h2>Company and sites</h2><span className="badge b-ok">{WORD()}: C-05</span></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="site">Site</th><th data-info="assetType">Asset type</th><th data-info="siteStage">Stage</th><th data-info="siteCapacity">Capacity</th><th data-info="siteProducts">Products</th></tr></thead>
+          <thead><tr><th data-info="site">Site</th><th data-info="assetType">Asset type</th><th data-info="siteStage" data-filter>Stage</th><th data-info="siteCapacity">Capacity</th><th data-info="siteProducts">Products</th></tr></thead>
           <tbody>{p.sites.map((a) => (
             <tr key={a.site_id}>
               <td>{a.name}<div className="muted small">{a.site_id}</div></td>
@@ -164,45 +165,45 @@ export function ProducerProfile({ id }: { id: string }) {
               <td className="muted">Not reported in C-05</td>
             </tr>))}</tbody>
         </DataTable></div>
-      </section>
+      </Fold>
 
-      <section className="card" data-testid="producer-band">
+      <Fold id="producer-band" data-testid="producer-band">
         <header><h2>Producer band and confidence</h2><span className="badge b-ok">{WORD()}: C-07</span></header>
         <Band p={p} detail />
-      </section>
+      </Fold>
 
       {c09Present() && (
-        <section className="card" data-testid="producer-sanctions">
+        <Fold id="producer-sanctions" need={s.flag === 'listed' || s.flag === 'needs_check'} state={FLAG_WORD[s.flag]} data-testid="producer-sanctions">
           <header><h2>Sanctions result</h2><span className="badge b-ok">{WORD()}: C-09</span></header>
           <div className="row"><C09Badge id={p.id} flag={s.flag} /><span className="muted small">{s.entity ? `${s.entity.name} (${s.entity.country}). Lists checked: ${listsChecked().map((l) => LIST_NAME[l.id] ?? l.label).join(', ')}. Named entities only; ownership is not screened.` : 'Credibl holds no company record for the operator, so it was not screened.'}</span></div>
           {s.entity && <p className="muted small" style={{ marginBottom: 0 }}>{FLAG_WORD[s.flag]}. A flag never removes a supplier from the ranking.</p>}
-        </section>
+        </Fold>
       )}
 
       {present.c12() && (
-        <section className="card" data-testid="producer-hazards">
+        <Fold id="producer-hazards" data-testid="producer-hazards">
           <header><h2>Site hazards</h2><span className="badge b-ok">{WORD()}: C-12</span></header>
           {p.sites.map((a) => { const h = siteHazards(a.site_id); return <p key={a.site_id} className="small" style={{ margin: '0 0 4px' }}>{a.name}: {h?.highest ? `${h.highest.label}, ${h.highest.levelWord.toLowerCase()} (highest)` : 'no hazard level from Credibl'}</p> })}
-        </section>
+        </Fold>
       )}
 
       {exp && (
-        <section className="card" data-testid="producer-export">
+        <Fold id="producer-export" data-testid="producer-export">
           <header><h2>Export controls</h2><span className="badge b-ok">{WORD()}: C-08</span></header>
           <p className="small" style={{ margin: 0 }}>{countryLabel(p.country)}: {exportText(exp)}</p>
-        </section>
+        </Fold>
       )}
 
       {p.sites.map((a) => { const rec = siteRecord(a.site_id, a); return <OwnershipChain key={a.site_id} chain={chainOf(rec.asset, rec.detailStored)} /> })}
 
-      <section className="card" data-testid="producer-not-credibl">
+      <Fold id="producer-not-credibl" data-testid="producer-not-credibl">
         <header><h2>Not held by Credibl</h2></header>
         <dl className="kv small">
           <dt>Quote</dt><dd data-testid="producer-quote">{NO_QUOTE}</dd>
           <dt>Qualification</dt><dd data-testid="producer-qual">{NOT_ASSESSED}</dd>
           <dt>Logistics rating</dt><dd data-testid="producer-logistics">{NOT_ASSESSED}</dd>
         </dl>
-      </section>
+      </Fold>
     </div>
   )
 }

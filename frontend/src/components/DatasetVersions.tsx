@@ -1,3 +1,5 @@
+import { InfoTip } from './InfoTip'
+import { Fold } from './Fold'
 import { DataTable } from './DataTable'
 import { useC09 } from '../data/credibl/c09'
 import { NotDelivered } from './NotDelivered'
@@ -16,11 +18,11 @@ export function DatasetVersions() {
   useC09() // C-09 loads after first paint; this screen follows it
   const rows = datasetRows()
   return (
-    <section className="card" data-testid="dataset-versions">
-      <header><h2>Dataset versions and checks</h2><span className="badge b-ok" title="C-01 versions and checks and the health check">{crediblBadge('C-01, C-02')}</span></header>
+    <Fold id="dataset-versions" data-testid="dataset-versions">
+      <header><h2>Dataset versions and checks <InfoTip id="secDatasets" /></h2><span className="badge b-ok" title="C-01 versions and checks and the health check">{crediblBadge('C-01, C-02')}</span></header>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th data-info="dqProduct">Product</th><th data-info="datasetVersion">Dataset version</th><th data-info="published">Published</th><th data-info="checksum">Checksum</th><th data-info="checks">Checks</th><th data-info="behind">Sources behind it</th></tr></thead>
+          <thead><tr><th data-info="dqProduct" data-filter>Product</th><th data-info="datasetVersion">Dataset version</th><th data-info="published">Published</th><th data-info="checksum">Checksum</th><th data-info="checks">Checks</th><th data-info="behind">Sources behind it</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.product}>
@@ -71,6 +73,6 @@ export function DatasetVersions() {
           </>
         )
       })()}
-    </section>
+    </Fold>
   )
 }

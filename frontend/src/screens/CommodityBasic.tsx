@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -38,33 +39,33 @@ export function CommodityBasic({ pack }: { pack: Pack }) {
         <div className="tile"><h3>Scenarios <InfoTip id="scenarioName" /></h3><div className="big">{c.scenarios.length}</div><div className="sub">{c.scenarios.length ? c.scenarios.map((s) => s.name).join(', ') : 'none defined'}</div></div>
       </div>
 
-      <section className="card">
+      <Fold id="forms">
         <header><h2>Product forms and units</h2></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="productForm">Product form</th><th data-info="hsCode">Trade code (HS)</th><th>Note</th></tr></thead>
+          <thead><tr><th data-info="productForm" data-filter>Product form</th><th data-info="hsCode">Trade code (HS)</th><th>Note</th></tr></thead>
           <tbody>{c.forms.map((f) => <tr key={f.form}><td>{f.form}</td><td className="mono">{f.hs}</td><td>{f.note}</td></tr>)}</tbody>
         </DataTable></div>
         <p className="muted small">Unit conversions: {c.units.length ? c.units.map((u) => `1 ${u.from} = ${u.factor} ${u.to}`).join('; ') : 'none'}.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="risks">
         <header><h2>Risks and indicators</h2><span className="muted small">Weightings {DIMS.map((d) => `${d.short} ${c.weights[d.id]}%`).join(' · ')}</span></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="riskOrIndicator">Risk or indicator</th><th data-info="scoringDimension">Scoring dimension</th><th data-info="sourceProduct">Source product</th><th data-info="status">Status</th></tr></thead>
+          <thead><tr><th data-info="riskOrIndicator">Risk or indicator</th><th data-info="scoringDimension">Scoring dimension</th><th data-info="sourceProduct">Source product</th><th data-info="status" data-filter>Status</th></tr></thead>
           <tbody>{c.risks.map((r) => <tr key={r.name}><td>{r.name}</td><td>{dimLabel(r.dimension)}</td><td className="mono">{r.indicator}</td><td><span className="badge b-neutral">No data connected</span></td></tr>)}</tbody>
         </DataTable></div>
         <p className="muted small" style={{ marginBottom: 0 }}>
           Thresholds: {c.thresholds.map((t) => `${dimLabel(t.dimension)} green below ${t.green}, red above ${t.red}`).join('; ')}.
         </p>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="sources">
         <header><h2>Sources</h2></header>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="sourceOf">Source</th><th data-info="crediblProductCol">Credibl product</th><th data-info="usedAs">Used as</th><th data-info="status">Status</th></tr></thead>
+          <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="crediblProductCol">Credibl product</th><th data-info="usedAs">Used as</th><th data-info="status" data-filter>Status</th></tr></thead>
           <tbody>{c.sources.map((s) => <tr key={s.name}><td>{s.name}</td><td className="mono">{s.product}</td><td>{s.role}</td><td><span className="badge b-warn">Not connected</span></td></tr>)}</tbody>
         </DataTable></div>
-      </section>
+      </Fold>
     </div>
   )
 }

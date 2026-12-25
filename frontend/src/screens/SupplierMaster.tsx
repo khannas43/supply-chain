@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { STAGE_LABELS } from '../data/stage'
 import { DataTable } from '../components/DataTable'
@@ -72,7 +73,7 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
   const dis = !editable
   return (
     <>
-      <section className="card">
+      <Fold id="supplier" need={id}>
         <header><h2>{s.name}</h2><span className="muted small">{s.country} · {s.assetType}, {s.stage.toLowerCase()} · <Link to={`/suppliers/${id}`}>open profile</Link></span></header>
         {errors.length > 0 && <div className="notice" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
         <div className="filters">
@@ -118,13 +119,13 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
           {dis && <span className="muted small">Your role can view but not change the Supplier Master.</span>}
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Scores, sanctions screening and registry facts come from Credibl and are not edited here. Which identifiers are mandatory is still to be agreed; a supplier with none is matched by name and goes to Data review if the name is uncertain.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="qualification">
         <header><h2>Qualification by product form</h2><span className="muted small">Confirmed by the client’s Engineering/Quality Lead; entered by the delivery team</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="productForm">Form</th><th data-info="qualStatus">Status</th><th data-info="evidenceCol">Evidence</th><th data-info="confirmedBy">Confirmed by</th><th data-info="validFrom">Valid from</th><th data-info="enteredBy">Entered by</th></tr></thead>
+            <thead><tr><th data-info="productForm" data-filter>Form</th><th data-info="qualStatus" data-filter>Status</th><th data-info="evidenceCol">Evidence</th><th data-info="confirmedBy" data-filter>Confirmed by</th><th data-info="validFrom">Valid from</th><th data-info="enteredBy" data-filter>Entered by</th></tr></thead>
             <tbody>
               {(rec.forms ?? s.forms).map((f) => {
                 const r = rec.qualifications[f]
@@ -158,19 +159,19 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
             {qErr && <p className="bad-text small" role="alert">{qErr}</p>}
           </>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="versions">
         <header><h2>Version history</h2><span className="muted small">{rec.versions.length} version{rec.versions.length === 1 ? '' : 's'}</span></header>
         {rec.versions.length === 0 ? <div className="empty">No changes recorded yet. The preloaded representative record is unchanged.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Version</th><th>When</th><th>Who</th><th data-info="changesMade">Changes</th></tr></thead>
+              <thead><tr><th>Version</th><th>When</th><th data-filter>Who</th><th data-info="changesMade">Changes</th></tr></thead>
               <tbody>{rec.versions.map((v) => <tr key={v.version}><td>v{v.version}</td><td>{formatTime(v.at)}</td><td>{v.by}</td><td className="small">{v.changes.map((c) => <div key={c}>{c}</div>)}</td></tr>)}</tbody>
             </DataTable>
           </div>
         )}
-      </section>
+      </Fold>
     </>
   )
 }
@@ -193,7 +194,7 @@ function NewSupplier({ prefill, onDone, onCancel }: { prefill: string; onDone: (
     onDone(createSupplier({ name: f.name, legalName: f.legalName, country: f.country, assetType: f.assetType, stage: f.stage, forms: f.forms, capacityT: cap }, user.name))
   }
   return (
-    <section className="card">
+    <Fold id="add-supplier" need>
       <header><h2>Add a supplier</h2><button className="btn" onClick={onCancel}>Cancel</button></header>
       {errs.length > 0 && <div className="notice" role="alert">{errs.map((e) => <div key={e}>{e}</div>)}</div>}
       <div className="filters">
@@ -210,7 +211,7 @@ function NewSupplier({ prefill, onDone, onCancel }: { prefill: string; onDone: (
         <span style={{ flex: 1 }} /><button className="btn primary" onClick={create}>Create supplier</button>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>A new supplier has no Credibl scores and sanctions screening is pending, so it shows as Not yet screened (not clear) and is not scored until data arrive.</p>
-    </section>
+    </Fold>
   )
 }
 
@@ -279,8 +280,8 @@ export function SupplierMaster() {
         <div className="row" style={{ marginBottom: 6 }}><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={() => { reset(); setQ('') }} /></div>
         <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={() => { reset(); setQ('') }} />
         <div className="table-wrap">
-          <DataTable>
-            <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th data-info="supplierName">Supplier</th><th data-info="supplierCountry">Country</th><th data-info="identifiers">Identifiers</th><th data-info="aliases">Aliases</th><th data-info="registryLink">Registry link</th>{c09Present() && <th data-info="screening">Sanctions screening</th>}<th data-info="forms">Forms</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="recordVersion">Version</th></tr></thead>
+          <DataTable noFilterBar>
+            <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th data-info="supplierName">Supplier</th><th data-info="supplierCountry" data-filter>Country</th><th data-info="identifiers">Identifiers</th><th data-info="aliases">Aliases</th><th data-info="registryLink">Registry link</th>{c09Present() && <th data-info="screening">Sanctions screening</th>}<th data-info="forms">Forms</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="recordVersion">Version</th></tr></thead>
             <tbody>
               {rows.map((s) => {
                 const r = recordOf(s.id)

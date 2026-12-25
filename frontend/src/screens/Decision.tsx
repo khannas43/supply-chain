@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
+import { useEffect, useMemo, useState } from 'react'
 import { useC09 } from '../data/credibl/c09'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
@@ -6,7 +8,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DataStrip, repOfSelection } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, SANCTIONS_FLAG_LABEL, STATUS_LABEL, SUPPLIER_BY_ID, compare, isSanctionsFlagged, sanctionsFlagOf, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
-import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
+import { buildPack, editDraft, issuePack, recordReview, refreshDecision, resetDecision, submitForReview, useDecision, useSaving, type IssuedPack, type PackData } from '../prototype/pack'
 import { RagBadge } from '../prototype/parts'
 import { WhyLine, overallWhy } from '../prototype/why'
 import { useC07Numbers } from '../prototype/c07'
@@ -124,7 +126,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       <Section n={2} title="Suppliers considered">
         <p className="small" style={{ margin: '0 0 6px' }} data-testid="pack-best-line"><strong>Best choice:</strong> {p.bestChoice ? p.bestChoice.line : 'Not recorded: this pack was issued before the best choice was kept.'}{p.bestChoice && p.bestChoice.ids.length > 0 && !p.bestChoice.ids.includes(p.recommendation.id) && <> The recommended supplier is not the best choice; the recommendation and its recorded rationale stand.</>}</p>
         <div className="table-wrap"><DataTable hidePagerUpTo={10}>
-          <thead><tr><th data-info="supplierName">Supplier</th><th data-info="status">Status</th><th data-info="bestChoice">Best choice</th><th data-info="sanctionsFlag">Sanctions flag</th><th data-info="reason">Reason</th><th data-info="landedCost">Total landed cost</th><th data-info="priceBasis">Price basis</th><th data-info="dataShare">Data</th><th data-info="confidence">Confidence</th></tr></thead>
+          <thead><tr><th data-info="supplierName">Supplier</th><th data-info="status" data-filter>Status</th><th data-info="bestChoice">Best choice</th><th data-info="sanctionsFlag">Sanctions flag</th><th data-info="reason">Reason</th><th data-info="landedCost">Total landed cost</th><th data-info="priceBasis">Price basis</th><th data-info="dataShare">Data</th><th data-info="confidence" data-filter>Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
               <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === STATUS_LABEL.excluded || c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
@@ -144,7 +146,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           <strong>Price reference:</strong> {p.priceReference ? joinParts([`${p.priceReference.label}, ${usd(p.priceReference.usdPerT)} per tonne`, p.priceReference.detail, p.priceReference.notice]) : PRICE_UNRECORDED}
         </p>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="dataShare">Data</th><th data-info="confidence">Confidence</th></tr></thead>
+          <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="dataShare">Data</th><th data-info="confidence" data-filter>Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /><WhyLine text={overallWhy(r.dims, r.overall)} id={`pack-${r.id}`} /></td>
               {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}
@@ -161,7 +163,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 
       <Section n={5} title="Robustness">
         <div className="table-wrap"><DataTable>
-          <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result">Result</th></tr></thead>
+          <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result" data-filter>Result</th></tr></thead>
           <tbody>{p.robustness.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? 'none ranked'}</td><td>{r.same ? 'Same leader' : 'Leader changes'}</td></tr>)}</tbody></DataTable></div>
       </Section>
 
@@ -181,7 +183,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           <div key={d.name} style={{ marginBottom: 12 }}>
             <strong>{d.name}</strong> <span className="muted small">{d.country}</span>
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="metric">Metric</th><th data-info="score">Score</th><th data-info="sourceOf">Source</th><th data-info="asOfDate">As of</th></tr></thead>
+              <thead><tr><th data-info="metric">Metric</th><th data-info="score">Score</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
                 <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.c07 && !c07Numbers ? undefined : m.score} />}</td>
@@ -260,12 +262,26 @@ export function Decision() {
   const recId = draft.recommendId && rankedIds.includes(draft.recommendId) ? draft.recommendId : null
   const rationaleOk = draft.rationale.trim().length >= 10
   const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale, priceBasis, dataBasis }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv, priceBasis, dataBasis])
-  const confirmed = draft.review?.outcome === 'confirmed'
-  const awaiting = draft.submitted && !draft.review
+  const { saving, failed } = useSaving()
+  const reviewing = saving === 'confirm' || saving === 'return'
+  // nothing reads as done until the server has confirmed it
+  const review = reviewing ? null : draft.review
+  const submitted = draft.submitted && saving !== 'submit'
+  const confirmed = review?.outcome === 'confirmed'
+  const awaiting = (submitted || reviewing) && !review
+  const shownPacks = saving === 'issue' ? packs.slice(0, -1) : packs
+  // another person may submit or review while this page is open
+  const typing = () => ['why', 'rec'].includes(document.activeElement?.id ?? '')
+  useEffect(() => {
+    const read = () => { void refreshDecision(typing) }
+    window.addEventListener('focus', read)
+    const timer = draft.submitted && !draft.review ? window.setInterval(read, 15000) : undefined
+    return () => { window.removeEventListener('focus', read); window.clearInterval(timer) }
+  }, [draft.submitted, draft.review])
   const sameUser = draft.recordedBy === user.name
   const stale = draft.recommendId && !recId
 
-  const status = confirmed ? ['b-ok', 'Reviewed and confirmed'] : draft.review?.outcome === 'returned' ? ['b-bad', 'Returned for changes'] : awaiting ? ['b-warn', 'Awaiting second-person review'] : ['b-neutral', 'Draft']
+  const status = confirmed ? ['b-ok', 'Reviewed and confirmed'] : review?.outcome === 'returned' ? ['b-bad', 'Returned for changes'] : awaiting ? ['b-warn', 'Awaiting second-person review'] : ['b-neutral', 'Draft']
 
   return (
     <div className="page">
@@ -274,7 +290,7 @@ export function Decision() {
       </PageHead>
       <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-08', 'C-11', 'C-12']} representative={repOfSelection(selected)}>The pack prints to PDF and downloads a CSV summary; PDF, Excel or both is still to be confirmed. Saved comparisons are built: they are the decision snapshot a simulated event is re-scored against. Formal client approval is still to come.</DataStrip>
 
-      <section className="card">
+      <Fold id="recommendation" need={reqIssues.length > 0 || overLimit || stale || failed === 'submit'}>
         <header><h2>Recommendation</h2><span className={`badge ${status[0]}`}>{status[1]}</span></header>
         {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete: {reqIssues.join(' ')} <Link to="/requirement">Complete it</Link>.</div>}
         {limit != null && selected.length > limit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
@@ -296,17 +312,19 @@ export function Decision() {
               <textarea id="why" rows={3} value={draft.rationale} onChange={(e) => editDraft({ rationale: e.target.value })} placeholder="Why this supplier, and what the buyer should watch." />
             </div>
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn primary" onClick={() => submitForReview(user.name)} disabled={!recId || !rationaleOk || draft.submitted || confirmed}>Submit for review</button>
+              <button className="btn primary" onClick={() => submitForReview(user.name)} disabled={!recId || !rationaleOk || draft.submitted || confirmed || !!saving}>{saving === 'submit' ? 'Saving…' : 'Submit for review'}</button>
               {!recId || !rationaleOk ? <span className="muted small">Choose a supplier and write a rationale to submit.</span> : null}
               {draft.recordedBy && <span className="muted small">Recorded by {draft.recordedBy}{draft.recordedAt && `, ${formatTime(draft.recordedAt)}`}</span>}
             </div>
           </>
         )}
-      </section>
+        {failed === 'submit' && <div className="notice" role="alert" data-testid="save-failed">The recommendation was not submitted: the server did not confirm the save. What you wrote is still here; try again.</div>}
+      </Fold>
 
-      <section className="card">
-        <header><h2>Second-person review</h2></header>
-        {!draft.submitted && !draft.review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
+      <Fold id="review" need={(awaiting && !sameUser) || failed === 'confirm' || failed === 'return'} state={awaiting ? 'Awaiting review' : review ? (confirmed ? 'Confirmed' : 'Returned') : null}>
+        <header><h2>Second-person review <InfoTip id="secReview" /></h2></header>
+        {(failed === 'confirm' || failed === 'return') && <div className="notice" role="alert" data-testid="save-failed">The review was not saved: the server did not confirm it. Your comment is still here; try again.</div>}
+        {!awaiting && !review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
         {awaiting && (
           <>
             <p style={{ marginTop: 0 }}>Awaiting review of the recommendation by a second team member.</p>
@@ -316,36 +334,37 @@ export function Decision() {
                 <>
                   <div className="field"><label htmlFor="rc">Review comment</label><textarea id="rc" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} /></div>
                   <div className="row" style={{ marginTop: 10 }}>
-                    <button className="btn primary" onClick={() => { recordReview(user.name, 'confirmed', comment); setComment('') }}>Confirm the comparison and pack</button>
-                    <button className="btn" onClick={() => { recordReview(user.name, 'returned', comment); setComment('') }} disabled={comment.trim() === ''} title={comment.trim() === '' ? 'Say what needs changing' : undefined}>Return for changes</button>
+                    <button className="btn primary" disabled={!!saving} onClick={() => recordReview(user.name, 'confirmed', comment, () => setComment(''))}>{saving === 'confirm' ? 'Saving…' : 'Confirm the comparison and pack'}</button>
+                    <button className="btn" onClick={() => recordReview(user.name, 'returned', comment, () => setComment(''))} disabled={comment.trim() === '' || !!saving} title={comment.trim() === '' ? 'Say what needs changing' : undefined}>{saving === 'return' ? 'Saving…' : 'Return for changes'}</button>
                   </div>
                 </>
               )}
           </>
         )}
-        {draft.review && (
+        {review && (
           <p style={{ margin: 0 }}>
-            <span className={`badge ${draft.review.outcome === 'confirmed' ? 'b-ok' : 'b-bad'}`}>{draft.review.outcome === 'confirmed' ? 'Confirmed' : 'Returned'}</span> by {draft.review.by}, {formatTime(draft.review.at)}.
-            {draft.review.comment && <> “{draft.review.comment}”</>}
-            {draft.review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
+            <span className={`badge ${review.outcome === 'confirmed' ? 'b-ok' : 'b-bad'}`}>{review.outcome === 'confirmed' ? 'Confirmed' : 'Returned'}</span> by {review.by}, {formatTime(review.at)}.
+            {review.comment && <> “{review.comment}”</>}
+            {review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
           </p>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
-        <header><h2>Issue the pack</h2><span className="muted small">{packs.length} issued so far</span></header>
+      <Fold id="issue" need={(confirmed && !!preview) || exportMsg || failed === 'issue'}>
+        <header><h2>Issue the pack</h2><span className="muted small">{shownPacks.length} issued so far</span></header>
         {exportMsg && <div className="notice" role="alert">{exportMsg}</div>}
+        {failed === 'issue' && <div className="notice" role="alert" data-testid="save-failed">The pack was not issued: the server did not confirm it. Try again.</div>}
         <div className="row">
-          <button className="btn primary" disabled={!confirmed || !preview} onClick={() => preview && issuePack(user.name, preview)}>Issue pack version {packs.length + 1}</button>
+          <button className="btn primary" disabled={!confirmed || !preview || !!saving} onClick={() => preview && issuePack(user.name, preview)}>{saving === 'issue' ? 'Saving…' : `Issue pack version ${packs.length + 1}`}</button>
           {!confirmed && <span className="muted small">A pack can be issued only after the review is confirmed.</span>}
           <button className="btn" onClick={resetDecision} disabled={!draft.recommendId && !draft.rationale}>Start a new decision</button>
         </div>
-        {packs.length > 0 && (
+        {shownPacks.length > 0 && (
           <div className="table-wrap" style={{ marginTop: 12 }}>
             <DataTable>
-              <thead><tr><th>Version</th><th data-info="issued">Issued</th><th>By</th><th data-info="reviewedBy">Reviewed by</th><th data-info="recommended">Recommended</th><th /></tr></thead>
+              <thead><tr><th>Version</th><th data-info="issued">Issued</th><th data-filter>By</th><th data-info="reviewedBy" data-filter>Reviewed by</th><th data-info="recommended">Recommended</th><th /></tr></thead>
               <tbody>
-                {[...packs].reverse().map((k) => (
+                {[...shownPacks].reverse().map((k) => (
                   <tr key={k.version}>
                     <td><strong>v{k.version}</strong></td><td>{formatTime(k.issuedAt)}</td><td>{k.issuedBy}</td><td>{k.reviewedBy}</td><td>{k.data.recommendation.name}</td>
                     <td className="row"><button className="btn" onClick={() => setViewing(k)}>Open</button>
@@ -356,24 +375,24 @@ export function Decision() {
             </DataTable>
           </div>
         )}
-      </section>
+      </Fold>
 
       {viewing && (
-        <section className="card" aria-label={`Issued pack version ${viewing.version}`}>
+        <Fold id="pack-view" need={viewing?.version} aria-label={`Issued pack version ${viewing.version}`}>
           <header>
             <h2>Issued pack v{viewing.version} <span className="badge b-ok">Issued, read-only</span></h2>
             <span className="row no-print"><button className="btn" onClick={() => window.print()}>Print or save as PDF</button><button className="btn" onClick={() => setViewing(null)}>Close</button></span>
           </header>
           <p className="muted small" style={{ marginTop: 0 }}>Issued {formatTime(viewing.issuedAt)} by {viewing.issuedBy}; reviewed by {viewing.reviewedBy}. This snapshot does not change when quotes or weightings change.</p>
           <PackView p={viewing.data} withhold />
-        </section>
+        </Fold>
       )}
 
       {preview && !viewing && (
-        <section className="card">
+        <Fold id="preview">
           <header><h2>Pack preview</h2><span className="badge b-warn">Not issued</span></header>
           <PackView p={preview} />
-        </section>
+        </Fold>
       )}
     </div>
   )

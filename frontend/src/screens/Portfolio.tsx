@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -71,11 +72,11 @@ export function Portfolio() {
         <div className="tile"><h3>Need attention <InfoTip id="tAttention" /></h3><div className="big">{open + rows.reduce((a, r) => a + r.unseen, 0)}</div><div className="sub">{open} review items, {rows.reduce((a, r) => a + r.unseen, 0)} watchlist changes</div></div>
       </div>
 
-      <section className="card">
+      <Fold id="by-commodity">
         <header><h2>By commodity</h2></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="commodity">Commodity</th><th data-info="pack">Pack</th><th data-info="supplierCount">Suppliers</th><th data-info="green">Green</th><th data-info="amber">Amber</th><th data-info="red">Red</th><th data-info="insufficient">Insufficient data</th><th data-info="unknown">Unknown</th><th data-info="completeness">Data completeness</th><th data-info="watched">Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th data-info="commodity" data-filter>Commodity</th><th data-info="pack">Pack</th><th data-info="supplierCount">Suppliers</th><th data-info="green">Green</th><th data-info="amber">Amber</th><th data-info="red">Red</th><th data-info="insufficient">Insufficient data</th><th data-info="unknown">Unknown</th><th data-info="completeness">Data completeness</th><th data-info="watched">Watched</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.commodity}>
@@ -92,7 +93,7 @@ export function Portfolio() {
           </DataTable>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Ratings are each supplier's headline, the worst of its three risk dimensions. Only commodities you are entitled to are listed; others never appear here.</p>
-      </section>
+      </Fold>
     </div>
   )
 }

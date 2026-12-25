@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -25,7 +26,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
   const changedKeys = Object.keys(edit).filter((k) => edit[k] !== item.raw[k])
 
   return (
-    <section className="card" aria-label={`Review item ${item.id}`}>
+    <Fold id={`review-item:${item.id}`} need={open && editable} state={open ? 'Waiting' : 'Resolved'} aria-label={`Review item ${item.id}`}>
       <header>
         <h2 style={{ fontSize: 15 }}>{CODE_LABEL[item.code]}: {item.raw.supplier}</h2>
         <span className="row"><span className={`badge ${SEV[item.severity]}`}>{item.severity} severity</span><span className={`badge ${STATE[item.state][0]}`}>{STATE[item.state][1]}</span></span>
@@ -59,7 +60,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
           <h3 style={{ margin: '12px 0 6px' }}>{item.kind === 'supplier_match' ? 'Registry candidates' : 'Possible suppliers'}</h3>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th data-info="candidate">Candidate</th>{item.kind === 'supplier_match' && <><th data-info="matchConfidence">Confidence</th><th data-info="registryRecord">Registry record</th></>}<th /></tr></thead>
+              <thead><tr><th data-info="candidate">Candidate</th>{item.kind === 'supplier_match' && <><th data-info="matchConfidence" data-filter>Confidence</th><th data-info="registryRecord">Registry record</th></>}<th /></tr></thead>
               <tbody>
                 {item.candidates.map((c, i) => (
                   <tr key={i}>
@@ -108,7 +109,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
       <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
         {item.events.map((e, i) => <li key={i}>{formatTime(e.at)} · {e.by} · <strong>{e.action}</strong>: {e.detail}</li>)}
       </ul>
-    </section>
+    </Fold>
   )
 }
 

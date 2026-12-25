@@ -1,3 +1,4 @@
+import { Fold } from './Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { formatTime } from './ui'
@@ -17,7 +18,7 @@ export function CrediblConnection() {
   const label = FEEDS.find((f) => f.code === open)?.label
 
   return (
-    <section className="card">
+    <Fold id="credibl-connection">
       <header><h2>Credibl connection</h2><span className="muted small">{FEEDS.filter((f) => f.delivered).length} of {FEEDS.length} products delivered · simulated pull</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>Each Credibl product is pulled on its own schedule and its fields are mapped onto the platform's own. Records that cannot be mapped go to the quarantine on Source health. Prototype: a pull is simulated with representative counts and illustrative payloads; the Credibl sandbox and real payloads are still to come (CQ-21, CQ-22).</p>
       <div className="row">
@@ -27,7 +28,7 @@ export function CrediblConnection() {
       </div>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th data-info="dqProduct">Product</th><th data-info="schedule">Schedule</th><th data-info="lastPull">Last good pull</th><th data-info="lastAttempt">Last attempt</th><th data-info="fetched">Fetched</th><th data-info="mapped">Mapped</th><th data-info="quarantined">Quarantined</th><th data-info="result">Result</th></tr></thead>
+          <thead><tr><th data-info="dqProduct" data-filter>Product</th><th data-info="schedule">Schedule</th><th data-info="lastPull">Last good pull</th><th data-info="lastAttempt">Last attempt</th><th data-info="fetched">Fetched</th><th data-info="mapped">Mapped</th><th data-info="quarantined">Quarantined</th><th data-info="result" data-filter>Result</th></tr></thead>
           <tbody>
             {FEEDS.map((f) => {
               const a = sync.attempt[f.code], g = sync.lastGood[f.code]
@@ -74,6 +75,6 @@ export function CrediblConnection() {
           </>
         )}
       </div>
-    </section>
+    </Fold>
   )
 }

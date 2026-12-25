@@ -60,7 +60,7 @@ const SANC: Record<Sanctions, [string, string]> = { clear: ['b-ok', 'Clear'], re
 /** Marks a value whose product the firm has not delivered. Always shown, on either data basis. Renders nothing for a delivered product. */
 export function StandInBadge({ product }: { product: string }) {
   const label = standInLabel(product)
-  return label ? <span className="badge b-sim" title="The firm has not delivered this product. The value shown is invented, for layout only.">{label}</span> : null
+  return label ? <span className="badge b-sim" title="Credibl has not delivered this product. The value shown is invented, for layout only.">{label}</span> : null
 }
 /** One line saying which data basis the scores on this screen use. The basis is chosen on Comparison and every screen follows it. */
 export function DataBasisNote() {

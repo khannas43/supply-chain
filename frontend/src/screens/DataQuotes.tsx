@@ -1,3 +1,5 @@
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
 import { useMemo, useRef, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { CrediblConnection } from '../components/CrediblConnection'
@@ -96,11 +98,11 @@ export function DataQuotes() {
       </PageHead>
       <DataStrip credibl={['C-05', 'C-09']} representative={['quotes']}>Quotes are representative until the client loads its own: load them from CSV or an Excel .xlsx workbook (first sheet).</DataStrip>
 
-      <section className="card">
+      <Fold id="credibl-products">
         <header><h2>Credibl data products</h2><span className="muted small">Status and freshness</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="dqProduct">Product</th><th data-info="dqContent">Content</th><th data-info="sourceOf">Source</th><th data-info="asOfRule">As of and rule</th><th data-info="refreshed">Refreshed</th><th data-info="status">Status</th></tr></thead>
+            <thead><tr><th data-info="dqProduct" data-filter>Product</th><th data-info="dqContent">Content</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfRule">As of and rule</th><th data-info="refreshed">Refreshed</th><th data-info="status" data-filter>Status</th></tr></thead>
             <tbody>
               {fresh.map((f, i) => (
                 <tr key={i}>
@@ -112,10 +114,10 @@ export function DataQuotes() {
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
 
 
-      <section className="card">
+      <Fold id="load-quotes">
         <header><h2>Load client quotes</h2><span className="muted small">Mapping {MAPPING_VERSION}</span></header>
         <div className="row">
           <input ref={fileRef} type="file" accept=".csv,text/csv,.xlsx" onChange={(e) => onFile(e.target.files?.[0])} aria-label="Quote file" disabled={!editable} />
@@ -146,7 +148,7 @@ export function DataQuotes() {
             <h3 style={{ margin: '16px 0 6px' }}>Row check: {file.name}</h3>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>Line</th><th data-info="fileSupplier">Supplier in file</th><th data-info="matchedTo">Matched to</th><th data-info="unitPrice">Unit price (USD/t)</th><th data-info="freight">Freight</th><th data-info="insurance">Insurance</th><th data-info="handling">Handling</th><th data-info="tariff">Tariff</th><th data-info="terms">Terms</th><th data-info="lead">Lead</th><th data-info="result">Result</th></tr></thead>
+                <thead><tr><th>Line</th><th data-info="fileSupplier">Supplier in file</th><th data-info="matchedTo">Matched to</th><th data-info="unitPrice">Unit price (USD/t)</th><th data-info="freight">Freight</th><th data-info="insurance">Insurance</th><th data-info="handling">Handling</th><th data-info="tariff">Tariff</th><th data-info="terms">Terms</th><th data-info="lead">Lead</th><th data-info="result" data-filter>Result</th></tr></thead>
                 <tbody>
                   {parsed.rows.map((r) => (
                     <tr key={r.line}>
@@ -175,14 +177,14 @@ export function DataQuotes() {
             </div>
           </>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="selected-quotes">
         <header><h2>Quotes for the selected suppliers</h2><span className="muted small">{formatSelectionCount(selected.length, limit)} · {requirement.volumeT} t {requirement.form}</span></header>
         {selected.length === 0 ? <div className="empty">No suppliers selected. <Link to="/suppliers">Choose from the dashboard</Link>.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th data-info="supplierName">Supplier</th><th data-info="quoteStatus">Quote</th><th data-info="unitPrice">Unit price</th><th data-info="freight">Freight</th><th data-info="insurance">Insurance</th><th data-info="handling">Handling</th><th data-info="tariff">Tariff</th><th data-info="terms">Terms</th><th data-info="lead">Lead</th><th data-info="quoteDate">Quote date</th><th data-info="sourceOf">Source</th><th data-info="landedCost">Landed cost</th><th /></tr></thead>
+              <thead><tr><th data-info="supplierName">Supplier</th><th data-info="quoteStatus">Quote</th><th data-info="unitPrice">Unit price</th><th data-info="freight">Freight</th><th data-info="insurance">Insurance</th><th data-info="handling">Handling</th><th data-info="tariff">Tariff</th><th data-info="terms">Terms</th><th data-info="lead">Lead</th><th data-info="quoteDate">Quote date</th><th data-info="sourceOf" data-filter>Source</th><th data-info="landedCost">Landed cost</th><th /></tr></thead>
               <tbody>
                 {selected.map((id) => {
                   const s = SUPPLIER_BY_ID[id]
@@ -213,28 +215,28 @@ export function DataQuotes() {
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>A missing freight or tariff value is treated as unknown, not zero: the landed cost is marked incomplete and excludes it, confidence is lower, and the price score cannot be better than neutral until the quote is completed. Costs that are not supplied, such as financing or storage, are not estimated.</p>
-      </section>
+      </Fold>
 
       <div className="row"><Link to="/comparison" className="btn primary">Continue to the comparison</Link><span className="muted small">Suppliers without a quote are priced from the reference and marked indicative.</span></div>
 
-      <section className="card">
+      <Fold id="load-history">
         <header><h2>Load history</h2><button className="btn" onClick={() => resetQuotes(user.name)} disabled={!editable || log.length === 0}>Reset to the sample</button></header>
         {log.length === 0 ? <div className="empty">No file loaded yet. The preloaded representative quotes are in use.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>When</th><th>Who</th><th>File</th><th data-info="accepted">Accepted</th><th data-info="rejected">Rejected</th><th>Note</th></tr></thead>
+              <thead><tr><th>When</th><th data-filter>Who</th><th>File</th><th data-info="accepted">Accepted</th><th data-info="rejected">Rejected</th><th>Note</th></tr></thead>
               <tbody>{log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.file}</td><td>{e.accepted}</td><td>{e.rejected}</td><td className="small">{e.note ?? ''}</td></tr>)}</tbody>
             </DataTable>
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>Expected columns: {FIELDS.map((f) => f.column).join(', ')}.</p>
-      </section>
+      </Fold>
 
       <CrediblConnection />
 
       {can('feed.simulate') && (
-        <section className="card">
-          <header><h2>Feed loss demonstration</h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
+        <Fold id="feed-loss">
+          <header><h2>Feed loss demonstration <InfoTip id="secFeedLoss" /></h2><span className="muted small">{Object.keys(lostNow).length ? `${Object.keys(lostNow).length} feed${Object.keys(lostNow).length === 1 ? '' : 's'} marked as lost` : 'All feeds working'}</span></header>
           <p className="muted small" style={{ marginTop: 0 }}>Mark a Credibl feed as lost to see what a real outage would look like: every value from that feed shows its last-known figure with a Stale marker and its date, and the rest of the platform keeps working. Restore it afterwards. Only delivered products are listed: a product that has not been delivered cannot be lost.</p>
           <div className="row" role="group" aria-label="Credibl feeds">
             {LOSABLE_FEEDS.map((f) => {
@@ -247,7 +249,7 @@ export function DataQuotes() {
               )
             })}
           </div>
-        </section>
+        </Fold>
       )}
     </div>
   )

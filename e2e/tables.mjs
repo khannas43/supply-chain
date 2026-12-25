@@ -1,5 +1,6 @@
 // Every table pages (10, 20, 50 or 100 rows) and sorts from any header. Checked on each screen that has tables.
 // Usage:  APP_URL=http://127.0.0.1:5180 node tables.mjs
+import { readFileSync } from 'node:fs'
 import { APP, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
@@ -163,6 +164,84 @@ await grid.locator('tbody tr:not([hidden])').getByRole('button', { name: /^Remov
 ok('Remove product form: stays on a page that still has rows', (await grid.locator('tbody tr:not([hidden])').count()) >= 1 && (await formsPager.locator('[role=status]').innerText()).includes(' of '))
 
 const real = errors.filter((e) => !/401/.test(e)) // the stubbed sign-in has no token, so the Source health API calls answer 401
+// ---- the search box and pick lists (25 Dec): a filter only hides rows ----
+{
+  await resetStores()
+  const go = async (path, who = A) => { await p.goto(as(path, who)); await p.locator('.page h1').first().waitFor(); await p.waitForTimeout(900) }
+  await go('/requirement')
+  const card = p.locator('section.card', { has: p.locator('[data-testid="fold-suppliers-to-compare"]') })
+  const shownRows = () => card.locator('tbody tr:not([hidden])').allInnerTexts()
+  const bar = card.getByTestId('table-filter')
+  const chosen = () => card.locator('tbody input[type=checkbox]:checked').count()
+  const before = await chosen()
+  ok('a table of more than 5 rows has a search box and pick lists', (await bar.count()) === 1 && (await bar.getByLabel('Filter by Country').count()) === 1)
+  const paging = card.getByRole('button', { name: 'Next page' })
+  await paging.click(); await p.waitForTimeout(200)
+  await bar.getByLabel('Filter by Country').selectOption('China'); await p.waitForTimeout(300)
+  const china = await shownRows()
+  ok('a pick list keeps only its value, says how many of how many, and returns to page 1', china.length > 0 && china.every((r) => r.includes('China')) && /Showing \d+ of 21/.test(await bar.innerText()) && /Page 1 of/.test(await card.locator('.pager').innerText()), await bar.innerText())
+  await bar.getByLabel('Search this table').fill('zzzz'); await p.waitForTimeout(300)
+  ok('a filter that matches nothing says so', (await shownRows()).length === 0 && (await card.getByTestId('filter-none').count()) === 1)
+  ok('and the selection is untouched', (await chosen()) >= 0 && /selected/.test(await card.innerText()))
+  await p.reload(); await p.waitForTimeout(1200)
+  ok('the filter is kept for the session', (await bar.getByLabel('Search this table').inputValue()) === 'zzzz')
+  await bar.getByRole('button', { name: 'Clear filters' }).click(); await p.waitForTimeout(300)
+  ok('clearing brings every row back, with the same suppliers selected', !/Showing/.test(await bar.innerText()) && (await chosen()) === before, `${before}`)
+
+  await go('/taxonomy')
+  const tax = p.locator('section.card', { has: p.getByTestId('table-filter') }).first()
+  const all = await tax.locator('tbody tr:not([hidden])').count()
+  const owner = await tax.getByLabel('Filter by Owner').locator('option').nth(1).innerText()
+  await tax.getByLabel('Filter by Owner').selectOption(owner); await p.waitForTimeout(300)
+  const some = await tax.locator('tbody tr:not([hidden])').allInnerTexts()
+  ok('taxonomy: a pick list filters', some.length > 0 && some.length < all && some.every((r) => r.includes(owner)), `${some.length} of ${all} for ${owner}`)
+  const word = some[0].split(/\s+/)[0]
+  await tax.getByLabel('Search this table').fill(word); await p.waitForTimeout(300)
+  ok('taxonomy: the search filters too', (await tax.locator('tbody tr:not([hidden])').allInnerTexts()).every((r) => r.toLowerCase().includes(word.toLowerCase())), word)
+
+  await go('/access')
+  const users = p.getByRole('table', { name: 'Users' })
+  const ub = p.locator('section.card', { has: users }).getByTestId('table-filter')
+  await ub.getByLabel('Filter by Role').selectOption({ index: 1 }); await p.waitForTimeout(300)
+  const first = users.locator('tbody tr:not([hidden])').first()
+  const who = await first.locator('td').first().innerText()
+  const n = await users.locator('tbody tr:not([hidden])').count()
+  const role = first.locator('select').nth(1)
+  const other = await role.locator('option').evaluateAll((o) => o.map((x) => x.value).find((v) => v !== o[0].parentElement.value))
+  await role.selectOption(other); await p.waitForTimeout(600)
+  ok('editable table: a row that is edited stays, though it no longer matches', (await users.locator('tbody tr:not([hidden])').count()) === n && (await users.locator('tbody tr:not([hidden])').first().innerText()).includes(who.split('\n')[0]))
+  await p.fill('#nu-id', 'added.person'); await p.fill('#nu-name', 'Added Person')
+  await p.getByRole('button', { name: /Add user/ }).click(); await p.waitForTimeout(700)
+  ok('editable table: adding a row clears the filter', (await ub.getByLabel('Filter by Role').inputValue()) === '' && !/Showing/.test(await ub.innerText()))
+
+  // Comparison and what is exported from it do not change with a filter on
+  await resetStores()
+  const ranks = () => p.locator('table.rank tbody tr:not([hidden])').evaluateAll((rows) => Object.fromEntries(rows.map((r) => [r.cells[1].innerText.split('\n')[0], `${r.cells[0].innerText}|${r.cells[3].innerText}`])))
+  await go('/comparison')
+  const full = await ranks()
+  await p.getByTestId('flt-country').selectOption({ index: 1 }); await p.waitForTimeout(400)
+  const part = await ranks()
+  ok('Comparison: a filter leaves every rank and score as it was', Object.keys(part).length > 0 && Object.keys(part).length < Object.keys(full).length && Object.entries(part).every(([k, v]) => full[k] === v), JSON.stringify(part))
+  await go('/decision')
+  await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.'); await p.getByRole('button', { name: 'Submit for review' }).click(); await p.getByText('Awaiting second-person review').waitFor()
+  await go('/decision', 'u-analyst-a'); await p.getByRole('button', { name: 'Confirm the comparison and pack' }).click(); await p.getByText('Reviewed and confirmed').waitFor()
+  await p.getByRole('button', { name: 'Issue pack version 1' }).click(); await p.getByText('1 issued so far').waitFor()
+  const csv = async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /CSV/ }).first().click()]); return readFileSync(await d.path(), 'utf8') }
+  const plain = await csv()
+  // Comparison's own filter lives while the app stays open, so move inside the app: no page load
+  const inApp = async (path) => {
+    const shut = p.locator('nav .nav-parent[aria-expanded="false"]')
+    for (let i = await shut.count(); i > 0; i--) await shut.first().click()
+    await p.locator(`nav a[href^="${path}"]`).first().click(); await p.waitForTimeout(900)
+  }
+  await inApp('/comparison')
+  await p.getByTestId('flt-country').selectOption({ index: 1 }); await p.waitForTimeout(300)
+  await inApp('/decision')
+  const filtered = await csv()
+  await inApp('/comparison')
+  ok('the exported CSV is the same with a Comparison filter still on', plain.length > 100 && filtered === plain && (await p.getByTestId('flt-country').inputValue()) !== (await p.getByTestId('flt-country').locator('option').first().getAttribute('value')))
+  await resetStores()
+}
 ok('no page errors', real.length === 0, real.join(' | '))
 await ctx.close()
 

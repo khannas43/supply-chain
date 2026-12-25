@@ -170,11 +170,11 @@ export function SupplierDashboard() {
 
       {view === 'list' && f.source !== 'credibl' && <section className="card" data-testid="representative-suppliers">
         <div className="table-wrap">
-          <DataTable columnsKey="suppliers" className="stick2 fit">
+          <DataTable noFilterBar columnsKey="suppliers" className="stick2 fit">
             <thead>
               <tr>
                 <th><span className="sr-only">Select</span></th>
-                <th data-info="supplier">Supplier</th><th data-info="headline" className="col-headline" data-col="headline" data-col-label="Headline">Headline</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th>
+                <th data-info="supplier">Supplier</th><th data-info="headline" className="col-headline" data-col="headline" data-col-label="Headline">Headline</th><th data-info="supplierCountry" data-col="country" data-col-label="Country" data-filter>Country</th>
                 <th data-info="asset" data-col="asset" data-col-label="Asset and stage">Asset and stage</th>
                 <th data-info="capacity" data-col="capacity" data-col-label="Capacity">Capacity (t/yr)<div><span className="badge b-sim" title="Representative (client candidate): a client candidate has no matching registry record, so its capacity is a representative value">Representative</span></div></th>
                 <th data-info="qualification" data-col="qualification" data-col-label="Qualification">Qualification ({requirement.form})</th><th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>

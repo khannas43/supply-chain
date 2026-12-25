@@ -37,7 +37,7 @@ export function EditGrid<T extends object>({ label, columns, rows, onChange, edi
     <div className="table-wrap">
       <DataTable className="edit-grid" aria-label={label} editable={editable} focusRowIndex={focusRow} onFocusRowDone={() => setFocusRow(null)}>
         <thead>
-          <tr>{columns.map((c) => <th key={c.key} data-info={c.info}>{c.label}</th>)}{editable && makeRow && <th><span className="sr-only">Remove</span></th>}</tr>
+          <tr>{columns.map((c) => <th key={c.key} data-info={c.info} data-filter={c.type === 'select' || undefined}>{c.label}</th>)}{editable && makeRow && <th><span className="sr-only">Remove</span></th>}</tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (

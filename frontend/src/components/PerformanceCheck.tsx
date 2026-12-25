@@ -1,3 +1,5 @@
+import { InfoTip } from './InfoTip'
+import { Fold } from './Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { auditRecord } from '../prototype/audit'
@@ -42,15 +44,15 @@ export function PerformanceCheck() {
   const worst = run ? Math.max(...run.rows.map((x) => x.ms), run.page ?? 0) : 0
   const pass = run ? worst <= TARGET_MS : null
   return (
-    <section className="card">
-      <header><h2>Performance check</h2><span className="muted small">Target: ready within {TARGET_MS / 1000} seconds</span></header>
+    <Fold id="performance">
+      <header><h2>Performance check <InfoTip id="secPerformance" /></h2><span className="muted small">Target: ready within {TARGET_MS / 1000} seconds</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>Runs the comparison on this device at each size and shows how long it takes. Prototype: it uses simulated suppliers in memory only, not live data, so the build repeats it on the agreed dataset (CQ-02).</p>
       <div className="row"><button className="btn primary" onClick={go} disabled={!can('config.edit')}>Run the check</button>{run && <span className="muted small">Last run {formatTime(run.at)} by {run.by}</span>}</div>
       {run && (
         <>
           <div className="table-wrap">
             <DataTable aria-label="Performance results">
-              <thead><tr><th data-info="suppliersCompared">Suppliers compared</th><th data-info="timeMs">Time (ms)</th><th data-info="shareTarget">Share of the 3 s target</th><th data-info="result">Result</th></tr></thead>
+              <thead><tr><th data-info="suppliersCompared">Suppliers compared</th><th data-info="timeMs">Time (ms)</th><th data-info="shareTarget">Share of the 3 s target</th><th data-info="result" data-filter>Result</th></tr></thead>
               <tbody>
                 {run.rows.map((r) => <tr key={r.n}><td>{r.n}</td><td>{r.ms}</td><td>{Math.max(0.01, Math.round((r.ms / TARGET_MS) * 10000) / 100)}%</td><td><span className={`badge ${r.ms <= TARGET_MS ? 'b-ok' : 'b-bad'}`}>{r.ms <= TARGET_MS ? 'Within target' : 'Too slow'}</span></td></tr>)}
                 {run.page != null && <tr><td>Page load (this visit)</td><td>{run.page}</td><td>{Math.round((run.page / TARGET_MS) * 100)}%</td><td><span className={`badge ${run.page <= TARGET_MS ? 'b-ok' : 'b-bad'}`}>{run.page <= TARGET_MS ? 'Within target' : 'Too slow'}</span></td></tr>}
@@ -62,6 +64,6 @@ export function PerformanceCheck() {
           </p>
         </>
       )}
-    </section>
+    </Fold>
   )
 }

@@ -1,3 +1,5 @@
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { api } from '../api/client'
@@ -32,14 +34,14 @@ function Readiness() {
   const done = items.filter((i) => i.status === 'confirmed').length
   return (
     <>
-      <section className="card">
-        <header><h2>Credibl and input readiness</h2><span className="muted small">{done} of {items.length} confirmed</span></header>
+      <Fold id="readiness">
+        <header><h2>Credibl and input readiness <InfoTip id="secReadiness" /></h2><span className="muted small">{done} of {items.length} confirmed</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>
           Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
         </p>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="readyArea">Area</th><th data-info="readyItem">Item</th><th data-info="why_matters">Why it matters</th><th>Ref</th><th data-info="owner">Owner</th><th data-info="status">Status</th><th>Note</th></tr></thead>
+            <thead><tr><th data-info="readyArea" data-filter>Area</th><th data-info="readyItem">Item</th><th data-info="why_matters">Why it matters</th><th>Ref</th><th data-info="owner" data-filter>Owner</th><th data-info="status" data-filter>Status</th><th>Note</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
@@ -66,16 +68,16 @@ function Readiness() {
           </DataTable>
         </div>
         {!editable && <p className="muted small" style={{ marginBottom: 0 }}>Your role can view but not change readiness.</p>}
-      </section>
-      <section className="card">
+      </Fold>
+      <Fold id="readiness-changes">
         <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
         {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
           <div className="table-wrap"><DataTable>
-            <thead><tr><th>When</th><th>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
+            <thead><tr><th>When</th><th data-filter>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
             <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
           </DataTable></div>
         )}
-      </section>
+      </Fold>
     </>
   )
 }
@@ -84,14 +86,14 @@ function Licences() {
   const rows = licenceRows()
   const unconfirmed = rows.filter((r) => r.rule.tier === 'unconfirmed').length
   return (
-    <section className="card">
+    <Fold id="licences">
       <header><h2>Source licences</h2><span className="muted small">{rows.length} sources · {unconfirmed} to be confirmed</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>
         What each source allows on screen and in an export. The display and export rules are proposed; Credibl must confirm data rights before client-facing exports are accepted. An item whose licence is not confirmed is shown with a flag and withheld from exports.
       </p>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th data-info="sourceOf">Source</th><th data-info="usedFor">Used for</th><th data-info="licenceRecorded">Licence as recorded</th><th data-info="tier">Tier</th><th data-info="onScreen">On screen</th><th data-info="inExports">In exports</th><th data-info="asOfDate">As of</th></tr></thead>
+          <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="usedFor">Used for</th><th data-info="licenceRecorded">Licence as recorded</th><th data-info="tier">Tier</th><th data-info="onScreen">On screen</th><th data-info="inExports">In exports</th><th data-info="asOfDate">As of</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
@@ -107,7 +109,7 @@ function Licences() {
           </tbody>
         </DataTable>
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -193,7 +195,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="sourceOf">Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state">State</th><th /></tr></thead>
+              <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state" data-filter>State</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
@@ -243,7 +245,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {runs.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="run">Run</th><th data-info="sourceOf">Source</th><th data-info="started">Started</th><th data-info="status">Status</th><th data-info="accepted">Accepted</th><th data-info="duplicate">Duplicate</th><th data-info="quarantined">Quarantined</th><th>Note</th></tr></thead>
+              <thead><tr><th data-info="run">Run</th><th data-info="sourceOf" data-filter>Source</th><th data-info="started">Started</th><th data-info="status" data-filter>Status</th><th data-info="accepted">Accepted</th><th data-info="duplicate">Duplicate</th><th data-info="quarantined">Quarantined</th><th>Note</th></tr></thead>
               <tbody>{runs.data.map((r) => (
                 <tr key={r.id}>
                   <td className="mono">{r.id}</td><td>{name(r.sourceId)}</td><td>{formatTime(r.startedAt)}</td>
@@ -291,7 +293,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {dead.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="record">Record</th><th data-info="sourceOf">Source</th><th data-info="received">Received</th><th data-info="reason">Reason</th><th data-info="attempts">Attempts</th></tr></thead>
+              <thead><tr><th data-info="record">Record</th><th data-info="sourceOf" data-filter>Source</th><th data-info="received">Received</th><th data-info="reason">Reason</th><th data-info="attempts">Attempts</th></tr></thead>
               <tbody>{dead.data.map((d) => (
                 <tr key={d.id}><td className="mono">{d.id}</td><td>{d.sourceName}</td><td>{formatTime(d.receivedAt)}</td><td>{d.reason}<div className="muted small mono">{d.objectKey}</div></td><td>{d.attempts}</td></tr>
               ))}</tbody>
@@ -301,8 +303,8 @@ export function Sources() {
       )}
 
       {tab === 'queue' && (
-        <section className="card">
-          <header><h2>Processing queue</h2></header>
+        <Fold id="queue">
+          <header><h2>Processing queue <InfoTip id="secQueue" /></h2></header>
           {queue.data === null ? <div className="muted" role="status">Loading…</div> : (
             <dl className="kv">
               <dt>Worker backlog</dt><dd>{queue.data.workerBacklog} message{queue.data.workerBacklog === 1 ? '' : 's'} waiting{queue.data.oldestPendingSeconds != null && <span className="muted small"> (oldest {queue.data.oldestPendingSeconds} s)</span>}</dd>
@@ -311,7 +313,7 @@ export function Sources() {
               <dt>NiFi</dt><dd className={queue.data.nifi === 'connected' ? '' : 'muted'}>{queue.data.nifi === 'connected' ? 'Connected' : 'Not connected yet. Flow status and a link to NiFi will appear here.'}</dd>
             </dl>
           )}
-        </section>
+        </Fold>
       )}
     </div>
   )

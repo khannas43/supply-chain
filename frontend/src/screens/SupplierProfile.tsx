@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { InfoTip } from '../components/InfoTip'
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
@@ -114,11 +115,11 @@ function RepresentativeProfile() {
         <div className="tile"><h3>Data completeness <InfoTip id="completeness" /></h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
       </div>
 
-      <section className="card">
+      <Fold id="status">
         <header><h2>Status, origin and ownership</h2><SectionLabel representative="identity, qualification" />{chain && <SectionLabel credibl="C-05" />}<span className="muted small">Unknown fields stay unknown</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Item</th><th>Value</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceOf">Source</th><th data-info="asOfDate">As of</th></tr></thead>
+            <thead><tr><th>Item</th><th>Value</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th></tr></thead>
             <tbody>
               {rows.map((x) => (
                 <tr key={x.item}>
@@ -131,15 +132,15 @@ function RepresentativeProfile() {
         </div>
         <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values for products not yet delivered, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
         <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
-      </section>
+      </Fold>
 
       <div className="row"><SectionLabel credibl="C-08" /><ExportLine country={s.country} /></div>
       <SanctionsBlock supplierId={s.id} name={s.name} />
       <SiteHazardsCard s={s} />
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
-      {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2><SectionLabel credibl="C-07" /></header><ProducerScoreNote s={s} detail /></section>}
+      {match && <Fold id="producer-risk" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2><SectionLabel credibl="C-07" /></header><ProducerScoreNote s={s} detail /></Fold>}
 
-      <section className="card">
+      <Fold id="risk-profile">
         <header><h2>Risk profile</h2><SectionLabel representative="suppliers" /><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>
         {DIMS.filter((d) => d.id !== 'price').map((d) => {
           const v = dimensionScore(s, d.id, requirement.volumeT)
@@ -150,7 +151,7 @@ function RepresentativeProfile() {
             </div>
           )
         })}
-      </section>
+      </Fold>
 
       <div className="row"><SectionLabel representative="quotes" /></div>
       <CostBuildUp s={s} />

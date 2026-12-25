@@ -6,7 +6,7 @@ import { APP, OUT, launch, reporter, resetStores } from './lib.mjs'
 await resetStores()
 
 const { ok, finish } = reporter()
-const browser = await launch()
+const browser = await launch({ folds: 'default' })
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 // CHANGED (expected, not loosened): the sign-in page is always Dark (25 Dec). Light is saved here to show that it does not follow it.
 await ctx.addInitScript(() => { try { if (!localStorage.getItem('proto.theme.v1')) localStorage.setItem('proto.theme.v1', 'light') } catch { /* ignore */ } })

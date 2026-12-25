@@ -1,5 +1,6 @@
 // How C-12 site hazards, C-11 route status and C-08 export controls look on the screens. They are evidence beside a rating, never a score.
 // Nothing here renders when the product is not stored (the demo builds, or its switch is off), so the screens keep their old shape.
+import { Fold } from './Fold'
 import { Link } from 'react-router-dom'
 import { SectionLabel } from './DataStrip'
 import { DataTable } from './DataTable'
@@ -20,7 +21,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
   const site = registryMatch(s)
   const h = site ? siteHazards(site.site_id) : null
   return (
-    <section className="card" data-testid="site-hazards">
+    <Fold id="site-hazards" data-testid="site-hazards">
       <header><h2>Site hazards (C-12)</h2><SectionLabel credibl="C-12" /><span className="muted small">{h?.dataset ?? 'C-12'}{h?.methodology ? `, method ${h.methodology}` : ''}</span></header>
       <p className="muted small" style={{ margin: '0 0 6px' }}>{PROPOSED_NOTE} Hazard levels describe the site's district, not a forecast. They do not change the supplier's rating.</p>
       {!site && <p data-testid="site-hazards-none" className="muted">No registry site is linked to this supplier, so there is no hazard answer to show.</p>}
@@ -28,7 +29,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
       {h && (
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="hazardName">Hazard</th><th data-info="hazardLevel">Level</th><th data-info="sourceOf">Source</th><th data-info="hazardDate">Date</th></tr></thead>
+            <thead><tr><th data-info="hazardName">Hazard</th><th data-info="hazardLevel">Level</th><th data-info="sourceOf" data-filter>Source</th><th data-info="hazardDate">Date</th></tr></thead>
             <tbody>
               {h.rows.map((r) => (
                 <tr key={r.id} data-testid={`hazard-${r.id}`}>
@@ -42,7 +43,7 @@ export function SiteHazardsCard({ s }: { s: Sup }) {
           </DataTable>
         </div>
       )}
-    </section>
+    </Fold>
   )
 }
 
@@ -105,7 +106,7 @@ export function ChinaMeasuresPanel() {
   const list = measuresInForce('CN')
   const c = connection('c08')
   return (
-    <section className="card" data-testid="china-measures">
+    <Fold id="china-measures" data-testid="china-measures">
       <header><h2>Chinese export measures in force today (C-08)</h2><span className="muted small">{c?.dataset ?? 'C-08'}</span></header>
       <p className="muted small" style={{ margin: '0 0 6px' }}>Evidence from published notices, shown beside the scenario. The scenario is still a what-if: these measures do not set its severity. {PROPOSED_NOTE}</p>
       {list.length === 0 ? <p className="muted" data-testid="china-measures-none">None in force on the day of the answer.</p> : (
@@ -131,6 +132,6 @@ export function ChinaMeasuresPanel() {
           </DataTable>
         </div>
       )}
-    </section>
+    </Fold>
   )
 }

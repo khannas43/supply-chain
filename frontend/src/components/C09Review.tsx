@@ -1,3 +1,4 @@
+import { Fold } from './Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from './DataTable'
@@ -92,7 +93,7 @@ export function C09Review({ filter }: { filter: Filter }) {
   const hitRows = filter === 'open' ? waiting.map((w) => ({ ...w, review: null as HitReview | null })) : filter === 'done' ? decided : [...waiting.map((w) => ({ ...w, review: null as HitReview | null })), ...decided]
   const shown = matches.filter((m) => (filter === 'all' ? true : filter === 'open' ? m.state === 'needs_review' : m.state !== 'needs_review' && m.state !== 'confirmed_identifier'))
   return (
-    <section className="card" data-testid="c09-review">
+    <Fold id="c09" need={editable && (waiting.length > 0 || matches.some((m) => m.state === 'needs_review'))} state={`${waiting.length + matches.filter((m) => m.state === 'needs_review').length} waiting`} data-testid="c09-review">
       <header><h2>Possible sanctions matches</h2><span className="badge b-ok">{crediblBadge('C-09')}</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>A supplier name that scores 0.85 or more against a company Credibl knows is shown for a person to check. A confirm or reject is recorded in the audit log with your name, the time and your reason. The supplier stays in every comparison either way.</p>
       {!editable && <div className="notice info" data-testid="c09-viewonly">Your role can view but not confirm or reject possible matches.</div>}
@@ -100,7 +101,7 @@ export function C09Review({ filter }: { filter: Filter }) {
       {hitRows.length === 0 ? <div className="empty" data-testid="c09-hit-empty">{filter === 'open' ? 'No list entry is waiting for review.' : 'No list entry decided yet.'}</div> : (
         <div className="table-wrap" data-testid="c09-hits">
           <DataTable>
-            <thead><tr><th data-info="company">Company</th><th data-info="listEntry">List entry</th><th data-info="matchWith">Match</th><th data-info="matchState">State</th><th data-info="reviewDecision">Decision</th></tr></thead>
+            <thead><tr><th data-info="company">Company</th><th data-info="listEntry">List entry</th><th data-info="matchWith">Match</th><th data-info="matchState" data-filter>State</th><th data-info="reviewDecision">Decision</th></tr></thead>
             <tbody>{hitRows.map((r) => <HitRow key={`${r.entity.entity_id}-${r.hit.designation_key}-${r.review?.state ?? 'w'}`} entity={r.entity} hit={r.hit} review={r.review} editable={editable} />)}</tbody>
           </DataTable>
         </div>
@@ -109,11 +110,11 @@ export function C09Review({ filter }: { filter: Filter }) {
       {shown.length === 0 ? <div className="empty" data-testid="c09-empty">{filter === 'open' ? 'No possible matches are waiting.' : 'Nothing decided yet.'}</div> : (
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th data-info="yourSupplier">Your supplier</th><th data-info="crediblCompany">Credibl company</th><th data-info="matchWith">Match</th><th data-info="screening">Company screening</th><th data-info="matchState">State</th><th data-info="reviewDecision">Decision</th></tr></thead>
+            <thead><tr><th data-info="yourSupplier">Your supplier</th><th data-info="crediblCompany">Credibl company</th><th data-info="matchWith">Match</th><th data-info="screening">Company screening</th><th data-info="matchState" data-filter>State</th><th data-info="reviewDecision">Decision</th></tr></thead>
             <tbody>{shown.map((m) => <Row key={`${m.id}-${m.state}`} m={m} editable={editable} />)}</tbody>
           </DataTable>
         </div>
       )}
-    </section>
+    </Fold>
   )
 }

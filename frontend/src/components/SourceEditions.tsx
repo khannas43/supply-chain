@@ -20,11 +20,11 @@ export function SourceEditions() {
   const co = corrections(year)
   const rows = co.rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()))
   return (
-    <Fold screen="market" id="source-editions" defaultShut data-testid="source-editions">
+    <Fold id="source-editions" data-testid="source-editions">
       <header><h2>Source editions and corrections</h2><span className="badge b-ok" title="The editions list and the 2021 country list (C-02)">{crediblBadge('C-02')}</span></header>
       <div className="table-wrap">
-        <DataTable>
-          <thead><tr><th data-info="edition">Edition</th><th data-info="covers">Covers years</th><th data-info="released">Released</th><th data-info="loaded">Loaded</th><th data-info="corrections">Corrections</th><th data-info="checksum">Checksum</th><th data-info="editionStatus">Status</th></tr></thead>
+        <DataTable noFilterBar>
+          <thead><tr><th data-info="edition">Edition</th><th data-info="covers">Covers years</th><th data-info="released">Released</th><th data-info="loaded">Loaded</th><th data-info="corrections">Corrections</th><th data-info="checksum">Checksum</th><th data-info="editionStatus" data-filter>Status</th></tr></thead>
           <tbody>
             {ed.rows.map((r) => (
               <tr key={r.edition} data-testid={`edition-${r.edition}`}>
@@ -52,8 +52,8 @@ export function SourceEditions() {
       {co.rows.length === 0 && <p className="muted" data-testid="revision-none">No mine production figure for {co.year} was revised.</p>}
       {co.rows.length > 0 && rows.length === 0 && <p className="muted">No revised figure for that country in {co.year}.</p>}
       <div className="table-wrap" hidden={rows.length === 0}>
-        <DataTable>
-          <thead><tr><th data-info="country">Country</th><th data-info="earlier">Earlier edition said</th><th data-info="now">Now</th></tr></thead>
+        <DataTable noFilterBar>
+          <thead><tr><th data-info="country" data-filter>Country</th><th data-info="earlier">Earlier edition said</th><th data-info="now">Now</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.code ?? r.name} data-testid={`correction-${r.code ?? 'other'}`}>

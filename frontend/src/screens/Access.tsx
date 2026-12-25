@@ -1,3 +1,5 @@
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -66,7 +68,7 @@ export function Access() {
       </PageHead>
       <DataStrip><span className="badge b-neutral" title="PRD v4: customer and commodity entitlements are Phase 2; in the MVP access is limited to the named team (open query CQ-34)">Phase 2 candidate</span> Sign-in roles come from the company’s identity provider. Customer and commodity assignments are recorded and checked here, and the commodities each person sees follow them.</DataStrip>
 
-      <section className="card">
+      <Fold id="customers" need={!!error && error.who !== 'newuser'}>
         <header><h2>Customers and their entitlement</h2><span className="muted small">{state.customers.length} {state.customers.length === 1 ? 'customer' : 'customers'}</span></header>
         {state.customers.map((c) => {
           const sel = picked(c.id, c.commodities)
@@ -101,13 +103,13 @@ export function Access() {
         )}
         {error?.who === 'new' && <p className="bad-text small" role="alert">{error.message}</p>}
         <p className="muted small" style={{ marginBottom: 0 }}>A user's scope can never go beyond their customer's entitlement, and one customer's users never reach another's commodities. A commodity can be granted once its pack is published on Commodity packs.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="users" need={!!error}>
         <header><h2>Users</h2><span className="muted small">{state.people.length} users</span></header>
         <div className="table-wrap">
           <DataTable className="edit-grid" aria-label="Users" editable>
-            <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th>Role</th><th data-info="commodityScope">Commodity scope</th><th data-info="account">Account</th></tr></thead>
+            <thead><tr><th>User id</th><th>Name</th><th>Customer</th><th data-filter>Role</th><th data-info="commodityScope">Commodity scope</th><th data-info="account">Account</th></tr></thead>
             <tbody>
               {state.people.map((p) => (
                 <tr key={p.username}>
@@ -149,9 +151,9 @@ export function Access() {
         )}
         {error?.who === 'newuser' && <p className="bad-text small" role="alert">{error.message}</p>}
         <p className="muted small" style={{ marginBottom: 0 }}>A role or scope change applies to that person the next time their screens load: their menu, the screens they can open and their commodities change. A disabled account is refused at sign-in. You cannot change your own role or disable your own account. A user added here is recorded as invited; in the live product the account is created in the identity provider and an invitation is sent.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="check-access">
         <header><h2>Check access</h2><span className="muted small">The same rule applies on screens, exports, alerts and the API</span></header>
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div className="field"><label htmlFor="ck-who">User</label><select id="ck-who" value={chk.who} onChange={(e) => setChk({ ...chk, who: e.target.value })}>{state.people.map((p) => <option key={p.username} value={p.username}>{p.name}</option>)}</select></div>
@@ -160,13 +162,13 @@ export function Access() {
         </div>
         <p className={verdict.allowed ? 'ok-text' : 'bad-text'} role="status" id="ck-result" style={{ margin: '10px 0 0' }}><strong>{verdict.allowed ? 'Allowed' : 'Refused'}.</strong> {verdict.reason}</p>
         <p className="muted small" style={{ marginBottom: 0 }}>Refusals on a real export or alert are recorded on the Audit log. In the build the rule is applied on the server, so a request that bypasses the screens is refused the same way.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <header><h2>Effective access</h2><span className="muted small">What each user can open, from their role, customer and scope</span></header>
+      <Fold id="effective-access">
+        <header><h2>Effective access <InfoTip id="secAccess" /></h2><span className="muted small">What each user can open, from their role, customer and scope</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>User id</th><th>Customer</th><th>Role</th><th>Commodities</th><th data-info="screens">Screens</th><th data-info="lastChanged">Last changed</th></tr></thead>
+            <thead><tr><th>User id</th><th>Customer</th><th data-filter>Role</th><th>Commodities</th><th data-info="screens">Screens</th><th data-info="lastChanged">Last changed</th></tr></thead>
             <tbody>
               {state.people.map((p) => {
                 const c = state.customers.find((x) => x.id === p.customerId)
@@ -182,7 +184,7 @@ export function Access() {
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
     </div>
   )
 }
