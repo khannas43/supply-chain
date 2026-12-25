@@ -146,8 +146,8 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   // an edited row must not vanish while it is being typed in: an editable table keeps the rows that matched when the filter was last set
   const [kept, setKept] = useState<Set<string> | null>(null)
 
-  // the rows, each with a stable id
-  const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr') : []), [tbody])
+  // the rows, each with a stable id. A row may be a component: it must pass the props it is given (data-rid, hidden) on to its <tr>
+  const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children) : []), [tbody])
   // a row that only carries an "empty" message is not data: it is always shown and not counted
   const isMessage = (r: ReactElement) => flat((r.props as { children?: ReactNode }).children).some((c) => String((c.props as { className?: string }).className ?? '').split(' ').includes('empty'))
   const rowId = (r: ReactElement, i: number) => (r.key != null ? String(r.key) : `#${i}`)
@@ -340,7 +340,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   const display = [...order, ...all.filter((i) => !inOrder.has(i)), ...[...messageRows].filter((i) => rows[i])]
   const newRows = display.map((i) => {
     const row = cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object)
-    return off.size && !messageRows.has(i) ? hideCells(row, flat((rows[i].props as { children?: ReactNode }).children)) : row
+    return off.size && rows[i].type === 'tr' && !messageRows.has(i) ? hideCells(row, flat((rows[i].props as { children?: ReactNode }).children)) : row
   })
   const shown = total === 0 ? '0' : `${from + 1} to ${Math.min(total, from + size)}`
   const others = kids.filter((k) => k !== thead && k !== tbody)
@@ -360,7 +360,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
         </label>)}
         {on && <><span className="small" role="status" data-testid="filter-count">Showing {total} of {all.length}</span><button type="button" className="btn" onClick={() => change(NO_FILTER)}>Clear filters</button></>}
       </div>}
-      <table {...rest}>
+      <table {...rest} data-rows={all.length}>
         {cloneElement(thead, undefined, ...newHead)}
         {cloneElement(tbody, { ref: tbodyRef } as object, ...newRows)}
         {others}

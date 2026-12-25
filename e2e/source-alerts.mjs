@@ -21,6 +21,8 @@ ok('nothing is wrong with C-05: it has no alert', (await p.locator(`[data-testid
   await open('u-steward')
   const stale = p.getByTestId(`source-alert-${SRC}-stale`)
   ok('the Data Steward sees a "Turned stale" alert naming the source', (await stale.count()) === 1 && /Turned stale/.test(await stale.innerText()) && /C-05/.test(await stale.innerText()), await stale.innerText().catch(() => ''))
+  const srcRow = p.locator('tr', { hasText: 'Credibl C-05 ' }).first()
+  ok('the column says whose copy it is, and the row says Credibl\'s source is late', (await p.getByRole('columnheader', { name: /Our copy/ }).count()) === 1 && /Credibl source late/.test(await srcRow.innerText()), (await srcRow.innerText()).replace(/\s+/g, ' '))
   ok('the alert says who it is for', /Data Steward and Platform Admin/.test(await p.getByTestId('source-alerts').innerText()))
   await open('u-admin')
   ok('the Platform Admin sees the same alert', (await p.getByTestId(`source-alert-${SRC}-stale`).count()) === 1)

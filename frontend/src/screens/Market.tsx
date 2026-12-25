@@ -34,6 +34,7 @@ import { priceSeries, PRICE_BENCHMARK_NOTE, ferroVolatility, BENCHMARK_VOLATILIT
 import { RISK_INDICATORS, confidenceLine, countryRisks, methodologyRecord, riskFor } from '../data/credibl/risk'
 import { concentration } from '../data/credibl/supply'
 import { crediblBadge, crediblWord } from '../data/credibl/store'
+import { productState, stateWords } from '../data/wording'
 import { lossOf, useFeedLoss } from '../prototype/feedloss'
 import { useActiveCommodity } from '../prototype/commodity'
 import { usePacks } from '../prototype/packs'
@@ -315,9 +316,9 @@ function TungstenMarket() {
             <DataTable noFilterBar className="rank">
               <thead><tr><th data-info="country" data-filter>Country</th>{RISK_INDICATORS.map((c) => <th key={c.id} data-info={c.id}>{c.label}
                 {c.id === 'organised_violence' && <div><span className="badge b-neutral" title="Annual baseline: updated once a year, so it does not change between releases">Annual baseline</span></div>}
-                {!isDelivered(c.product) && <div>{c.product === 'C-08' && present.c08()
-                  ? <span className="badge b-neutral" title={`${c.note}: C-08 is connected, but it is not part of the score yet`}>Not in the score · {c.product}</span>
-                  : <span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}, which is not delivered yet`}>Not available · {c.product}</span>}</div>}
+                {!isDelivered(c.product) && <div>{productState(c.product) === 'connected'
+                  ? <span className="badge b-neutral" title={`${c.note}: ${c.product} is connected, but it is not part of the score yet`}>Not in the score · {c.product}</span>
+                  : <span className="badge b-neutral" title={`${c.note}: supplied by product ${c.product}`}>{stateWords(c.product).split(',')[0]} · {c.product}</span>}</div>}
               </th>)}<th data-info="overall">Overall</th>{exportHead()}</tr></thead>
               <tbody>
                 {riskRows.map((c) => {
@@ -337,8 +338,8 @@ function TungstenMarket() {
                       <td>{c.name}</td>
                       {risk.cells.map((cell, i) => {
                         const def = RISK_INDICATORS[i]
-                        // the product is not delivered: say so and say which one will supply it
-                        if (!isDelivered(def.product)) { const connected = def.product === 'C-08' && present.c08(); return <td key={i} className="na" title={connected ? `${def.note}: not part of the score yet` : `${def.note}: not available until product ${def.product} is delivered`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">{connected ? 'Not in score' : 'Not available'}</span><div className="muted small">{def.product}</div></div></td> }
+                        // the product is not used in the score: say why and which one it is
+                        if (!isDelivered(def.product)) { const connected = productState(def.product) === 'connected'; return <td key={i} className="na" title={connected ? `${def.note}: not part of the score yet` : `${def.note}: ${stateWords(def.product)}`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">{connected ? 'Not in score' : 'Not available'}</span><div className="muted small">{def.product}</div></div></td> }
                         if (cell.band == null) return <td key={i} className="na" title={`${def.note}: ${missingText(cell.missingReason ?? undefined)}`}><div style={{ padding: '8px 4px', textAlign: 'center' }}><span className="muted">Not reported</span><div className="muted small">{missingText(cell.missingReason ?? undefined)}</div></div></td>
                         const r = ratingOf(cell.band)
                         return <td key={i} className={`heat heat-${r}`} title={`${def.label}: ${r}`}><div style={{ padding: '8px 0', textAlign: 'center' }}><strong>{showScores ? cell.band.toFixed(1) : r[0].toUpperCase() + r.slice(1)}</strong></div></td>

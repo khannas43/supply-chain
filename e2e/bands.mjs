@@ -34,13 +34,13 @@ const rt = async (code) => (await risk(code).innerText()).replace(/\s+/g, ' ')
 await goto('/market'); await p.waitForSelector('td.heat')
 {
   const t = await body()
-  ok('A replay: answers are labelled Sample, never Sandbox, Production or Real', /Sample data: C-02/.test(t) && !/Sandbox|Production|Real data|Real:/.test(t))
+  ok('A replay: answers are labelled Sample, never Sandbox, Production or Real', /Credibl Sample: C-02/.test(t) && !/Sandbox|Production|Real data|Real:/.test(t))
 }
 for (const [env, word, other] of [['sandbox', 'Sandbox', 'Production'], ['production', 'Production', 'Sandbox']]) {
   view = { env, numbers: false }
   await goto('/market'); await p.waitForSelector('td.heat')
   const t = await body()
-  ok(`A http + ${env}: Market labels the answers ${word} (${word} data: C-02), not ${other}, Sample or Real`, new RegExp(`${word} data: C-02`).test(t) && !new RegExp(`${other} data|Sample data|Real data|Real:`).test(t), (t.match(/(Sample|Sandbox|Production|Real) data: C-\d\d/g) ?? []).join(' | '))
+  ok(`A http + ${env}: Market labels the answers ${word} (Credibl ${word}: C-02), not ${other}, Sample or Real`, new RegExp(`Credibl ${word}: C-02`).test(t) && !new RegExp(`Credibl ${other}|Credibl Sample|Real data|Real:`).test(t), (t.match(/(Sample|Sandbox|Production|Real) data: C-\d\d/g) ?? []).join(' | '))
 }
 view = { env: 'sandbox', numbers: false }
 await goto('/sources')

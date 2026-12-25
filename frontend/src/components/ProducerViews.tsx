@@ -14,7 +14,7 @@ import { present, exportControl, exportText, useExtras, siteHazards } from '../d
 import { c09Present, useC09, LIST_NAME, FLAG_WORD, listsChecked } from '../data/credibl/c09'
 import { chainOf, siteRecord } from '../data/credibl/registry'
 import { confidenceLine } from '../data/credibl/risk'
-import { crediblWord } from '../data/credibl/store'
+import { crediblLabel, crediblWord } from '../data/credibl/store'
 import { useC07Numbers } from '../prototype/c07'
 import { bandOf, countryLabel, isCrediblProducer, producerById, sanctionsOf, topHazard, type CrediblProducer } from '../data/credibl/producers'
 import { useSelection } from '../prototype/selection'
@@ -22,6 +22,7 @@ import { useSelection } from '../prototype/selection'
 export const NO_QUOTE = 'No quote yet'
 export const NOT_ASSESSED = 'Not assessed'
 const WORD = () => `Credibl ${crediblWord('C-05')}`
+const crediblBadgeOf = (id: string) => crediblLabel(crediblWord(id), id)
 
 function Band({ p, detail = false }: { p: CrediblProducer; detail?: boolean }) {
   const numbers = useC07Numbers()
@@ -80,7 +81,7 @@ export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[];
   const { selected, toggle, limit, atLimit } = useSelection()
   return (
     <Fold id="credibl-producers" data-testid="credibl-producers">
-      <header><h2>Credibl producers</h2><span className="badge b-ok" data-testid="cr-source-badge">{WORD()}: C-05</span></header>
+      <header><h2>Credibl producers</h2><span className="badge b-ok" data-testid="cr-source-badge">{crediblBadgeOf('C-05')}</span></header>
       <p className="muted small" style={{ margin: '0 0 6px' }}>
         One record per operating company of the tungsten sites in Credibl’s producer registry, with only what Credibl says about it. A figure Credibl does not give shows its reason.
         There is no quote, qualification or logistics rating for these companies until you add them. They can still be compared; with no quote they are listed unranked.
@@ -153,7 +154,7 @@ export function ProducerProfile({ id }: { id: string }) {
       </div>
 
       <Fold id="producer-identity" data-testid="producer-identity">
-        <header><h2>Company and sites</h2><span className="badge b-ok">{WORD()}: C-05</span></header>
+        <header><h2>Company and sites</h2><span className="badge b-ok">{crediblBadgeOf('C-05')}</span></header>
         <div className="table-wrap"><DataTable>
           <thead><tr><th data-info="site">Site</th><th data-info="assetType">Asset type</th><th data-info="siteStage" data-filter>Stage</th><th data-info="siteCapacity">Capacity</th><th data-info="siteProducts">Products</th></tr></thead>
           <tbody>{p.sites.map((a) => (
@@ -168,13 +169,13 @@ export function ProducerProfile({ id }: { id: string }) {
       </Fold>
 
       <Fold id="producer-band" data-testid="producer-band">
-        <header><h2>Producer band and confidence</h2><span className="badge b-ok">{WORD()}: C-07</span></header>
+        <header><h2>Producer band and confidence</h2><span className="badge b-ok">{crediblBadgeOf('C-07')}</span></header>
         <Band p={p} detail />
       </Fold>
 
       {c09Present() && (
         <Fold id="producer-sanctions" need={s.flag === 'listed' || s.flag === 'needs_check'} state={FLAG_WORD[s.flag]} data-testid="producer-sanctions">
-          <header><h2>Sanctions result</h2><span className="badge b-ok">{WORD()}: C-09</span></header>
+          <header><h2>Sanctions result</h2><span className="badge b-ok">{crediblBadgeOf('C-09')}</span></header>
           <div className="row"><C09Badge id={p.id} flag={s.flag} /><span className="muted small">{s.entity ? `${s.entity.name} (${s.entity.country}). Lists checked: ${listsChecked().map((l) => LIST_NAME[l.id] ?? l.label).join(', ')}. Named entities only; ownership is not screened.` : 'Credibl holds no company record for the operator, so it was not screened.'}</span></div>
           {s.entity && <p className="muted small" style={{ marginBottom: 0 }}>{FLAG_WORD[s.flag]}. A flag never removes a supplier from the ranking.</p>}
         </Fold>
@@ -182,14 +183,14 @@ export function ProducerProfile({ id }: { id: string }) {
 
       {present.c12() && (
         <Fold id="producer-hazards" data-testid="producer-hazards">
-          <header><h2>Site hazards</h2><span className="badge b-ok">{WORD()}: C-12</span></header>
+          <header><h2>Site hazards</h2><span className="badge b-ok">{crediblBadgeOf('C-12')}</span></header>
           {p.sites.map((a) => { const h = siteHazards(a.site_id); return <p key={a.site_id} className="small" style={{ margin: '0 0 4px' }}>{a.name}: {h?.highest ? `${h.highest.label}, ${h.highest.levelWord.toLowerCase()} (highest)` : 'no hazard level from Credibl'}</p> })}
         </Fold>
       )}
 
       {exp && (
         <Fold id="producer-export" data-testid="producer-export">
-          <header><h2>Export controls</h2><span className="badge b-ok">{WORD()}: C-08</span></header>
+          <header><h2>Export controls</h2><span className="badge b-ok">{crediblBadgeOf('C-08')}</span></header>
           <p className="small" style={{ margin: 0 }}>{countryLabel(p.country)}: {exportText(exp)}</p>
         </Fold>
       )}

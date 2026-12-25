@@ -8,11 +8,14 @@ import { useAuth } from '../auth/AuthContext'
 import { ModeBadge, PageHead, formatTime } from '../components/ui'
 import { FreshnessNote } from '../components/FreshnessNote'
 import { NotDelivered } from '../components/NotDelivered'
-import { isStandIn } from '../data/products'
+import { isStandIn, undeliveredIn } from '../data/products'
+import { productState } from '../data/wording'
+import { storedStamp } from '../data/credibl/versions'
+import { useExtras } from '../data/credibl/extras'
+import { useC09 } from '../data/credibl/c09'
 import { freshnessOf, freshnessRuleFor, type FreshnessRule } from '../data/freshness'
 import { METRICS, SUPPLIER_BY_ID, fmtDate, landedCost, priceReference, quoteOf, usd } from '../prototype/data'
 import { SRC } from '../prototype/market'
-import { C, answer } from '../data/credibl/store'
 import { FIELDS, MAPPING_VERSION, SAMPLE_CSV, TEMPLATE_CSV, commitQuotes, parseQuotes, removeQuote, resetQuotes, useQuotes, type ParseResult } from '../prototype/quotes'
 import { xlsxToCsv } from '../prototype/xlsx'
 import { LOSABLE_FEEDS, loseFeed, lossOf, restoreFeed, useFeedLoss } from '../prototype/feedloss'
@@ -47,20 +50,23 @@ export function DataQuotes() {
   const [file, setFile] = useState<{ name: string; text: string; note?: string; source?: File } | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const lostNow = useFeedLoss()
+  useExtras(); useC09() // some stored answers arrive after first paint
   const [done, setDone] = useState<string | null>(null)
   const parsed: ParseResult | null = useMemo(() => (file ? parseQuotes(file.text) : null), [file])
   const editable = can('data.import') || can('config.edit')
 
-  const c01 = answer(`${C}/versions`)
-  const c02 = answer(`${C}/countries`, 'year=2025')
-  const day = (iso?: string) => (iso ? iso.slice(0, 10) : '')
+  // the date, refresh time and status of each row are read from the stored answers; a product with nothing stored shows a dash
   const fresh = [
-    { product: 'C-01', what: 'Commodity reference', source: 'Credibl reference data', asOf: ((c01.data as { status: string; published_on: string }[]).find((v) => v.status === 'current')?.published_on) ?? '2026-11-01', refreshed: day(c01.fetched_at) || '2026-11-25' },
-    { product: 'C-02', what: 'Country supply', source: SRC.supply.source, asOf: SRC.supply.asOf, refreshed: day(c02.fetched_at) || SRC.supply.refreshed },
-    { product: 'C-03', what: 'Trade flows', source: SRC.trade.source, asOf: SRC.trade.asOf, refreshed: SRC.trade.refreshed },
-    { product: 'C-04', what: 'Price references', source: SRC.price.source, asOf: SRC.price.asOf, refreshed: SRC.price.refreshed },
-    ...METRICS.filter((m) => m.product !== 'Client quote').map((m) => ({ product: m.product, what: m.label, source: m.source, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })),
-  ]
+    { product: 'C-01', what: 'Commodity reference', source: 'Credibl reference data' },
+    { product: 'C-02', what: 'Country supply', source: SRC.supply.source },
+    { product: 'C-03', what: 'Trade flows', source: SRC.trade.source },
+    { product: 'C-04', what: 'Price references', source: SRC.price.source },
+    ...METRICS.filter((m) => m.product !== 'Client quote').map((m) => ({ product: m.product, what: m.label, source: m.source, rule: m.freshness })),
+  ].map((f) => {
+    // a label may name several products ("C-11 / C-07"): the one the score cannot use decides what the row says, else the first
+    const code = (undeliveredIn(f.product)[0] ?? f.product.match(/C-\d\d/)?.[0]) as string
+    return { ...f, code, stored: productState(code) === 'connected' ? storedStamp(code) : null }
+  })
 
   const onFile = async (f?: File) => {
     if (!f) return
@@ -107,8 +113,8 @@ export function DataQuotes() {
               {fresh.map((f, i) => (
                 <tr key={i}>
                   <td>{f.product}</td><td className="small">{f.what}</td><td className="small">{f.source}</td>
-                  <td className="small">{isStandIn(f.product) ? '–' : <FreshnessNote product={f.product} asOf={f.asOf} rule={'rule' in f ? f.rule : undefined} />}</td><td className="small">{isStandIn(f.product) ? '–' : fmtDate(f.refreshed)}</td>
-                  <td>{isStandIn(f.product) ? <NotDelivered product={f.product} /> : lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span></> : isStale(f.product, f.asOf, 'rule' in f ? f.rule : undefined) ? <span className="badge b-warn" title="Older than this source's own rule allows">Stale</span> : <span className="badge b-ok">Current</span>} <ModeBadge mode="simulated" /></td>
+                  <td className="small">{f.stored?.asOf ? <FreshnessNote product={f.code} asOf={f.stored.asOf} rule={'rule' in f ? f.rule : undefined} /> : '–'}</td><td className="small">{f.stored?.fetched ? fmtDate(f.stored.fetched.slice(0, 10)) : '–'}</td>
+                  <td>{isStandIn(f.product) ? <><NotDelivered product={f.product} /> </> : null}{lossOf(f.product) ? <><span className="badge b-bad" title={`Feed ${lossOf(f.product)!.code} lost since ${lossOf(f.product)!.since.slice(0, 10)}`}>Feed lost</span> <span className="badge b-warn">Stale: last-known</span> <ModeBadge mode="simulated" /></> : !f.stored ? (isStandIn(f.product) ? null : <span className="muted">–</span>) : f.stored.stale || (f.stored.asOf != null && isStale(f.code, f.stored.asOf, 'rule' in f ? f.rule : undefined)) ? <span className="badge b-warn" title="Older than this source's own rule allows, or marked stale by Credibl">Stale</span> : <span className="badge b-ok">Current</span>}</td>
                 </tr>
               ))}
             </tbody>

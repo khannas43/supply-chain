@@ -13,7 +13,7 @@ import {
 } from '../prototype/data'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
-import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
+import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_UNAVAILABLE_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
 import { Coverage, RagBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -221,7 +221,7 @@ export function Comparison() {
         </div>
         {dataBasis === 'delivered_only' && (
           <div className="notice info" role="status" style={{ marginBottom: 8 }}>
-            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_STAND_IN_NOTE}
+            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_UNAVAILABLE_NOTE}
           </div>
         )}
 

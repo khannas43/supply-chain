@@ -174,6 +174,9 @@ await goto('/review')
   const t = (await row.innerText()).replace(/\s+/g, ' ')
   ok('I Data review lists the one possible match: CMOC Group, a UK entry, name score 0.85, Needs review', /CMOC Group Limited/.test(t) && /uk sanctions list/i.test(t) && /name · score 0\.85/.test(t) && /Needs review/.test(t) && /does not mean the company is listed/.test(t), t.slice(0, 300))
   ok('I and it is the only company waiting', (await p.locator('[data-testid^="c09-hit-state-"]').count()) === 1)
+  // rows that come from a component are counted like any other (page clean-up, 26 Dec: the table read "0 of 0" under one row)
+  const counts = await p.locator('#fold-review-c09 table').evaluateAll((ts) => ts.map((t) => [Number(t.dataset.rows), t.tBodies[0].rows.length]))
+  ok('I the screened-companies table counts its one row, and the matched-suppliers table counts all of its rows', counts.length >= 1 && counts[0][0] === 1 && counts.every(([n, rows]) => n === rows && n > 0), JSON.stringify(counts))
 }
 await goto('/suppliers/A')
 // the company layer: the Sandaozhuang site, its operator and owner

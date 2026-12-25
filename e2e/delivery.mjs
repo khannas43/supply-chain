@@ -17,8 +17,8 @@ const DELIVERED = ['C-02', 'C-03', 'C-04', 'C-05', 'C-07']
 await goto('/sources'); await p.waitForSelector('table tbody tr')
 for (const c of UNDELIVERED) {
   const r = await row(`Credibl ${c} `)
-  // CHANGED (expected, not loosened): the badge follows the data (owner decision 24 Dec): a product with a reader (C-08, C-09, C-11, C-12) says "No Credibl answer stored yet" when none is stored, or the mode's label when one is; only C-10 says "Not delivered".
-  ok(`Source health: ${c} says "Not delivered, stand-in", not Fresh, and keeps its Simulated mode`, (c === 'C-10' ? /Not delivered, stand-in/ : /No Credibl answer stored yet/).test(r) && !/\bFresh\b/.test(r) && /Simulated/.test(r), r.slice(0, 160))
+  // CHANGED (expected, not loosened): wording of the page clean-up (26 Dec): nothing stored reads "Not connected"; only C-10 reads "Not delivered by Credibl".
+  ok(`Source health: ${c} says it is not connected or not delivered, not Fresh, and keeps its Simulated mode`, (c === 'C-10' ? /Not delivered by Credibl/ : /Not connected/).test(r) && !/\bFresh\b/.test(r) && /Simulated/.test(r), r.slice(0, 160))
 }
 ok('Source health: those rows say no data has been delivered', (await p.locator('tr', { hasText: 'Credibl C-08 ' }).first().innerText()).includes('None delivered'))
 for (const c of DELIVERED) {
@@ -32,20 +32,20 @@ await goto('/data'); await p.waitForSelector('table tbody tr')
 const products = p.locator('section', { has: p.getByRole('heading', { name: 'Credibl data products' }) }).first()
 for (const [label, id] of [['Export-control exposure', 'C-08'], ['Tariff exposure', 'C-10'], ['Site hazard exposure', 'C-12'], ['Route and chokepoint risk', 'C-11']]) {
   const r = await row(label, products)
-  // CHANGED (expected, not loosened): C-08, C-11 and C-12 are connected on the sandbox with readers (owner decision 24 Dec), so their rows say that in place of "expected Sprint 2"; C-10 keeps "expected Sprint 2".
-  ok(`Data & quotes: ${label} (${id}) says "Not delivered", with no Current or dates`, (id === 'C-10' ? /Not delivered/ : /No Credibl answer stored yet/).test(r) && (id === 'C-10' ? /expected Sprint 2/.test(r) : /Delivered; reader built; connected on the sandbox/.test(r) && !/Sprint/.test(r)) && !/Current/.test(r) && !/\d{1,2} \w{3} \d{4}/.test(r), r.slice(0, 200))
+  // CHANGED (expected, not loosened): "Not connected" for a product with nothing stored; C-10 is "Not delivered by Credibl", expected date to be confirmed (26 Dec).
+  ok(`Data & quotes: ${label} (${id}) says it is not connected or not delivered, with no Current or dates`, (id === 'C-10' ? /Not delivered by Credibl/ : /Not connected/).test(r) && (id === 'C-10' ? /expected date to be confirmed/.test(r) : !/expected|Sprint/.test(r)) && !/Current/.test(r) && !/\d{1,2} \w{3} \d{4}/.test(r), r.slice(0, 200))
 }
 const rc = await row('Commodity reference', products)
 ok('Data & quotes: a delivered product keeps its status and dates', /Current|Stale/.test(rc) && /\d{1,2} \w{3} \d{4}/.test(rc) && !/Not delivered/.test(rc), rc.slice(0, 160))
-ok('Data & quotes: the route metric (C-11 with C-07) shows its status because of C-11', /No Credibl answer stored yet C-11/.test(await row('Route and chokepoint risk', products)))
+ok('Data & quotes: the route metric (C-11 with C-07) shows its status because of C-11', /Not connected C-11/.test(await row('Route and chokepoint risk', products)))
 ok('Data & quotes: the conflict metric (C-07) is still Current or Stale', /(Current|Stale)/.test(await row('Conflict intensity at origin', products)))
 
 // ---- Data & quotes: the Credibl connection ----
 const conn = p.locator('section', { has: p.getByRole('heading', { name: 'Credibl connection' }) }).first()
-ok('Credibl connection: says how many products are delivered', /5 of 9 products delivered/.test(await conn.innerText()))
+ok('Credibl connection: says how many products are connected, and heads the pull Demonstration', /5 of 9 products connected[^]*Demonstration/i.test(await conn.innerText()))
 for (const c of UNDELIVERED) {
   const r = await row(`${c} `, conn)
-  ok(`Credibl connection: ${c} says "Not delivered" with counts shown as a dash, not "Pulled"`, (c === 'C-10' ? /Not delivered/ : /No Credibl answer stored yet/).test(r) && !/Pulled|All records mapped|Failed/.test(r) && !/\d{2}:\d{2}/.test(r), r.slice(0, 200))
+  ok(`Credibl connection: ${c} says why, with counts shown as a dash, not "Pulled"`, (c === 'C-10' ? /Not delivered by Credibl/ : /Not connected/).test(r) && !/Pulled|All records mapped|Failed/.test(r) && !/\d{2}:\d{2}/.test(r), r.slice(0, 200))
 }
 for (const c of DELIVERED) {
   const r = await row(`${c} `, conn)
@@ -58,7 +58,7 @@ await p.locator('#cc-feed').selectOption('C-04')
 const map = await conn.innerText()
 ok('C-04 mapping is the draft v0.1 prices list: monthly EUR proxy, trend only, no APT benchmark', /\/v1\/commodities\/tungsten\/prices/.test(map) && /eu_import_uv_ferro_tungsten/.test(map) && /EUR/.test(map) && /t_product/.test(map) && /trend/.test(map) && !/usd_per_mtu|428\.5|prices\/references/.test(map), map.slice(0, 240))
 await p.locator('#cc-feed').selectOption('C-08')
-ok('an undelivered product has no invented endpoint: Not in draft v0.1 (not delivered)', /Not in draft v0.1 \(not delivered\)/.test(await conn.innerText()) && !/\/v1\//.test(await p.getByTestId('cc-undelivered').innerText()))
+ok('a product with no pull demonstration has no invented endpoint and no mention of a draft', /No pull demonstration for this product/.test(await conn.innerText()) && !/draft v0|in the draft/i.test(await conn.innerText()) && !/\/v1\//.test(await p.getByTestId('cc-undelivered').innerText()))
 
 // ---- the feed-loss demonstration is for delivered products only ----
 const demo = await p.getByRole('group', { name: 'Credibl feeds' }).innerText()
@@ -67,7 +67,7 @@ await p.getByRole('button', { name: /C-07/ }).first().click(); await p.waitForTi
 let t = await body()
 ok('Feed loss demonstration: losing a delivered feed still works', /A data feed is lost/.test(t))
 await goto('/sources'); await p.waitForSelector('table tbody tr')
-ok('Source health: the lost delivered feed fails, and the undelivered rows are unchanged', /Failing/.test(await row('Credibl C-07 ')) && /No Credibl answer stored yet/.test(await row('Credibl C-08 ')))
+ok('Source health: the lost delivered feed fails, and the undelivered rows are unchanged', /Failing/.test(await row('Credibl C-07 ')) && /Not connected/.test(await row('Credibl C-08 ')))
 await goto('/data'); await p.getByRole('button', { name: 'Run a pull now' }).click()
 ok('With a delivered feed lost, a pull fails for it and the other delivered feeds carry on', /4 feeds pulled, 1 failed/.test(await p.locator('#sync-result').innerText()))
 await p.getByRole('button', { name: /C-07/ }).first().click(); await p.waitForTimeout(250)

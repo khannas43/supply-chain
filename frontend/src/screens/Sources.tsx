@@ -125,16 +125,20 @@ interface SourceAlertRow { id: number; sourceId: string; source: string; kind: '
 const ALERT_KIND = { stale: 'Turned stale', degraded: 'Product degraded' } as const
 
 /** In-app alerts for the Data Steward and the Platform Admin: a Credibl source turned stale, or a product degraded. Nothing shows when there is no open alert. */
-function SourceAlerts() {
+function useSourceAlerts() {
   const { user } = useAuth()
   const mine = user.roles.some((r) => r === 'steward' || r === 'admin')
   const alerts = useApi<{ audience: string; open: SourceAlertRow[]; cleared: SourceAlertRow[] }>(mine ? '/source-alerts' : null, { pollMs: 5000 })
-  if (!mine || !alerts.data || alerts.data.open.length === 0) return null
+  return mine ? alerts.data : null
+}
+
+function SourceAlerts({ data }: { data: ReturnType<typeof useSourceAlerts> }) {
+  if (!data || data.open.length === 0) return null
   return (
     <section className="notice" role="alert" data-testid="source-alerts">
-      <strong>Source alert</strong> <span className="muted small">for the {alerts.data.audience}</span>
+      <strong>Source alert</strong> <span className="muted small">for the {data.audience}</span>
       <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-        {alerts.data.open.map((a) => (
+        {data.open.map((a) => (
           <li key={a.id} data-testid={`source-alert-${a.sourceId}-${a.kind}`}><span className="badge b-warn">{ALERT_KIND[a.kind]}</span> {a.detail} <span className="muted small">Raised {formatTime(a.raisedAt)}.</span></li>
         ))}
       </ul>
@@ -148,6 +152,9 @@ export function Sources() {
   const { openEvidence } = useApp()
   // refreshed in the background: this is where the worker's results appear
   const poll = { pollMs: 5000 }
+  const alerts = useSourceAlerts()
+  // our copy can be recent while Credibl's own source is late: an open alert for the product says so beside the state of our copy
+  const crediblLate = (id: string) => !!alerts?.open.some((a) => a.sourceId === id && a.kind === 'stale')
   const sources = useApi<SourceHealth[]>('/sources', poll)
   const runs = useApi<RunData[]>('/runs', poll)
   const quarantine = useApi<QuarantineData[]>('/quarantine', poll)
@@ -179,7 +186,7 @@ export function Sources() {
       {(failure || error) && (
         <div className="notice" role="alert">{error ?? failure} <button className="btn" onClick={() => { sources.reload(); runs.reload(); quarantine.reload(); dead.reload() }}>Retry</button></div>
       )}
-      <SourceAlerts />
+      <SourceAlerts data={alerts} />
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'sources', label: 'Sources' },
         { id: 'readiness', label: 'Credibl readiness' },
@@ -195,7 +202,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state" data-filter>State</th><th /></tr></thead>
+              <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state" data-filter>Our copy</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
@@ -203,7 +210,7 @@ export function Sources() {
                   <td>{sampleOf(s) ? <span className="muted">No pull: read from a sample file</span> : s.lastAttempt && !isStandIn(s.id) ? formatTime(s.lastAttempt) : '—'}</td>
                   <td>{isStandIn(s.id) ? <span className="muted">None delivered</span> : sampleOf(s) ? <>{sampleOf(s)!.publishedOn ? `Published ${fmtDate(sampleOf(s)!.publishedOn!.slice(0, 10))}` : 'Sample answer'}<div className="muted small">{sampleOf(s)!.dataset}</div></> : <>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</>}</td>
                   <td>{rule(s) ? <>{freshnessOf(rule(s)!, new Date().toISOString()).cadence}<div className="muted small">{freshnessOf(rule(s)!, new Date().toISOString()).rule}</div></> : <>{s.policyHours} h</>}</td>
-                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} text="Not delivered, stand-in" /> : sampleOf(s) ? <span className="badge b-neutral">Sample loaded</span> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}</td>
+                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} /> : sampleOf(s) ? <span className="badge b-neutral">Sample loaded</span> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}{crediblLate(s.id) && <> <span className="badge b-warn" title="An alert is open: Credibl says its own source is late, or our copy is past its limit">Credibl source late</span></>}</td>
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>

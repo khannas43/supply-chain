@@ -45,7 +45,7 @@ const ry = p.locator('[data-testid="reserve-years"]')
 await ry.waitFor()
 let t = (await ry.innerText()).replace(/\s+/g, ' ')
 // CHANGED (expected, not loosened): replayed answers are labelled Sample, not Real
-ok('1 Market overview: the section names the year and says the figures are sample C-02 data', /Years of reserves by country, 2025/.test(t) && /Sample data: C-02/.test(t))
+ok('1 Market overview: the section names the year and says the figures are sample C-02 data', /Years of reserves by country, 2025/.test(t) && /Credibl Sample: C-02/.test(t))
 const cn = await rowOf(ry, 'China')
 ok('1 China shows both inputs and the result: reserves 2,500,000 t W, 2025 production 67,000 t W, 37.3 years', /2,500,000 t W/.test(cn) && /67,000 t W/.test(cn) && /37\.3 years/.test(cn), cn.slice(0, 200))
 ok('1 every figure carries its source, licence, display class and as-of', /USGS Mineral Commodity Summaries 2026/.test(cn) && /Public domain/.test(cn) && /Free to show/.test(cn) && /as of 2025/.test(cn), cn.slice(0, 260))
@@ -75,7 +75,7 @@ await goto('/market')
 const dep = p.locator('[data-testid="import-dependency"]'); await dep.waitFor()
 t = (await dep.innerText()).replace(/\s+/g, ' ')
 // CHANGED (expected, not loosened): replayed C-03 is labelled Sample, not Real
-ok('2 Market overview: import dependency for APT 2025 is marked sample C-03 data and says it is derived from UN Comtrade', /Import dependency, APT \(HS 2841\.80\), 2025/.test(t) && /Sample data: C-03/.test(t) && /derived from UN Comtrade/.test(t) && /Source: UN Comtrade/.test(t))
+ok('2 Market overview: import dependency for APT 2025 is marked sample C-03 data and says it is derived from UN Comtrade', /Import dependency, APT \(HS 2841\.80\), 2025/.test(t) && /Credibl Sample: C-03/.test(t) && /derived from UN Comtrade/.test(t) && /Source: UN Comtrade/.test(t))
 const usd = await rowOf(dep, 'United States')
 ok('2 United States: imports 2,377.7 t W, largest source China, 29.9% share, HHI 2,077', /2,377\.7 t W/.test(usd) && /China/.test(usd) && /29\.9%/.test(usd) && /2,077 HHI points/.test(usd), usd.slice(0, 260))
 ok('2 every figure shows source, licence, display class (derived only), as-of and "Not scaled"', /UN Comtrade/.test(usd) && /UN Comtrade terms/.test(usd) && /Derived only: no raw value/.test(usd) && /Confidence: Not scaled/.test(usd), usd.slice(0, 400))
@@ -151,9 +151,9 @@ await goto('/sources', 'u-steward'); await p.waitForSelector('[data-testid="data
   ok('5 C-01: dataset version c01_reference@1.0.0, published 9 Dec 2026, full checksum in Details', /c01_reference@1\.0\.0/.test(c1) && /9 Dec 2026/.test(c1) && /984d145346dc/.test(c1) && /sha256:984d145346dc05b62dc674c97aa6d072341173db49a5ea9d4c2a6d2f38e38af8/.test(c1), c1)
   ok('5 C-01 checks: status "unknown" reads "Not yet checked", never run, 0 findings (not a pass)', /Not yet checked/.test(c1) && /Never run/.test(c1) && /0 findings/.test(c1) && !/no findings/i.test(c1), c1)
   const c2 = await rowT('C-02')
-  ok('5 C-02: version from the answer, a null checksum reads "One per USGS edition" (not blank), source state from the health check, no checks endpoint', /c02_country_supply@1/.test(c2) && /One per USGS edition/.test(c2) && /usgs_mcs: OK/.test(c2) && /MCS2026/.test(c2) && /No checks endpoint in the draft/.test(c2), c2)
+  ok('5 C-02: version from the answer, a null checksum reads "One per USGS edition" (not blank), source state from the health check, no checks', /c02_country_supply@1/.test(c2) && /One per USGS edition/.test(c2) && /usgs_mcs: OK/.test(c2) && /MCS2026/.test(c2) && /Credibl gives no checks for this product/.test(c2), c2)
   // CHANGED (expected, not loosened): the badge follows the data (owner decision 24 Dec): a product with a reader (C-08, C-09, C-11, C-12) says "No Credibl answer stored yet" when none is stored, or the mode's label when one is; only C-10 says "Not delivered".
-  ok('5 a product that is not delivered says so, with no invented version (C-08)', /No Credibl answer stored yet/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
+  ok('5 a product that is not delivered says so, with no invented version (C-08)', /Not connected/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
   ok('5 C-07 and C-05 quote the dataset version of their sample answer', /c07_risk_scores@1/.test(await rowT('C-07')) && /c05_registry@12/.test(await rowT('C-05')))
 }
 await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
@@ -197,7 +197,7 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('9 then landed cost per tonne WO3: USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3, the same figure as the build-up above it', (await g('conv-cost')) === 'USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3' && /46,554/.test(await p.locator('dt', { hasText: 'Per tonne contained WO₃' }).locator('xpath=following-sibling::dd[1]').innerText()), await g('conv-cost'))
   ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: minimum specification \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
   // CHANGED (expected, not loosened): replayed C-01 is labelled Sample, not Real
-  ok('9 it is marked sample (C-01), not a stand-in', /Sample: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
+  ok('9 it is marked sample (C-01), not a stand-in', /Credibl Sample: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
 }
 
 // ---- Market: the risk table uses the full page width, so Overall is not hidden by a sideways scroll ----

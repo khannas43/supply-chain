@@ -18,7 +18,7 @@ export const PRODUCTS: readonly DataProduct[] = [
   { id: 'C-07', name: 'Country risk scores', status: 'delivered_draft' },
   { id: 'C-08', name: 'Export controls', status: 'not_delivered', reader: true },
   { id: 'C-09', name: 'Sanctions and matching', status: 'not_delivered', reader: true },
-  { id: 'C-10', name: 'Tariffs and trade measures', status: 'not_delivered', expected: 'Sprint 2' },
+  { id: 'C-10', name: 'Tariffs and trade measures', status: 'not_delivered', expected: 'date to be confirmed' },
   { id: 'C-11', name: 'Route and chokepoints', status: 'not_delivered', reader: true },
   { id: 'C-12', name: 'Site hazards', status: 'not_delivered', reader: true },
 ]
@@ -58,12 +58,3 @@ export function standInLabel(label: string): string | null {
 
 /** "Not available · C-08", the wording used where a value is left out because its product is not delivered. */
 export const notAvailableLabel = (label: string): string => `Not available · ${undeliveredIn(label).join(' / ')}`
-
-/** What follows "Not delivered" for a product that is connected on the sandbox with a reader built: where its values are not loaded they are still stand-ins. */
-export const READER_NOTE = '. Delivered; reader built; connected on the sandbox'
-
-/** The delivery state of a product as a short phrase for status columns. */
-export const deliveryLabel = (id: string): string => {
-  const p = PRODUCT_BY_ID[id]
-  return !p || p.status === 'not_delivered' ? `Not delivered${p?.reader ? READER_NOTE : p?.expected ? `, expected ${p.expected}` : ''}` : 'Delivered, draft v0.1'
-}

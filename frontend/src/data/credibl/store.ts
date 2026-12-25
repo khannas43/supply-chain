@@ -62,16 +62,15 @@ export const crediblHas = (product: string): boolean => {
 const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07', 'C-09': 'c09' }
 
 /** Short honest label: Sample while answers are replayed or bundled; Sandbox or Production for http (mode live). Never "Real". */
+/** One label style everywhere: "Credibl Sample: C-02" (or Sandbox, or Production). */
+export const crediblLabel = (word: string, ids: string) => `Credibl ${word}: ${ids}`
 export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-09' | 'C-01, C-02' | 'answers'): string {
   if (product === 'answers') {
     const live = (['c01', 'c02', 'c03', 'c04', 'c05', 'c07'] as ProductKey[]).every(isLive)
-    return live ? `${liveWord('c01')} answers` : 'Sample answers'
+    return `Credibl ${live ? liveWord('c01') : 'Sample'}`
   }
-  if (product === 'C-01, C-02') return isLive('c01') && isLive('c02') ? `${liveWord('c01')}: C-01, C-02` : 'Sample: C-01, C-02'
-  const key = PRODUCT_OF[product]
-  const live = isLive(key)
-  if (product === 'C-01') return live ? `${liveWord(key)}: C-01` : 'Sample: C-01'
-  return live ? `${liveWord(key)} data: ${product}` : `Sample data: ${product}`
+  if (product === 'C-01, C-02') return crediblLabel(isLive('c01') && isLive('c02') ? liveWord('c01') : 'Sample', product)
+  return crediblLabel(crediblWord(PRODUCT_OF[product]), product)
 }
 
 function put(path: string, paramsKey: string, env: Envelope<unknown>, mode: string, extra: Partial<StoredAnswer> = {}) {

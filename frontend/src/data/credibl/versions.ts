@@ -153,6 +153,15 @@ export function crediblStamp(shown: Partial<Record<string, string[]>> = {}): Cre
   }
 }
 
+/** What the stored answers say about a product's age: the date its data is from, when it was fetched, and whether Credibl marks it stale. Null when nothing is stored. */
+export function storedStamp(product: string): { asOf: string | null; fetched: string | null; stale: boolean } | null {
+  const r = datasetRow(product)
+  const a = FETCH_PATH[product] ? answerOrNull(...FETCH_PATH[product]) : null
+  if (!r?.dataset) return null
+  const dates = r.sources.map((s) => s.releaseDate).filter((d): d is string => !!d).sort()
+  return { asOf: r.publishedOn ?? dates.pop() ?? null, fetched: a?.fetched_at ?? null, stale: !!a?.stale || r.sources.some((s) => s.stale) }
+}
+
 /** The one line a screen or pack states about the data it rests on. Full text: no abbreviation. */
 export function evidenceText(products: string[]): string {
   return products.map((id) => {
