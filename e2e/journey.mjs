@@ -34,11 +34,14 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('the dashboard lists all 21 suppliers', (await p.locator('[data-testid="representative-suppliers"] tbody tr').count()) === 21)
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.waitForTimeout(700)
   ok('the map renders', (await p.locator('canvas').count()) > 0)
-  await p.selectOption('.filters select >> nth=2', 'yes'); await p.waitForTimeout(300)
+  // CHANGED (expected, not loosened): Emerging moved to the supplier table's header, behind "More filters" (25 Dec).
+  await p.getByTestId('more-filters').click()
+  const emergingBox = p.locator('.filters .field:has(label:text-is("Emerging")) select')
+  await emergingBox.selectOption('yes'); await p.waitForTimeout(300)
   // CHANGED 3 of 14 -> 5 of 20: two of the six new suppliers are emerging (Gobi Steppe Minerals at ramp-up, Sakura Ridge Metals at development), on top of E, J and K
   // CHANGED (expected, not loosened): 5 of 20 became 5 of 21 (one invented supplier with a sanctions match was added; it is not emerging)
   ok('the map follows the filters (5 emerging suppliers)', /5 of 21 suppliers/.test(await p.locator('text=/of 21 suppliers/').innerText()))
-  await p.getByRole('tab', { name: 'List' }).click(); await p.selectOption('.filters select >> nth=2', 'any')
+  await p.getByRole('tab', { name: 'List' }).click(); await emergingBox.selectOption('any')
 
   await p.getByRole('link', { name: 'Eyre Basin Tungsten' }).click(); await p.waitForURL(/suppliers\/E/)
   ok('a supplier opens as a full screen', await p.getByRole('heading', { name: 'Eyre Basin Tungsten' }).isVisible())

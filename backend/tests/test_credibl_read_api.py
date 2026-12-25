@@ -218,3 +218,17 @@ def test_http_serves_live_when_a_sample_answer_is_also_stored(seeded, client, mo
     r = client.get("/api/credibl/answers", params={"product": "c02", "path": f"{C}/countries", "params_key": "year=2025"}, headers=ANALYST)
     assert r.status_code == 200, r.text
     assert r.json()["mode"] == "live"
+
+
+def test_the_first_c03_read_carries_apt_rows_only_and_names_the_partner_lists(seeded, client):
+    seed(seeded)
+    first = client.get("/api/credibl/answers/c03", headers=ANALYST).json()
+    dep = {r["meta"]["product"]: r for r in first if r["path"] == f"{C}/trade/dependency"}
+    assert dep["apt"]["data"] and not dep["apt"].get("lazy")
+    assert dep["metal"]["lazy"] and dep["metal"]["data"] == [] and dep["metal"]["rows"] > 100 and dep["metal"]["meta"]["year"] == 2024
+    lists = [r for r in first if r["path"].endswith("/partners") and r["params_key"].endswith("year=2024")]
+    assert lists and all(r["lazy"] and r["data"] == [] and r["rows"] == 1 and r["meta"]["year"] == 2024 for r in lists)
+    one = client.get("/api/credibl/answers/c03", params={"path": f"{C}/trade/countries/US/partners"}, headers=ANALYST).json()
+    assert any(r["data"] and not r.get("lazy") for r in one)
+    whole = client.get("/api/credibl/answers/c03", params={"path": f"{C}/trade/dependency"}, headers=ANALYST).json()
+    assert all(r["data"] and not r.get("lazy") for r in whole)

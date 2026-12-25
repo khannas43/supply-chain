@@ -26,6 +26,7 @@ import {
   BASIS_LABEL, COL_W, KIND_LABEL, LAYERS, LAYER_OF, LINK_LABEL, NODE_W, ROW_H, TIER_NAME, buildGraph, chinaView, defaultView, layout, linksCsv, nodeRating, pathOf, riskView, shownView, singleSourceView,
   type GLink, type GNode, type Graph, type Layer, type NodeKind, type PresetResult, type ViewState,
 } from '../prototype/netgraph'
+import { partnerIndex, usePartners } from '../data/credibl/trade'
 
 // Supply network (screen 20), the explorer. Every role may view it (Annex E). Everything invented is labelled Representative; real producer sites, owners, countries and
 // trade corridors come from the Credibl samples and carry their own source, date and licence. A link the licence does not allow is not drawn, named or counted.
@@ -53,7 +54,9 @@ function NetworkInner() {
   // the minimap draws on a canvas, so it reads its colours from the tokens whenever the theme changes
   const [miniReal, miniOther, miniMask] = useMemo(() => { const c = getComputedStyle(document.documentElement); return ['--basis-real', '--basis-other', '--scrim'].map((n) => c.getPropertyValue(n).trim()) }, [theme])
   const master = useMaster()
-  const graph = useMemo<Graph>(() => buildGraph(), [master]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [wantTrade, setWantTrade] = useState(false) // corridors need the partner lists, which are fetched only when the layer is on
+  const tradeLoaded = usePartners(wantTrade ? [...new Set(partnerIndex().map((r) => r.country))] : [])
+  const graph = useMemo<Graph>(() => buildGraph(), [master, tradeLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setViewRaw] = useState<ViewState>(() => loadView(scope))
   const [loadedFor, setLoadedFor] = useState(scope)
   // another person on the same tab has their own saved view
@@ -69,6 +72,7 @@ function NetworkInner() {
     return { ...view, supplier: supplierOk ? view.supplier : SUPPLIERS[0]?.id ?? 'B', cap }
   }, [view, supplierOk])
   const shown = useMemo(() => shownView(graph, v), [graph, v])
+  useEffect(() => { if (v.layers.corridors && v.layers.countries) setWantTrade(true) }, [v.layers.corridors, v.layers.countries])
   const [picked, setPicked] = useState<Pick | null>(null)
   const numbers = useC07Numbers()
   const panelRef = useRef<HTMLElement>(null)

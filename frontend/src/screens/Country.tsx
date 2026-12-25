@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { CorrectionNote } from '../components/SourceEditions'
 import { PageHead } from '../components/ui'
 import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
-import { COMTRADE_NOTE, countryName, dependencyFor, importDependency, partnersFor, productLabel } from '../data/credibl/trade'
-import { crediblBadge } from '../data/credibl/store'
+import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, importDependency, partnerIndex, partnersFor, productLabel, useDependencies, usePartners } from '../data/credibl/trade'
+import { crediblBadge, crediblWord } from '../data/credibl/store'
+import { missingText } from '../data/credibl/envelope'
 
 // Country view: one country's figures from the data supplier's products, each with its source. Real data: C-02 supply (USGS) and C-03 trade
 // (derived from UN Comtrade). A country a product does not cover says so; nothing is filled in.
@@ -14,10 +16,15 @@ export function Country() {
   const code = raw.toUpperCase()
   const ry = reserveYears()
   const supply = reserveYearsFor(code)
-  const dep = dependencyFor(code)
+  useDependencies()
+  const products = dependencyProductsFor(code)
+  const [picked, setPicked] = useState('')
+  const product = products.includes(picked) ? picked : products[0] ?? 'apt'
+  const dep = dependencyFor(code, product)
+  usePartners([code])
   const lists = partnersFor(code)
-  const dependency = importDependency()
-  if (!supply && !dep && !lists.length) {
+  const dependency = importDependency(product)
+  if (!supply && !dep && !partnerIndex().some((r) => r.country === code)) {
     return (
       <div className="page">
         <PageHead title="Country view">No record for this country in the data supplier’s supply or trade products.</PageHead>
@@ -51,6 +58,12 @@ export function Country() {
 
       <section className="card" data-testid="country-dependency">
         <header><h2>Import dependency, {productLabel(dependency.product)}</h2><span className="muted small">{dependency.year}</span></header>
+        {products.length > 1 && (
+          <div className="row" style={{ marginBottom: 6 }}>
+            <label htmlFor="f-dep-product" className="small">Product</label>
+            <select id="f-dep-product" value={product} onChange={(e) => setPicked(e.target.value)}>{products.map((p) => <option key={p} value={p}>{productLabel(p)}</option>)}</select>
+          </div>
+        )}
         {dep ? (
           <DataTable>
             <thead><tr><th>Figure</th><th>Value</th></tr></thead>
@@ -62,7 +75,7 @@ export function Country() {
               <tr><td>Share with no named source</td><td><FigureLine f={dep.withheld_share} label="withheld" /></td></tr>
             </tbody>
           </DataTable>
-        ) : <div className="empty">No C-03 import-dependency figure for this country in the sample.</div>}
+        ) : <div className="empty">{dependency.reason ? missingText(dependency.reason) : `No C-03 import-dependency figure for this country in ${crediblWord('C-03') === 'Sample' ? 'the sample' : "Credibl's answer"}.`}</div>}
         <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE}</p>
       </section>
 

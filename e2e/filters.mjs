@@ -4,7 +4,7 @@
 // invented supplier data (APT, Standard grade, 50 t), not from the code under test. Sections marked (dev) import the data module and need the dev server.
 //   APP_URL=http://127.0.0.1:5190 node filters.mjs      (demo build: every section but the dev one)
 //   APP_URL=http://127.0.0.1:5180 node filters.mjs      (dev server: all)
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openMoreFilters } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -37,6 +37,21 @@ const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 // ===== A. Dashboard: the controls =====
 await go('/suppliers')
 {
+  // columns: the default set, showing a hidden one, and the choice surviving a reload (25 Dec)
+  const head = async () => (await p.locator('[data-testid="representative-suppliers"] thead th:visible').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).join('|')
+  const at0 = await head()
+  ok('K the default columns: headline, country, asset, capacity, qualification, sanctions; the four others hidden', /HEADLINE/i.test(at0) && /SANCTIONS/i.test(at0) && !/SUPPLY SECURITY|LOGISTICS|GEO &|DATA/i.test(at0), at0)
+  const card = p.getByTestId('representative-suppliers')
+  await card.getByTestId('columns-button').click(); await card.getByTestId('column-logistics').check()
+  ok('K ticking a hidden column shows it', /LOGISTICS/i.test(await head()))
+  await p.reload(); await p.waitForSelector('[data-testid="representative-suppliers"] tbody tr')
+  ok('K and the choice survives a reload', /LOGISTICS/i.test(await head()))
+  await card.getByTestId('columns-button').click(); await card.getByTestId('column-sanctions').uncheck()
+  ok('K hiding the Sanctions column leaves the flag beside the name', !/SANCTIONS/i.test(await head()) && (await card.locator('td:nth-child(2) [data-flag]').filter({ visible: true }).count()) > 0)
+  await card.locator('thead button.thbtn', { hasText: 'Country' }).click(); await card.getByTestId('column-country').uncheck()
+  ok('K hiding the sorted column clears the sort', (await card.locator('th[aria-sort="ascending"], th[aria-sort="descending"]').count()) === 0)
+  await card.getByTestId('columns-default').click(); await card.getByTestId('columns-button').click()
+  ok('K "Back to default" restores the first set', (await head()) === at0)
   const opts = async (id) => (await T(id).locator('option').allInnerTexts()).map((t) => t.trim())
   ok('A the rating filter offers All, Green, Amber, Red, Knocked out and Not scored', (await opts('flt-rating')).join() === 'All,Green,Amber,Red,Knocked out,Not scored')
   ok('A the sanctions filter offers All, Flagged, Listed, Needs a check, Clear and Not screened', (await opts('flt-sanctions')).join() === 'All,Flagged,Listed,Needs a check,Clear,Not screened') // CHANGED (expected, not loosened): C-09 adds Listed and Needs a check to the sanctions filter
@@ -68,7 +83,10 @@ await pageSize()
 {
   await T('flt-sanctions').selectOption('flagged'); await p.waitForTimeout(150)
   ok('C Flagged = a match or a possible match: Dnepr, Nay Pyi and Orvane Quillon', same(await dashNames(), DATA.flagged))
-  ok('C the row chips still tell them apart (Sanctions match vs Possible sanctions match)', (await p.locator('[data-flag="match"]').count()) === 2 && (await p.locator('[data-flag="possible"]').count()) === 1)
+  ok('C the row chips still tell them apart (Sanctions match vs Possible sanctions match)', (await p.locator('[data-testid="representative-suppliers"] [data-flag="match"]').count()) === 2 && (await p.locator('[data-testid="representative-suppliers"] [data-flag="possible"]').count()) === 1)
+  // CHANGED (expected, not loosened): a supplier-only filter no longer hides Credibl's producers (25 Dec).
+  // the demo build stores no Credibl producers, so only the dev server has a table to keep
+  if (DEV) ok('C the Credibl producers table stays in place under a supplier-only filter', (await p.locator('[data-testid="credibl-producers"] tbody tr').count()) > 0)
   await T('flt-sanctions').selectOption('clear'); await p.waitForTimeout(150)
   ok('C Clear lists the other 18, none of them flagged', (await dashNames()).length === 18 && !(await dashNames()).some((n) => DATA.flagged.includes(n)) && (await showing()) === 'Showing 18 of 21 suppliers')
   await T('flt-sanctions').selectOption('unscreened'); await p.waitForTimeout(150)
@@ -89,7 +107,11 @@ await pageSize()
   }
   await stage.selectOption('Producing'); await T('flt-sanctions').selectOption('flagged'); await p.waitForTimeout(150)
   ok('D filters combine: Producing and Flagged leaves Dnepr, Nay Pyi and Orvane Quillon', same(await dashNames(), DATA.flagged))
-  await p.locator('button.btn', { hasText: 'Reset filters' }).click(); await T('flt-best').check(); await p.waitForTimeout(150)
+  await p.locator('button.btn', { hasText: 'Reset filters' }).click()
+  // CHANGED (expected, not loosened): "Best choice only" is behind "More filters" (25 Dec).
+  ok('D "Best choice only" is behind "More filters", which is closed at first', !(await T('flt-best').isVisible()))
+  await T('more-filters').click(); await T('flt-best').check(); await p.waitForTimeout(150)
+  ok('D "More filters" says how many are in use', /More filters \(1 in use\)/.test(await T('more-filters').innerText()))
   ok('D "Best choice only" leaves Ardenne alone: "Showing 1 of 21 suppliers"', same(await dashNames(), ['Ardenne Tungsten Refining']) && (await showing()) === 'Showing 1 of 21 suppliers')
   await T('flt-best').uncheck()
 }
@@ -138,7 +160,7 @@ await go('/comparison')
   ok('G Not scored leaves Fergana alone, listed with its status', (await rowIds()).join() === 'F' && /Not scored: missing data/.test(await T('cmp-row-F').innerText()))
   await T('flt-rating').selectOption('knocked'); await p.waitForTimeout(200)
   ok('G Knocked out finds none among these six and says so', (await rowIds()).length === 0 && /No supplier matches these filters/.test(await p.locator('table.rank tbody').innerText()) && (await showing()) === 'Showing 0 of 6 suppliers')
-  await T('flt-rating').selectOption('any'); await T('flt-best').check(); await p.waitForTimeout(200)
+  await T('flt-rating').selectOption('any'); await openMoreFilters(p); await T('flt-best').check(); await p.waitForTimeout(200)
   ok('G Best choice only leaves Ardenne at rank 1', (await rowIds()).join() === 'A' && (await rankOf('A')) === '1')
   await p.locator('button.btn', { hasText: 'Reset filters' }).click(); await p.waitForTimeout(200)
   ok('G Reset filters restores all six rows in rank order', (await rowIds()).join() === 'A,C,E,B,D,F' && (await showing()) === 'Showing 6 of 6 suppliers')
@@ -177,7 +199,7 @@ if (DEV) {
   ok(`I Country Chile shows ${want.chile} of 100 (counted from how the 79 were made), in under 2 seconds`, (await showing()) === `Showing ${want.chile} of 100 suppliers` && dt < 2000, `${dt} ms`)
   await p.locator('button.btn', { hasText: 'Reset filters' }).click(); await T('flt-sanctions').selectOption('flagged'); await p.waitForTimeout(200)
   ok(`I Flagged shows the ${want.flagged} invented flagged suppliers plus Dnepr, Nay Pyi and Orvane Quillon`, (await showing()) === `Showing ${want.flagged + 3} of 100 suppliers`, await showing())
-  await p.locator('button.btn', { hasText: 'Reset filters' }).click(); await T('flt-best').check(); await p.waitForTimeout(200)
+  await p.locator('button.btn', { hasText: 'Reset filters' }).click(); await openMoreFilters(p); await T('flt-best').check(); await p.waitForTimeout(200)
   ok('I the best choice is unchanged by the 79 extra suppliers: Ardenne, among 87 ranked of 100', (await showing()) === 'Showing 1 of 100 suppliers' && (await T('best-set').innerText()).trim() === 'Among the 87 ranked of 100 in the registry')
   await T('flt-best').uncheck()
   await p.evaluate(async () => { const url = (name) => (performance.getEntriesByType('resource').map((e) => e.name).find((n) => new RegExp('/src/prototype/' + name + '\\.ts(\\?|$)').test(n)) ?? '/src/prototype/' + name + '.ts'); const d = await import(url('data')); for (let i = 0; i < 79; i += 1) { const k = d.SUPPLIERS.findIndex((s) => s.id === `Z${i}`); if (k >= 0) d.SUPPLIERS.splice(k, 1); delete d.SUPPLIER_BY_ID[`Z${i}`] } })

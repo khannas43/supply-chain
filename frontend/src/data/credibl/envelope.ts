@@ -90,5 +90,6 @@ export const MISSING_REASON: Record<string, string> = {
   not_yet_collected: 'Not collected yet',
   thin_trade: 'Too little trade to price',
   insufficient_data: 'Too few indicators',
+  not_yet_published: 'Credibl has not published this year yet',
 }
 export const missingText = (reason: string | undefined) => (reason && MISSING_REASON[reason]) || (reason ? reason.replace(/_/g, ' ') : 'Not reported')

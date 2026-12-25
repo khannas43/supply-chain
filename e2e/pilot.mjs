@@ -42,7 +42,8 @@ await goto('/watchlist', 'u-analyst-a')
   const rows = await p.locator('[data-testid="delivery-row"]').allInnerTexts()
   const mine = rows.map((r) => r.replace(/\s+/g, ' '))
   ok('A the notification list names each recipient, the event and the delivery state (both watchers, delivered in-app)', mine.length >= 2 && mine.some((r) => /Risk Analyst A/.test(r) && /Delivered in-app/.test(r)) && mine.some((r) => /Procurement Manager/.test(r) && /Delivered in-app/.test(r)), mine.join(' || ').slice(0, 400))
-  ok('A the notice in the list names its source and date', /Source/.test(await text('section.card')) && /Supplier Master record/.test(await text('section.card')))
+  // CHANGED (expected, not loosened): Notifications is no longer the first card; "Watch a supplier" comes first (25 Dec)
+  ok('A the notice in the list names its source and date', /Source/.test(await text('[data-testid="notifications"]')) && /Supplier Master record/.test(await text('[data-testid="notifications"]')))
   // the same change seen again is the same event: no second record
   await goto('/watchlist', 'u-manager'); await goto('/watchlist', 'u-analyst-a')
   const again = (await p.locator('[data-testid="change-log"] tbody tr').allInnerTexts()).length

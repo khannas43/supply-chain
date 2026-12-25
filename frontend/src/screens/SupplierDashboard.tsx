@@ -16,18 +16,20 @@ import { Coverage, DataBasisNote, QualBadge, RagBadge, RegistryMatch, SanctionsB
 import { MapLegend, SupplierMap } from '../prototype/SupplierMap'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
-import { BestBadge, BestBanner, SharedFilterFields, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, useScreenFilters } from '../prototype/filters'
+import { BestBadge, BestBanner, BestOnly, SharedFilterFields, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, useScreenFilters } from '../prototype/filters'
 import { useBest } from '../prototype/filters'
 import { useC09 } from '../data/credibl/c09'
 import { DataStrip } from '../components/DataStrip'
-import { ProducerTable } from '../components/ProducerViews'
+import { ProducerFilters, ProducerTable, passesProducer } from '../components/ProducerViews'
 import { countryLabel, crediblProducers, ensureProducers } from '../data/credibl/producers'
 import { useExtras } from '../data/credibl/extras'
 
 
 const uniq = (xs: string[]) => [...new Set(xs)].sort()
 const ANY = 'any'
-const INITIAL = { source: ANY, q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY, best: false }
+const INITIAL = { source: ANY, q: '', country: ANY, stage: ANY, emerging: ANY, form: ANY, asset: ANY, rating: ANY, sanctions: ANY, capacity: ANY, qual: ANY, data: ANY, best: false, band: ANY, psanc: ANY, hazard: ANY, exports: ANY }
+/** The supplier filters behind "More filters". */
+const MORE = ['emerging', 'form', 'capacity', 'data', 'best'] as const
 function Filter({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
     <div className="field">
@@ -47,6 +49,7 @@ export function SupplierDashboard() {
   const { selected, limit, toggle, clear, atLimit, addMany, requirement } = useSelection()
   const navigate = useNavigate()
   const [view, setView] = useState<'list' | 'map'>('list')
+  const [more, setMore] = useState(false)
   const [addMsg, setAddMsg] = useState<string | null>(null)
   const [f, patch, reset] = useScreenFilters('supplier-dashboard', INITIAL)  // kept for the session, cleared at sign-out
   const set = (k: keyof typeof INITIAL) => (v: string) => patch({ [k]: v })
@@ -75,17 +78,15 @@ export function SupplierDashboard() {
     return [...list].sort((a, b) => a.name.localeCompare(b.name)) // the table sorts any column from here
   }, [f, requirement.volumeT, requirement.form, best, status, SUPPLIERS.length])
 
-  // Credibl's producers: only the filters that mean something for Credibl's own fields apply (name, country, stage, asset type, emerging)
-  // rating, sanctions, best choice, qualification, form, capacity and data filters describe the representative suppliers: set any of them and Credibl's producers are not listed
-  const REP_ONLY = (['rating', 'sanctions', 'best', 'qual', 'form', 'capacity', 'data'] as const).some((k) => f[k] !== INITIAL[k])
-  const producerRows = f.source === 'rep' || REP_ONLY ? [] : producers.filter((p) => {
+  // Search, country, stage and asset type act on both tables; Credibl's producers also have filters of their own, for Credibl's own fields.
+  const producerRows = f.source === 'rep' ? [] : producers.filter((p) => {
     if (f.q && !`${p.company} ${p.countries.map(countryLabel).join(' ')}`.toLowerCase().includes(f.q.toLowerCase())) return false
     if (f.country !== ANY && !p.countries.map(countryLabel).includes(f.country)) return false
     if (f.stage !== ANY && !p.stages.includes(f.stage)) return false
     if (f.asset !== ANY && !p.sites.some((a) => a.asset_type === f.asset.toLowerCase())) return false
-    if (f.emerging !== ANY && (f.emerging === 'yes') !== p.sites.some((a) => (a as { emerging?: boolean }).emerging === true)) return false
-    return true
+    return passesProducer(p, f)
   })
+  const moreUsed = MORE.filter((k) => f[k] !== INITIAL[k]).length
   const flagged = SUPPLIERS.filter((s) => s.sanctions !== 'clear' || s.rmi === 'not_conformant').length
   const emerging = SUPPLIERS.filter(isEmerging)
 
@@ -127,17 +128,11 @@ export function SupplierDashboard() {
       </div>
 
       <section className="card">
-        <div className="filters">
+        <div className="filters" data-testid="shared-filters">
           <div className="field"><label>Search</label><input value={f.q} onChange={(e) => set('q')(e.target.value)} placeholder="Name or country" /></div>
-          <Filter label="Country" value={f.country} onChange={set('country')} options={uniq(SUPPLIERS.map((s) => s.country)).map((c) => [c, c])} />
+          <Filter label="Country" value={f.country} onChange={set('country')} options={uniq([...SUPPLIERS.map((s) => s.country), ...producers.flatMap((p) => p.countries.map(countryLabel))]).map((c) => [c, c])} />
           <Filter label="Stage" value={f.stage} onChange={set('stage')} options={STAGE_LABELS.map((c) => [c, c])} />
-          <Filter label="Emerging" value={f.emerging} onChange={set('emerging')} options={[['yes', 'Emerging only'], ['no', 'Established only']]} />
-          <Filter label="Product form" value={f.form} onChange={set('form')} options={uniq(SUPPLIERS.flatMap((s) => s.forms)).map((c) => [c, c])} />
           <Filter label="Asset type" value={f.asset} onChange={set('asset')} options={['Mine', 'Refinery', 'Project'].map((c) => [c, c])} />
-          <SharedFilterFields f={f} set={patch} />
-          <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
-          <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
-          <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
           <Filter label="Source" value={f.source} onChange={set('source')} options={[['credibl', 'Credibl producers'], ['rep', 'Representative suppliers']]} />
           <div className="field"><label>&nbsp;</label><button className="btn" onClick={reset}>Reset filters</button></div>
         </div>
@@ -145,6 +140,21 @@ export function SupplierDashboard() {
 
       <div className="row"><Tabs tabs={[{ id: 'list', label: 'List' }, { id: 'map', label: 'Map' }]} value={view} onChange={setView} /><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={reset} withReset={false} /></div>
       <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={reset} />
+
+      {f.source !== 'credibl' && <section className="card" data-testid="supplier-filters">
+        <header><h2>Representative suppliers</h2><button type="button" className="btn" data-testid="more-filters" aria-expanded={more} onClick={() => setMore(!more)}>More filters{moreUsed ? ` (${moreUsed} in use)` : ''}</button></header>
+        <div className="filters">
+          <SharedFilterFields f={f} set={patch} noBest />
+          <Filter label={`Qualification (${requirement.form})`} value={f.qual} onChange={set('qual')} options={[['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]} />
+        </div>
+        <div className="filters" data-testid="more-panel" hidden={!more} style={{ marginTop: 10 }}>
+          <Filter label="Emerging" value={f.emerging} onChange={set('emerging')} options={[['yes', 'Emerging only'], ['no', 'Established only']]} />
+          <Filter label="Product form" value={f.form} onChange={set('form')} options={uniq(SUPPLIERS.flatMap((s) => s.forms)).map((c) => [c, c])} />
+          <Filter label={`Capacity vs ${requirement.volumeT} t required`} value={f.capacity} onChange={set('capacity')} options={[['covers', 'Covers volume'], ['below', 'Below volume'], ['undisclosed', 'Not reported']]} />
+          <Filter label="Data completeness" value={f.data} onChange={set('data')} options={[['enough', `At least ${Math.round(CONFIG.minCoverage * 100)}% (can be ranked)`], ['short', `Under ${Math.round(CONFIG.minCoverage * 100)}% (insufficient data)`]]} />
+          <BestOnly f={f} set={patch} />
+        </div>
+      </section>}
 
       {view === 'map' && (
         <section className="card">
@@ -159,16 +169,16 @@ export function SupplierDashboard() {
 
       {view === 'list' && f.source !== 'credibl' && <section className="card" data-testid="representative-suppliers">
         <div className="table-wrap">
-          <DataTable>
+          <DataTable columnsKey="suppliers" className="stick2">
             <thead>
               <tr>
                 <th><span className="sr-only">Select</span></th>
-                <th>Supplier</th><th className="col-headline">Headline</th><th>Country</th>
-                <th>Asset and stage</th>
-                <th>Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
-                <th>Qualification ({requirement.form})</th><th>Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
-                <th>Supply security</th><th>Logistics</th><th>Geo & regulatory</th>
-                <th>Data</th>
+                <th data-info="supplier">Supplier</th><th data-info="headline" className="col-headline" data-col="headline" data-col-label="Headline">Headline</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th>
+                <th data-info="asset" data-col="asset" data-col-label="Asset and stage">Asset and stage</th>
+                <th data-info="capacity" data-col="capacity" data-col-label="Capacity">Capacity (t/yr)<div><span className="badge b-sim" title="A client candidate has no matching registry record, so its capacity is a representative value">Representative (client candidate)</span></div></th>
+                <th data-info="qualification" data-col="qualification" data-col-label="Qualification">Qualification ({requirement.form})</th><th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions <StandInBadge product={SANCTIONS_PRODUCT} /></th>
+                <th data-info="security" data-col="security" data-col-label="Supply security" data-col-off>Supply security</th><th data-info="logistics" data-col="logistics" data-col-label="Logistics" data-col-off>Logistics</th><th data-info="geo" data-col="geo" data-col-label="Geo & regulatory" data-col-off>Geo & regulatory</th>
+                <th data-info="data" data-col="data" data-col-label="Data" data-col-off>Data</th>
               </tr>
             </thead>
             <tbody>
@@ -215,7 +225,7 @@ export function SupplierDashboard() {
           Open a supplier for the source and date behind each item.
         </p>
       </section>}
-      {view === 'list' && f.source !== 'rep' && producers.length > 0 && <ProducerTable rows={producerRows} all={producers.length} hiddenBy={REP_ONLY ? 'a rating, sanctions, best-choice, qualification, form, capacity or data-completeness filter, which describe the representative suppliers' : null} />}
+      {view === 'list' && f.source !== 'rep' && producers.length > 0 && <ProducerTable rows={producerRows} all={producers.length} filters={<ProducerFilters f={f} set={patch} />} />}
       {view === 'map' && f.source !== 'rep' && producers.length > 0 && <p className="muted small" data-testid="cr-map-note">The map shows the representative suppliers. Credibl’s {producers.length} producers are in the list view.</p>}
     </div>
   )

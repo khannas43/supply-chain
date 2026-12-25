@@ -14,7 +14,9 @@
 //   - A corridor exists only for a C-03 row the sample holds (US imports of APT, China imports of concentrate), and only between countries already in the graph.
 import { type CFigure, type SourceBlock } from '../data/credibl/envelope'
 import { countryShares } from '../data/credibl/supply'
-import { allPartners, countryName } from '../data/credibl/trade'
+import { allPartners, countryName, productLabel } from '../data/credibl/trade'
+import { crediblWord } from '../data/credibl/store'
+import { STANDALONE } from '../api/standalone'
 import { registryAssets, registryMatch, countryCode, type RegistryAsset } from '../data/credibl/registry'
 import { riskFor } from '../data/credibl/risk'
 import { SUPPLIERS, CHINA_DEP, ratingOf, type Rating } from './data'
@@ -221,11 +223,15 @@ export function buildGraph(): Graph {
         source: `${src?.name ?? 'UN Comtrade'}, derived by the data supplier (C-03)`, asOf: String(p.year), licence: src ? `${src.licence} · display class ${src.display}` : 'derived_only',
         confidence: row.tungsten_t.confidence ?? 'Not scaled', representative: false, inferred: false, validity: NOT_SUPPLIED,
         figures: { tungstenT: row.tungsten_t, share: row.share, product: p.product, importer: p.country, year: p.year },
-        note: `${p.product === 'apt' ? 'APT' : 'Concentrate'} imports by ${countryName(p.country)}, ${p.year}.`,
+        note: `${productLabel(p.product)} imports by ${countryName(p.country)}, ${p.year}.`,
       })
     }
   }
-  const coverage = 'Trade corridors cover only two C-03 flows in the sample: US imports of APT and China imports of concentrate, both 2025. Nothing is extrapolated to other countries or products.'
+  const lists = allPartners()
+  const years = [...new Set(lists.map((p) => p.year))].sort().join(' and ')
+  const coverage = STANDALONE
+    ? 'Trade corridors cover only two C-03 flows in the sample: US imports of APT and China imports of concentrate, both 2025. Nothing is extrapolated to other countries or products.'
+    : `Trade corridors come from the C-03 partner lists (${crediblWord('C-03')}): ${lists.length} import list${lists.length === 1 ? '' : 's'}${years ? `, ${years}` : ''}. A line is drawn only between two countries already in the graph. Nothing is extrapolated to other countries or products.`
   return { nodes, links, byId, someHidden: hiddenAt.size > 0, hiddenAt, coverage, corridorsLeftOut: leftOut }
 }
 

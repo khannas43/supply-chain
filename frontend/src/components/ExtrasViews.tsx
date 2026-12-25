@@ -83,7 +83,7 @@ export function ExportLine({ country }: { country: string }) {
 
 /** Market overview: the export-controls column for a country code (absent while C-08 is not stored). */
 export function exportHead() {
-  return present.c08() ? <th title={PROPOSED_NOTE}>Export measures in force (C-08)</th> : null
+  return present.c08() ? <th title={PROPOSED_NOTE} data-info="measures">Export measures in force (C-08)</th> : null
 }
 export function ExportCell({ code }: { code: string | null }) {
   useExtras()

@@ -3,7 +3,7 @@
 //   APP_URL=http://127.0.0.1:5180 node labels.mjs
 // The expectations are written out here, independently of the code. C-08, C-09, C-11 and C-12 are optional (stored only when their switch is on), so they may
 // or may not be named; any other product named must be on the list, and every product on the list must be named.
-import { as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { as, devPage, launch, reporter, resetStores, headersWithoutInfo } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -20,7 +20,7 @@ const SCREENS = {
   '/portfolio': [[], [], []],
   '/taxonomy': [[], [], ['taxonomy structure']],
   '/risk-event': [[], [], ['suppliers', 'quotes']],
-  '/watchlist': [[], ['C-09'], ['suppliers']],
+  '/watchlist': [[], ['C-09'], []], // CHANGED (expected, not loosened): nothing is watched here, so nothing is named (25 Dec)
   '/comparison': [['C-01', 'C-05', 'C-07'], ['C-09', 'C-11'], ['suppliers', 'quotes']],
   '/decision': [['C-01', 'C-05', 'C-07'], ['C-09', 'C-08', 'C-11', 'C-12'], ['suppliers', 'quotes']],
   '/data': [['C-05'], ['C-09'], ['quotes']],
@@ -49,6 +49,25 @@ for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
   // the note beside the badge (the strip) and the page heading say what is true today; a row for a product Credibl has not delivered (C-10) may still say when it is expected
   const lead = `${await p.locator('.page-head, h1').first().innerText().catch(() => '')} ${await strip().innerText()}`
   ok(`${path}: the note beside the label has no stale wording ("Sprint", "until the API", "stand-in" for Credibl, "pilot data pending")`, !/Sprint \d|until the API is available|until its test environment|Credibl stand-in|API-shaped stand-in|pilot data pending|arrive in Sprint/.test(lead))
+}
+
+// ---- what each column means (25 Dec) ----
+for (const path of ['/market', '/suppliers']) {
+  await p.goto(as(path, 'u-analyst-a')); await p.getByTestId(path === '/market' ? 'risk-CN' : 'representative-suppliers').waitFor(); await p.waitForTimeout(800)
+  const missing = await headersWithoutInfo(p)
+  ok(`${path}: every column has its "i"`, missing.length === 0 && (await p.locator('.page thead .infotip').count()) > 8, missing.join(' | '))
+}
+{
+  const first = p.locator('[data-testid="representative-suppliers"] thead .infotip').first()
+  const before = (await p.locator('[data-testid="representative-suppliers"] thead th').nth(1).textContent())
+  await first.focus()
+  ok('an "i" opens by keyboard, is announced, and adds no text to its header', (await p.getByRole('tooltip').count()) === 1 && (await first.getAttribute('aria-describedby')) === (await p.getByRole('tooltip').getAttribute('id')) && /About /.test(await first.getAttribute('aria-label')) && /Supplier/.test(before) && (await first.textContent()) === '')
+  ok('the bubble is drawn outside the table, with where the meaning comes from', (await p.locator('table [role="tooltip"]').count()) === 0 && /Source: /.test(await p.getByRole('tooltip').innerText()))
+  await p.keyboard.press('Escape')
+  ok('and Escape closes it', (await p.getByRole('tooltip').count()) === 0)
+  await first.click()
+  ok('a click opens it too, and it does not sort the column', (await p.getByRole('tooltip').count()) === 1 && (await p.locator('[data-testid="representative-suppliers"] th[aria-sort="ascending"]').count()) === 0)
+  await p.keyboard.press('Escape')
 }
 
 // ---- Credibl's producers on the Supplier dashboard ----

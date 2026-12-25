@@ -1,13 +1,14 @@
 // Credibl's real tungsten producers on the Supplier dashboard, and the profile built from Credibl data only.
 // Every field here is something Credibl said. What Credibl does not give is shown as missing with its reason; a quote, a qualification and a logistics
 // rating are not Credibl's, so they read "No quote yet" and "Not assessed" and nothing else.
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from './DataTable'
 import { FigureLine } from './FigureLine'
 import { DataStrip } from './DataStrip'
 import { OwnershipChain } from './OwnershipChain'
 import { PageHead } from './ui'
-import { C09Badge, RagBadge } from '../prototype/parts'
+import { C09Badge, RagBadge, SanctionsFlagChip } from '../prototype/parts'
 import { present, exportControl, exportText, useExtras, siteHazards } from '../data/credibl/extras'
 import { c09Present, useC09, LIST_NAME, FLAG_WORD, listsChecked } from '../data/credibl/c09'
 import { chainOf, siteRecord } from '../data/credibl/registry'
@@ -40,8 +41,40 @@ function Hazard({ p }: { p: CrediblProducer }) {
   return <span data-testid={`cr-hazard-${p.id}`}>{h ? <><span className="badge b-neutral">{h.label}: {h.word.toLowerCase()}</span>{p.sites.length > 1 && <div className="muted small">{h.site}</div>}</> : <span className="muted">No hazard level</span>}</span>
 }
 
+export interface ProducerFilterValues { band: string; psanc: string; hazard: string; exports: string }
+const ANY = 'any'
+/** Does a producer pass its own filters? One whose product is not stored is not applied (its box is not shown either). */
+export function passesProducer(p: CrediblProducer, f: ProducerFilterValues): boolean {
+  if (f.band !== ANY && (bandOf(p)?.rating ?? 'none') !== f.band) return false
+  if (f.psanc !== ANY && c09Present() && sanctionsOf(p).flag !== f.psanc) return false
+  if (f.hazard !== ANY && present.c12() && (topHazard(p)?.level ?? 'none') !== f.hazard) return false
+  if (f.exports !== ANY && present.c08() && exportControl(p.country).kind !== f.exports) return false
+  return true
+}
+
+export function ProducerFilters({ f, set }: { f: ProducerFilterValues; set: (p: Partial<ProducerFilterValues>) => void }) {
+  useC09(); useExtras()
+  const box = (key: keyof ProducerFilterValues, label: string, options: [string, string][]) => (
+    <div className="field">
+      <label htmlFor={`pf-${key}`}>{label}</label>
+      <select id={`pf-${key}`} data-testid={`pf-${key}`} value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
+        <option value={ANY}>All</option>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  )
+  return (
+    <div className="filters" style={{ marginBottom: 10 }}>
+      {box('band', 'Producer band', [['green', 'Green'], ['amber', 'Amber'], ['red', 'Red'], ['insufficient', 'Insufficient data'], ['none', 'No C-07 sample']])}
+      {c09Present() && box('psanc', 'Sanctions result', (['listed', 'needs_check', 'clear', 'cleared', 'not_screened'] as const).map((k) => [k, FLAG_WORD[k]]))}
+      {present.c12() && box('hazard', 'Highest hazard', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['very_low', 'Very low'], ['none', 'No hazard level']])}
+      {present.c08() && box('exports', 'Export controls', [['in_force', 'Measure in force'], ['none', 'None in force'], ['not_covered', 'Not covered']])}
+    </div>
+  )
+}
+
 /** The Credibl producers table for the dashboard. `rows` are already filtered; `all` is the full count shown in "Showing n of m". */
-export function ProducerTable({ rows, all, hiddenBy = null }: { rows: CrediblProducer[]; all: number; hiddenBy?: string | null }) {
+export function ProducerTable({ rows, all, filters }: { rows: CrediblProducer[]; all: number; filters?: ReactNode }) {
   useC09(); useExtras()
   const { selected, toggle, limit, atLimit } = useSelection()
   return (
@@ -52,12 +85,12 @@ export function ProducerTable({ rows, all, hiddenBy = null }: { rows: CrediblPro
         There is no quote, qualification or logistics rating for these companies until you add them. They can still be compared; with no quote they are listed unranked.
         <span data-testid="cr-count"> {rows.length === all ? `${all} companies` : `Showing ${rows.length} of ${all} companies`}.</span>
       </p>
-      {hiddenBy && <p className="notice info" role="note" data-testid="cr-hidden">Credibl’s producers are not listed while {hiddenBy} is set. Reset the filters to see them.</p>}
-      {!hiddenBy && <div className="table-wrap">
-        <DataTable>
+      {filters}
+      <div className="table-wrap">
+        <DataTable columnsKey="producers" className="stick2">
           <thead><tr>
-            <th><span className="sr-only">Select</span></th><th>Company</th><th>Country</th><th>Sites</th><th>Stage</th><th>Capacity (t WO₃/yr)</th>
-            <th>Producer band (C-07)</th>{c09Present() && <th>Sanctions (C-09)</th>}{present.c12() && <th>Highest site hazard (C-12)</th>}{present.c08() && <th>Export controls (C-08)</th>}<th>Quote</th>
+            <th><span className="sr-only">Select</span></th><th data-info="company">Company</th><th data-info="supplierCountry" data-col="country" data-col-label="Country">Country</th><th data-info="sites" data-col="sites" data-col-label="Sites">Sites</th><th data-info="stage" data-col="stage" data-col-label="Stage">Stage</th><th data-info="producerCapacity" data-col="capacity" data-col-label="Capacity">Capacity (t WO₃/yr)</th>
+            <th data-info="band" data-col="band" data-col-label="Producer band">Producer band (C-07)</th>{c09Present() && <th data-info="sanctions" data-col="sanctions" data-col-label="Sanctions">Sanctions (C-09)</th>}{present.c12() && <th data-info="hazard" data-col="hazard" data-col-label="Site hazard" data-col-off>Highest site hazard (C-12)</th>}{present.c08() && <th data-info="exports" data-col="exports" data-col-label="Export controls" data-col-off>Export controls (C-08)</th>}<th data-info="quote" data-col="quote" data-col-label="Quote" data-col-off>Quote</th>
           </tr></thead>
           <tbody>
             {rows.map((p) => {
@@ -67,7 +100,7 @@ export function ProducerTable({ rows, all, hiddenBy = null }: { rows: CrediblPro
               return (
                 <tr key={p.id} className={on ? 'sel' : ''} data-testid={`cr-row-${p.id}`}>
                   <td><input type="checkbox" checked={on} disabled={blocked} onChange={() => toggle(p.id)} aria-label={`Select ${p.company} for comparison`} title={blocked ? `Cap of ${limit} suppliers reached` : undefined} /></td>
-                  <td><Link to={`/suppliers/${p.id}`}>{p.company}</Link><div><span className="badge b-ok" title="From Credibl's producer registry">{WORD()}</span></div></td>
+                  <td><Link to={`/suppliers/${p.id}`}>{p.company}</Link>{c09Present() && (s.flag === 'listed' || s.flag === 'needs_check') && <> <SanctionsFlagChip s={{ id: p.id, sanctions: 'clear', c09Flag: s.flag }} /></>}<div><span className="badge b-ok" title="From Credibl's producer registry">{WORD()}</span></div></td>
                   <td>{p.countries.map(countryLabel).join(', ')}</td>
                   <td>{p.sites.map((a) => <div key={a.site_id} className="small">{a.name} <span className="muted">({a.asset_type})</span></div>)}</td>
                   <td>{p.stages.join(', ') || <span className="muted">Not reported</span>}</td>
@@ -83,7 +116,7 @@ export function ProducerTable({ rows, all, hiddenBy = null }: { rows: CrediblPro
             {!rows.length && <tr><td colSpan={12} className="empty">No Credibl producer matches these filters.</td></tr>}
           </tbody>
         </DataTable>
-      </div>}
+      </div>
     </section>
   )
 }

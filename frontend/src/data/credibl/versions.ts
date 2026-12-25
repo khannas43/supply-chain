@@ -3,7 +3,7 @@
 import { PRODUCTS, isDelivered } from '../products'
 import { type Envelope } from './envelope'
 import { reserveYears } from './supply'
-import { allPartners } from './trade'
+import { importDependency } from './trade'
 import { priceSeries } from './price'
 import { countryRisks, methodologyRecord } from './risk'
 import { C, answer, answerOrNull } from './store'
@@ -55,7 +55,7 @@ export function datasetRows(): DatasetRow[] {
   const fromHealth = (id: string) => { const h = hp(id); return h ? { sources: h.sources.map((s) => ({ id: s.id, release: s.latest_release, releaseDate: s.latest_release_date, stale: s.stale, state: s.state })), waiting: h.waiting_candidate ? String(h.waiting_candidate.dataset_version ?? 'a newer version') : null } : null }
   const meta: Record<string, { dataset: string; releaseDate?: string }> = {
     'C-02': { dataset: reserveYears().meta.dataset_version, releaseDate: hp('c02')?.current?.published_on },
-    'C-03': { dataset: allPartners()[0].meta.dataset_version },
+    'C-03': { dataset: importDependency().meta.dataset_version },
     'C-04': { dataset: priceSeries()[0].meta.dataset_version },
     'C-05': { dataset: (answer(`${C}/sites`) as Envelope<unknown>).meta.dataset_version },
     'C-07': { dataset: countryRisks().meta.dataset_version },

@@ -1,7 +1,7 @@
 // The data supplier's real sample answers on screen: each figure with its source, licence, display class and as-of date; a missing figure is
 // never zero; confidence reads "Not scaled" until a scale is agreed. Runs on the standalone demo.
 //   APP_URL=http://127.0.0.1:5190 node credibl.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, showAllColumns } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -110,7 +110,11 @@ ok('10 price: the thin-trade month has no price and says why (not 0), and the ne
 ok('10 price: "Not licensed" benchmark line stays; the proxy is fit for trend only', /APT benchmark price: Not licensed/.test(pt))
 ok('10 volatility is shown for ferro-tungsten, labelled trend only, and the APT benchmark is not covered', /Volatility, ferro-tungsten/.test(pt) && /trend only/.test(await p.locator('[data-testid="price-volatility"]').innerText()) && /Not covered \(no APT benchmark licensed\)/.test(pt) && !/benchmark price: EUR/.test(pt), pt.slice(-400))
 const flows = (await p.locator('[data-testid="trade-flows"]').innerText()).replace(/\s+/g, ' ')
-ok('10 trade flows are real: China to United States APT 712.0 t W, Kazakhstan to China concentrate 3,556.1 t W, and the card says the sample covers two importers', /China United States APT[^]*?712\.0 t W/.test(flows) && /Kazakhstan China concentrate[^]*?3,556\.1 t W/.test(flows) && /covers two importers only/.test(flows), flows.slice(0, 300))
+// CHANGED (expected, not loosened): trade flows show one product and importer at a time, and the coverage is counted from what is stored (25 Dec).
+await p.selectOption('#f-flow-product', 'concentrate')
+const flows2 = (await p.locator('[data-testid="trade-flows"]').innerText()).replace(/\s+/g, ' ')
+ok('10 trade flows are real: China to United States APT 712.0 t W, Kazakhstan to China concentrate 3,556.1 t W, and the card says how many importers have lists', /China United States APT[^]*?712\.0 t W/.test(flows) && /Kazakhstan China concentrate[^]*?3,556\.1 t W/.test(flows2) && /stored for 2 importing countries/.test(flows2), flows2.slice(0, 300))
+await p.selectOption('#f-flow-product', 'apt')
 
 // country risk table from the C-07 sample
 const risk = (code) => p.locator(`[data-testid="risk-${code}"]`)
@@ -124,7 +128,8 @@ ok('10 a null field: Kazakhstan reserve years is "Not reported" with the reason,
 ok('10 the United States says "No C-07 sample" and so does "Other countries"; neither row is dropped or filled in', /No C-07 sample/.test(await rt('US')) && /No C-07 sample/.test((await risk('other').innerText())))
 ok('10 Export controls say "Not available" with C-08 on every scored row', (await p.locator('table.rank tbody tr:not(:has(td[colspan]))').evaluateAll((rows) => rows.every((r) => /Not available\s*C-08/.test(r.children[4].innerText.replace(/\s+/g, ' '))))))
 ok('10 the China note stays: the score is understated without export controls', /China’s score is understated: its export controls on tungsten are not in the score yet/.test(t))
-ok('10 the table says where it comes from: a sample answer, not yet in the sandbox', /November 2026 sample answer/.test(t) && /not in the sandbox yet/.test(t))
+// CHANGED (expected, not loosened): "not in the sandbox yet" is no longer true; the strip follows the mode of the stored answer (25 Dec).
+ok('10 the table says where it comes from: a saved sample answer, and no claim about the sandbox', /Country risk is a saved sample answer/.test(t) && !/not in the sandbox yet/.test(t))
 await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
 // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The delivery team sees the band word and band number, not the score.
 ok('10 the delivery team sees bands only: China is Amber, band 3, with its confidence line, no score', /Amber · band 3/.test(await rt('CN')) && /Medium confidence: export controls not yet included/.test(await rt('CN')) && !/\d\.\d/.test(await rt('CN')), await rt('CN'))
@@ -132,6 +137,7 @@ ok('10 and South Korea still has no overall score, and says why (not enough data
 
 // supplier list: the client's 20 (CHANGED from 14: six invented suppliers added), registry link only on a genuine match
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
+await showAllColumns(p) // the Data column is hidden at first (25 Dec)
 const regs = await p.locator('table tbody tr').filter({ hasText: 'Registry (C-05)' }).evaluateAll((rows) => rows.map((r) => /No registry match/.test(r.innerText)))
 const links = await p.locator('a', { hasText: 'Registry record' }).count()
 ok('10 supplier list: every candidate reads "No registry match" and none is linked (no name and country matches a C-05 record)', regs.length >= 9 && regs.every(Boolean) && links === 0, `${regs.length} rows, ${links} links`)
