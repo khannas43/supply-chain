@@ -129,6 +129,8 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('submitting needs a rationale', await p.getByRole('button', { name: 'Submit for review' }).isDisabled())
   await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
   await p.getByRole('button', { name: 'Submit for review' }).click()
+  // CHANGED (expected, not loosened): the page says it awaits review only once the server has confirmed the submit, so wait for that before looking.
+  await p.getByText('you cannot review it').waitFor({ timeout: 10000 }).catch(() => {})
   ok('the person who recorded cannot review', await p.getByText('you cannot review it').isVisible())
   ok('a pack cannot be issued before the review', await p.getByRole('button', { name: /Issue pack version 1/ }).isDisabled())
   await p.goto(as('/decision', 'u-analyst-a')); await p.waitForSelector('#rec')
