@@ -11,7 +11,7 @@ const problems = []
 // stage, title, screen path, the basis chips the step's evidence must show, and a phrase its evidence must contain
 const STEPS = [
   ['Map', 'The tungsten market today', '/market', ['Real'], /USGS Mineral Commodity Summaries/],
-  ['Map', 'Who could supply us', '/suppliers', ['Real', 'Representative'], /Stand-in: the sanctions product is not delivered/],
+  ['Map', 'Who could supply us', '/suppliers', ['Real', 'Representative'], /Stand-in: the sanctions product is not used in this score/],
   ['Map', 'How they connect', '/network', ['Real', 'Representative'], /applies no mask today/],
   ['Sense', 'A simulated event hits a supplier', '/risk-event', ['Simulated', 'Representative'], /marked Simulated on every screen/],
   ['Sense', 'Who is told, and the entitlement check', '/watchlist', ['Simulated', 'Representative'], /A watcher added after the event is recorded is not told/],
@@ -318,14 +318,15 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   await ctx.close()
 }
 
+// CHANGED (expected, not loosened): step 2 no longer calls the connected sanctions product undelivered; and six rows need no paging bar, so the count is the filter bar's (page clean-up, 26 Dec)
 // ===== H. step 8: the second beat (a seventh supplier) works through the story =====
 {
   const { ctx, p } = await newPage('dark', 'u-analyst-a')
   await startStory(p, 'explore'); await p.getByTestId('story-step-8').click(); await p.waitForSelector('table.rank'); await p.waitForTimeout(400)
-  ok('H step 8 shows the six default suppliers in one table ("1 to 6 of 6")', (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 6 of 6')
+  ok('H step 8 shows the six default suppliers in one table ("6 of 6")', (await p.locator('.pager').count()) === 0 && /Showing 6 of 6 suppliers/.test(await p.locator('#fold-comparison-ranking').innerText()))
   await p.selectOption('select[aria-label="Add a supplier"]', 'O'); await p.waitForTimeout(300)
   // CHANGED (expected, not loosened): Dnepr (a sanctions match) now ranks, so Meseta ranks 3 of 6, not 3 of 5
-  ok('H adding a seventh says so under the chips: "Meseta Tungsten Works added: ranked 3 of 6." and the table reads "1 to 7 of 7"', /Meseta Tungsten Works added: ranked 3 of 6/.test(await p.getByTestId('cmp-status').innerText()) && (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 7 of 7')
+  ok('H adding a seventh says so under the chips: "Meseta Tungsten Works added: ranked 3 of 6." and the table reads "7 of 7"', /Meseta Tungsten Works added: ranked 3 of 6/.test(await p.getByTestId('cmp-status').innerText()) && /Showing 7 of 7 suppliers/.test(await p.locator('#fold-comparison-ranking').innerText()))
   await ctx.close()
 }
 

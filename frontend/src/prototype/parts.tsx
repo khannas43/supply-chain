@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
@@ -168,7 +169,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
   const unk = (k: 'freight' | 'insurance' | 'handling') => lc.unknown.includes(k)
   const Unknown = () => <span className="badge b-warn">Unknown: excluded from the total</span>
   return (
-    <div className="card">
+    <Fold id="landed-cost" state={usd(lc.total)}>
       <header><h2>Landed cost build-up</h2>{lc.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>}</header>
       <dl className="kv" style={{ gridTemplateColumns: '200px 1fr' }}>
         <dt>Goods</dt><dd>{usd(lc.goods)}</dd>
@@ -193,7 +194,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
         </p>
       )}
       <p className="muted small" style={{ marginBottom: 0 }}>{joinParts([lc.note, lc.indicative && ref.notice, 'Costs not supplied, such as financing or storage, are not estimated'])}</p>
-    </div>
+    </Fold>
   )
 }
 

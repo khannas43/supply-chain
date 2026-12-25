@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useC09 } from '../data/credibl/c09'
 import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react'
@@ -371,7 +372,7 @@ function NetworkInner() {
         </p>
       </section>
 
-      <section className="card" data-testid="network-links" id="network-links">
+      <Fold id="network-links" data-testid="network-links" domId="network-links">
         <header><h2 id="network-links-heading">Links shown</h2><span className="muted small" data-testid="link-count">{shown.links.length} link{shown.links.length === 1 ? '' : 's'}</span>
           <button type="button" className="btn" data-testid="csv" onClick={downloadCsv} disabled={shown.links.length === 0}>Download CSV</button></header>
         <p className="muted small" style={{ marginTop: 0 }}>The table is the accessible alternative to the picture. The CSV has these rows, with basis, source, as-of date, licence, confidence and a Representative and a Simulated flag on every row.{csvOut.withheld > 0 && <span data-testid="csv-withheld"> {csvOut.withheld} link{csvOut.withheld === 1 ? ' is' : 's are'} shown here but left out of the export: the licence does not allow export.</span>}</p>
@@ -386,7 +387,7 @@ function NetworkInner() {
           ))}</tbody>
         </DataTable></div>
         {shown.links.length === 0 && <div className="empty">No links in this view.</div>}
-      </section>
+      </Fold>
       <p className="sr-only" aria-live="polite">{shown.nodes.length} boxes and {shown.links.length} links shown</p>
     </div>
   )

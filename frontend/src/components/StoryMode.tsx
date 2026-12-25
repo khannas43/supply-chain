@@ -17,7 +17,7 @@ import {
 // It adds no data. Colours come from the theme tokens only; every status has a word and a shape as well as a colour.
 
 const BASIS: Record<Basis, { cls: string; glyph: string }> = { Real: { cls: 'b-live', glyph: '◆' }, Representative: { cls: 'b-sim', glyph: '◇' }, Simulated: { cls: 'b-replay', glyph: '▲' } }
-export const BasisChip = ({ basis }: { basis: Basis }) => <span className={`badge story-basis ${BASIS[basis].cls}`} data-basis={basis}><span aria-hidden="true">{BASIS[basis].glyph}</span> {basis === 'Real' ? crediblBadge('answers').replace(/ answers$/, '') : basis}</span>
+export const BasisChip = ({ basis }: { basis: Basis }) => <span className={`badge story-basis ${BASIS[basis].cls}`} data-basis={basis}><span aria-hidden="true">{BASIS[basis].glyph}</span> {basis === 'Real' ? crediblBadge('answers').replace('Credibl ', '') : basis}</span>
 
 /** The path a step opens: step 4 and 11 open the real form with the event already chosen (nothing is recorded by the link). */
 const pathOf = (s: StoryStep) => (s.n === 4 || s.n === 11 ? eventPath() : s.path)
