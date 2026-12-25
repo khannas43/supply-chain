@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { crediblBadge } from '../data/credibl/store'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ROLE_LABEL } from '../auth/roles'
 import { SCREENS } from '../screens/registry'
@@ -37,7 +37,7 @@ function useStoryControls() {
     requestAnimationFrame(() => window.scrollTo(0, 0))
   }
   const snapshot = () => ({ selected: sel.selected, requirement: sel.requirement, weights: sel.weights, scenario: sel.scenario, priceBasis: sel.priceBasis, dataBasis: sel.dataBasis })
-  const start = (mode: Mode) => { startStory(mode, snapshot()); goTo(1) }
+  const start = (mode: Mode, at = 1) => { startStory(mode, snapshot()); goTo(at) }
   const leave = (restore: boolean, clear: boolean, inputs: ReturnType<typeof snapshot> | null) => {
     if (clear) clearStoryRecords(user.name)
     if (restore && inputs) sel.applyInputs(inputs)
@@ -46,20 +46,29 @@ function useStoryControls() {
   return { goTo, start, leave, canView, user }
 }
 
-/** The menu entry, with the start dialog it opens. */
-export function StoryMenuButton() {
+/** The page at /story (not in the menu, 25 Dec): the start dialog, Guided or Explore. /story?step=N starts at step N where the role may open it (otherwise the locked card). */
+export function StoryStart() {
   const story = useStory()
   const c = useStoryControls()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
   const ref = useRef<HTMLDialogElement>(null)
   const resumable = !story.active && story.inputs != null
-  const label = story.active ? `Story mode · step ${story.step} of ${STEP_COUNT}` : resumable ? `Resume story · step ${story.step} of ${STEP_COUNT}` : 'Story mode'
+  const wanted = Number(params.get('step'))
+  const direct = Number.isInteger(wanted) && wanted >= 1 && wanted <= STEP_COUNT
+  const done = useRef(false)
+  useEffect(() => {
+    if (done.current) return
+    done.current = true
+    if (direct) { if (story.active || resumable) { resumeStory(); c.goTo(wanted) } else { c.start('guided', wanted) } }
+    else ref.current?.showModal()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const close = () => ref.current?.close()
+  const cancel = () => { close(); navigate('/', { replace: true }) }
   return (
-    <>
-      <button type="button" className="nav-story" data-testid="story-menu" onClick={() => ref.current?.showModal()} aria-haspopup="dialog">
-        <span aria-hidden="true">▶</span> {label}
-      </button>
-      <dialog ref={ref} className="story-dialog" aria-labelledby="story-start-h" data-testid="story-start">
+    <div className="page" data-testid="story-page">
+      <dialog ref={ref} className="story-dialog" aria-labelledby="story-start-h" data-testid="story-start" onCancel={(e) => { e.preventDefault(); cancel() }}>
         <h2 id="story-start-h">Story mode</h2>
         <p>Eleven steps through the product, from the market to the mitigation, on the real screens. Nothing is written until you press a real button yourself. Stand-ins stay labelled as they are.</p>
         <div className="story-choices">
@@ -75,9 +84,9 @@ export function StoryMenuButton() {
             </button>
           )}
         </div>
-        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button type="button" className="btn" onClick={close}>Cancel</button></div>
+        <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button type="button" className="btn" onClick={cancel}>Cancel</button></div>
       </dialog>
-    </>
+    </div>
   )
 }
 

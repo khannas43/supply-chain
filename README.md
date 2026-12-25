@@ -82,6 +82,8 @@ Health: `curl http://127.0.0.1:8095/api/health`. Stop with `docker compose down`
 
 ## Running
 
+Story mode is not in the menu; open it at `/story`.
+
 **Dev server (5180).** API in Docker, Vite on the host. Identity switch in the top bar (`?as=u-admin`). Local only; never on a network.
 
 ```

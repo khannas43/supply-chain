@@ -35,21 +35,49 @@ const newPage = async (theme = 'dark', persona = 'u-analyst-a', start = '/market
   await p.goto(`${APP}${start}${start.includes('?') ? '&' : '?'}as=${persona}`); await p.waitForSelector('.page, .page-head')
   return { ctx, p }
 }
-const startStory = async (p, mode) => { await p.getByTestId('story-menu').click(); await p.getByTestId(`story-start-${mode}`).click(); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500) }
+// CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+const openStory = async (p, q = '') => { await p.evaluate((q) => { history.pushState({}, '', '/story' + q); dispatchEvent(new PopStateEvent('popstate')) }, q); await p.waitForTimeout(350) }
+const startStory = async (p, mode) => { await openStory(p); await p.getByTestId(`story-start-${mode}`).click(); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500) }
 const barView = (p) => p.evaluate(() => { const bar = document.querySelector('[data-testid=story-bar]'); const r = bar.getBoundingClientRect(); const row = bar.querySelector('.story-meta').getBoundingClientRect(); return { top: Math.round(r.top), rowTop: Math.round(row.top), rowBottom: Math.round(row.bottom), vh: innerHeight, scrollY: Math.round(scrollY) } })
 const stepNo = async (p) => Number((await p.getByTestId('story-bar').getAttribute('data-step')))
 const pilot = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('proto.pilot.v1') ?? '{"events":[],"actions":[],"notifications":[],"watches":[]}'))
 const auditLen = (p) => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('proto.audit.v1') ?? '[]').length ?? (JSON.parse(localStorage.getItem('proto.audit.v1')).entries?.length ?? 0) } catch { return -1 } })
 
-// ===== A. the menu entry and the start dialog, for every role =====
-for (const [role, id] of Object.entries(PERSONA)) {
+// ===== A. no menu entry; /story opens the start dialog, for every role =====
+// all five roles (PERSONA, used by the other sections, holds three)
+const ALL_ROLES = { ...PERSONA, steward: 'u-steward', admin: 'u-admin' }
+for (const [role, id] of Object.entries(ALL_ROLES)) {
   const { ctx, p } = await newPage('dark', id)
-  const label = (await p.getByTestId('story-menu').innerText()).trim()
-  await p.getByTestId('story-menu').click()
+  const inMenu = await p.locator('nav, .sidebar, aside').first().innerText().catch(() => '')
+  const noEntry = (await p.getByTestId('story-menu').count()) === 0 && !/Story mode|Resume story/.test(inMenu) && (await p.locator('.nav-story').count()) === 0
+  ok(`A ${role}: the left menu has no Story mode entry`, noEntry, inMenu.slice(0, 80))
+  await openStory(p)
   const vis = await p.getByTestId('story-start').isVisible()
   const both = (await p.getByTestId('story-start-guided').count()) === 1 && (await p.getByTestId('story-start-explore').count()) === 1
-  await p.keyboard.press('Escape'); await p.waitForTimeout(150)
-  ok(`A ${role}: the menu has "Story mode"; it opens a dialog with Guided and Explore, and Escape closes it`, /Story mode/.test(label) && vis && both && !(await p.getByTestId('story-start').isVisible()), label)
+  ok(`A ${role}: /story opens a dialog with Guided and Explore`, vis && both && new URL(p.url()).pathname === '/story')
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  ok(`A ${role}: Escape closes it and leaves /story`, !(await p.getByTestId('story-start').isVisible()) && new URL(p.url()).pathname !== '/story')
+  await ctx.close()
+}
+// a typed address: a real page load, the persona added as as=
+{
+  const { ctx, p } = await newPage('dark', 'u-analyst-a')
+  await p.goto(`${APP}/story?as=u-analyst-a`); await p.waitForSelector('[data-testid=story-start]'); await p.waitForTimeout(300)
+  ok('A typed /story (page load) opens the start dialog with Guided and Explore', await p.getByTestId('story-start').isVisible() && (await p.getByTestId('story-start-guided').count()) === 1 && (await p.getByTestId('story-start-explore').count()) === 1 && new URL(p.url()).pathname === '/story')
+  await p.goto(`${APP}/story?step=3&as=u-analyst-a`); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500)
+  ok('A typed /story?step=3 (page load) opens step 3 on /network', (await stepNo(p)) === 3 && new URL(p.url()).pathname === '/network')
+  await ctx.close()
+}
+{
+  const { ctx, p } = await newPage('dark', 'u-analyst-a')
+  await openStory(p, '?step=3'); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(400)
+  ok('A /story?step=3 opens step 3 on its screen', (await stepNo(p)) === 3 && new URL(p.url()).pathname === '/network')
+  await ctx.close()
+}
+{
+  const { ctx, p } = await newPage('dark', 'u-viewer')
+  await openStory(p, '?step=5'); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(400)
+  ok('A /story?step=5 for a role that may not see the step shows the locked card', (await stepNo(p)) === 5 && new URL(p.url()).pathname === '/story/locked/5' && (await p.getByTestId('story-locked').count()) === 1)
   await ctx.close()
 }
 
@@ -246,8 +274,10 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   ok('F a reload keeps the story at step 6, Guided', (await stepNo(p)) === 6 && (await p.getByTestId('story-bar').getAttribute('data-mode')) === 'guided')
   // close the bar and resume
   await p.getByTestId('story-leave').click(); await p.getByTestId('story-leave-pause').click(); await p.waitForTimeout(300)
-  ok('F "Close the bar and resume later" hides the bar and the menu says "Resume story · step 6 of 11"', (await p.getByTestId('story-bar').count()) === 0 && /Resume story · step 6 of 11/.test(await p.getByTestId('story-menu').innerText()))
-  await p.getByTestId('story-menu').click(); await p.getByTestId('story-resume').click(); await p.waitForTimeout(500)
+  // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+  await openStory(p)
+  ok('F "Close the bar and resume later" hides the bar and /story offers "Resume at step 6"', (await p.getByTestId('story-bar').count()) === 0 && /Resume at step 6/.test(await p.getByTestId('story-resume').innerText()))
+  await p.getByTestId('story-resume').click(); await p.waitForTimeout(500)
   ok('F Resume goes back to step 6 and its screen', (await stepNo(p)) === 6 && new URL(p.url()).pathname === '/requirement')
   await ctx.close()
 }
@@ -282,7 +312,9 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   ok('G and the requirement volume is 80 again, as the person had it', (await p.locator('#r-vol').inputValue()) === '80')
   // leave and keep: the bar closes, nothing else changes
   await startStory(p, 'explore'); await p.getByTestId('story-leave').click(); await p.getByTestId('story-leave-keep').click(); await p.waitForTimeout(300)
-  ok('G "Leave and keep everything" closes the bar and the menu offers "Story mode" again (nothing to resume)', (await p.getByTestId('story-bar').count()) === 0 && (await p.getByTestId('story-menu').innerText()).replace(/\s+/g, ' ').trim() === '▶ Story mode')
+  // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+  await openStory(p)
+  ok('G "Leave and keep everything" closes the bar and /story offers only Guided and Explore (nothing to resume)', (await p.getByTestId('story-bar').count()) === 0 && (await p.getByTestId('story-resume').count()) === 0 && (await p.getByTestId('story-start').isVisible()))
   await ctx.close()
 }
 

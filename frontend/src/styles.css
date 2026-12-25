@@ -548,9 +548,7 @@ button.linklike { background: none; border: 0; padding: 0 6px 0 0; color: var(--
 a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; display: inline-block; margin: 4px 0; }
 
 /* ---- Story mode: a bar above the real screens. Theme tokens only; a status always has a word and a shape as well as a colour. Large type so it reads when shared on a screen. ---- */
-.nav-story { display: flex; align-items: center; gap: 8px; width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
-.nav-story:hover { background: var(--surface-2); }
-.nav-story:focus-visible, .story-bar button:focus-visible, .story-dialog button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.story-bar button:focus-visible, .story-dialog button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .story-bar { margin: 14px 28px; padding: 16px 20px; background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius); box-shadow: var(--card-shadow); font-size: 16px; line-height: 1.5; }
 .story-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 15px; }
 .story-stage { font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }

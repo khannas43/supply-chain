@@ -102,7 +102,8 @@ await go(p, '/decision')
 // ===== F. Story mode =====
 await go(p, '/comparison')
 {
-  await p.getByTestId('story-menu').click(); await p.getByTestId('story-start-explore').click(); await p.waitForSelector('[data-testid=story-bar]')
+  // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+  await p.evaluate(() => { history.pushState({}, '', '/story'); dispatchEvent(new PopStateEvent('popstate')) }); await p.waitForSelector('[data-testid=story-start-explore]'); await p.getByTestId('story-start-explore').click(); await p.waitForSelector('[data-testid=story-bar]')
   await p.getByTestId('story-bar').locator('text=How they rank').first().click().catch(() => {})
   await go(p, '/comparison')
   ok('F the real comparison screen carries the banner and marker in Story mode too', (await T(p, 'best-banner').count()) === 1 && (await markers(p).count()) === 1)
