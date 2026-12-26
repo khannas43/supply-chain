@@ -50,11 +50,5 @@ export function hasMvpSource(source: string): boolean {
   return /client quote/i.test(source)
 }
 
-/** "Stand-in until C-08", or "Stand-in until C-11 and C-12" when more than one is missing. Null when nothing is missing. */
-export function standInLabel(label: string): string | null {
-  const ids = undeliveredIn(label)
-  return ids.length ? `Stand-in until ${ids.join(' and ')}` : null
-}
-
 /** "Not available · C-08", the wording used where a value is left out because its product is not delivered. */
 export const notAvailableLabel = (label: string): string => `Not available · ${undeliveredIn(label).join(' / ')}`

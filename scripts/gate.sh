@@ -60,6 +60,11 @@ OUT="$ROOT/docs/gate-reports"; mkdir -p "$OUT"; REPORT="$OUT/$TS-$LABEL.md"; LOG
 ROWDIR="$(mktemp -d)"; T_START="$(date +%s)"
 STARTED_VITE=""; STARTED_PREVIEW=""; LANE_B_PID=""
 BUILT_PORT=5185  # the production build (vite preview) for the suites in BUILT_SUITES
+# A failed row: keep what the API and worker said, before the containers are recreated and their logs are lost.
+save_service_logs() { # name of the moment
+  [ "${FAILED:-0}" = 1 ] && [ -n "${LOG:-}" ] || return 0
+  python3 "$ROOT/scripts/save-service-logs.py" "${LOG%.log}-api-worker-$1.log" >>"$LOG" 2>&1 || true
+}
 gate_restore() {
   if [ -n "${LANE_B_PID:-}" ]; then pkill -P "$LANE_B_PID" 2>/dev/null; kill "$LANE_B_PID" 2>/dev/null; LANE_B_PID=""; fi
   rm -rf "${ROWDIR:-/nonexistent}" 2>/dev/null || true
@@ -78,6 +83,7 @@ gate_restore() {
     CREDIBL_C01_ENABLED CREDIBL_C02_ENABLED CREDIBL_C03_ENABLED \
     CREDIBL_C04_ENABLED CREDIBL_C05_ENABLED CREDIBL_C07_ENABLED CREDIBL_C09_ENABLED CREDIBL_C08_ENABLED CREDIBL_C11_ENABLED CREDIBL_C12_ENABLED \
     AUTH_MODE TEST_ENDPOINTS 2>/dev/null || true
+  save_service_logs end
   AUTH_MODE=keycloak TEST_ENDPOINTS=0 docker compose up -d --no-deps api worker >>"${LOG:-/dev/null}" 2>&1 || true
   gate_lock_release
 }
@@ -189,6 +195,7 @@ if [ -n "$NEED_DEV" ]; then
 fi
 
 if [ -z "$QUICK" ]; then
+  save_service_logs dev-suites
   credibl_gate_up keycloak 0
   for i in $(seq 1 40); do curl -sf http://127.0.0.1:8100/api/health >/dev/null 2>&1 && break; sleep 3; done
   if [ -f .env ] && [ -f e2e/login.mjs ]; then

@@ -50,7 +50,7 @@ t = await body()
 ok('delivered only: shows the basis in use with the plain wording', /In use: Delivered Credibl data only\. Stand-in values are invented and shown for layout only\./.test(t))
 ok('delivered only: names what is left out of every score, by product', /Left out of every score:/.test(t) && /Route and chokepoint risk \(C-11\)/.test(t) && /Export-control exposure \(C-08\)/.test(t) && /Tariff exposure \(C-10\)/.test(t) && /Site hazard exposure \(C-12\)/.test(t))
 // CHANGED (expected, not loosened): the client said a sanctions match must not remove a supplier, so the note now says no flag can be shown here, that this is not "clear", and that a match stays in the ranking
-// CHANGED (expected, not loosened): a connected product is not called undelivered on screen (page clean-up, 26 Dec); issued packs keep their wording
+// CHANGED (expected, not loosened): a connected product is not called undelivered on screen (page clean-up, 26 Dec); packs already issued keep their wording
 ok('delivered only: says the sanctions status shows as Screening not available, is not clear, and that a match is a flag only', /Sanctions screening \(C-09\) is not used on this basis, so its status shows as Screening not available on this basis\. No sanctions flag can be shown on this basis, and this is not "clear"\. A match, when screened, is a flag only: the supplier stays in the ranking\./.test(t))
 const ranking1 = await names()
 const notRankedText = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
@@ -89,7 +89,8 @@ await goto('/decision'); await p.waitForSelector('#rec'); await p.selectOption('
 await p.waitForTimeout(300); t = await body()
 ok('the decision pack names the delivered-only basis and what was left out', /Data basis: Delivered Credibl data only\. Stand-in values are invented and shown for layout only\./.test(t) && /Data basis: delivered data only\. Left out of every score: Route and chokepoint risk \(C-11\)/.test(t))
 ok('the pack marks the metrics that are not available', /Not available · C-08/.test(t))
-ok('the pack says the sanctions status shows as Screening not available, is not clear, and a match is a flag only', /Data basis: Delivered Credibl data only\. Stand-in values are invented and shown for layout only\. Sanctions screening \(C-09\) is not delivered, so its status shows as Screening not available on this basis\. No sanctions flag can be shown on this basis, and this is not "clear"\./.test(t) && /a flag only: the supplier stays in the ranking\./.test(t))
+// CHANGED (expected, not loosened): a new pack uses the screen wording and does not call a connected product "not delivered" (page clean-up review, 26 Dec)
+ok('the pack says the sanctions status shows as Screening not available, is not clear, and a match is a flag only', /Data basis: Delivered Credibl data only\. Stand-in values are invented and shown for layout only\. Sanctions screening \(C-09\) is not used on this basis, so its status shows as Screening not available on this basis\. No sanctions flag can be shown on this basis, and this is not "clear"\./.test(t) && /a flag only: the supplier stays in the ranking\./.test(t))
 ok('and the flagged supplier is among those considered, ranked, with "Screening not available"', /Dnepr Metallurgical[^]{0,160}Ranked[^]{0,40}Screening not available/.test(t) && !/Dnepr Metallurgical[^]{0,160}Excluded/.test(t))
 
 // ---- switching back restores today's numbers exactly ----
@@ -98,6 +99,7 @@ const rowsBack = await p.locator('table.rank tbody tr').allInnerTexts()
 ok('switching back to demonstration restores the original ranking and scores exactly', JSON.stringify(rowsBack) === JSON.stringify(rows0))
 await goto('/decision'); await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
 await p.waitForTimeout(300); t = await body()
-ok('the demonstration pack lists the stand-ins it includes', /These scores include stand-in values for products not yet delivered: .*Export-control exposure \(C-08\)/.test(t))
+// CHANGED (expected, not loosened): a new pack uses the screen wording and does not call a connected product "not delivered" (page clean-up review, 26 Dec)
+ok('the demonstration pack lists the stand-ins it includes', /These scores include invented stand-in values: .*Export-control exposure \(C-08\)/.test(t))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

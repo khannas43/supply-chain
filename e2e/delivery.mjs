@@ -88,5 +88,27 @@ t = await tabText(/^Dead letter/)
 ok('Dead letter: the seeded item is for a delivered product (C-03 trade flows)', /D-9001/.test(t) && /C-03 Trade flows/.test(t) && UNDELIVERED.every((c) => !new RegExp(`Credibl ${c}\\b`).test(t)), t.slice(0, 200))
 t = await tabText(/^External data/)
 ok('External data: no values from a product that was never delivered', UNDELIVERED.every((c) => !t.includes(c)) && !/Export licence required|Duty 25%|Delay 6 days|Flood hazard moderate/.test(t), t.slice(0, 200))
+
+// ---- a pack issued from here on uses the same words; a pack already issued keeps the words it was issued with ----
+const issuePack = async () => {
+  await goto('/decision'); await p.waitForSelector('#rec'); await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
+  await p.getByRole('button', { name: 'Submit for review' }).click()
+  await goto('/decision', 'u-analyst-a'); await p.getByRole('button', { name: 'Confirm the comparison and pack' }).click()
+  await p.getByRole('button', { name: /Issue pack version 1/ }).click()
+  await p.getByRole('button', { name: 'Open', exact: true }).first().click(); await p.waitForTimeout(400)
+}
+await p.evaluate(() => localStorage.removeItem('proto.decision.v2'))
+await issuePack(); t = await body()
+ok('a new pack marks each invented value with the screen wording, never "Stand-in until"', /Export-control exposure Not connected/.test(t) && /Tariff exposure Not delivered by Credibl/.test(t) && !/Stand-in until|not yet delivered/.test(t))
+const before = await p.evaluate(() => {
+  const k = 'proto.decision.v2'; const v = JSON.parse(localStorage.getItem(k))
+  const pack = v.packs[0].data
+  for (const d of pack.detail) for (const m of d.metrics) if (m.standIn) m.standIn = 'Stand-in until C-08'
+  pack.gaps = ['Data basis: demonstration. These scores include stand-in values for products not yet delivered: Export-control exposure (C-08). Sanctions screening (C-09) is also a stand-in.']
+  localStorage.setItem(k, JSON.stringify(v))
+  return JSON.stringify(v.packs)
+})
+await goto('/decision'); await p.getByRole('button', { name: 'Open', exact: true }).first().click(); await p.waitForTimeout(400); t = await body()
+ok('a pack already issued reads as it was issued, and opening it changes nothing stored', /Export-control exposure Stand-in until C-08/.test(t) && /products not yet delivered: Export-control exposure \(C-08\)/.test(t) && before === await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('proto.decision.v2')).packs)))
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

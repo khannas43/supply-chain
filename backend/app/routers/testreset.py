@@ -37,6 +37,7 @@ def access_probe(
 def reset_stores(session: Session = Depends(get_session)) -> dict:
     if not get_settings().test_endpoints:
         raise HTTPException(404, "Not found")
+    chain.lock(session)  # first: an audit append in flight finishes, and the next one waits for the reseeded chain
     session.execute(text("TRUNCATE TABLE quote_file, issued_pack RESTART IDENTITY"))
     session.execute(text("DELETE FROM source_alert"))
     session.execute(text("DELETE FROM decision_state"))

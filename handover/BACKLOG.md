@@ -19,3 +19,8 @@ Priority: **P1** before any client use, **P2** before UAT, **P3** later.
 | 17 | Count single GET reads against the 600-a-minute budget | P3 | none | Today only batch (POST) calls spend the budget; a full poll is 66 calls, worst case 2,400, so there is room (see handover/credibl-http.md). |
 | 18 | Alert badge in the menu for Data Steward and Platform Admin (email alerts are Phase 2) | P3 | none | Source health already shows the alert card; this adds a badge on the menu entry. |
 | 19 | Product documents for C-08, C-11 and C-12 from Credibl; check the readers against them | P2 | Credibl, through the client | The readers are built from the public OpenAPI file and captured answers. |
+| 20 | Deadlock seen while sample answers are seeded and the worker polls at the same time | P3 | none | Development and demo only: sample seeding does not run on the sandbox or in production. |
+| 21 | Source health: the C-03 usual-delay figure sits awkwardly inside its sentence | P3 | none | Screen review, 26 Dec. |
+| 22 | Supply network: the page description is cut off with "..." | P3 | none | Screen review, 26 Dec. |
+| 23 | Market overview: the strip note says "real figures" while the label reads Sample (replay) | P3 | none | Screen review, 26 Dec. |
+| 24 | Data review: seeded registry matches say "Credibl returned candidates"; they are invented (marked stand-in above) | P3 | none | Screen review, 26 Dec. |
