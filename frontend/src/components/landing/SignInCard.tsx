@@ -44,7 +44,7 @@ export default function SignInCard({
     <div className="scr-login-card">
       <div className="scr-card-brand">
         <span className="login-brand" aria-hidden="true">
-          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
             <path d="M16 3l11 6.3v12.4L16 28 5 21.7V9.3L16 3z" fill="var(--brand-1)" />
             <path d="M16 3l11 6.3L16 15.6 5 9.3 16 3z" fill="var(--brand-2)" />
             <path d="M16 15.6V28L5 21.7V9.3l11 6.3z" fill="var(--brand-3)" />
@@ -52,7 +52,6 @@ export default function SignInCard({
         </span>
         <span>Supply Chain Risk</span>
       </div>
-
       <div className="scr-card-heading">
         <h2>Welcome back</h2>
         <p>Sign in to compare commodity suppliers on landed cost and risk.</p>
