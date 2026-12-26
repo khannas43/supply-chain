@@ -67,7 +67,8 @@ def test_c07_numbers_are_withheld_from_an_analyst_until_the_tier_is_business(see
     assert row.get("raw") is None
     steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/countries"}, headers=STEWARD)
     assert steward.status_code == 200
-    assert steward.json()["data"][0].get("raw") not in (None, "")
+    # CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The steward used to see the number; now no role does.
+    assert steward.json()["data"][0].get("raw") is None
 
 
 def test_stored_health_lists_c09_and_c12_sources(seeded, client):
@@ -122,7 +123,8 @@ def test_stored_c03_c04_c05_c07_answers_are_served(seeded, client):
     assert hemerdon.status_code == 200, hemerdon.text
     scores = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/countries"}, headers=STEWARD)
     assert scores.status_code == 200
-    assert scores.json()["data"][0].get("raw") not in (None, "")
+    # CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. No role gets the number.
+    assert scores.json()["data"][0].get("raw") is None
 
 
 def test_unknown_site_and_country_score_are_404(seeded, client):
@@ -140,7 +142,8 @@ def test_c07_producer_numbers_are_withheld_from_an_analyst_until_the_tier_is_bus
     assert r.json()["data"][0].get("raw") is None
     steward = client.get("/api/credibl/answers", params={"product": "c07", "path": f"{C}/scores/producers"}, headers=STEWARD)
     assert steward.status_code == 200
-    assert steward.json()["data"][0].get("raw") not in (None, "")
+    # CHANGED (expected, not loosened): Credibl: bands only, 23 Dec.
+    assert steward.json()["data"][0].get("raw") is None
 
 
 def test_c04_list_omits_a_leftover_sample_price_month(seeded, client):
@@ -215,3 +218,17 @@ def test_http_serves_live_when_a_sample_answer_is_also_stored(seeded, client, mo
     r = client.get("/api/credibl/answers", params={"product": "c02", "path": f"{C}/countries", "params_key": "year=2025"}, headers=ANALYST)
     assert r.status_code == 200, r.text
     assert r.json()["mode"] == "live"
+
+
+def test_the_first_c03_read_carries_apt_rows_only_and_names_the_partner_lists(seeded, client):
+    seed(seeded)
+    first = client.get("/api/credibl/answers/c03", headers=ANALYST).json()
+    dep = {r["meta"]["product"]: r for r in first if r["path"] == f"{C}/trade/dependency"}
+    assert dep["apt"]["data"] and not dep["apt"].get("lazy")
+    assert dep["metal"]["lazy"] and dep["metal"]["data"] == [] and dep["metal"]["rows"] > 100 and dep["metal"]["meta"]["year"] == 2024
+    lists = [r for r in first if r["path"].endswith("/partners") and r["params_key"].endswith("year=2024")]
+    assert lists and all(r["lazy"] and r["data"] == [] and r["rows"] == 1 and r["meta"]["year"] == 2024 for r in lists)
+    one = client.get("/api/credibl/answers/c03", params={"path": f"{C}/trade/countries/US/partners"}, headers=ANALYST).json()
+    assert any(r["data"] and not r.get("lazy") for r in one)
+    whole = client.get("/api/credibl/answers/c03", params={"path": f"{C}/trade/dependency"}, headers=ANALYST).json()
+    assert all(r["data"] and not r.get("lazy") for r in whole)

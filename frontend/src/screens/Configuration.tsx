@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { PerformanceCheck } from '../components/PerformanceCheck'
 import { useState, type ReactNode } from 'react'
 import { DataTable } from '../components/DataTable'
@@ -24,7 +25,7 @@ function Group({ title, current, children, error, dirty, editable, onSave, onPro
 }) {
   const [saved, setSaved] = useState(false)
   return (
-    <section className="card">
+    <Fold id={`setting:${title}`} need={dirty && !!error} state={dirty ? 'Not saved' : null}>
       <header><h2>{title}</h2><span className="muted small">Current: {current}</span></header>
       <div onChange={() => setSaved(false)}>{children}</div>
       <div className="row" style={{ marginTop: 10 }}>
@@ -35,7 +36,7 @@ function Group({ title, current, children, error, dirty, editable, onSave, onPro
       {saved && !dirty && <p className="ok-text small" role="status">Saved and logged. It applies immediately.</p>}
       {!editable && <p className="muted small">Your role can view but not change settings.</p>}
       {note && <p className="muted small" style={{ marginBottom: 0 }}>{note}</p>}
-    </section>
+    </Fold>
   )
 }
 
@@ -92,8 +93,6 @@ export function Configuration() {
         Settings the delivery team maintains without a code change. Every change is logged with who made it.
       </PageHead>
       <div className="notice info" role="note">Values here are proposals. They stay changeable until the specialists and the client confirm them (see the open queries log).</div>
-
-      <PerformanceCheck />
 
       <Group title="Comparison cap" current={s.comparisonLimit == null ? 'No cap' : `${s.comparisonLimit} suppliers`} editable={editable}
         error={capErr} dirty={capDirty}
@@ -185,7 +184,7 @@ export function Configuration() {
       <Group title="World Monitor display tier" current={TIER_OPTIONS[s.worldMonitorTier]} editable={editable}
         error={null} dirty={tier !== s.worldMonitorTier}
         onSave={() => setWorldMonitorTier(tier, by)} onProposed={() => setTier('unconfirmed')} atProposed={tier === 'unconfirmed'}
-        note="Credibl recommends the Business tier; PRD v4 says it is not needed (open query CQ-10). Until the tier is confirmed, the country risk table on Market overview shows ratings only and withholds the numeric scores.">
+        note="Credibl asks for bands only until a display licence is confirmed, so this setting has no effect for now: every role sees the band (1 to 5), never the number.">
         <div className="field">
           <label htmlFor="cfg-tier">Licence tier for client-facing display</label>
           <select id="cfg-tier" value={tier} disabled={!editable} onChange={(e) => setTier(e.target.value as WorldMonitorTier)}>
@@ -194,31 +193,33 @@ export function Configuration() {
         </div>
       </Group>
 
-      <section className="card">
+      <Fold id="other-settings">
         <header><h2>Other settings</h2><span className="muted small">Read-only: fixed by data, not by buyers</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+            <thead><tr><th data-info="setting">Setting</th><th data-info="settingValue">Value</th></tr></thead>
             <tbody>
               <tr><td>Price reference, used for the price score and for indicative cost</td><td>{joinParts(['Taken from the client\u2019s reference price on the Requirement screen. With none entered, or none usable, the median of quoted landed costs is used', 'Not a market benchmark', 'A benchmark is not licensed'])}</td></tr>
               <tr><td>Indicative freight, insurance and handling</td><td>{Math.round(CONFIG.indicativeFreightPct * 1000) / 10}% of goods value</td></tr>
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="change-log">
         <header><h2>Change log</h2><span className="muted small">{s.log.length} {s.log.length === 1 ? 'change' : 'changes'}</span></header>
         {s.log.length === 0 ? <div className="empty">No changes yet. Every setting is at its proposed value.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>When</th><th>Who</th><th>Setting</th><th>From</th><th>To</th></tr></thead>
+              <thead><tr><th>When</th><th data-filter>Who</th><th data-info="setting">Setting</th><th>From</th><th>To</th></tr></thead>
               <tbody>{s.log.map((e, i) => <tr key={i}><td>{formatTime(e.at)}</td><td>{e.by}</td><td>{e.setting}</td><td>{e.from}</td><td>{e.to}</td></tr>)}</tbody>
             </DataTable>
           </div>
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>This prototype keeps the log in the browser. The build stores it server-side as an immutable audit record (NFR-06).</p>
-      </section>
+      </Fold>
+
+      <PerformanceCheck />
     </div>
   )
 }

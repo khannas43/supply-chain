@@ -1,9 +1,11 @@
+import { Fold } from '../components/Fold'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import { DECISION_LABEL, FORMS, GRADES, TIGHT_SHARE, capacityFor, capacityVerdict, isEmerging, knockOutReasons, monthsOf, offerCheck, qualFor, requiredPerYear, requirementIssues, SUPPLIERS, TIMEFRAMES, type CapacityVerdict, type ClientReference, type Qualification, type Requirement as Req, type Supplier } from '../prototype/data'
-import { QualBadge, RepresentativeBadge, SanctionsFlagChip } from '../prototype/parts'
+import { QualBadge, SanctionsFlagChip } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
 import { SelectedChips } from '../components/SelectedChips'
@@ -14,6 +16,7 @@ export function Requirement() {
 
   const volumeOk = Number.isFinite(requirement.volumeT) && requirement.volumeT > 0
   const deliveryOk = requirement.delivery.trim().length > 0
+  const assayBad = requirement.assay != null && !(Number.isFinite(requirement.assay) && requirement.assay > 0 && requirement.assay <= 1)
   // the supplier table: every candidate, with columns that follow the form, grade, volume and timeframe chosen above (nothing to save)
   const [f, setF] = useState({ q: '', country: '', qual: '', emerging: false, offers: false, covers: false })
   const grade = requirement.grade
@@ -62,9 +65,9 @@ export function Requirement() {
       <PageHead title="Requirement">
         Define the purchase the comparison is for. Volume and product form feed the landed cost, the capacity check and the knock-out rules.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review. In the service the delivery team records this from the client’s requirement template.</span></div>
+      <DataStrip representative={['requirement values']}>The buyer sets these values. They start representative; the delivery team records the client’s own from its requirement template.</DataStrip>
 
-      <section className="card">
+      <Fold id="requirement" need={issues.length > 0}>
         <header><h2>Purchase requirement</h2></header>
         <div className="filters">
           <div className="field">
@@ -80,7 +83,16 @@ export function Requirement() {
           </div>
           <div className="field">
             <label htmlFor="r-grade">Grade</label>
-            <select id="r-grade" value={requirement.grade} onChange={(e) => set('grade', e.target.value)}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select>
+            <select id="r-grade" aria-describedby="r-grade-help" value={requirement.grade} onChange={(e) => set('grade', e.target.value)}>{GRADES.map((g) => <option key={g}>{g}</option>)}</select>
+            <div id="r-grade-help" className="muted small" data-testid="req-assay-help">Use the assay on your contract or certificate. 0.885 is the minimum specification, used only when you have no assay.</div>
+          </div>
+          <div className="field">
+            <label htmlFor="r-assay">Assay (% WO₃, optional)</label>
+            <input id="r-assay" type="number" min={0} max={100} step="0.01" placeholder="Minimum specification" value={requirement.assay != null && Number.isFinite(requirement.assay) ? Math.round(requirement.assay * 10000) / 100 : ''} aria-invalid={assayBad}
+              onChange={(e) => set('assay', e.target.value === '' ? null : Number(e.target.value) / 100)} />
+            {assayBad
+              ? <span className="bad-text small" role="alert" data-testid="req-assay-error">Enter a WO₃ content above 0 and up to 100, or leave it empty.</span>
+              : <span className="muted small" data-testid="req-assay-note">{requirement.assay != null ? 'Used for every supplier that has no assay of its own on its quote.' : 'Empty: the minimum specification is used (0.885 for APT), and says so.'}</span>}
           </div>
           <div className="field">
             <label htmlFor="r-vol">Volume (tonnes)</label>
@@ -118,9 +130,9 @@ export function Requirement() {
           </div>
         </div>
         {issues.length > 0 && <div className="notice" role="alert" style={{ marginTop: 10 }}>The requirement is incomplete, so no comparison is shown: {issues.join(' ')}</div>}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="suppliers-to-compare" need={overLimit}>
         <header>
           <h2>Suppliers to compare</h2>
           <span className="muted small" data-testid="rq-selected-count">{formatSelectionCount(selected.length, limit)}. Add or remove at any stage.</span>
@@ -155,7 +167,7 @@ export function Requirement() {
         {droppedLine && <div className="notice" role="status" data-testid="rq-dropped" style={{ marginBottom: 8 }}>{droppedLine} They stay in the list below. The comparison lists them with the reason and does not score them.</div>}
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Selected</th><th>Supplier</th><th>Country</th><th>Qualification ({requirement.form})</th><th>Offers {offerWord}</th><th>Capacity for {requirement.form} (t/yr)</th><th>Capacity vs {capHead} t{capHeadYear}</th></tr></thead>
+            <thead><tr><th data-info="reqSelected">Selected</th><th data-info="supplierName">Supplier</th><th data-info="supplierCountry" data-filter>Country</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="offers">Offers {offerWord}</th><th data-info="reqCapacity">Capacity for {requirement.form} (t/yr)</th><th data-info="capVs">Capacity vs {capHead} t{capHeadYear}</th></tr></thead>
             <tbody>
               {shown.map((r) => {
                 const s = r.s; const isSel = selected.includes(s.id); const out = r.out.length > 0
@@ -197,7 +209,7 @@ export function Requirement() {
         <p className="muted small" style={{ marginBottom: 0 }}>
           Qualification is confirmed by the client’s Engineering/Quality Lead and recorded per product form in the Supplier Master; this prototype holds it for APT, WO3 and FeW (invented, Representative). A supplier that does not offer the chosen form and grade, is not qualified for it, or has a sanctions match is excluded in the comparison.
         </p>
-      </section>
+      </Fold>
     </div>
   )
 }

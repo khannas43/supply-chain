@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,10 +26,23 @@ class Settings(BaseSettings):
     #   replay  the saved sample answers served through the same client code, labelled sample
     #   http    the real API (needs the base address, client id and secret; no request is sent without them)
     credibl_mode: str = "off"
+    # Which Credibl account http mode talks to: sandbox (default) or production. It only changes the data label (Sandbox / Production).
+    # Production opens after UAT sign-off. Anything else is read as sandbox, never as production.
+    credibl_environment: str = "sandbox"
+    # Credibl asked for C-07 bands only (23 Dec). Numeric scores stay off for every role until a display licence is confirmed.
+    c07_show_numbers: bool = False
     credibl_base_url: str = ""
+
+    @field_validator("credibl_environment", mode="before")
+    @classmethod
+    def _environment(cls, v):
+        v = str(v or "").strip().lower()
+        return v if v in ("sandbox", "production") else "sandbox"
+
     credibl_token_url: str = ""  # empty: <base address>/oauth/token
     credibl_client_id: str = ""
     credibl_client_secret: str = ""
+    credibl_client_secret_file: str = ""  # a file holding the secret; read again at each token request, so a swapped secret is picked up with no restart
     credibl_token_auth: str = "form"  # how the client id and secret are sent: form body or basic
     credibl_timeout_seconds: float = 30.0
     credibl_samples_dir: str = ""  # empty: backend/seed/credibl-samples (copied from docs/ by scripts/sync-credibl-backend-samples.sh)
@@ -48,6 +62,14 @@ class Settings(BaseSettings):
     credibl_c05_minutes: int = 1440
     credibl_c07_enabled: bool = False
     credibl_c07_minutes: int = 1440
+    credibl_c09_enabled: bool = False
+    credibl_c09_minutes: int = 1440
+    credibl_c08_enabled: bool = False
+    credibl_c08_minutes: int = 1440
+    credibl_c11_enabled: bool = False
+    credibl_c11_minutes: int = 1440
+    credibl_c12_enabled: bool = False
+    credibl_c12_minutes: int = 1440
     # When true, the API ingests saved replay answers at start (dev and the gate). Tests leave this off.
     credibl_seed_on_start: bool = False
 

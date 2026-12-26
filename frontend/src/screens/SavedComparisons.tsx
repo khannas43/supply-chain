@@ -1,10 +1,11 @@
+import { Fold } from '../components/Fold'
 import { revisedSince } from '../data/credibl/risk'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { joinParts } from '../data/text'
 import { DATA_BASIS_LABEL, DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, fmtDate, STAND_IN_NOTE, SUPPLIER_BY_ID, legacyNotice, usd } from '../prototype/data'
-import { RepresentativeBadge } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { setShared, snapshot, useSaved, visibleTo } from '../prototype/saved'
 import { useAuth } from '../auth/AuthContext'
@@ -23,6 +24,7 @@ export function SavedComparisons() {
   useQuotes(); useSettings() // today's result moves when quotes or rules change
   const [openId, setOpenId] = useState(saved[0]?.id)
   const cur = saved.find((s) => s.id === openId) ?? saved[0]
+  const [clicked, setClicked] = useState(0) // the person's own click on Open fills the two cards below
 
   // the same inputs, worked out with today's data and rules
   const today = useMemo(() => (cur ? snapshot(cur.selected, cur.weights, cur.requirement, cur.priceReference?.basis ?? 'placeholder', cur.dataBasis ?? 'demonstration') : null), [cur, saved]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -36,13 +38,13 @@ export function SavedComparisons() {
       <PageHead title="Saved comparisons">
         Past comparisons kept with their inputs, results and decision, so you can reopen one at a renewal and see what has changed.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-neutral">Pilot path: the decision snapshot</span><span className="muted small">Save a comparison from the <Link to="/comparison">Comparison</Link> screen. In the prototype they are kept in this browser; in the build they belong to a customer and commodity.</span></div>
+      <DataStrip credibl={['C-07']} representative={['suppliers', 'quotes']}>Save a comparison from the <Link to="/comparison">Comparison</Link> screen. They are kept in this browser, and belong to a customer and commodity in the build.</DataStrip><div className="row"><span className="badge b-neutral">Pilot path: the decision snapshot</span></div>
 
-      <section className="card">
+      <Fold id="saved">
         <header><h2>Saved</h2><span className="muted small">{saved.length} {saved.length === 1 ? 'comparison' : 'comparisons'}</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Name</th><th>Commodity</th><th>Saved</th><th>By</th><th>Visible to</th><th>Requirement</th><th>Suppliers</th><th>Leader then</th><th>Decision pack</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <thead><tr><th>Name</th><th data-info="commodity" data-filter>Commodity</th><th data-info="saved">Saved</th><th data-filter>By</th><th data-info="visibleTo">Visible to</th><th data-info="requirementCol">Requirement</th><th data-info="supplierCount">Suppliers</th><th data-info="leaderThen">Leader then</th><th data-info="decisionPack">Decision pack</th><th><span className="sr-only">Open</span></th></tr></thead>
             <tbody>
               {saved.map((s) => (
                 <tr key={s.id} className={s.id === cur?.id ? 'sel' : ''}>
@@ -50,18 +52,18 @@ export function SavedComparisons() {
                   <td className="small">{s.requirement.volumeT} t {s.requirement.form}, {s.requirement.timeframe}</td>
                   <td>{s.selected.length}</td><td>{s.ranked[0]?.name ?? '–'}</td>
                   <td className="small">{s.pack ? `v${s.pack.version}, ${s.pack.recommended}` : <span className="muted">None issued</span>}</td>
-                  <td><button className="btn" onClick={() => setOpenId(s.id)} aria-label={`Open ${s.name}`}>Open</button></td>
+                  <td><button className="btn" onClick={() => { setOpenId(s.id); setClicked((n) => n + 1) }} aria-label={`Open ${s.name}`}>Open</button></td>
                 </tr>
               ))}
               {!saved.length && <tr><td colSpan={10} className="empty">No saved comparisons for the commodities you are entitled to.</td></tr>}
             </tbody>
           </DataTable>
         </div>
-      </section>
+      </Fold>
 
       {cur && today && (
         <>
-          <section className="card">
+          <Fold id="saved-current" need={clicked}>
             <header><h2>{cur.name}</h2><span className="badge b-neutral">Historical result</span></header>
             <dl className="kv" style={{ gridTemplateColumns: '190px 1fr' }}>
               <dt>Saved</dt><dd>{formatTime(cur.savedAt)} by {cur.savedBy}</dd>
@@ -83,7 +85,7 @@ export function SavedComparisons() {
               <dt>Risk scores (C-07)</dt><dd data-testid="saved-risk">{(() => {
                 const rv = revisedSince(cur.riskScores)
                 if (!rv.recorded) return 'Not recorded: this comparison was saved before the risk score version was kept.'
-                return <>Method {cur.riskScores!.methodologyVersion}, release {cur.riskScores!.release ?? 'not stated'}, computed {cur.riskScores!.computedAt ? formatTime(cur.riskScores!.computedAt) : 'not stated'}. {rv.revised ? <span className="badge b-warn" title={rv.reasons.join('; ')}>Revised since saved: {rv.reasons.join('; ')}</span> : <span className="muted">Unchanged since saved.</span>}</>
+                return <>Method {cur.riskScores!.methodologyVersion}, release {cur.riskScores!.release ?? 'not stated'}, {cur.riskScores!.computedAt ? `computed ${formatTime(cur.riskScores!.computedAt)}` : `revisions ${Object.entries(cur.riskScores!.revisions).map(([c, n]) => `${c} ${n}`).join(', ') || 'not stated'}`}{cur.riskScores!.inputs && Object.keys(cur.riskScores!.inputs).length > 0 && `, built from ${Object.entries(cur.riskScores!.inputs).map(([p, v]) => `${p} ${v ?? 'no publication'}`).join(', ')}`}. {rv.revised ? <span className="badge b-warn" title={rv.reasons.join('; ')}>Revised since saved: {rv.reasons.join('; ')}</span> : <span className="muted">Unchanged since saved.</span>}</>
               })()}</dd>
               <dt>Data basis</dt><dd>{cur.dataBasis ? joinParts([DATA_BASIS_LABEL[cur.dataBasis], STAND_IN_NOTE]) : DATA_BASIS_UNRECORDED}</dd>
               <dt>Rules in force</dt><dd>Taxonomy {cur.rules.taxonomyVersion != null ? `version ${cur.rules.taxonomyVersion}` : 'version not recorded'}; green below {cur.rules.greenBelow}, red above {cur.rules.redAbove}; minimum data {cur.rules.minCoveragePct}%; price scale {cur.rules.priceGoodPct}% to {cur.rules.priceBadPct}% of the price reference</dd>
@@ -92,7 +94,7 @@ export function SavedComparisons() {
             <h3>Results as saved</h3>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Total landed cost</th><th>Confidence</th></tr></thead>
+                <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="landedCost">Total landed cost</th><th data-info="confidence" data-filter>Confidence</th></tr></thead>
                 <tbody>
                   {cur.ranked.map((r) => (
                     <tr key={r.id}><td><strong>{r.rank}</strong></td><td>{r.name}<div className="muted small">{r.country}</div></td><td>{r.overall.toFixed(2)}</td>
@@ -103,9 +105,9 @@ export function SavedComparisons() {
               </DataTable>
             </div>
             {cur.notRanked.length > 0 && <p className="muted small" style={{ marginBottom: 0 }}>Not ranked then: {cur.notRanked.map((n) => `${n.name} (${n.reasons[0] ?? n.status})`).join('; ')}.</p>}
-          </section>
+          </Fold>
 
-          <section className="card">
+          <Fold id="saved-today" need={clicked}>
             <header><h2>The same inputs today</h2><span className="badge b-live">Newly calculated</span></header>
             <p className={changed ? 'small' : 'muted small'} style={{ marginTop: 0 }} role="status">
               {changed
@@ -114,7 +116,7 @@ export function SavedComparisons() {
             </p>
             <div className="table-wrap">
               <DataTable>
-                <thead><tr><th>Supplier</th><th>Rank then</th><th>Rank today</th><th>Cost then</th><th>Cost today</th><th>Change</th></tr></thead>
+                <thead><tr><th data-info="supplierName">Supplier</th><th data-info="rankThen">Rank then</th><th data-info="rankToday">Rank today</th><th data-info="costThen">Cost then</th><th data-info="costToday">Cost today</th><th data-info="changeSince">Change</th></tr></thead>
                 <tbody>
                   {cur.ranked.map((r) => {
                     const t = rankToday(r.id)
@@ -128,7 +130,7 @@ export function SavedComparisons() {
               </DataTable>
             </div>
             <p className="muted small" style={{ marginBottom: 0 }}>Today's figures use the quotes and rules in force now. Load new quotes on Data & quotes or change a rule on Configuration, then come back to see the difference.</p>
-          </section>
+          </Fold>
         </>
       )}
     </div>

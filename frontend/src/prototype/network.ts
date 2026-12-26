@@ -1,5 +1,5 @@
 // The supply network for the pilot: a supplier, the plants it supplies and the products those plants make. REPRESENTATIVE: invented for the pilot and
-// labelled so on every screen ("Representative network (pilot data pending)"). The client's real plants, products, contracts and volumes are inputs the
+// labelled so on every screen ("Representative network"). The client's real plants, products, contracts and volumes are inputs the
 // pilot is waiting for (BR-27, BR-30). The record shapes follow the Design Document: a licensed supplier edge, an inferred one, and a hidden one.
 //
 // An edge is shown, inferred or unlicensed. These three states are a PILOT DEMONSTRATION of the licence mechanism: every edge here is invented, so none is
@@ -104,4 +104,4 @@ export function networkFor(supplierId: string): NetworkView {
   }
 }
 
-export const NETWORK_LABEL = 'Representative network (pilot data pending)'
+export const NETWORK_LABEL = 'Representative network'

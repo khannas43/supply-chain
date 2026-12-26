@@ -2,7 +2,7 @@
 // the supplier's answers. A correction is only ever shown where the supplier's own `corrected_from` says so; the editions list gives a count
 // of corrections per edition and nothing about which figures they are, so no per-figure detail is shown for the other years.
 import { type CFigure, type Envelope } from './envelope'
-import { C, answer } from './store'
+import { C, answer, answersAt } from './store'
 
 export interface EditionRow { edition: string; status: 'current' | 'superseded'; coversYears: number[]; releasedOn: string; loadedOn: string; corrections: number; checksum: string }
 interface RawEdition { edition: string; status: 'current' | 'superseded'; covers_years: number[]; released_on: string; loaded_on: string; corrections: number; checksum: string }
@@ -26,10 +26,14 @@ export interface CorrectionRow {
   was: { edition: string; value: string | null }
 }
 
+const storedYears = () => answersAt(`${C}/countries`).map((a) => Number(new URLSearchParams(a.params_key).get('year'))).filter(Boolean).sort((a, b) => a - b)
+/** The past years whose country list is stored: from the first to the year before the latest one held. */
+export const revisionYears = () => [...new Set(storedYears())].slice(0, -1)
+
 /** The figures a newer edition replaced, for one year. Only rows the supplier marks `corrected_from`. */
-export function corrections(): { year: number; edition: string; rows: CorrectionRow[] } {
-  const e = answer(`${C}/countries`, 'year=2021') as Envelope<CorrectedRow[]>
-  const year = e.meta.year ?? 2021
+export function corrections(wanted = revisionYears()[0] ?? 2021): { year: number; edition: string; rows: CorrectionRow[] } {
+  const e = answer(`${C}/countries`, `year=${wanted}`) as Envelope<CorrectedRow[]>
+  const year = e.meta.year ?? wanted
   const rows = e.data.filter((r) => r.corrected_from).map((r): CorrectionRow => ({ code: r.country, name: r.name, year, now: r.mined, was: { edition: r.corrected_from!.edition, value: r.corrected_from!.value ?? null } }))
   return { year, edition: (e.meta.edition as string) ?? '', rows }
 }

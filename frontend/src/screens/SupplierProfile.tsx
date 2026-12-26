@@ -1,3 +1,5 @@
+import { Fold } from '../components/Fold'
+import { InfoTip } from '../components/InfoTip'
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { PageHead } from '../components/ui'
@@ -7,23 +9,39 @@ import {
 import { type Origin, REPRESENTATIVE_SOURCE } from '../prototype/provenance'
 import { OwnershipChain, NoRegistryChain } from '../components/OwnershipChain'
 import { FigureLine } from '../components/FigureLine'
+import { ExportLine, SiteHazardsCard } from '../components/ExtrasViews'
 import { chainOf, locationText, registryMatch, siteRecord } from '../data/credibl/registry'
 import { ProducerScoreNote } from '../components/ProducerScore'
 import { DataValue } from '../components/DataValue'
 import { WhyButton, WhyLine, SupplierWhyPanel, dimWhy, supplierWhy } from '../prototype/why'
-import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, RepresentativeBadge, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
+import { CostBuildUp, Coverage, MetricTable, OriginBadge, RegistryMatch, QualBadge, RagBadge, DataBasisNote, SanctionsBadge, SanctionsFlagChip, StandInBadge, rmiLabel } from '../prototype/parts'
 import { SANCTIONS_PRODUCT } from '../data/products'
 import { useSelection } from '../prototype/selection'
 import { useAuth } from '../auth/AuthContext'
 import { unwatch, useWatch, watch } from '../prototype/watch'
+import { SanctionsBlock } from '../components/SanctionsBlock'
+import { screeningOf, useC09 } from '../data/credibl/c09'
+import { ProducerProfile } from '../components/ProducerViews'
+import { isCrediblProducer } from '../data/credibl/producers'
+import { C09Badge } from '../prototype/parts'
+import { DataStrip, SectionLabel } from '../components/DataStrip'
+
+/** A hand-set sanctions status (suppliers D and N) is an invented value for the demonstration: it reads Simulated, never a Credibl result. */
+const simulatedSanctions = (s: { sanctions: string; note?: string; c09Flag?: string }) => !s.c09Flag && s.sanctions !== 'clear' && !s.note?.startsWith('Added in the Supplier Master')
 
 const REGISTRY = { source: 'Credibl producer and asset registry (C-05)', asOf: '2026-07-28' }
 
 export function SupplierProfile() {
   const { id = '' } = useParams()
+  return isCrediblProducer(id) ? <ProducerProfile id={id} /> : <RepresentativeProfile />
+}
+
+function RepresentativeProfile() {
+  const { id = '' } = useParams()
   const { selected, add, remove, limit, atLimit, requirement } = useSelection()
   const { user, can } = useAuth()
   const { watched } = useWatch()
+  useC09()
   const s = SUPPLIER_BY_ID[id]
   if (!s) {
     return (
@@ -58,7 +76,9 @@ export function SupplierProfile() {
     { item: 'Ownership', value: <>{chain ? (chain.owner?.name ?? NR) : reg0.owner.state === 'missing' ? <DataValue figure={reg0.owner} /> : site.owner} <span className="muted small">Ownership exposure: not screened</span></>, source: regSource, asOf: REGISTRY.asOf , origin: reg('owner') },
     { item: 'Product forms', value: s.forms.join(', '), source: regSource, asOf: REGISTRY.asOf , origin: regOrigin },
     { item: `Qualification (${requirement.form})`, value: <><QualBadge value={qualFor(s, requirement.form)} />{qualEdited(s, requirement.form) && <span className="muted small"> recorded in the Supplier Master</span>}</>, source: 'Client Engineering/Quality Lead, recorded in the Supplier Master', asOf: qualFor(s, requirement.form) === 'unknown' ? null : '2026-11-12' , origin: 'client' },
-    { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} />{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' },
+    s.c09Flag
+      ? { item: 'Sanctions screening', value: <><C09Badge id={s.id} flag={s.c09Flag} /> <span className="muted small">Ownership: not screened</span></>, source: 'Credibl C-09: US, UK and EU lists, named entities only', asOf: screeningOf(s.id)?.checkedAt?.slice(0, 10) ?? null, origin: 'credibl' as Origin }
+      : { item: 'Sanctions screening', value: <><SanctionsBadge value={s.sanctions} /> <StandInBadge product={SANCTIONS_PRODUCT} />{simulatedSanctions(s) && <> <span className="badge b-sim" data-testid="sanc-simulated" title="An invented sanctions status for the demonstration, not a Credibl result">Simulated</span></>}{sanctionsShownAsUnavailable() && <div className="muted small">{SANCTIONS_KNOCKOUT_NOTE}</div>}</>, source: 'Supplier screening (C-09), named entities only', asOf: '2026-11-24' , origin: 'stand_in' as Origin },
     { item: 'RMI smelter status', value: rmiLabel(s.rmi), source: 'RMI conformant smelter list (owner and licence to be confirmed)', asOf: s.rmi === 'unknown' ? null : '2026-10-31' , origin: 'third_party' },
   ]
 
@@ -70,7 +90,6 @@ export function SupplierProfile() {
         {s.note ? `. ${s.note}` : ''}
       </PageHead>
       <div className="row">
-        <RepresentativeBadge />
         {isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}
         <RagBadge rating={headline(s)} />
         <SanctionsFlagChip s={s} />
@@ -87,19 +106,20 @@ export function SupplierProfile() {
         {on && <Link to="/comparison" className="btn">Open comparison</Link>}
       </div>
 
+      <DataStrip credibl={match ? ['C-05', 'C-07', 'C-09', 'C-08', 'C-12'] : ['C-09', 'C-08']} representative={['identity', 'quotes', 'qualification']}>Each section below carries its own label. {match ? 'The registry record, producer band, sanctions, site hazards and export-control line are Credibl’s.' : 'This supplier has no registry match, so the registry sections are empty and the rest is representative.'}</DataStrip>
       <DataBasisNote />
       <div className="grid tiles">
         {([['Supply security', r.security], ['Logistics', r.logistics], ['Geopolitical and regulatory', r.geo]] as const).map(([label, rating]) => (
-          <div className="tile" key={label}><h3>{label}</h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><WhyLine text={dimWhy(s, label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo')} id={`profile-${label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'}`} /><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
+          <div className="tile" key={label}><h3>{label} <InfoTip id={label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'} /></h3><div style={{ margin: '4px 0' }}><RagBadge rating={rating} /></div><WhyLine text={dimWhy(s, label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo')} id={`profile-${label === 'Supply security' ? 'security' : label === 'Logistics' ? 'logistics' : 'geo'}`} /><div className="sub">Indicative; 1 = most favourable, green below {CONFIG.greenBelow}, red above {CONFIG.redAbove}</div></div>
         ))}
-        <div className="tile"><h3>Data completeness</h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
+        <div className="tile"><h3>Data completeness <InfoTip id="completeness" /></h3><div className="big">{comp}%</div><div className="sub"><Coverage {...coverageOf(s)} /> have data. Ranking needs {Math.round(CONFIG.minCoverage * 100)}%.</div></div>
       </div>
 
-      <section className="card">
-        <header><h2>Status, origin and ownership</h2><span className="muted small">Unknown fields stay unknown</span></header>
+      <Fold id="status">
+        <header><h2>Status, origin and ownership</h2><SectionLabel representative="identity, qualification" />{chain && <SectionLabel credibl="C-05" />}<span className="muted small">Unknown fields stay unknown</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Item</th><th>Value</th><th>Supplied by</th><th>Source</th><th>As of</th></tr></thead>
+            <thead><tr><th>Item</th><th>Value</th><th data-info="suppliedBy">Supplied by</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th></tr></thead>
             <tbody>
               {rows.map((x) => (
                 <tr key={x.item}>
@@ -110,15 +130,18 @@ export function SupplierProfile() {
             </tbody>
           </DataTable>
         </div>
-        <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values for products not yet delivered, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
+        <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values where the score does not use a Credibl result, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
         <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
-      </section>
+      </Fold>
 
+      <div className="row"><SectionLabel credibl="C-08" /><ExportLine country={s.country} /></div>
+      <SanctionsBlock supplierId={s.id} name={s.name} />
+      <SiteHazardsCard s={s} />
       {chain ? <OwnershipChain chain={chain} /> : <NoRegistryChain />}
-      {match && <section className="card" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2></header><ProducerScoreNote s={s} detail /></section>}
+      {match && <Fold id="producer-risk" data-testid="producer-risk"><header><h2>Producer risk (C-07)</h2><SectionLabel credibl="C-07" /></header><ProducerScoreNote s={s} detail /></Fold>}
 
-      <section className="card">
-        <header><h2>Risk profile</h2><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>
+      <Fold id="risk-profile">
+        <header><h2>Risk profile</h2><SectionLabel representative="suppliers" /><span className="muted small">Average per dimension: {DIMS.filter((d) => d.id !== 'price').map((d) => `${d.short} ${dimensionScore(s, d.id, requirement.volumeT)?.toFixed(1) ?? '–'}`).join(' · ')}</span></header>
         {DIMS.filter((d) => d.id !== 'price').map((d) => {
           const v = dimensionScore(s, d.id, requirement.volumeT)
           return (
@@ -128,8 +151,9 @@ export function SupplierProfile() {
             </div>
           )
         })}
-      </section>
+      </Fold>
 
+      <div className="row"><SectionLabel representative="quotes" /></div>
       <CostBuildUp s={s} />
       <p className="muted small" style={{ marginTop: -8 }}>
         Cost for the current requirement ({requirement.volumeT} t {requirement.form}); <Link to="/requirement">edit the requirement</Link>.

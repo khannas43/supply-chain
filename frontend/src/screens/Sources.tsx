@@ -1,3 +1,5 @@
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { api } from '../api/client'
@@ -32,14 +34,14 @@ function Readiness() {
   const done = items.filter((i) => i.status === 'confirmed').length
   return (
     <>
-      <section className="card">
-        <header><h2>Credibl and input readiness</h2><span className="muted small">{done} of {items.length} confirmed</span></header>
+      <Fold id="readiness">
+        <header><h2>Credibl and input readiness <InfoTip id="secReadiness" /></h2><span className="muted small">{done} of {items.length} confirmed</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>
           Delivery dependencies, not end-user features. Until these are confirmed the prototype uses an API-shaped stand-in, and field names, limits and coverage are assumptions. Kept by the delivery team; each status change is logged.
         </p>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Area</th><th>Item</th><th>Why it matters</th><th>Ref</th><th>Owner</th><th>Status</th><th>Note</th></tr></thead>
+            <thead><tr><th data-info="readyArea" data-filter>Area</th><th data-info="readyItem">Item</th><th data-info="why_matters">Why it matters</th><th>Ref</th><th data-info="owner" data-filter>Owner</th><th data-info="status" data-filter>Status</th><th>Note</th></tr></thead>
             <tbody>
               {items.map((i) => (
                 <tr key={i.id}>
@@ -66,16 +68,16 @@ function Readiness() {
           </DataTable>
         </div>
         {!editable && <p className="muted small" style={{ marginBottom: 0 }}>Your role can view but not change readiness.</p>}
-      </section>
-      <section className="card">
+      </Fold>
+      <Fold id="readiness-changes">
         <header><h2>Readiness changes</h2><span className="muted small">{log.length}</span></header>
         {log.length === 0 ? <div className="empty">No status changes yet.</div> : (
           <div className="table-wrap"><DataTable>
-            <thead><tr><th>When</th><th>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
+            <thead><tr><th>When</th><th data-filter>Who</th><th>Item</th><th>From</th><th>To</th></tr></thead>
             <tbody>{log.map((l, k) => <tr key={k}><td>{formatTime(l.at)}</td><td>{l.by}</td><td>{l.item}</td><td>{l.from}</td><td>{l.to}</td></tr>)}</tbody>
           </DataTable></div>
         )}
-      </section>
+      </Fold>
     </>
   )
 }
@@ -84,14 +86,14 @@ function Licences() {
   const rows = licenceRows()
   const unconfirmed = rows.filter((r) => r.rule.tier === 'unconfirmed').length
   return (
-    <section className="card">
+    <Fold id="licences">
       <header><h2>Source licences</h2><span className="muted small">{rows.length} sources · {unconfirmed} to be confirmed</span></header>
       <p className="muted small" style={{ marginTop: 0 }}>
         What each source allows on screen and in an export. The display and export rules are proposed; Credibl must confirm data rights before client-facing exports are accepted. An item whose licence is not confirmed is shown with a flag and withheld from exports.
       </p>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th>Source</th><th>Used for</th><th>Licence as recorded</th><th>Tier</th><th>On screen</th><th>In exports</th><th>As of</th></tr></thead>
+          <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="usedFor">Used for</th><th data-info="licenceRecorded">Licence as recorded</th><th data-info="tier">Tier</th><th data-info="onScreen">On screen</th><th data-info="inExports">In exports</th><th data-info="asOfDate">As of</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
@@ -107,7 +109,7 @@ function Licences() {
           </tbody>
         </DataTable>
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -119,12 +121,40 @@ const stateOf = (s: { id: string; state: SourceState; lastUsable: string | null 
   return deliveryOverdue(r, s.lastUsable, new Date().toISOString()) ? 'stale' : 'fresh'
 }
 
+interface SourceAlertRow { id: number; sourceId: string; source: string; kind: 'stale' | 'degraded'; detail: string; raisedAt: string; clearedAt: string | null }
+const ALERT_KIND = { stale: 'Turned stale', degraded: 'Product degraded' } as const
+
+/** In-app alerts for the Data Steward and the Platform Admin: a Credibl source turned stale, or a product degraded. Nothing shows when there is no open alert. */
+function useSourceAlerts() {
+  const { user } = useAuth()
+  const mine = user.roles.some((r) => r === 'steward' || r === 'admin')
+  const alerts = useApi<{ audience: string; open: SourceAlertRow[]; cleared: SourceAlertRow[] }>(mine ? '/source-alerts' : null, { pollMs: 5000 })
+  return mine ? alerts.data : null
+}
+
+function SourceAlerts({ data }: { data: ReturnType<typeof useSourceAlerts> }) {
+  if (!data || data.open.length === 0) return null
+  return (
+    <section className="notice" role="alert" data-testid="source-alerts">
+      <strong>Source alert</strong> <span className="muted small">for the {data.audience}</span>
+      <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+        {data.open.map((a) => (
+          <li key={a.id} data-testid={`source-alert-${a.sourceId}-${a.kind}`}><span className="badge b-warn">{ALERT_KIND[a.kind]}</span> {a.detail} <span className="muted small">Raised {formatTime(a.raisedAt)}.</span></li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function Sources() {
   const [tab, setTab] = useState<Tab>('sources')
   const { can } = useAuth()
   const { openEvidence } = useApp()
   // refreshed in the background: this is where the worker's results appear
   const poll = { pollMs: 5000 }
+  const alerts = useSourceAlerts()
+  // our copy can be recent while Credibl's own source is late: an open alert for the product says so beside the state of our copy
+  const crediblLate = (id: string) => !!alerts?.open.some((a) => a.sourceId === id && a.kind === 'stale')
   const sources = useApi<SourceHealth[]>('/sources', poll)
   const runs = useApi<RunData[]>('/runs', poll)
   const quarantine = useApi<QuarantineData[]>('/quarantine', poll)
@@ -156,6 +186,7 @@ export function Sources() {
       {(failure || error) && (
         <div className="notice" role="alert">{error ?? failure} <button className="btn" onClick={() => { sources.reload(); runs.reload(); quarantine.reload(); dead.reload() }}>Retry</button></div>
       )}
+      <SourceAlerts data={alerts} />
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'sources', label: 'Sources' },
         { id: 'readiness', label: 'Credibl readiness' },
@@ -171,7 +202,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {sources.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Source</th><th>Mode</th><th>Last attempt</th><th>Last usable data</th><th>Policy</th><th>State</th><th /></tr></thead>
+              <thead><tr><th data-info="sourceOf" data-filter>Source</th><th data-info="sourceMode">Mode</th><th data-info="lastAttempt">Last attempt</th><th data-info="lastUsable">Last usable data</th><th data-info="policy">Policy</th><th data-info="state" data-filter>Our copy</th><th /></tr></thead>
               <tbody>{sources.data.map((s) => (
                 <tr key={s.id}>
                   <td><strong>{s.name}</strong>{s.lastError && <div className="small" style={{ color: 'var(--bad)' }}>{s.lastError}</div>}</td>
@@ -179,7 +210,7 @@ export function Sources() {
                   <td>{sampleOf(s) ? <span className="muted">No pull: read from a sample file</span> : s.lastAttempt && !isStandIn(s.id) ? formatTime(s.lastAttempt) : '—'}</td>
                   <td>{isStandIn(s.id) ? <span className="muted">None delivered</span> : sampleOf(s) ? <>{sampleOf(s)!.publishedOn ? `Published ${fmtDate(sampleOf(s)!.publishedOn!.slice(0, 10))}` : 'Sample answer'}<div className="muted small">{sampleOf(s)!.dataset}</div></> : <>{s.lastUsable ? formatTime(s.lastUsable) : 'never'}{s.hoursSinceUsable != null && <div className="muted small">{Math.round(s.hoursSinceUsable)} h ago</div>}</>}</td>
                   <td>{rule(s) ? <>{freshnessOf(rule(s)!, new Date().toISOString()).cadence}<div className="muted small">{freshnessOf(rule(s)!, new Date().toISOString()).rule}</div></> : <>{s.policyHours} h</>}</td>
-                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} text="Not delivered, stand-in" /> : sampleOf(s) ? <span className="badge b-neutral">Sample loaded</span> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}</td>
+                  <td>{isStandIn(s.id) ? <NotDelivered product={s.id} /> : sampleOf(s) ? <span className="badge b-neutral">Sample loaded</span> : <span className={`badge ${STATE_BADGE[stateOf(s)][0]}`}>{STATE_BADGE[stateOf(s)][1]}</span>}{crediblLate(s.id) && <> <span className="badge b-warn" title="An alert is open: Credibl says its own source is late, or our copy is past its limit">Credibl source late</span></>}</td>
                   <td>{can('source.toggle') && <button className="btn" onClick={() => act(() => api.post(`/sources/${s.id}/enabled`, { enabled: !s.enabled }), sources.reload)}>{s.enabled ? 'Pause' : 'Enable'}</button>}</td>
                 </tr>
               ))}</tbody>
@@ -199,7 +230,7 @@ export function Sources() {
             <div className="empty">No external data yet. Set CREDIBL_MODE=mock in .env to load sample Credibl data, or http once Credibl gives access.</div>
           ) : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Indicator</th><th>Value</th><th>As of</th><th>Freshness</th><th>Completeness</th><th>Upstream source</th><th>Evidence</th></tr></thead>
+              <thead><tr><th data-info="indicator">Indicator</th><th data-info="figureValue">Value</th><th data-info="asOfDate">As of</th><th data-info="freshness">Freshness</th><th data-info="completenessValue">Completeness</th><th data-info="upstream">Upstream source</th><th data-info="evidenceView">Evidence</th></tr></thead>
               <tbody>{external.data.map((v) => (
                 <tr key={v.id}>
                   <td><strong>{v.indicator.replace(/_/g, ' ')}</strong><div className="muted small">{v.country}</div></td>
@@ -221,7 +252,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {runs.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Run</th><th>Source</th><th>Started</th><th>Status</th><th>Accepted</th><th>Duplicate</th><th>Quarantined</th><th>Note</th></tr></thead>
+              <thead><tr><th data-info="run">Run</th><th data-info="sourceOf" data-filter>Source</th><th data-info="started">Started</th><th data-info="status" data-filter>Status</th><th data-info="accepted">Accepted</th><th data-info="duplicate">Duplicate</th><th data-info="quarantined">Quarantined</th><th>Note</th></tr></thead>
               <tbody>{runs.data.map((r) => (
                 <tr key={r.id}>
                   <td className="mono">{r.id}</td><td>{name(r.sourceId)}</td><td>{formatTime(r.startedAt)}</td>
@@ -238,7 +269,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {quarantine.data === null ? <div className="empty" role="status">Loading…</div> : quarantine.data.length === 0 ? <div className="empty">Nothing in quarantine.</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Record</th><th>Reason</th><th>Bad value</th><th>Evidence</th><th>Correction and replay</th></tr></thead>
+              <thead><tr><th data-info="record">Record</th><th data-info="reason">Reason</th><th data-info="badValue">Bad value</th><th data-info="evidenceView">Evidence</th><th data-info="correction">Correction and replay</th></tr></thead>
               <tbody>{quarantine.data.map((q) => (
                 <tr key={q.id}>
                   <td><strong className="mono">{q.id}</strong><div className="muted small">{q.sourceName} · {q.sourceRow}</div></td>
@@ -269,7 +300,7 @@ export function Sources() {
         <section className="card" style={{ padding: 0 }}>
           {dead.data === null ? <div className="empty" role="status">Loading…</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Record</th><th>Source</th><th>Received</th><th>Reason</th><th>Attempts</th></tr></thead>
+              <thead><tr><th data-info="record">Record</th><th data-info="sourceOf" data-filter>Source</th><th data-info="received">Received</th><th data-info="reason">Reason</th><th data-info="attempts">Attempts</th></tr></thead>
               <tbody>{dead.data.map((d) => (
                 <tr key={d.id}><td className="mono">{d.id}</td><td>{d.sourceName}</td><td>{formatTime(d.receivedAt)}</td><td>{d.reason}<div className="muted small mono">{d.objectKey}</div></td><td>{d.attempts}</td></tr>
               ))}</tbody>
@@ -279,8 +310,8 @@ export function Sources() {
       )}
 
       {tab === 'queue' && (
-        <section className="card">
-          <header><h2>Processing queue</h2></header>
+        <Fold id="queue">
+          <header><h2>Processing queue <InfoTip id="secQueue" /></h2></header>
           {queue.data === null ? <div className="muted" role="status">Loading…</div> : (
             <dl className="kv">
               <dt>Worker backlog</dt><dd>{queue.data.workerBacklog} message{queue.data.workerBacklog === 1 ? '' : 's'} waiting{queue.data.oldestPendingSeconds != null && <span className="muted small"> (oldest {queue.data.oldestPendingSeconds} s)</span>}</dd>
@@ -289,7 +320,7 @@ export function Sources() {
               <dt>NiFi</dt><dd className={queue.data.nifi === 'connected' ? '' : 'muted'}>{queue.data.nifi === 'connected' ? 'Connected' : 'Not connected yet. Flow status and a link to NiFi will appear here.'}</dd>
             </dl>
           )}
-        </section>
+        </Fold>
       )}
     </div>
   )

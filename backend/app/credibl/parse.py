@@ -102,9 +102,9 @@ def _subject_of(d: dict, inherited: str | None) -> str | None:
 
 def _figure(o: dict, path: str, subject: str | None, answer_reason: str | None) -> ParsedFigure:
     v = o["value"]
-    if isinstance(v, bool):
-        raise FigureError(f"{path}: a figure's value must be text, a number, null or an object")
-    if isinstance(v, int):
+    if isinstance(v, bool):  # a yes/no figure (C-11: whether a lane goes by sea): kept as the text true or false, never as 1 or 0
+        text, num = ("true" if v else "false"), None
+    elif isinstance(v, int):
         text, num = str(v), Decimal(v)
     elif isinstance(v, float):
         num = Decimal(str(v))

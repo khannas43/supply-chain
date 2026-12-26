@@ -11,7 +11,7 @@ from .config import get_settings
 from .db import get_engine
 from .auth import guard
 from .keycloak_admin import effective_keycloak_admin_mode, log_drift_warning
-from .routers import access, actions, alerts, assumptions, auditlog, authconfig, credibl, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
+from .routers import access, actions, alerts, assumptions, auditlog, authconfig, c09, credibl, dataimports, decision, external, master, network, options, overview, people, pipeline, quotes, readiness, reference, reports, review, settings, testreset, workspace, rules, simulation
 
 router = APIRouter(prefix="/api")
 
@@ -86,6 +86,7 @@ app.include_router(authconfig.router)
 app.include_router(people.router)
 app.include_router(external.router)
 app.include_router(credibl.router)
+app.include_router(c09.router)
 app.include_router(reports.router)
 app.include_router(workspace.router)
 app.include_router(decision.router)

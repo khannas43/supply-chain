@@ -9,7 +9,7 @@ from ..deps import get_session
 from .. import scope
 from ..credibl.products import BY_KEY
 from ..credibl.read import (
-    envelope_of, figures_of, latest_answers, latest_for_path, may_see_c07_numbers, question_ok, withhold_c07, world_monitor_tier,
+    envelope_of, figures_of, latest_answers, latest_for_path, may_see_c07_numbers, c03_first_paint, question_ok, withhold_c07, world_monitor_tier,
 )
 from ..credibl.store import params_key
 
@@ -67,7 +67,8 @@ def product_answers(
 ) -> list[dict]:
     _scope(actor, commodity)
     product = _product(product)
-    rows = latest_answers(session, product)
+    # the whole-product read is the first screen's: C-03 is trimmed for it. A read by path always carries everything.
+    rows = latest_answers(session, product, c03_first_paint if product == "c03" and not path else None)
     if path:
         if not question_ok(product, path, None):
             raise HTTPException(404, "Unknown question")

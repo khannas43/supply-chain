@@ -20,6 +20,8 @@ First-time data: `docker compose exec api alembic upgrade head` then `docker com
 
 ## Frontend (`frontend/`)
 
+Story mode is not in the menu; open it at `/story`.
+
 React 18, TypeScript, Vite 5.
 
 | Path | What it is |
@@ -75,8 +77,9 @@ Seed usernames (not passwords): `executive.viewer`, `risk.analyst.a`, `risk.anal
 
 | Label | Meaning |
 | --- | --- |
-| **Real** | Live Credibl (`CREDIBL_MODE=http`) answers stored by the connector. |
-| **Sample** | Replayed or bundled Credibl answers. Never labelled Real. |
+| **Sandbox** | Live Credibl answers (`CREDIBL_MODE=http`) while `CREDIBL_ENVIRONMENT=sandbox` (the default). |
+| **Production** | The same, once production credentials are in use (`CREDIBL_ENVIRONMENT=production`). Opens after UAT sign-off. |
+| **Sample** | Replayed or bundled Credibl answers. Never labelled Sandbox or Production. |
 | **Simulated** | Invented mock answers, or in-app simulations (risk event, stress test). |
 | **Representative** | Invented client-shaped records (candidates, quotes, network links). No real source, date, licence or credit. |
 

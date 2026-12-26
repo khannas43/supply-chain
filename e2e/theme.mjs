@@ -1,7 +1,7 @@
 // Light, Dark and System, on the standalone demo build. A check that cannot run throws; nothing is skipped behind an "if".
 //   APP_URL=http://127.0.0.1:5190 node theme.mjs        (writes the contrast table to e2e/out/theme-contrast.md)
 import { readFileSync, readdirSync, statSync, mkdirSync, writeFileSync } from 'node:fs'
-import { APP, OUT, launch, reporter } from './lib.mjs'
+import { APP, OUT, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -20,6 +20,7 @@ const open = async (ctx, path, as = 'u-admin') => {
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/willReadFrequently/.test(m.text())) problems.push(`${m.type()}: ${m.text().slice(0, 160)}`) })
   await p.goto(`${APP}${path}${as ? (path.includes('?') ? '&' : '?') + 'as=' + as : ''}`)
   await p.waitForTimeout(700)
+  if (path === '/market') await openSections(p)
   return p
 }
 const html = (p) => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, choice: document.documentElement.dataset.themeChoice, scheme: document.documentElement.style.colorScheme }))
@@ -99,8 +100,17 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
   ok('3 the sign-in page follows the saved Dark choice (it is no longer always white)', dark === 'rgb(15, 19, 25)' && (await html(p)).theme === 'dark', dark)
   const card = await measure(p.locator('.persona-card').first())
   ok('3 sign-in in Dark: the persona cards are dark with readable text', card.bgLum < 0.1 && card.ratio >= 7, JSON.stringify(card))
+  // CHANGED (expected, not loosened): the sign-in page is Dark with Light or System saved too (25 Dec); it was white in Light.
+  const signedOutDark = async () => (await html(p)).theme === 'dark' && (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(15, 19, 25)'
+  for (const saved of ['light', 'system', null]) {
+    await p.evaluate(([k, v]) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k)), [KEY, saved]); await p.reload(); await p.waitForSelector('.login-page')
+    ok(`3 sign-in is Dark with ${saved ?? 'nothing'} saved on a light computer, and the choice is left alone`, (await signedOutDark()) && (await stored(p)) === saved, JSON.stringify(await html(p)))
+  }
   await p.evaluate((k) => localStorage.setItem(k, 'light'), KEY); await p.reload(); await p.waitForSelector('.login-page')
-  ok('3 sign-in in Light is white', (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(255, 255, 255)')
+  await p.locator('.persona-card').first().click(); await p.waitForSelector('.user-trigger'); await p.waitForTimeout(300)
+  ok('3 after sign-in the app is Light, as saved', (await html(p)).theme === 'light')
+  await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: 'Choose another persona' }).click(); await p.waitForSelector('.login-page')
+  ok('3 and signing out returns to Dark', (await signedOutDark()) && (await stored(p)) === 'light')
   await p.evaluate((k) => localStorage.setItem(k, 'dark'), KEY)
   await p.goto(`${APP}/market?as=u-admin`); await p.waitForTimeout(500)
   await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: /Reset demo data/ }).click(); await p.getByRole('menuitem', { name: /Click again/ }).click(); await p.waitForTimeout(900)
@@ -258,7 +268,7 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
   const sim = async (p) => { await p.locator('.gnode[data-nid="sup:B"]').focus(); await p.keyboard.press('Enter'); await p.waitForSelector('[data-testid="sim-start"]'); await p.getByTestId('sim-start').click(); await p.waitForTimeout(400) }
   const labels = [
     ['Representative badge', '/network', (p) => p.locator('.badge', { hasText: /^Representative$/ })],
-    ['Representative network (pilot data pending)', '/network', (p) => p.getByTestId('network-label')],
+    ['Representative network', '/network', (p) => p.getByTestId('network-label')],
     // CHANGED (expected, not loosened): network basis reads Sample while answers are replayed
     ['Sample (on a real box)', '/network', (p) => p.locator('.gnode.basis-real .gn-sub').first()],
     ['Representative (on a box)', '/network', (p) => p.locator('.gnode.basis-representative .gn-sub').first()],
@@ -267,7 +277,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
     ['Simulated (on a box)', '/network', (p) => p.locator('.gnode .gn-sub', { hasText: 'Simulated' }).first(), null, sim],
     ['Simulated (page label)', '/risk-event', (p) => p.locator('.badge', { hasText: /Simulated/ }).first()],
     // CHANGED (expected, not loosened): Market badge reads Sample answers while answers are replayed
-    ['Sample answers (badge)', '/market', (p) => p.locator('.badge', { hasText: /Sample answers/ }).first()],
+    // CHANGED (expected, not loosened): the badge is the data strip's "Credibl Sample" (owner decision 25 Dec)
+    ['Sample answers (badge)', '/market', (p) => p.locator('.badge', { hasText: /Credibl Sample/ }).first()],
     ['Stale (marker)', '/market', (p) => p.locator('.badge', { hasText: /^Stale$/ }).first()],
     ['Not reported (badge)', '/market', (p) => p.locator('.badge', { hasText: /Not reported/ }).first()],
     ['Not available (text)', '/market', (p) => p.getByText(/^Not available/).first()],
@@ -491,7 +502,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
     await ctx.addInitScript(MEASURE)
     const p = await open(ctx, '/market', 'u-analyst-a')
     const T = theme[0].toUpperCase() + theme.slice(1)
-    await p.getByTestId('story-menu').click(); await p.waitForTimeout(200)
+    // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; the start dialog opens at /story
+    await p.evaluate(() => { history.pushState({}, '', '/story'); dispatchEvent(new PopStateEvent('popstate')) }); await p.waitForSelector('[data-testid=story-start]'); await p.waitForTimeout(200)
     const dlg = await p.evaluate(() => { const d = document.querySelector('[data-testid=story-start]'); const ms = [d.querySelector('h2'), d.querySelector('p'), ...d.querySelectorAll('button')].map((el) => window.__measure(el)); return { ms, bg: getComputedStyle(d).backgroundColor, border: getComputedStyle(d).borderTopColor } })
     ok(`7d ${T}: the Story start dialog (title, text, Guided, Explore, Cancel) keeps AA contrast (lowest ${Math.min(...dlg.ms.map((m) => m.ratio))}:1)`, dlg.ms.every((m) => m.ratio >= 4.5))
     dlg.ms.forEach((m, i) => row(theme, 'Story mode', `start dialog element ${i + 1}`, m))
@@ -509,7 +521,8 @@ const row = (theme, group, name, m, min = 4.5) => { table.push({ theme, group, n
         return { chips, text, cur: window.__measure(bar.querySelector('.story-menu button.cur')) }
       })
       seen[basis] = g
-      ok(`7d ${T}: step ${n} (${basis}): the chip carries its word and a shape (◆ Real, ◇ Representative, ▲ Simulated), not colour alone`, g.chips.some((c) => c.text === `${{ Real: '◆', Representative: '◇', Simulated: '▲' }[basis]} ${basis}`), g.chips.map((c) => c.text).join(' | '))
+      // CHANGED (expected, not loosened): a chip for Credibl data (data-basis Real) reads Sample in the demo, Sandbox or Production live, never "Real" (Credibl sandbox label, 23 Dec)
+      ok(`7d ${T}: step ${n} (${basis}): the chip carries its word and a shape (◆ Real, ◇ Representative, ▲ Simulated), not colour alone`, g.chips.some((c) => c.text === `${{ Real: '◆', Representative: '◇', Simulated: '▲' }[basis]} ${basis === 'Real' ? 'Sample' : basis}`), g.chips.map((c) => c.text).join(' | '))
       ok(`7d ${T}: step ${n}: every chip keeps AA contrast (lowest ${Math.min(...g.chips.map((c) => c.m.ratio))}:1)`, g.chips.every((c) => row(theme, 'Story mode', `basis chip: ${c.text.split(' ').slice(1).join(' ')} (step ${n})`, c.m)))
       ok(`7d ${T}: step ${n}: the title, caption, evidence lines, buttons and menu entries keep AA contrast (${g.text.length} checked, lowest ${Math.min(...g.text.map((t) => t.m.ratio))}:1)`, g.text.every((t) => t.m.ratio >= 4.5), g.text.filter((t) => t.m.ratio < 4.5).slice(0, 3).map((t) => `${t.el} ${t.m.ratio}`).join('; '))
       row(theme, 'Story mode', `caption, evidence and buttons (lowest of ${g.text.length}, step ${n})`, g.text.reduce((a, t) => (t.m.ratio < a.ratio ? t.m : a), g.text[0].m))

@@ -1,7 +1,7 @@
 // The data supplier's real sample answers on screen: each figure with its source, licence, display class and as-of date; a missing figure is
 // never zero; confidence reads "Not scaled" until a scale is agreed. Runs on the standalone demo.
 //   APP_URL=http://127.0.0.1:5190 node credibl.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, showAllColumns, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -9,7 +9,7 @@ const p = await (await browser.newContext({ viewport: { width: 1440, height: 100
 const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const net = []; p.on('request', (r) => net.push(r.url()))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
-const gotoClosed = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1') }
+const gotoClosed = async (path, as = 'u-analyst-a') => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=${as}`); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 const openAll = () => p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true }))
 // the full-text checks read every figure's Details too, so they are opened after each navigation
 const goto = async (path, as = 'u-analyst-a') => { await gotoClosed(path, as); await p.waitForTimeout(150); await openAll() }
@@ -45,7 +45,7 @@ const ry = p.locator('[data-testid="reserve-years"]')
 await ry.waitFor()
 let t = (await ry.innerText()).replace(/\s+/g, ' ')
 // CHANGED (expected, not loosened): replayed answers are labelled Sample, not Real
-ok('1 Market overview: the section names the year and says the figures are sample C-02 data', /Years of reserves by country, 2025/.test(t) && /Sample data: C-02/.test(t))
+ok('1 Market overview: the section names the year and says the figures are sample C-02 data', /Years of reserves by country, 2025/.test(t) && /Credibl Sample: C-02/.test(t))
 const cn = await rowOf(ry, 'China')
 ok('1 China shows both inputs and the result: reserves 2,500,000 t W, 2025 production 67,000 t W, 37.3 years', /2,500,000 t W/.test(cn) && /67,000 t W/.test(cn) && /37\.3 years/.test(cn), cn.slice(0, 200))
 ok('1 every figure carries its source, licence, display class and as-of', /USGS Mineral Commodity Summaries 2026/.test(cn) && /Public domain/.test(cn) && /Free to show/.test(cn) && /as of 2025/.test(cn), cn.slice(0, 260))
@@ -75,7 +75,7 @@ await goto('/market')
 const dep = p.locator('[data-testid="import-dependency"]'); await dep.waitFor()
 t = (await dep.innerText()).replace(/\s+/g, ' ')
 // CHANGED (expected, not loosened): replayed C-03 is labelled Sample, not Real
-ok('2 Market overview: import dependency for APT 2025 is marked sample C-03 data and says it is derived from UN Comtrade', /Import dependency, APT \(HS 2841\.80\), 2025/.test(t) && /Sample data: C-03/.test(t) && /derived from UN Comtrade/.test(t) && /Source: UN Comtrade/.test(t))
+ok('2 Market overview: import dependency for APT 2025 is marked sample C-03 data and says it is derived from UN Comtrade', /Import dependency, APT \(HS 2841\.80\), 2025/.test(t) && /Credibl Sample: C-03/.test(t) && /derived from UN Comtrade/.test(t) && /Source: UN Comtrade/.test(t))
 const usd = await rowOf(dep, 'United States')
 ok('2 United States: imports 2,377.7 t W, largest source China, 29.9% share, HHI 2,077', /2,377\.7 t W/.test(usd) && /China/.test(usd) && /29\.9%/.test(usd) && /2,077 HHI points/.test(usd), usd.slice(0, 260))
 ok('2 every figure shows source, licence, display class (derived only), as-of and "Not scaled"', /UN Comtrade/.test(usd) && /UN Comtrade terms/.test(usd) && /Derived only: no raw value/.test(usd) && /Confidence: Not scaled/.test(usd), usd.slice(0, 400))
@@ -110,7 +110,11 @@ ok('10 price: the thin-trade month has no price and says why (not 0), and the ne
 ok('10 price: "Not licensed" benchmark line stays; the proxy is fit for trend only', /APT benchmark price: Not licensed/.test(pt))
 ok('10 volatility is shown for ferro-tungsten, labelled trend only, and the APT benchmark is not covered', /Volatility, ferro-tungsten/.test(pt) && /trend only/.test(await p.locator('[data-testid="price-volatility"]').innerText()) && /Not covered \(no APT benchmark licensed\)/.test(pt) && !/benchmark price: EUR/.test(pt), pt.slice(-400))
 const flows = (await p.locator('[data-testid="trade-flows"]').innerText()).replace(/\s+/g, ' ')
-ok('10 trade flows are real: China to United States APT 712.0 t W, Kazakhstan to China concentrate 3,556.1 t W, and the card says the sample covers two importers', /China United States APT[^]*?712\.0 t W/.test(flows) && /Kazakhstan China concentrate[^]*?3,556\.1 t W/.test(flows) && /covers two importers only/.test(flows), flows.slice(0, 300))
+// CHANGED (expected, not loosened): trade flows show one product and importer at a time, and the coverage is counted from what is stored (25 Dec).
+await p.selectOption('#f-flow-product', 'concentrate')
+const flows2 = (await p.locator('[data-testid="trade-flows"]').innerText()).replace(/\s+/g, ' ')
+ok('10 trade flows are real: China to United States APT 712.0 t W, Kazakhstan to China concentrate 3,556.1 t W, and the card says how many importers have lists', /China United States APT[^]*?712\.0 t W/.test(flows) && /Kazakhstan China concentrate[^]*?3,556\.1 t W/.test(flows2) && /stored for 2 importing countries/.test(flows2), flows2.slice(0, 300))
+await p.selectOption('#f-flow-product', 'apt')
 
 // country risk table from the C-07 sample
 const risk = (code) => p.locator(`[data-testid="risk-${code}"]`)
@@ -124,13 +128,16 @@ ok('10 a null field: Kazakhstan reserve years is "Not reported" with the reason,
 ok('10 the United States says "No C-07 sample" and so does "Other countries"; neither row is dropped or filled in', /No C-07 sample/.test(await rt('US')) && /No C-07 sample/.test((await risk('other').innerText())))
 ok('10 Export controls say "Not available" with C-08 on every scored row', (await p.locator('table.rank tbody tr:not(:has(td[colspan]))').evaluateAll((rows) => rows.every((r) => /Not available\s*C-08/.test(r.children[4].innerText.replace(/\s+/g, ' '))))))
 ok('10 the China note stays: the score is understated without export controls', /China’s score is understated: its export controls on tungsten are not in the score yet/.test(t))
-ok('10 the table says where it comes from: a sample answer, not yet in the sandbox', /November 2026 sample answer/.test(t) && /not in the sandbox yet/.test(t))
+// CHANGED (expected, not loosened): "not in the sandbox yet" is no longer true; the strip follows the mode of the stored answer (25 Dec).
+ok('10 the table says where it comes from: a saved sample answer, and no claim about the sandbox', /Country risk is a saved sample answer/.test(t) && !/not in the sandbox yet/.test(t))
 await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
-ok('10 the delivery team sees numbers: China 2.50 overall, band 5.0 for supply share', /2\.5/.test(await rt('CN')) && /5\.0/.test(await rt('CN')), await rt('CN'))
-ok('10 and South Korea still has no overall score (only its one real indicator band, conflict 1.0)', /Insufficient data/.test(await risk('KR').locator('td').last().innerText()) && !/\d\.\d\d/.test(await rt('KR')))
+// CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The delivery team sees the band word and band number, not the score.
+ok('10 the delivery team sees bands only: China is Amber, band 3, with its confidence line, no score', /Amber · band 3/.test(await rt('CN')) && /Medium confidence: export controls not yet included/.test(await rt('CN')) && !/\d\.\d/.test(await rt('CN')), await rt('CN'))
+ok('10 and South Korea still has no overall score, and says why (not enough data), never 0', /Insufficient data/.test(await risk('KR').locator('td').last().innerText()) && /Not enough data to score yet/.test(await rt('KR')) && !/\d\.\d\d/.test(await rt('KR')))
 
 // supplier list: the client's 20 (CHANGED from 14: six invented suppliers added), registry link only on a genuine match
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
+await showAllColumns(p) // the Data column is hidden at first (25 Dec)
 const regs = await p.locator('table tbody tr').filter({ hasText: 'Registry (C-05)' }).evaluateAll((rows) => rows.map((r) => /No registry match/.test(r.innerText)))
 const links = await p.locator('a', { hasText: 'Registry record' }).count()
 ok('10 supplier list: every candidate reads "No registry match" and none is linked (no name and country matches a C-05 record)', regs.length >= 9 && regs.every(Boolean) && links === 0, `${regs.length} rows, ${links} links`)
@@ -144,8 +151,9 @@ await goto('/sources', 'u-steward'); await p.waitForSelector('[data-testid="data
   ok('5 C-01: dataset version c01_reference@1.0.0, published 9 Dec 2026, full checksum in Details', /c01_reference@1\.0\.0/.test(c1) && /9 Dec 2026/.test(c1) && /984d145346dc/.test(c1) && /sha256:984d145346dc05b62dc674c97aa6d072341173db49a5ea9d4c2a6d2f38e38af8/.test(c1), c1)
   ok('5 C-01 checks: status "unknown" reads "Not yet checked", never run, 0 findings (not a pass)', /Not yet checked/.test(c1) && /Never run/.test(c1) && /0 findings/.test(c1) && !/no findings/i.test(c1), c1)
   const c2 = await rowT('C-02')
-  ok('5 C-02: version from the answer, a null checksum reads "One per USGS edition" (not blank), source state from the health check, no checks endpoint', /c02_country_supply@1/.test(c2) && /One per USGS edition/.test(c2) && /usgs_mcs: OK/.test(c2) && /MCS2026/.test(c2) && /No checks endpoint in the draft/.test(c2), c2)
-  ok('5 a product that is not delivered says so, with no invented version (C-08)', /Not delivered/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
+  ok('5 C-02: version from the answer, a null checksum reads "One per USGS edition" (not blank), source state from the health check, no checks', /c02_country_supply@1/.test(c2) && /One per USGS edition/.test(c2) && /usgs_mcs: OK/.test(c2) && /MCS2026/.test(c2) && /Credibl gives no checks for this product/.test(c2), c2)
+  // CHANGED (expected, not loosened): the badge follows the data (owner decision 24 Dec): a product with a reader (C-08, C-09, C-11, C-12) says "No Credibl answer stored yet" when none is stored, or the mode's label when one is; only C-10 says "Not delivered".
+  ok('5 a product that is not delivered says so, with no invented version (C-08)', /Not connected/.test(await rowT('C-08')) && !/@/.test(await rowT('C-08')), await rowT('C-08'))
   ok('5 C-07 and C-05 quote the dataset version of their sample answer', /c07_risk_scores@1/.test(await rowT('C-07')) && /c05_registry@12/.test(await rowT('C-05')))
 }
 await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
@@ -187,9 +195,9 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('9 the working starts from one tonne: "1 t APT × 0.885 = 0.885 t WO3"', (await g('conv-unit')) === '1 t APT × 0.885 = 0.885 t WO3', await g('conv-unit'))
   ok('9 then the requirement volume: 50 t APT × 0.885 = 44.25 t WO3', (await g('conv-volume')) === '50 t APT × 0.885 = 44.25 t WO3', await g('conv-volume'))
   ok('9 then landed cost per tonne WO3: USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3, the same figure as the build-up above it', (await g('conv-cost')) === 'USD 2,060,000 ÷ 44.25 t WO3 = USD 46,554 per t WO3' && /46,554/.test(await p.locator('dt', { hasText: 'Per tonne contained WO₃' }).locator('xpath=following-sibling::dd[1]').innerText()), await g('conv-cost'))
-  ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: spec minimum \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
+  ok('9 the basis is stated: spec minimum, from the Minor Metals Trade Association norms, content set by the data supplier, dataset c01_reference@1.0.0', /Basis: minimum specification \(Minor Metals Trade Association, Metal Norms\)\. Content set by the data supplier\. c01_reference@1\.0\.0\./.test(await g('conv-basis')), await g('conv-basis'))
   // CHANGED (expected, not loosened): replayed C-01 is labelled Sample, not Real
-  ok('9 it is marked sample (C-01), not a stand-in', /Sample: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
+  ok('9 it is marked sample (C-01), not a stand-in', /Credibl Sample: C-01/.test(await cw.innerText()) && !/Stand-in/.test(await cw.innerText()))
 }
 
 // ---- Market: the risk table uses the full page width, so Overall is not hidden by a sideways scroll ----
@@ -220,7 +228,8 @@ await goto('/suppliers/A', 'u-analyst-a'); await p.waitForSelector('[data-testid
   ok('7 the no-match card says so and still states the registry honestly (capacity 3 of 10 sites, location 2, 1 complete)', /No registry match/.test(await p.locator('[data-testid="ownership-chain-none"]').innerText()) && /capacity is known for 3 of 10 sites, location for 2, and 1 record is complete/.test(await p.locator('[data-testid="ownership-chain-none"]').innerText()))
 }
 await goto('/suppliers', 'u-analyst-a'); await p.waitForSelector('table tbody tr')
-ok('7 the dashboard capacity column is labelled Representative (client candidate)', /Capacity \(t\/yr\)[\s\S]*Representative \(client candidate\)/.test(await p.locator('thead').first().innerText()))
+// CHANGED (expected, not loosened): the header says Representative; "(client candidate)" is in its tooltip (25 Dec)
+ok('7 the dashboard capacity column is labelled Representative, with (client candidate) in its tooltip', /Capacity \(t\/yr\)[\s\S]*Representative/i.test(await p.locator('thead').first().innerText()) && /Representative \(client candidate\)/.test(await p.locator('thead th[data-col="capacity"] .badge').first().getAttribute('title')))
 {
   const url = await addSupplier('Hemerdon', 'United Kingdom')
   const id = url.match(/[?&]s=([^&]+)/)?.[1]
@@ -247,7 +256,8 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="pri
 {
   const cat = p.locator('[data-testid="price-catalogue"]')
   const bench = (await cat.locator('[data-testid="series-apt_cif_rotterdam_baltimore"]').innerText()).replace(/\s+/g, ' ')
-  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Not covered/.test(bench), bench)
+  // CHANGED (expected, not loosened): the status of a benchmark with no figures now reads "Listed by Credibl, no figures (licence needed)" (Credibl documents, 23 Dec), not "Not covered"
+  ok('8 never_show: the C-04 benchmark records show "Not shown", with no price and no supplier value', /Not shown/.test(bench) && !/\d{2,3},\d{3}|EUR|USD \d/.test(bench) && /Listed by Credibl, no figures \(licence needed\)/.test(bench), bench)
   ok('8 the benchmark rows say the licence is the reason in Details (benchmark licence, never show)', /Benchmark licence/.test(bench) && /Never show/.test(bench), bench)
   const proxy = (await cat.locator('[data-testid="series-eu_import_uv_ferro_tungsten"]').innerText()).replace(/\s+/g, ' ')
   ok('8 a proxy series in the same table shows its latest price through the same line (EUR, source, as-of, Not scaled)', /112,686/.test(proxy) && /Not scaled/.test(proxy) && /Eurostat/.test(proxy), proxy)
@@ -288,13 +298,14 @@ await goto('/market', 'u-analyst-a'); await p.waitForSelector('td.heat')
 await goto('/market', 'u-steward'); await p.waitForSelector('td.heat')
 {
   const lab = await p.locator('[data-testid="risk-RU"] [data-testid="trend"] svg').getAttribute('aria-label')
-  ok('3 the delivery team sees the numbers: Russia 2.33 until March 2026, 2.0 after the revision', /^Score by month/.test(lab) && /2026-03 2\.33/.test(lab) && /2026-04 2/.test(lab), lab)
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec.
+  ok('3 the delivery team sees ratings by month, no scores: Russia', /^Rating by month/.test(lab) && !/2\.33/.test(lab), lab)
 }
 // ---- item 4: methodology version, computed_at, and "revised since saved" ----
 await goto('/market', 'u-analyst-a'); await p.waitForSelector('[data-testid="risk-method"]')
 {
   const m = (await p.locator('[data-testid="risk-method"]').innerText()).replace(/\s+/g, ' ')
-  ok('4 the risk table states the methodology version and its status, when it was computed, the release and the dataset', /Methodology c07\.country\.1 \(proposed\)/.test(m) && /computed 09 Dec, 06:00 UTC/.test(m) && /release rs-2026-11/.test(m) && /dataset c07_risk_scores@1/.test(m), m)
+  ok('4 the risk table states the methodology version and its status, its revision (Credibl no longer sends the computed time), the release and the dataset', /Methodology c07\.country\.1 \(proposed\)/.test(m) && /revision \d/.test(m) && /release rs-2026-11/.test(m) && /dataset c07_risk_scores@1/.test(m), m)
 }
 await goto('/comparison', 'u-analyst-a'); await p.waitForSelector('#cmp-save')
 await p.fill('#cmp-save', 'Risk version check'); await p.getByRole('button', { name: /^Save/ }).first().click(); await p.waitForTimeout(400)
@@ -303,7 +314,7 @@ await p.locator('tr', { hasText: 'Risk version check' }).first().getByRole('butt
 await p.waitForSelector('[data-testid="saved-risk"]')
 {
   const t1 = (await p.locator('[data-testid="saved-risk"]').innerText()).replace(/\s+/g, ' ')
-  ok('4 a new save records the method, release and computed time, and reads "Unchanged since saved"', /Method c07\.country\.1, release rs-2026-11, computed 09 Dec, 06:00 UTC/.test(t1) && /Unchanged since saved/.test(t1) && !/Revised since saved/.test(t1), t1)
+  ok('4 a new save records the method, release and score revisions (not a computed time), and reads "Unchanged since saved"', /Method c07\.country\.1, release rs-2026-11, revisions CN 1, RU 2/.test(t1) && /Unchanged since saved/.test(t1) && !/Revised since saved/.test(t1), t1)
   // the supplier later revises Russia's score: the saved record is older than what is served now
   await p.evaluate(() => { const k = 'proto.saved.v1'; const v = JSON.parse(localStorage.getItem(k)); const s = v.find((x) => x.name === 'Risk version check'); s.riskScores.revisions.RU = 1; localStorage.setItem(k, JSON.stringify(v)) })
   await p.reload(); await p.waitForSelector('table'); await p.locator('tr', { hasText: 'Risk version check' }).first().getByText('Open').click(); await p.waitForSelector('[data-testid="saved-risk"]')

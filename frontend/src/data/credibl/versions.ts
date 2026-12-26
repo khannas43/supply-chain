@@ -3,10 +3,12 @@
 import { PRODUCTS, isDelivered } from '../products'
 import { type Envelope } from './envelope'
 import { reserveYears } from './supply'
-import { allPartners } from './trade'
+import { importDependency } from './trade'
 import { priceSeries } from './price'
 import { countryRisks, methodologyRecord } from './risk'
 import { C, answer, answerOrNull } from './store'
+import { connection } from './extras'
+import { c09Present, datasetVersion as c09Dataset, listsChecked } from './c09'
 
 interface VersionRow { version: string; status: string; checksum: string; published_on: string; change_note: string | null }
 interface ChecksData { version: string; status: 'unknown' | 'ok' | 'needs_review'; last_checked: string | null; findings: { [k: string]: unknown }[] }
@@ -53,13 +55,28 @@ export function datasetRows(): DatasetRow[] {
   const fromHealth = (id: string) => { const h = hp(id); return h ? { sources: h.sources.map((s) => ({ id: s.id, release: s.latest_release, releaseDate: s.latest_release_date, stale: s.stale, state: s.state })), waiting: h.waiting_candidate ? String(h.waiting_candidate.dataset_version ?? 'a newer version') : null } : null }
   const meta: Record<string, { dataset: string; releaseDate?: string }> = {
     'C-02': { dataset: reserveYears().meta.dataset_version, releaseDate: hp('c02')?.current?.published_on },
-    'C-03': { dataset: allPartners()[0].meta.dataset_version },
+    'C-03': { dataset: importDependency().meta.dataset_version },
     'C-04': { dataset: priceSeries()[0].meta.dataset_version },
     'C-05': { dataset: (answer(`${C}/sites`) as Envelope<unknown>).meta.dataset_version },
     'C-07': { dataset: countryRisks().meta.dataset_version },
   }
   return PRODUCTS.map((p): DatasetRow => {
     const base = { product: p.id, name: p.name, delivered: isDelivered(p.id), checks: null, sources: [], waitingCandidate: null }
+    const extra = p.id === 'C-08' ? 'c08' : p.id === 'C-11' ? 'c11' : p.id === 'C-12' ? 'c12' : null
+    const conn = extra ? connection(extra) : null
+    if (extra && conn) {
+      // Connected: its answers are stored. Each source is listed with the release it was read from; a stale source says so.
+      return { ...base, delivered: true, dataset: conn.dataset, version: conn.version, publishedOn: conn.publishedOn, checksum: null,
+        sources: conn.sources.map((x) => ({ id: x.id, release: x.release, releaseDate: x.releaseDate, stale: x.stale, state: x.state })),
+        note: `Method ${conn.methodology ?? 'not stated'}: proposed by Credibl, not yet confirmed` }
+    }
+    if (p.id === 'C-09' && c09Present()) {
+      // Connected: its answers are stored. The three lists it screens against are listed with the date of the release each was checked against.
+      const lists = listsChecked()
+      const dv = c09Dataset()
+      return { ...base, delivered: true, dataset: dv, version: dv?.split('@')[1] ?? null, publishedOn: lists.map((l) => l.releaseDate).filter((d): d is string => !!d).sort().pop() ?? null, checksum: null,
+        sources: lists.map((l) => ({ id: l.id, release: l.label, releaseDate: l.releaseDate, stale: l.stale, state: l.stale ? 'stale' : 'ok' })), note: null }
+    }
     if (!isDelivered(p.id)) {
       const healthId = HEALTH_ONLY[p.id]
       const listed = healthId ? health.find((h) => h.product === healthId) : undefined
@@ -90,6 +107,10 @@ const FETCH_PATH: Record<string, [string, string]> = {
   'C-04': [`${C}/prices`, ''],
   'C-05': [`${C}/sites`, ''],
   'C-07': [`${C}/scores/countries`, ''],
+  'C-09': [`${C}/entities`, ''],
+  'C-08': [`${C}/export-controls/measures`, ''],
+  'C-11': [`${C}/sea-routes/lanes`, ''],
+  'C-12': [`${C}/site-hazards`, ''],
 }
 
 export interface CrediblVersionStamp {
@@ -97,10 +118,24 @@ export interface CrediblVersionStamp {
   dataset: string | null
   fetchedAt: string | null
   methodology?: string | null
+  /** C-07 only: each country score's revision, and the data versions the scores were built from (meta.inputs). Credibl no longer sends computed_at. */
+  revisions?: Record<string, number>
+  inputs?: Record<string, string | null>
+  /** C-08, C-11 and C-12: what the screens showed for each supplier considered when the pack was built. */
+  shown?: string[]
+  /** Their methodologies are "proposed" by Credibl: recorded as stated. */
+  stated?: string
+}
+
+function c07Basis(): { revisions: Record<string, number>; inputs: Record<string, string | null> } {
+  const set = countryRisks()
+  const revisions: Record<string, number> = {}
+  for (const r of set.rows) if (r.revision != null) revisions[r.code] = r.revision
+  return { revisions, inputs: { ...((set.meta as { inputs?: Record<string, string | null> | null }).inputs ?? {}) } }
 }
 
 /** Snapshot of every delivered product that has a stored answer, for an issued pack. Never re-read on Open. */
-export function crediblStamp(): CrediblVersionStamp[] {
+export function crediblStamp(shown: Partial<Record<string, string[]>> = {}): CrediblVersionStamp[] {
   try {
     return datasetRows().filter((r) => r.delivered && r.dataset).map((r) => {
       const a = FETCH_PATH[r.product] ? answerOrNull(...FETCH_PATH[r.product]) : null
@@ -109,11 +144,23 @@ export function crediblStamp(): CrediblVersionStamp[] {
         dataset: r.dataset,
         fetchedAt: a?.fetched_at ?? null,
         methodology: r.product === 'C-07' ? methodologyRecord().version : undefined,
+        ...(r.product === 'C-07' ? c07Basis() : {}),
+        ...(shown[r.product] ? { shown: shown[r.product], stated: r.note ?? undefined } : {}),
       }
     })
   } catch {
     return []
   }
+}
+
+/** What the stored answers say about a product's age: the date its data is from, when it was fetched, and whether Credibl marks it stale. Null when nothing is stored. */
+export function storedStamp(product: string): { asOf: string | null; fetched: string | null; stale: boolean } | null {
+  const r = datasetRow(product)
+  const a = FETCH_PATH[product] ? answerOrNull(...FETCH_PATH[product]) : null
+  if (!r?.dataset) return null
+  const dates = r.sources.map((s) => s.releaseDate).filter((d): d is string => !!d).sort()
+  // the date of the newest source behind the answer; the dataset's own publication date only when no source is listed
+  return { asOf: dates.pop() ?? r.publishedOn, fetched: a?.fetched_at ?? null, stale: !!a?.stale || r.sources.some((s) => s.stale) }
 }
 
 /** The one line a screen or pack states about the data it rests on. Full text: no abbreviation. */

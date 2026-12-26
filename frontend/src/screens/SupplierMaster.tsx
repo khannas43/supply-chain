@@ -1,15 +1,20 @@
+import { Fold } from '../components/Fold'
 import { useState } from 'react'
 import { STAGE_LABELS } from '../data/stage'
 import { DataTable } from '../components/DataTable'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { SUPPLIERS, SUPPLIER_BY_ID, fmtDate, qualFor, siteOf, type AssetType, type Qualification, type Stage } from '../prototype/data'
 import { ALL_FORMS, createSupplier, currentVersion, nameCollision, recordOf, recordQualification, saveSupplier, useMaster, validateLei, type MasterRecord } from '../prototype/master'
-import { QualBadge, RepresentativeBadge } from '../prototype/parts'
+import { QualBadge } from '../prototype/parts'
 import { useSelection } from '../prototype/selection'
 import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useBest, useScreenFilters, ANY } from '../prototype/filters'
 import { headline } from '../prototype/data'
+import { C09Badge } from '../prototype/parts'
+import { CHECK_NOTICE, c09Present, checkWithCredibl, flagOf, screeningOf, useC09, type CheckItem } from '../data/credibl/c09'
+import { countryCode } from '../data/credibl/registry'
 
 const tick = (on: boolean, label: string) => <span className={`badge ${on ? 'b-ok' : 'b-neutral'}`} title={on ? `${label} recorded` : `${label} not recorded`}>{label}</span>
 const QUAL_OPTIONS: [Qualification, string][] = [['qualified', 'Qualified'], ['pending', 'Pending'], ['not_qualified', 'Not qualified'], ['unknown', 'Unknown']]
@@ -68,7 +73,7 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
   const dis = !editable
   return (
     <>
-      <section className="card">
+      <Fold id="supplier" need={id}>
         <header><h2>{s.name}</h2><span className="muted small">{s.country} · {s.assetType}, {s.stage.toLowerCase()} · <Link to={`/suppliers/${id}`}>open profile</Link></span></header>
         {errors.length > 0 && <div className="notice" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
         <div className="filters">
@@ -114,13 +119,13 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
           {dis && <span className="muted small">Your role can view but not change the Supplier Master.</span>}
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Scores, sanctions screening and registry facts come from Credibl and are not edited here. Which identifiers are mandatory is still to be agreed; a supplier with none is matched by name and goes to Data review if the name is uncertain.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="qualification">
         <header><h2>Qualification by product form</h2><span className="muted small">Confirmed by the client’s Engineering/Quality Lead; entered by the delivery team</span></header>
         <div className="table-wrap">
           <DataTable>
-            <thead><tr><th>Form</th><th>Status</th><th>Evidence</th><th>Confirmed by</th><th>Valid from</th><th>Entered by</th></tr></thead>
+            <thead><tr><th data-info="productForm" data-filter>Form</th><th data-info="qualStatus" data-filter>Status</th><th data-info="evidenceCol">Evidence</th><th data-info="confirmedBy" data-filter>Confirmed by</th><th data-info="validFrom">Valid from</th><th data-info="enteredBy" data-filter>Entered by</th></tr></thead>
             <tbody>
               {(rec.forms ?? s.forms).map((f) => {
                 const r = rec.qualifications[f]
@@ -154,19 +159,19 @@ function Detail({ id, editable }: { id: string; editable: boolean }) {
             {qErr && <p className="bad-text small" role="alert">{qErr}</p>}
           </>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="versions">
         <header><h2>Version history</h2><span className="muted small">{rec.versions.length} version{rec.versions.length === 1 ? '' : 's'}</span></header>
         {rec.versions.length === 0 ? <div className="empty">No changes recorded yet. The preloaded representative record is unchanged.</div> : (
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Version</th><th>When</th><th>Who</th><th>Changes</th></tr></thead>
+              <thead><tr><th>Version</th><th>When</th><th data-filter>Who</th><th data-info="changesMade">Changes</th></tr></thead>
               <tbody>{rec.versions.map((v) => <tr key={v.version}><td>v{v.version}</td><td>{formatTime(v.at)}</td><td>{v.by}</td><td className="small">{v.changes.map((c) => <div key={c}>{c}</div>)}</td></tr>)}</tbody>
             </DataTable>
           </div>
         )}
-      </section>
+      </Fold>
     </>
   )
 }
@@ -189,7 +194,7 @@ function NewSupplier({ prefill, onDone, onCancel }: { prefill: string; onDone: (
     onDone(createSupplier({ name: f.name, legalName: f.legalName, country: f.country, assetType: f.assetType, stage: f.stage, forms: f.forms, capacityT: cap }, user.name))
   }
   return (
-    <section className="card">
+    <Fold id="add-supplier" need>
       <header><h2>Add a supplier</h2><button className="btn" onClick={onCancel}>Cancel</button></header>
       {errs.length > 0 && <div className="notice" role="alert">{errs.map((e) => <div key={e}>{e}</div>)}</div>}
       <div className="filters">
@@ -206,7 +211,7 @@ function NewSupplier({ prefill, onDone, onCancel }: { prefill: string; onDone: (
         <span style={{ flex: 1 }} /><button className="btn primary" onClick={create}>Create supplier</button>
       </div>
       <p className="muted small" style={{ marginBottom: 0 }}>A new supplier has no Credibl scores and sanctions screening is pending, so it shows as Not yet screened (not clear) and is not scored until data arrive.</p>
-    </section>
+    </Fold>
   )
 }
 
@@ -214,7 +219,13 @@ export function SupplierMaster() {
   const { can } = useAuth()
   const { requirement } = useSelection()
   useMaster()
+  useC09()
   const [params, setParams] = useSearchParams()
+  const [picked, setPicked] = useState<string[]>([])
+  const [asking, setAsking] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [checkMsg, setCheckMsg] = useState<string | null>(null)
+  const canCheck = can('c09.check') && c09Present()
   const [q, setQ] = useState('')
   const [f, patch, reset] = useScreenFilters('supplier-master', NO_LIST)  // kept for the session, cleared at sign-out
   const { best, status } = useBest(SUPPLIERS.map((s) => s.id))  // worked out on every supplier, never on the rows the filters leave
@@ -224,6 +235,19 @@ export function SupplierMaster() {
   const adding = params.get('new') === '1'
   const open = (id: string | null) => setParams(id ? { s: id } : {})
 
+  const items = (): CheckItem[] => picked.filter((id) => SUPPLIER_BY_ID[id]).map((id) => {
+    const r = recordOf(id), s = SUPPLIER_BY_ID[id]
+    return { id, name: r.legalName.trim() || s.name, country: countryCode(s.country) ?? '', lei: r.lei.trim(), registration: r.regNo.includes(':') ? r.regNo.trim() : '' }
+  })
+  const send = async () => {
+    setSending(true); setCheckMsg(null)
+    try {
+      await checkWithCredibl(items())
+      const n = items().length
+      setCheckMsg(`Checked ${n} supplier${n === 1 ? '' : 's'} with Credibl. Possible matches wait in Data review.`)
+      setAsking(false); setPicked([])
+    } catch (e) { setCheckMsg(e instanceof Error ? e.message : 'The check did not go through. Nothing was saved.') } finally { setSending(false) }
+  }
   const rows = SUPPLIERS.filter((s) => (!q || `${s.name} ${s.country} ${recordOf(s.id).aliases.join(' ')}`.toLowerCase().includes(q.toLowerCase()))
     && (f.country === ANY || s.country === f.country) && (f.stage === ANY || s.stage === f.stage)
     && passesShared(f, { rating: ratingKeyOf(status.get(s.id) ?? 'insufficient', headline(s)), sanctions: sanctionsKeyOf(s), isBest: best.ids.includes(s.id) }))
@@ -233,7 +257,7 @@ export function SupplierMaster() {
       <PageHead title="Supplier master">
         Maintain supplier identities, aliases, registry links and qualification by product form. Every change is versioned.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. This is the maintained record the comparison and quote matching use; it is not full master data management (no merging or hierarchies).</span></div>
+      <DataStrip credibl={['C-05', 'C-09']} representative={['suppliers']}>The maintained record the comparison and quote matching use. It is not full master data management (no merging or hierarchies).</DataStrip>
 
       {adding && editable && <NewSupplier prefill={params.get('name') ?? ''} onCancel={() => open(null)} onDone={(id) => open(id)} />}
 
@@ -242,30 +266,41 @@ export function SupplierMaster() {
           <div className="field"><label htmlFor="ms-q">Search</label><input id="ms-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, country or alias" /></div>
           <ListFilterFields f={f} set={patch} countries={[...new Set(SUPPLIERS.map((s) => s.country))].sort()} />
           <span style={{ flex: 1 }} />
+          {canCheck && <button className="btn" disabled={picked.length < 1 || picked.length > 100} onClick={() => { setAsking(true); setCheckMsg(null) }} data-testid="c09-check" title="Choose one or more suppliers first (up to 100)">Check with Credibl{picked.length ? ` (${picked.length})` : ''}</button>}
           {editable && <button className="btn primary" onClick={() => setParams({ new: '1' })}>Add supplier</button>}
         </div>
+        {asking && (
+          <div className="notice" role="alertdialog" aria-label="Send to Credibl" data-testid="c09-notice">
+            <strong>{CHECK_NOTICE}</strong>
+            <div className="small" style={{ margin: '4px 0' }}>This sends the legal name, the country and any LEI or registration number we hold for: {items().map((i) => i.name).join('; ')}. Nothing else leaves the app, and nothing is sent without this step. A result is a flag: it never removes a supplier.</div>
+            <div className="row"><button className="btn primary" disabled={sending} onClick={send} data-testid="c09-send">Send to Credibl</button><button className="btn" disabled={sending} onClick={() => setAsking(false)}>Cancel</button></div>
+          </div>
+        )}
+        {checkMsg && <div className="notice info" role="status" data-testid="c09-check-msg">{checkMsg}</div>}
         <div className="row" style={{ marginBottom: 6 }}><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={() => { reset(); setQ('') }} /></div>
         <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={() => { reset(); setQ('') }} />
         <div className="table-wrap">
-          <DataTable>
-            <thead><tr><th>Supplier</th><th>Country</th><th>Identifiers</th><th>Aliases</th><th>Registry link</th><th>Forms</th><th>Qualification ({requirement.form})</th><th>Version</th></tr></thead>
+          <DataTable noFilterBar className="fit">
+            <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th data-info="supplierName">Supplier</th><th data-info="supplierCountry" data-filter>Country</th><th data-info="identifiers">Identifiers</th><th data-info="aliases">Aliases</th><th data-info="registryLink">Registry link</th>{c09Present() && <th data-info="screening">Sanctions screening</th>}<th data-info="forms">Forms</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="recordVersion">Version</th></tr></thead>
             <tbody>
               {rows.map((s) => {
                 const r = recordOf(s.id)
                 return (
                   <tr key={s.id} className={sel === s.id ? 'sel' : ''}>
+                    {canCheck && <td><input type="checkbox" aria-label={`Choose ${s.name} to check with Credibl`} checked={picked.includes(s.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((x) => x !== s.id))} /></td>}
                     <td><button className="linkbtn" onClick={() => open(s.id)}>{s.name}</button>{best.ids.includes(s.id) && <> <BestBadge best={best} id={s.id} /></>}{r.created && <> <span className="badge b-live">Added</span></>}</td>
                     <td>{s.country}</td>
                     <td><span className="row" style={{ gap: 4 }}>{tick(!!r.lei, 'LEI')}{tick(!!r.regNo, 'Reg.')}{tick(!!r.duns, 'DUNS')}</span></td>
                     <td>{r.aliases.length || <span className="muted">0</span>}</td>
                     <td className="small">{r.registryId || <span className="badge b-warn">Not linked</span>}</td>
+                    {c09Present() && <td className="small" data-testid={`c09-col-${s.id}`}>{(() => { const x = screeningOf(s.id); return x ? <C09Badge id={s.id} flag={flagOf(x.status)} /> : <span className="muted">Not checked</span> })()}</td>}
                     <td className="small">{s.forms.join(', ')}</td>
                     <td><QualBadge value={qualFor(s, requirement.form)} /></td>
                     <td>v{currentVersion(r)}</td>
                   </tr>
                 )
               })}
-              {!rows.length && <tr><td colSpan={8} className="empty">No supplier matches.</td></tr>}
+              {!rows.length && <tr><td colSpan={10} className="empty">No supplier matches.</td></tr>}
             </tbody>
           </DataTable>
         </div>

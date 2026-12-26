@@ -3,6 +3,9 @@
 import hashlib
 import json
 import logging
+import threading
+import time
+from collections import deque
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from datetime import datetime
@@ -11,7 +14,7 @@ from typing import Any
 import httpx
 
 from .auth import TokenProvider
-from .errors import CreditblError, CursorExpired
+from .errors import CreditblError, CursorExpired, RateLimited
 from .transport import Requester, problem_of
 
 log = logging.getLogger("credibl")
@@ -62,6 +65,31 @@ def pin_of(params: dict) -> tuple[str, str] | None:
         if params.get(k):
             return k, str(params[k])
     return None
+
+
+class CallBudget:
+    """The 600-a-minute limit. Each query in a batch counts as one call, so a batch of 40 spends 40. Shared by every client in this process."""
+
+    def __init__(self, limit: int = 600, window: float = 60.0, clock=time.monotonic):
+        self.limit, self.window, self.clock = limit, window, clock
+        self._spent: deque[tuple[float, int]] = deque()
+        self._lock = threading.Lock()
+
+    def used(self) -> int:
+        now = self.clock()
+        while self._spent and now - self._spent[0][0] >= self.window:
+            self._spent.popleft()
+        return sum(n for _, n in self._spent)
+
+    def spend(self, n: int) -> None:
+        """Raise RateLimited when n more calls would pass the limit in this minute. Nothing is spent then."""
+        with self._lock:
+            if self.used() + n > self.limit:
+                raise RateLimited(429, "rate_limited", f"{n} more calls would pass the limit of {self.limit} a minute; try again in a minute.")
+            self._spent.append((self.clock(), n))
+
+
+BUDGET = CallBudget()
 
 
 class CreditblClient:
@@ -144,3 +172,26 @@ class CreditblClient:
                 if restarts > MAX_RESTARTS:
                     raise
                 log.info("bookmark expired; starting again from page 1 (%d of %d)", restarts, MAX_RESTARTS)
+
+    def post_json(self, path: str, body: dict, *, calls: int = 1) -> Answer:
+        """One POST with a JSON body (matching your own suppliers). `calls` is what it counts against the limit: one per query.
+
+        The body holds supplier names and identifiers, so it is never logged. A 401 asks for a new token once, as a GET does.
+        """
+        BUDGET.spend(calls)
+        for attempt in (0, 1):
+            headers = {"Accept": "application/json", "Content-Type": "application/json", "Authorization": f"Bearer {self.tokens.token()}"}
+            r = self.req.send("POST", self.base + path, content=json.dumps(body).encode(), headers=headers)
+            if r.status_code == 401 and attempt == 0:
+                self.tokens.invalidate()
+                continue
+            break
+        if r.status_code != 200:
+            p = problem_of(r)
+            log.warning("request failed: %s %s", p.status, p.code + (f" request_id={p.request_id}" if p.request_id else ""))
+            raise p
+        a = Answer(path, {}, 200, body=r.content, etag=r.headers.get("ETag"), request_id=r.headers.get("X-Request-ID"))
+        doc = a.json
+        if not isinstance(doc, dict) or "data" not in doc or "meta" not in doc:
+            raise CreditblError(f"The answer to {path} lacks data and meta")
+        return a

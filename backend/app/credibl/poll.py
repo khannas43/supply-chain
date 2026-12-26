@@ -14,6 +14,7 @@ from ..models import Source, SourceCommodity
 from .client import CreditblClient
 from .errors import CreditblError, NotLicensed
 from .products import BY_KEY, COMMODITY, PRODUCTS, PROVIDER, Product, Req, enabled, minutes, plan_for, stop_after
+from .read import _concat, _pages
 from .store import latest_body, latest_page1, params_key, store_read
 
 log = logging.getLogger("credibl")
@@ -64,9 +65,20 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
     else:
         queue = list(plan_for(product, client.mode, now=clock.now()))
     res = PollResult(product.key)
+    pace = 0.0
     src.last_attempt = clock.now()
-    while queue:
+    answered: list[dict] = []  # for follow_all
+    asked: set[tuple[str, str]] = set()
+    follow_all = product.follow_all if client.mode != "simulated" else None
+    while queue or (follow_all and answered):
+        if not queue:
+            queue = [r for r in follow_all(answered) if (r.path, params_key(r.p)) not in asked]
+            follow_all, pace = None, 0.11 if client.mode == "live" else 0.0  # stays under Credibl's 600 a minute
+            continue
         req = queue.pop(0)
+        asked.add((req.path, params_key(req.p)))
+        if pace:
+            time.sleep(pace)
         params = {**req.p, **({"limit": req.limit} if req.limit else {})}
         prior = latest_page1(session, src.id, req.path, params_key(params))
         try:
@@ -82,6 +94,10 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
         out = store_read(session, client, src.id, product.key, pages)
         res.stored += out.stored
         res.unchanged += out.unchanged
+        if follow_all and req.path.endswith("/trade/dependency"):
+            stored = latest_page1(session, src.id, req.path, params_key(params)) if pages[0].status != 200 else None
+            docs = [pg.json for pg in pages] if stored is None else [body for _, body in _pages(session, stored)]
+            answered.append(_concat(docs))
         if product.follow is not None:
             if pages[0].status == 200:
                 doc = pages[0].json
@@ -97,6 +113,10 @@ def poll_product(session: Session, client: CreditblClient, product: Product) -> 
         src.last_usable = now
     src.last_error = res.errors[0][:300] if res.errors else None
     add_run(session, src.id, res.status, res.stored, res.unchanged, 0, "; ".join(res.errors + res.notes)[:500] or f"{product.name}: {res.stored} new, {res.unchanged} unchanged")
+    if product.key == "c09" and res.stored:
+        from .c09_lapse import lapse_hit_reviews
+
+        lapse_hit_reviews(session)  # a decision on a possible match lapses when Credibl's hit changed
     log.info("credibl %s: %s, %d new, %d unchanged%s", product.key, res.status, res.stored, res.unchanged, f", {len(res.errors)} failed" if res.errors else "")
     return res
 

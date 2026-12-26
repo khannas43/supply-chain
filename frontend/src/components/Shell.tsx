@@ -6,7 +6,7 @@ import { ROLE_LABEL } from '../auth/roles'
 import { MENU, PERSONA, PERSONA_PRIORITY, SCREENS } from '../screens/registry'
 import { EvidenceDrawer } from './EvidenceDrawer'
 import { UserMenu } from './UserMenu'
-import { StoryBar, StoryMenuButton } from './StoryMode'
+import { StoryBar } from './StoryMode'
 import { CommodityMenu } from './CommodityMenu'
 import { NavLink as Link } from 'react-router-dom'
 import { useWatch } from '../prototype/watch'
@@ -46,7 +46,6 @@ export function Shell() {
         <div className="persona" title="The menu shows the screens your role may open, in the order that suits it">
           <strong>{ROLE_LABEL[role]}</strong><span>{persona.focus}</span>
         </div>
-        <StoryMenuButton />
         {groups.map((g) => (
           <div key={g.id} className="nav-group">
             <button className="nav-parent" aria-expanded={isOpen(g.id)} aria-controls={`menu-${g.id}`} onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen(g.id) }))}>

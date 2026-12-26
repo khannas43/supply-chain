@@ -1,16 +1,21 @@
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
 import { useEffect, useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
+import { RouteCell, routeHead } from '../components/ExtrasViews'
+import { useExtras } from '../data/credibl/extras'
 import { Link } from 'react-router-dom'
+import { DataStrip, repOfSelection } from '../components/DataStrip'
 import { PageHead } from '../components/ui'
 import {
   CONFIG, DECISION_LABEL, DEFAULT_WEIGHTS, DIMS, BENCHMARK_NOT_LICENSED, PRICE_BASIS_CHOICES, PRICE_BASIS_LABEL, PRICE_UNITS_NOTE, fmtDate, PROFILES, RATING_LABEL, coverageOf, SUPPLIERS, SUPPLIER_BY_ID, compare, confidenceOf, isEmerging, quoteOf, ratingOf, requirementIssues, robustness, tradeoffSummary, usd, weightsTotal,
-  type Assessment, type Dim, type PriceBasis, type Supplier,
+  capacityVerdict, type Assessment, type Dim, type PriceBasis, type Supplier,
 } from '../prototype/data'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
-import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
+import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_UNAVAILABLE_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
-import { Coverage, RagBadge, RepresentativeBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
+import { Coverage, RagBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
 import { useSelection } from '../prototype/selection'
 import { formatSelectionCount } from '../prototype/settings'
@@ -21,6 +26,8 @@ import { useAuth } from '../auth/AuthContext'
 import { BestBadge, BestBanner, ListFilterFields, NO_LIST, Showing, ANY, passesShared, ratingKeyOf, sanctionsKeyOf, sharedActive, useScreenFilters } from '../prototype/filters'
 import { bestChoice } from '../prototype/best'
 import { ProducerScoreNote } from '../components/ProducerScore'
+import { useC09 } from '../data/credibl/c09'
+import { crediblProducers, producerCapacity } from '../data/credibl/producers'
 
 function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplier, d: Dim) => void }) {
   const v = a.dims[dim]
@@ -36,6 +43,8 @@ function Heat({ a, dim, onOpen }: { a: Assessment; dim: Dim; onOpen: (s: Supplie
 }
 
 export function Comparison() {
+  useExtras() // C-11 arrives after first paint
+  useC09() // a screening result or a decision changes the flags shown here
   const { selected, limit, add, remove, requirement, weights: applied, setWeights: setApplied, scenario, priceBasis, setPriceBasis, dataBasis, setDataBasis } = useSelection()
   const { version: qv } = useQuotes()
   const [draft, setDraft] = useState<Record<Dim, number>>(() => ({ ...applied }))
@@ -122,9 +131,9 @@ export function Comparison() {
       <PageHead title="Comparison">
         Ranked comparison on total landed cost and three risk dimensions. Click any score for its source, date and calculation.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype for buyer review: scoring follows the proposed rules, but the numbers are invented. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> are built and follow this comparison.</span></div>
+      <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-11']} representative={repOfSelection(selected)}>Scoring follows the proposed rules. Quotes and supplier ratings are representative until the client loads its own. The robustness check is below; the <Link to="/stress">stress test</Link> and the <Link to="/decision">decision pack</Link> follow this comparison.</DataStrip>
 
-      <section className="card">
+      <Fold id="requirement" need={paused}>
         <header>
           <h2>Requirement and suppliers</h2>
           <span className={overLimit ? 'bad-text small' : 'muted small'} data-testid="cmp-count">{formatSelectionCount(selected.length, limit, ' suppliers')} (<Link to="/configuration">cap is a setting</Link>)</span>
@@ -160,14 +169,14 @@ export function Comparison() {
             {saveMsg && <span className={saveMsg.ok ? 'ok-text small' : 'bad-text small'} role={saveMsg.ok ? 'status' : 'alert'}>{saveMsg.text}{saveMsg.ok && <> <Link to="/saved">Open saved comparisons</Link></>}</span>}
           </div>
         )}
-      </section>
+      </Fold>
 
       {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete, so no comparison is shown: {reqIssues.join(' ')} <Link to="/requirement">Complete the requirement</Link>.</div>}
       {overLimit && <div className="notice" role="alert">{selected.length} suppliers are selected but the configured cap is {limit}. Remove {selected.length - limit!} to run the comparison.</div>}
 
-      <section className="card">
+      <Fold id="weightings" need={!valid}>
         <header>
-          <h2>Weightings</h2>
+          <h2>Weightings <InfoTip id="secWeightings" /></h2>
           <span className={valid ? 'muted small' : 'bad-text small'} role="status">Total {total}% {valid ? '' : '— must equal 100% before the ranking updates'} · each weighting {CONFIG.weightMin}% to {CONFIG.weightMax}%</span>
         </header>
         <div className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
@@ -187,9 +196,9 @@ export function Comparison() {
           {PROFILES.map((p) => <button key={p.id} className="btn" onClick={() => applyProfile(p.weights)} title={DIMS.map((d) => `${d.short} ${p.weights[d.id]}%`).join(', ')}>{p.label}</button>)}
         </div>
         {!isDefault && <p className="muted small" style={{ marginBottom: 0 }}>Weightings differ from the defaults; the decision pack will also show the ranking under the defaults ({defaultRank.map((id) => SUPPLIER_BY_ID[id].name).join(' › ') || 'none'}).</p>}
-      </section>
+      </Fold>
 
-      <section className="card">
+      <Fold id="ranking">
         <header><h2>Ranking</h2><span className="muted small">1 = most favourable · green below {CONFIG.greenBelow} · red above {CONFIG.redAbove}</span></header>
         <div className="row small" style={{ marginBottom: 8, alignItems: 'center' }} data-testid="price-reference">
           <label htmlFor="price-basis"><strong>Price reference</strong></label>
@@ -212,7 +221,7 @@ export function Comparison() {
         </div>
         {dataBasis === 'delivered_only' && (
           <div className="notice info" role="status" style={{ marginBottom: 8 }}>
-            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_STAND_IN_NOTE}
+            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_UNAVAILABLE_NOTE}
           </div>
         )}
 
@@ -231,12 +240,13 @@ export function Comparison() {
           </>
         )}
         {allRows.length + allUnranked.length > 0 && (
-          <div className="table-wrap table-scroll">
-            <DataTable className="rank">
+          <div className={rows.length + unranked.length > 10 ? 'table-wrap table-scroll' : 'table-wrap'}>
+            <DataTable noFilterBar className="rank fit">
               <thead>
                 <tr>
-                  <th>#</th><th>Supplier</th><th>Total landed cost</th><th>Overall</th>
-                  {DIMS.map((d) => <th key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
+                  <th data-info="rank" data-col-fixed>#</th><th data-info="supplierName" data-col-fixed>Supplier</th><th data-info="landedCost">Total landed cost</th><th data-info="overallScore">Overall</th>
+                  {DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}<span className="muted small"> {applied[d.id]}%</span></th>)}
+                  <th data-info="sanctionsCol" data-col-fixed data-filter>Sanctions</th>{routeHead()}
                 </tr>
               </thead>
               <tbody>
@@ -259,8 +269,10 @@ export function Comparison() {
                       {a.landed.unknown.length > 0 && <> <span className="badge b-warn" title={`Excludes ${a.landed.unknown.join(' and ')}, which the quote did not supply`}>Incomplete</span></>}
                       <div className="muted small">{a.landed.perTonneWo3 == null ? '–' : usd(a.landed.perTonneWo3)} per t WO₃</div>
                     </td>
-                    <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
+                    <td className="col-overall"><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
+                    <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
+                    <RouteCell s={a.supplier} delivery={requirement.delivery} />
                   </tr>
                 ))}
                 {unranked.map((a) => (
@@ -275,13 +287,16 @@ export function Comparison() {
                         {' '}<SanctionsFlagChip s={a.supplier} />
                       </div>
                       <div className="small" data-testid={`cmp-reason-${a.supplier.id}`}>{a.reasons.map((r) => <div key={r}>{r}</div>)}{a.status === 'excluded' && <div>Not scored, whatever its price.</div>}</div>
+                      {a.supplier.fromCredibl && <ProducerCapacityLine id={a.supplier.id} volumeT={requirement.volumeT} timeframe={requirement.timeframe} />}
                       {a.status === 'insufficient' && <div className="small" data-testid={`cmp-missing-${a.supplier.id}`}>{missingText(a)} <Coverage {...coverageOf(a.supplier)} /></div>}
                     </td>
                     <td>–</td><td>–</td>
                     {DIMS.map((d) => <td key={d.id}>–</td>)}
+                    <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
+                    <RouteCell s={a.supplier} delivery={requirement.delivery} />
                   </tr>
                 ))}
-                {rows.length + unranked.length === 0 && <tr><td colSpan={4 + DIMS.length} className="empty">No supplier matches these filters.</td></tr>}
+                {rows.length + unranked.length === 0 && <tr><td colSpan={5 + DIMS.length} className="empty">No supplier matches these filters.</td></tr>}
               </tbody>
             </DataTable>
           </div>
@@ -294,24 +309,24 @@ export function Comparison() {
             `A supplier is ranked only if at least ${Math.round(CONFIG.minCoverage * 100)}% of applicable metrics have data and every dimension has at least one`,
           ])}
         </p>
-      </section>
+      </Fold>
 
       {summary.length > 0 && (
-        <section className="card">
-          <header><h2>Trade-offs in plain language</h2><span className="muted small">Generated from the figures above</span></header>
+        <Fold id="tradeoffs">
+          <header><h2>Trade-offs in plain language <InfoTip id="secTradeoffs" /></h2><span className="muted small">Generated from the figures above</span></header>
           {summary.map((t, i) => <p key={i} style={{ margin: '0 0 6px' }}>{t}</p>)}
-        </section>
+        </Fold>
       )}
 
       {robust && robust.currentLeader && (
-        <section className="card">
+        <Fold id="robustness">
           <header>
-            <h2>Robustness check</h2>
+            <h2>Robustness check <InfoTip id="secRobustness" /></h2>
             <span className="muted small">Does the leader change?</span>
           </header>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Case</th><th>Leading supplier</th><th>Result</th></tr></thead>
+              <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result" data-filter>Result</th></tr></thead>
               <tbody>
                 {robust.rows.map((r) => (
                   <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? <span className="muted">none ranked</span>}</td>
@@ -323,10 +338,30 @@ export function Comparison() {
           <p className="muted small" style={{ marginBottom: 0 }}>
             Current leader: {robust.currentLeader}. {robust.rows.every((r) => r.same) ? 'It leads in every case tested, so the recommendation does not depend on the weightings or on the export-licence scenario.' : `It does not lead in every case: ${robust.rows.filter((r) => !r.same).length} of ${robust.rows.length} cases change the leader. Review before recommending.`} Set the scenario on the <Link to="/stress">Stress test</Link> screen.
           </p>
-        </section>
+        </Fold>
       )}
 
       {open && <SupplierDrawer s={open.s} dim={open.dim} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
+
+const nf = (n: number) => Math.round(n).toLocaleString('en-GB')
+/** A Credibl producer's capacity in the comparison: APT-equivalent with the working beside it, or Credibl's reason when none is given. Never 0 for a missing figure. */
+function ProducerCapacityLine({ id, volumeT, timeframe }: { id: string; volumeT: number; timeframe: string }) {
+  const p = crediblProducers().find((x) => x.id === id)
+  if (!p) return null
+  const c = producerCapacity(p)
+  const verdict = capacityVerdict(c.aptTotal, volumeT, timeframe)
+  return (
+    <div className="small" data-testid={`cmp-capacity-${id}`}>
+      <div>Capacity: {c.aptTotal == null ? <span data-testid={`cmp-capacity-none-${id}`}>not disclosed</span> : <strong>{nf(c.aptTotal)} t APT-equivalent a year</strong>}
+        {verdict === 'enough' ? ' · covers the requirement' : verdict === 'tight' ? ' · covers it, tight' : verdict === 'short' ? ' · below the requirement' : ''}</div>
+      {c.sites.map((x) => (
+        <div key={x.siteId} className="muted" data-testid={`cmp-capacity-${x.siteId}`}>
+          {x.name}: {x.wo3 == null ? x.reason : `${nf(x.wo3)} t WO₃ ÷ ${c.factor} = ${nf(x.apt!)} t APT-equivalent (${c.working})`}
+        </div>
+      ))}
     </div>
   )
 }

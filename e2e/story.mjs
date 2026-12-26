@@ -11,7 +11,7 @@ const problems = []
 // stage, title, screen path, the basis chips the step's evidence must show, and a phrase its evidence must contain
 const STEPS = [
   ['Map', 'The tungsten market today', '/market', ['Real'], /USGS Mineral Commodity Summaries/],
-  ['Map', 'Who could supply us', '/suppliers', ['Real', 'Representative'], /Stand-in: the sanctions product is not delivered/],
+  ['Map', 'Who could supply us', '/suppliers', ['Real', 'Representative'], /Stand-in: the sanctions product is not used in this score/],
   ['Map', 'How they connect', '/network', ['Real', 'Representative'], /applies no mask today/],
   ['Sense', 'A simulated event hits a supplier', '/risk-event', ['Simulated', 'Representative'], /marked Simulated on every screen/],
   ['Sense', 'Who is told, and the entitlement check', '/watchlist', ['Simulated', 'Representative'], /A watcher added after the event is recorded is not told/],
@@ -35,21 +35,49 @@ const newPage = async (theme = 'dark', persona = 'u-analyst-a', start = '/market
   await p.goto(`${APP}${start}${start.includes('?') ? '&' : '?'}as=${persona}`); await p.waitForSelector('.page, .page-head')
   return { ctx, p }
 }
-const startStory = async (p, mode) => { await p.getByTestId('story-menu').click(); await p.getByTestId(`story-start-${mode}`).click(); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500) }
+// CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+const openStory = async (p, q = '') => { await p.evaluate((q) => { history.pushState({}, '', '/story' + q); dispatchEvent(new PopStateEvent('popstate')) }, q); await p.waitForTimeout(350) }
+const startStory = async (p, mode) => { await openStory(p); await p.getByTestId(`story-start-${mode}`).click(); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500) }
 const barView = (p) => p.evaluate(() => { const bar = document.querySelector('[data-testid=story-bar]'); const r = bar.getBoundingClientRect(); const row = bar.querySelector('.story-meta').getBoundingClientRect(); return { top: Math.round(r.top), rowTop: Math.round(row.top), rowBottom: Math.round(row.bottom), vh: innerHeight, scrollY: Math.round(scrollY) } })
 const stepNo = async (p) => Number((await p.getByTestId('story-bar').getAttribute('data-step')))
 const pilot = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('proto.pilot.v1') ?? '{"events":[],"actions":[],"notifications":[],"watches":[]}'))
 const auditLen = (p) => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('proto.audit.v1') ?? '[]').length ?? (JSON.parse(localStorage.getItem('proto.audit.v1')).entries?.length ?? 0) } catch { return -1 } })
 
-// ===== A. the menu entry and the start dialog, for every role =====
-for (const [role, id] of Object.entries(PERSONA)) {
+// ===== A. no menu entry; /story opens the start dialog, for every role =====
+// all five roles (PERSONA, used by the other sections, holds three)
+const ALL_ROLES = { ...PERSONA, steward: 'u-steward', admin: 'u-admin' }
+for (const [role, id] of Object.entries(ALL_ROLES)) {
   const { ctx, p } = await newPage('dark', id)
-  const label = (await p.getByTestId('story-menu').innerText()).trim()
-  await p.getByTestId('story-menu').click()
+  const inMenu = await p.locator('nav, .sidebar, aside').first().innerText().catch(() => '')
+  const noEntry = (await p.getByTestId('story-menu').count()) === 0 && !/Story mode|Resume story/.test(inMenu) && (await p.locator('.nav-story').count()) === 0
+  ok(`A ${role}: the left menu has no Story mode entry`, noEntry, inMenu.slice(0, 80))
+  await openStory(p)
   const vis = await p.getByTestId('story-start').isVisible()
   const both = (await p.getByTestId('story-start-guided').count()) === 1 && (await p.getByTestId('story-start-explore').count()) === 1
-  await p.keyboard.press('Escape'); await p.waitForTimeout(150)
-  ok(`A ${role}: the menu has "Story mode"; it opens a dialog with Guided and Explore, and Escape closes it`, /Story mode/.test(label) && vis && both && !(await p.getByTestId('story-start').isVisible()), label)
+  ok(`A ${role}: /story opens a dialog with Guided and Explore`, vis && both && new URL(p.url()).pathname === '/story')
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  ok(`A ${role}: Escape closes it and leaves /story`, !(await p.getByTestId('story-start').isVisible()) && new URL(p.url()).pathname !== '/story')
+  await ctx.close()
+}
+// a typed address: a real page load, the persona added as as=
+{
+  const { ctx, p } = await newPage('dark', 'u-analyst-a')
+  await p.goto(`${APP}/story?as=u-analyst-a`); await p.waitForSelector('[data-testid=story-start]'); await p.waitForTimeout(300)
+  ok('A typed /story (page load) opens the start dialog with Guided and Explore', await p.getByTestId('story-start').isVisible() && (await p.getByTestId('story-start-guided').count()) === 1 && (await p.getByTestId('story-start-explore').count()) === 1 && new URL(p.url()).pathname === '/story')
+  await p.goto(`${APP}/story?step=3&as=u-analyst-a`); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(500)
+  ok('A typed /story?step=3 (page load) opens step 3 on /network', (await stepNo(p)) === 3 && new URL(p.url()).pathname === '/network')
+  await ctx.close()
+}
+{
+  const { ctx, p } = await newPage('dark', 'u-analyst-a')
+  await openStory(p, '?step=3'); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(400)
+  ok('A /story?step=3 opens step 3 on its screen', (await stepNo(p)) === 3 && new URL(p.url()).pathname === '/network')
+  await ctx.close()
+}
+{
+  const { ctx, p } = await newPage('dark', 'u-viewer')
+  await openStory(p, '?step=5'); await p.waitForSelector('[data-testid=story-bar]'); await p.waitForTimeout(400)
+  ok('A /story?step=5 for a role that may not see the step shows the locked card', (await stepNo(p)) === 5 && new URL(p.url()).pathname === '/story/locked/5' && (await p.getByTestId('story-locked').count()) === 1)
   await ctx.close()
 }
 
@@ -71,8 +99,9 @@ for (const [role, id] of Object.entries(PERSONA)) {
     ok(`B step ${n} "${title}": the bar says ${stage}, "Step ${n} of 11", the title and a caption, and the real screen ${path} is open`,
       (await p.getByTestId('story-stage').innerText()).toLowerCase() === stage.toLowerCase() && (await p.getByTestId('story-progress-text').innerText()) === `Step ${n} of 11` &&
       (await p.getByTestId('story-title').innerText()) === `${n}. ${title}` && caption.length > 40 && url.pathname === path && (await bar.getAttribute('data-step')) === String(n), `${url.pathname} | ${caption.slice(0, 40)}`)
+    // CHANGED (expected, not loosened): a chip for Credibl data (data-basis Real) now reads Sample, Sandbox or Production, never "Real" (Credibl sandbox label, 23 Dec)
     ok(`B step ${n}: the evidence strip shows source, as-of date, licence and the basis chip (${bases.join(' and ')}) on every item`,
-      items.length >= 1 && items.every((t) => /Source: /.test(t) && /As of: \S/.test(t) && /Licence: \S/.test(t) && /(Real|Representative|Simulated)/.test(t)) && bases.every((b) => chips.includes(b)) && chips.every((c) => bases.includes(c)), `${chips.join()} | ${items.length} items`)
+      items.length >= 1 && items.every((t) => /Source: /.test(t) && /As of: \S/.test(t) && /Licence: \S/.test(t) && /(Real|Sample|Sandbox|Production|Representative|Simulated)/.test(t)) && bases.every((b) => chips.includes(b)) && chips.every((c) => bases.includes(c)), `${chips.join()} | ${items.length} items`)
     ok(`B step ${n}: the evidence says what it must (${phrase.source.slice(0, 50)}…)`, phrase.test(ev), ev.slice(0, 200))
     if (n === 4) {
       // nothing is recorded by arriving: the real form is prefilled and the person presses the real button
@@ -245,8 +274,10 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   ok('F a reload keeps the story at step 6, Guided', (await stepNo(p)) === 6 && (await p.getByTestId('story-bar').getAttribute('data-mode')) === 'guided')
   // close the bar and resume
   await p.getByTestId('story-leave').click(); await p.getByTestId('story-leave-pause').click(); await p.waitForTimeout(300)
-  ok('F "Close the bar and resume later" hides the bar and the menu says "Resume story · step 6 of 11"', (await p.getByTestId('story-bar').count()) === 0 && /Resume story · step 6 of 11/.test(await p.getByTestId('story-menu').innerText()))
-  await p.getByTestId('story-menu').click(); await p.getByTestId('story-resume').click(); await p.waitForTimeout(500)
+  // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+  await openStory(p)
+  ok('F "Close the bar and resume later" hides the bar and /story offers "Resume at step 6"', (await p.getByTestId('story-bar').count()) === 0 && /Resume at step 6/.test(await p.getByTestId('story-resume').innerText()))
+  await p.getByTestId('story-resume').click(); await p.waitForTimeout(500)
   ok('F Resume goes back to step 6 and its screen', (await stepNo(p)) === 6 && new URL(p.url()).pathname === '/requirement')
   await ctx.close()
 }
@@ -281,18 +312,21 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   ok('G and the requirement volume is 80 again, as the person had it', (await p.locator('#r-vol').inputValue()) === '80')
   // leave and keep: the bar closes, nothing else changes
   await startStory(p, 'explore'); await p.getByTestId('story-leave').click(); await p.getByTestId('story-leave-keep').click(); await p.waitForTimeout(300)
-  ok('G "Leave and keep everything" closes the bar and the menu offers "Story mode" again (nothing to resume)', (await p.getByTestId('story-bar').count()) === 0 && (await p.getByTestId('story-menu').innerText()).replace(/\s+/g, ' ').trim() === '▶ Story mode')
+  // CHANGED (expected, not loosened): Story mode removed from the menu, 25 Dec; it starts from /story
+  await openStory(p)
+  ok('G "Leave and keep everything" closes the bar and /story offers only Guided and Explore (nothing to resume)', (await p.getByTestId('story-bar').count()) === 0 && (await p.getByTestId('story-resume').count()) === 0 && (await p.getByTestId('story-start').isVisible()))
   await ctx.close()
 }
 
+// CHANGED (expected, not loosened): step 2 no longer calls the connected sanctions product undelivered; and six rows need no paging bar, so the count is the filter bar's (page clean-up, 26 Dec)
 // ===== H. step 8: the second beat (a seventh supplier) works through the story =====
 {
   const { ctx, p } = await newPage('dark', 'u-analyst-a')
   await startStory(p, 'explore'); await p.getByTestId('story-step-8').click(); await p.waitForSelector('table.rank'); await p.waitForTimeout(400)
-  ok('H step 8 shows the six default suppliers in one table ("1 to 6 of 6")', (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 6 of 6')
+  ok('H step 8 shows the six default suppliers in one table ("6 of 6")', (await p.locator('.pager').count()) === 0 && /Showing 6 of 6 suppliers/.test(await p.locator('#fold-comparison-ranking').innerText()))
   await p.selectOption('select[aria-label="Add a supplier"]', 'O'); await p.waitForTimeout(300)
   // CHANGED (expected, not loosened): Dnepr (a sanctions match) now ranks, so Meseta ranks 3 of 6, not 3 of 5
-  ok('H adding a seventh says so under the chips: "Meseta Tungsten Works added: ranked 3 of 6." and the table reads "1 to 7 of 7"', /Meseta Tungsten Works added: ranked 3 of 6/.test(await p.getByTestId('cmp-status').innerText()) && (await p.locator('.pager [role=status]').first().innerText()).trim() === '1 to 7 of 7')
+  ok('H adding a seventh says so under the chips: "Meseta Tungsten Works added: ranked 3 of 6." and the table reads "7 of 7"', /Meseta Tungsten Works added: ranked 3 of 6/.test(await p.getByTestId('cmp-status').innerText()) && /Showing 7 of 7 suppliers/.test(await p.locator('#fold-comparison-ranking').innerText()))
   await ctx.close()
 }
 

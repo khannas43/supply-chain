@@ -1,11 +1,15 @@
-import { useMemo, useState } from 'react'
+import { InfoTip } from '../components/InfoTip'
+import { Fold } from '../components/Fold'
+import { useEffect, useMemo, useState } from 'react'
+import { useC09 } from '../data/credibl/c09'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { DataStrip, repOfSelection } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { DATA_BASIS_UNRECORDED, DECISION_LABEL, DIMS, PRICE_UNRECORDED, RATING_LABEL, SANCTIONS_FLAG_LABEL, STATUS_LABEL, SUPPLIER_BY_ID, compare, isSanctionsFlagged, sanctionsFlagOf, fmtDate, ratingOf, requirementIssues, usd } from '../prototype/data'
-import { buildPack, editDraft, issuePack, recordReview, resetDecision, submitForReview, useDecision, type IssuedPack, type PackData } from '../prototype/pack'
-import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { buildPack, editDraft, issuePack, recordReview, refreshDecision, resetDecision, submitForReview, useDecision, useSaving, type IssuedPack, type PackData } from '../prototype/pack'
+import { RagBadge } from '../prototype/parts'
 import { WhyLine, overallWhy } from '../prototype/why'
 import { useC07Numbers } from '../prototype/c07'
 import { aptContentStatement } from '../prototype/reference'
@@ -20,7 +24,7 @@ import { BestBadge } from '../prototype/filters'
 const rating = (r: string) => r as Rating
 
 /** c07Numbers: may this viewer see World Monitor (C-07) numbers? If not, those cells carry the rating only. */
-export function csvOf(p: PackData, version?: number, c07Numbers = true) {
+export function csvOf(p: PackData, version?: number, c07Numbers = false) {
   const q = (x: string | number) => `"${String(x).replace(/"/g, '""')}"`
   const row = (...c: (string | number)[]) => c.map(q).join(',')
   const L: string[] = []
@@ -38,11 +42,12 @@ export function csvOf(p: PackData, version?: number, c07Numbers = true) {
   L.push(row('2. Suppliers considered'))
   L.push(row('Best choice', p.bestChoice ? p.bestChoice.line : 'Not recorded'))
   L.push(row('Supplier', 'Country', 'Status', 'Best choice', 'Sanctions flag', 'Reason', 'Total landed cost (USD)', 'Price basis', 'Data completeness (%)', 'Confidence'))
-  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? (p.bestChoice.joint ? 'Joint best choice' : 'Best choice') : '') : 'Not recorded', c.sanctions ?? 'Not recorded', c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
+  p.considered.forEach((c) => L.push(row(c.name, c.country, c.status, p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? (p.bestChoice.joint ? 'Joint best choice' : 'Best choice') : '') : 'Not recorded', (c.sanctions ?? 'Not recorded') + (c.screening ? ` (${c.screening.line})` : ''), c.reasons.join('; '), Math.round(c.total), c.priceBasis, c.coveragePct, c.confidence)))
   L.push('')
   L.push(row('3. Scores and ratings'))
   L.push(row('Data basis', ...(p.dataBasis ? [p.dataBasis.label, p.dataBasis.notice] : [DATA_BASIS_UNRECORDED])))
   L.push(row('Per tonne WO3 conversion', aptContentStatement()))
+  p.ranked.forEach((r) => L.push(row('WO3 content used', r.name, r.assay === undefined ? 'Not recorded' : r.assay === null ? 'Not available' : `${r.assay.pct}%`, r.assay?.label ?? '')))
   L.push(row('Price reference', ...(p.priceReference ? [p.priceReference.label, `${Math.round(p.priceReference.usdPerT)} USD per tonne`, tidy(p.priceReference.detail), p.priceReference.notice] : [PRICE_UNRECORDED])))
   L.push(row('Rank', 'Supplier', 'Overall', ...DIMS.map((d) => d.label), 'Data completeness (%)', 'Confidence'))
   p.ranked.forEach((r) => L.push(row(r.rank, r.name, r.overall.toFixed(2), ...DIMS.map((d) => r.dims[d.id].toFixed(2)), r.coveragePct, r.confidence)))
@@ -83,8 +88,13 @@ export function csvOf(p: PackData, version?: number, c07Numbers = true) {
   }
   L.push(row('Rules in force', `Taxonomy ${p.rules.taxonomyVersion != null ? 'version ' + p.rules.taxonomyVersion : 'version not recorded'}`, `Green below ${p.rules.greenBelow}`, `Red above ${p.rules.redAbove}`, `Minimum data ${p.rules.minCoveragePct}%`, `Price scale ${p.rules.priceGoodPct}% to ${p.rules.priceBadPct}%`, `Default weightings ${DIMS.map((d) => `${d.short} ${p.rules.defaultWeights[d.id]}%`).join(' ')}`, `Last configuration change ${p.rules.lastChange}`))
   L.push(row('Credibl versions in force when issued'))
-  if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', v.methodology ?? '', v.fetchedAt ?? '')))
+  if (p.crediblVersions?.length) p.crediblVersions.forEach((v) => L.push(row(v.product, v.dataset ?? '', [v.methodology, v.revisions && Object.keys(v.revisions).length ? `revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(' ')}` : '', v.inputs && Object.keys(v.inputs).length ? `built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'none'}`).join(' ')}` : ''].filter(Boolean).join('; '), v.fetchedAt ?? '')))
   else L.push(row('Credibl versions not recorded'))
+  L.push('')
+  L.push(row('Credits'))
+  if (p.credits === undefined) L.push(row('Credit lines not recorded: this pack was issued before they were kept'))
+  else if (p.credits.length === 0) L.push(row('No Credibl data in this pack'))
+  else p.credits.forEach((c) => L.push(row('Credit', c)))
   return L.join('\n')
 }
 
@@ -116,12 +126,12 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
       <Section n={2} title="Suppliers considered">
         <p className="small" style={{ margin: '0 0 6px' }} data-testid="pack-best-line"><strong>Best choice:</strong> {p.bestChoice ? p.bestChoice.line : 'Not recorded: this pack was issued before the best choice was kept.'}{p.bestChoice && p.bestChoice.ids.length > 0 && !p.bestChoice.ids.includes(p.recommendation.id) && <> The recommended supplier is not the best choice; the recommendation and its recorded rationale stand.</>}</p>
         <div className="table-wrap"><DataTable hidePagerUpTo={10}>
-          <thead><tr><th>Supplier</th><th>Status</th><th>Best choice</th><th>Sanctions flag</th><th>Reason</th><th>Total landed cost</th><th>Price basis</th><th>Data</th><th>Confidence</th></tr></thead>
+          <thead><tr><th data-info="supplierName">Supplier</th><th data-info="status" data-filter>Status</th><th data-info="bestChoice">Best choice</th><th data-info="sanctionsFlag">Sanctions flag</th><th data-info="reason">Reason</th><th data-info="landedCost">Total landed cost</th><th data-info="priceBasis">Price basis</th><th data-info="dataShare">Data</th><th data-info="confidence" data-filter>Confidence</th></tr></thead>
           <tbody>{p.considered.map((c) => (
             <tr key={c.id}><td>{c.name}<div className="muted small">{c.country}{c.emerging && ' · emerging'}</div></td>
               <td><span className={`badge ${c.status === 'Ranked' ? 'b-ok' : c.status === STATUS_LABEL.excluded || c.status === 'Excluded' ? 'b-bad' : 'b-warn'}`}>{c.status}</span></td>
               <td className="small" data-testid={`pack-best-${c.id}`}>{p.bestChoice ? (p.bestChoice.ids.includes(c.id) ? <BestBadge best={p.bestChoice} id={`pack-${c.id}`} /> : '–') : <span className="muted">Not recorded</span>}</td>
-              <td className="small">{c.sanctions ?? 'Not recorded'}</td>
+              <td className="small">{c.sanctions ?? 'Not recorded'}{c.screening && <div className="muted small" data-testid={`pack-screening-${c.id}`}>{c.screening.line}</div>}</td>
               <td className="small">{c.reasons.length ? c.reasons.join('. ') : '–'}{c.missing.length > 0 && <div className="muted">Missing: {c.missing.join('; ')}</div>}</td>
               <td className="small">{usd(c.total)}{c.indicative && ' (indicative)'}</td>
               <td className="small">{c.priceBasis}</td><td className="small">{c.coveragePct}%</td><td className="small">{c.confidence}</td></tr>
@@ -136,7 +146,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           <strong>Price reference:</strong> {p.priceReference ? joinParts([`${p.priceReference.label}, ${usd(p.priceReference.usdPerT)} per tonne`, p.priceReference.detail, p.priceReference.notice]) : PRICE_UNRECORDED}
         </p>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>#</th><th>Supplier</th><th>Overall</th>{DIMS.map((d) => <th key={d.id}>{d.short}</th>)}<th>Data</th><th>Confidence</th></tr></thead>
+          <thead><tr><th data-info="rank">#</th><th data-info="supplierName">Supplier</th><th data-info="overallScore">Overall</th>{DIMS.map((d) => <th data-info={`dim_${d.id}`} key={d.id}>{d.short}</th>)}<th data-info="dataShare">Data</th><th data-info="confidence" data-filter>Confidence</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.rank}</td><td>{r.name}</td><td><RagBadge rating={ratingOf(r.overall)} score={r.overall} /><WhyLine text={overallWhy(r.dims, r.overall)} id={`pack-${r.id}`} /></td>
               {DIMS.map((d) => <td key={d.id}><RagBadge rating={rating(r.ratings[d.id])} score={r.dims[d.id]} /></td>)}
@@ -153,16 +163,17 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 
       <Section n={5} title="Robustness">
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Case</th><th>Leading supplier</th><th>Result</th></tr></thead>
+          <thead><tr><th data-info="stressCase">Case</th><th data-info="leader">Leading supplier</th><th data-info="result" data-filter>Result</th></tr></thead>
           <tbody>{p.robustness.map((r) => <tr key={r.label}><td>{r.label}</td><td>{r.leader ?? 'none ranked'}</td><td>{r.same ? 'Same leader' : 'Leader changes'}</td></tr>)}</tbody></DataTable></div>
       </Section>
 
       <Section n={6} title="Landed-cost build-up">
         <p className="muted small" style={{ margin: '0 0 6px' }}>Per t WO₃ uses {aptContentStatement()}</p>
         <div className="table-wrap"><DataTable>
-          <thead><tr><th>Supplier</th><th>Goods</th><th>Freight, insurance, handling</th><th>Duties and tariffs</th><th>Total</th><th>Per t WO₃</th><th>Basis</th><th>Source and date</th></tr></thead>
+          <thead><tr><th data-info="supplierName">Supplier</th><th data-info="goods">Goods</th><th data-info="freightAll">Freight, insurance, handling</th><th data-info="duties">Duties and tariffs</th><th data-info="landedTotal">Total</th><th data-info="perWo3">Per t WO₃</th><th data-info="wo3Used">WO₃ content used</th><th data-info="basis">Basis</th><th data-info="sourceAsOf">Source and date</th></tr></thead>
           <tbody>{p.ranked.map((r) => (
             <tr key={r.id}><td>{r.name}</td><td>{usd(r.goods)}</td><td>{r.unknownCosts?.some((k) => k === 'freight' || k === 'insurance' || k === 'handling') ? <span className="badge b-warn" title={`Unknown: ${r.unknownCosts?.filter((k) => k !== 'tariff').join(', ')}`}>Partly unknown</span> : usd(r.freight)}</td><td>{r.unknownCosts?.includes('tariff') ? <span className="badge b-warn">Unknown</span> : usd(r.tariff)}</td><td><strong>{usd(r.total)}</strong></td><td>{(r.perTonneWo3 == null ? '–' : usd(r.perTonneWo3))}</td>
+              <td className="small" data-testid={`pack-assay-${r.id}`}>{r.assay === undefined ? 'Not recorded' : r.assay === null ? 'Not available' : <>{r.assay.pct}% <span className="muted">({r.assay.label})</span></>}</td>
               <td className="small">{r.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>} {r.costNote}</td><td className="small">{r.priceBasis}</td></tr>
           ))}</tbody></DataTable></div>
       </Section>
@@ -172,7 +183,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
           <div key={d.name} style={{ marginBottom: 12 }}>
             <strong>{d.name}</strong> <span className="muted small">{d.country}</span>
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Metric</th><th>Score</th><th>Source</th><th>As of</th></tr></thead>
+              <thead><tr><th data-info="metric">Metric</th><th data-info="score">Score</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th></tr></thead>
               <tbody>{d.metrics.map((m) => (
                 m.exportable || !withhold ? (
                 <tr key={m.label}><td>{m.label}{m.standIn && <div><span className="badge b-sim">{m.standIn}</span></div>}</td><td>{m.notAvailable ? <span className="badge b-neutral">{m.notAvailable}</span> : m.score == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={rating(m.rating)} score={m.c07 && !c07Numbers ? undefined : m.score} />}</td>
@@ -201,10 +212,14 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
         {p.crediblVersions?.length ? (
           <ul className="small" data-testid="pack-credibl-versions" style={{ margin: '2px 0 0', paddingLeft: 18 }}>
             {p.crediblVersions.map((v) => (
-              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}</li>
+              <li key={v.product}>{v.product} {v.dataset}{v.methodology ? `; methodology ${v.methodology}` : ''}{v.revisions && Object.keys(v.revisions).length > 0 ? `; revisions ${Object.entries(v.revisions).map(([c, n]) => `${c} ${n}`).join(', ')}` : ''}{v.inputs && Object.keys(v.inputs).length > 0 ? `; built from ${Object.entries(v.inputs).map(([p, d]) => `${p} ${d ?? 'no publication'}`).join(', ')}` : ''}{v.fetchedAt ? `; fetched ${formatTime(v.fetchedAt)}` : ''}{v.shown?.length ? <><div className="muted" data-testid={`pack-shown-${v.product}`}>{v.stated ? `${v.stated}. ` : ''}Shown when this pack was built (evidence only, no rating or rank changed):</div><ul style={{ margin: '2px 0 4px', paddingLeft: 18 }}>{v.shown.map((t, n) => <li key={n}>{t}</li>)}</ul></> : null}</li>
             ))}
           </ul>
         ) : <p className="small muted" style={{ margin: '2px 0 0' }}>Credibl versions not recorded.</p>}
+        <strong className="small" style={{ display: 'block', marginTop: 6 }}>Credits</strong>
+        {p.credits === undefined ? <p className="small muted" style={{ margin: '2px 0 0' }} data-testid="pack-credits">Credit lines not recorded: this pack was issued before they were kept.</p>
+          : p.credits.length === 0 ? <p className="small muted" style={{ margin: '2px 0 0' }} data-testid="pack-credits">No Credibl data in this pack.</p>
+          : <ul className="small" data-testid="pack-credits" style={{ margin: '2px 0 0', paddingLeft: 18 }}>{p.credits.map((c) => <li key={c}>{c}</li>)}</ul>}
       </Section>
       {p.simulatedEvents && p.simulatedEvents.length > 0 && (
         <Section n={9} title="Simulated events and mitigation">
@@ -229,6 +244,7 @@ export function PackView({ p, withhold = false }: { p: PackData; withhold?: bool
 const clientRefText = (r: { usdPerT: number | null; asOf: string; source: string }) => joinParts([`USD ${Math.round(r.usdPerT ?? 0).toLocaleString('en-GB')} per tonne APT, ${fmtDate(r.asOf)}`, r.source])
 
 export function Decision() {
+  useC09() // C-09 loads after first paint; this screen follows it
   const { user } = useAuth()
   const c07Numbers = useC07Numbers()
   const commodity = useActiveCommodity()
@@ -246,21 +262,35 @@ export function Decision() {
   const recId = draft.recommendId && rankedIds.includes(draft.recommendId) ? draft.recommendId : null
   const rationaleOk = draft.rationale.trim().length >= 10
   const preview = useMemo(() => (recId ? buildPack({ ids: selected, req: requirement, weights, scenario, recommendId: recId, rationale: draft.rationale, priceBasis, dataBasis }) : null), [recId, selected, requirement, weights, scenario, draft.rationale, qv, priceBasis, dataBasis])
-  const confirmed = draft.review?.outcome === 'confirmed'
-  const awaiting = draft.submitted && !draft.review
+  const { saving, failed } = useSaving()
+  const reviewing = saving === 'confirm' || saving === 'return'
+  // nothing reads as done until the server has confirmed it
+  const review = reviewing ? null : draft.review
+  const submitted = draft.submitted && saving !== 'submit'
+  const confirmed = review?.outcome === 'confirmed'
+  const awaiting = (submitted || reviewing) && !review
+  const shownPacks = saving === 'issue' ? packs.slice(0, -1) : packs
+  // another person may submit or review while this page is open
+  const typing = () => ['why', 'rec'].includes(document.activeElement?.id ?? '')
+  useEffect(() => {
+    const read = () => { void refreshDecision(typing) }
+    window.addEventListener('focus', read)
+    const timer = draft.submitted && !draft.review ? window.setInterval(read, 15000) : undefined
+    return () => { window.removeEventListener('focus', read); window.clearInterval(timer) }
+  }, [draft.submitted, draft.review])
   const sameUser = draft.recordedBy === user.name
   const stale = draft.recommendId && !recId
 
-  const status = confirmed ? ['b-ok', 'Reviewed and confirmed'] : draft.review?.outcome === 'returned' ? ['b-bad', 'Returned for changes'] : awaiting ? ['b-warn', 'Awaiting second-person review'] : ['b-neutral', 'Draft']
+  const status = confirmed ? ['b-ok', 'Reviewed and confirmed'] : review?.outcome === 'returned' ? ['b-bad', 'Returned for changes'] : awaiting ? ['b-warn', 'Awaiting second-person review'] : ['b-neutral', 'Draft']
 
   return (
     <div className="page">
       <PageHead title="Decision & pack">
         Record the recommendation, have a second team member review it, then issue a versioned pack. An issued pack is never changed.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype. Pack format (PDF, Excel or both) is still to be confirmed; this version prints to PDF and downloads a CSV summary. Saved comparisons are built (they are the decision snapshot a simulated event is re-scored against); formal client approval is still to come.</span></div>
+      <DataStrip credibl={['C-01', 'C-05', 'C-07', 'C-09', 'C-08', 'C-11', 'C-12']} representative={repOfSelection(selected)}>The pack prints to PDF and downloads a CSV summary; PDF, Excel or both is still to be confirmed. Saved comparisons are built: they are the decision snapshot a simulated event is re-scored against. Formal client approval is still to come.</DataStrip>
 
-      <section className="card">
+      <Fold id="recommendation" need={reqIssues.length > 0 || overLimit || stale || failed === 'submit'}>
         <header><h2>Recommendation</h2><span className={`badge ${status[0]}`}>{status[1]}</span></header>
         {reqIssues.length > 0 && <div className="notice" role="alert">The requirement is incomplete: {reqIssues.join(' ')} <Link to="/requirement">Complete it</Link>.</div>}
         {limit != null && selected.length > limit && <div className="notice" role="alert">{selected.length} suppliers are selected but the cap is {limit}. <Link to="/requirement">Remove {selected.length - limit}</Link>.</div>}
@@ -282,17 +312,19 @@ export function Decision() {
               <textarea id="why" rows={3} value={draft.rationale} onChange={(e) => editDraft({ rationale: e.target.value })} placeholder="Why this supplier, and what the buyer should watch." />
             </div>
             <div className="row" style={{ marginTop: 10 }}>
-              <button className="btn primary" onClick={() => submitForReview(user.name)} disabled={!recId || !rationaleOk || draft.submitted || confirmed}>Submit for review</button>
+              <button className="btn primary" onClick={() => submitForReview(user.name)} disabled={!recId || !rationaleOk || draft.submitted || confirmed || !!saving}>{saving === 'submit' ? 'Saving…' : 'Submit for review'}</button>
               {!recId || !rationaleOk ? <span className="muted small">Choose a supplier and write a rationale to submit.</span> : null}
               {draft.recordedBy && <span className="muted small">Recorded by {draft.recordedBy}{draft.recordedAt && `, ${formatTime(draft.recordedAt)}`}</span>}
             </div>
           </>
         )}
-      </section>
+        {failed === 'submit' && <div className="notice" role="alert" data-testid="save-failed">The recommendation was not submitted: the server did not confirm the save. What you wrote is still here; try again.</div>}
+      </Fold>
 
-      <section className="card">
-        <header><h2>Second-person review</h2></header>
-        {!draft.submitted && !draft.review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
+      <Fold id="review" need={(awaiting && !sameUser) || failed === 'confirm' || failed === 'return'} state={awaiting ? 'Awaiting review' : review ? (confirmed ? 'Confirmed' : 'Returned') : null}>
+        <header><h2>Second-person review <InfoTip id="secReview" /></h2></header>
+        {(failed === 'confirm' || failed === 'return') && <div className="notice" role="alert" data-testid="save-failed">The review was not saved: the server did not confirm it. Your comment is still here; try again.</div>}
+        {!awaiting && !review && <p className="muted" style={{ margin: 0 }}>Submit the recommendation first. A different team member then reviews the comparison and the pack.</p>}
         {awaiting && (
           <>
             <p style={{ marginTop: 0 }}>Awaiting review of the recommendation by a second team member.</p>
@@ -302,36 +334,37 @@ export function Decision() {
                 <>
                   <div className="field"><label htmlFor="rc">Review comment</label><textarea id="rc" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} /></div>
                   <div className="row" style={{ marginTop: 10 }}>
-                    <button className="btn primary" onClick={() => { recordReview(user.name, 'confirmed', comment); setComment('') }}>Confirm the comparison and pack</button>
-                    <button className="btn" onClick={() => { recordReview(user.name, 'returned', comment); setComment('') }} disabled={comment.trim() === ''} title={comment.trim() === '' ? 'Say what needs changing' : undefined}>Return for changes</button>
+                    <button className="btn primary" disabled={!!saving} onClick={() => recordReview(user.name, 'confirmed', comment, () => setComment(''))}>{saving === 'confirm' ? 'Saving…' : 'Confirm the comparison and pack'}</button>
+                    <button className="btn" onClick={() => recordReview(user.name, 'returned', comment, () => setComment(''))} disabled={comment.trim() === '' || !!saving} title={comment.trim() === '' ? 'Say what needs changing' : undefined}>{saving === 'return' ? 'Saving…' : 'Return for changes'}</button>
                   </div>
                 </>
               )}
           </>
         )}
-        {draft.review && (
+        {review && (
           <p style={{ margin: 0 }}>
-            <span className={`badge ${draft.review.outcome === 'confirmed' ? 'b-ok' : 'b-bad'}`}>{draft.review.outcome === 'confirmed' ? 'Confirmed' : 'Returned'}</span> by {draft.review.by}, {formatTime(draft.review.at)}.
-            {draft.review.comment && <> “{draft.review.comment}”</>}
-            {draft.review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
+            <span className={`badge ${review.outcome === 'confirmed' ? 'b-ok' : 'b-bad'}`}>{review.outcome === 'confirmed' ? 'Confirmed' : 'Returned'}</span> by {review.by}, {formatTime(review.at)}.
+            {review.comment && <> “{review.comment}”</>}
+            {review.outcome === 'returned' && ' Change the recommendation or rationale and submit again.'}
           </p>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
-        <header><h2>Issue the pack</h2><span className="muted small">{packs.length} issued so far</span></header>
+      <Fold id="issue" need={(confirmed && !!preview) || exportMsg || failed === 'issue'}>
+        <header><h2>Issue the pack</h2><span className="muted small">{shownPacks.length} issued so far</span></header>
         {exportMsg && <div className="notice" role="alert">{exportMsg}</div>}
+        {failed === 'issue' && <div className="notice" role="alert" data-testid="save-failed">The pack was not issued: the server did not confirm it. Try again.</div>}
         <div className="row">
-          <button className="btn primary" disabled={!confirmed || !preview} onClick={() => preview && issuePack(user.name, preview)}>Issue pack version {packs.length + 1}</button>
+          <button className="btn primary" disabled={!confirmed || !preview || !!saving} onClick={() => preview && issuePack(user.name, preview)}>{saving === 'issue' ? 'Saving…' : `Issue pack version ${packs.length + 1}`}</button>
           {!confirmed && <span className="muted small">A pack can be issued only after the review is confirmed.</span>}
           <button className="btn" onClick={resetDecision} disabled={!draft.recommendId && !draft.rationale}>Start a new decision</button>
         </div>
-        {packs.length > 0 && (
+        {shownPacks.length > 0 && (
           <div className="table-wrap" style={{ marginTop: 12 }}>
             <DataTable>
-              <thead><tr><th>Version</th><th>Issued</th><th>By</th><th>Reviewed by</th><th>Recommended</th><th /></tr></thead>
+              <thead><tr><th>Version</th><th data-info="issued">Issued</th><th data-filter>By</th><th data-info="reviewedBy" data-filter>Reviewed by</th><th data-info="recommended">Recommended</th><th /></tr></thead>
               <tbody>
-                {[...packs].reverse().map((k) => (
+                {[...shownPacks].reverse().map((k) => (
                   <tr key={k.version}>
                     <td><strong>v{k.version}</strong></td><td>{formatTime(k.issuedAt)}</td><td>{k.issuedBy}</td><td>{k.reviewedBy}</td><td>{k.data.recommendation.name}</td>
                     <td className="row"><button className="btn" onClick={() => setViewing(k)}>Open</button>
@@ -342,24 +375,24 @@ export function Decision() {
             </DataTable>
           </div>
         )}
-      </section>
+      </Fold>
 
       {viewing && (
-        <section className="card" aria-label={`Issued pack version ${viewing.version}`}>
+        <Fold id="pack-view" need={viewing?.version} aria-label={`Issued pack version ${viewing.version}`}>
           <header>
             <h2>Issued pack v{viewing.version} <span className="badge b-ok">Issued, read-only</span></h2>
             <span className="row no-print"><button className="btn" onClick={() => window.print()}>Print or save as PDF</button><button className="btn" onClick={() => setViewing(null)}>Close</button></span>
           </header>
           <p className="muted small" style={{ marginTop: 0 }}>Issued {formatTime(viewing.issuedAt)} by {viewing.issuedBy}; reviewed by {viewing.reviewedBy}. This snapshot does not change when quotes or weightings change.</p>
           <PackView p={viewing.data} withhold />
-        </section>
+        </Fold>
       )}
 
       {preview && !viewing && (
-        <section className="card">
+        <Fold id="preview">
           <header><h2>Pack preview</h2><span className="badge b-warn">Not issued</span></header>
           <PackView p={preview} />
-        </section>
+        </Fold>
       )}
     </div>
   )

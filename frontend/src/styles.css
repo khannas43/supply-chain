@@ -175,6 +175,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow-sm); }
 .card > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 8px; }
 .card > header h2 { font-size: 15.5px; }
+.foldcard > header { cursor: pointer; }
+/* a folded card is one compact line, the title and its chevron centred */
+.foldcard.folded { padding-top: 8px; padding-bottom: 8px; }
+.foldcard.folded > header { margin-bottom: 0; align-items: center; }
+.card > header .fold-toggle { margin-left: auto; flex: none; min-width: 32px; min-height: 32px; padding: 0; align-self: center; }
 .grid { display: grid; gap: 14px; }
 .grid.tiles { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
@@ -548,9 +553,7 @@ button.linklike { background: none; border: 0; padding: 0 6px 0 0; color: var(--
 a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; display: inline-block; margin: 4px 0; }
 
 /* ---- Story mode: a bar above the real screens. Theme tokens only; a status always has a word and a shape as well as a colour. Large type so it reads when shared on a screen. ---- */
-.nav-story { display: flex; align-items: center; gap: 8px; width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; }
-.nav-story:hover { background: var(--surface-2); }
-.nav-story:focus-visible, .story-bar button:focus-visible, .story-dialog button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.story-bar button:focus-visible, .story-dialog button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .story-bar { margin: 14px 28px; padding: 16px 20px; background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius); box-shadow: var(--card-shadow); font-size: 16px; line-height: 1.5; }
 .story-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 15px; }
 .story-stage { font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
@@ -602,9 +605,55 @@ a.skip { position: absolute; left: -9999px; } a.skip:focus { position: static; d
 .why-btn { margin-top: 2px; }
 
 /* Supplier dashboard: the Headline column (chip, Why? and its reason) sits right after the Supplier name, so the reason is in view without sideways scrolling */
-.col-headline { width: 280px; min-width: 280px; max-width: 280px; }
-.col-headline .why-line { max-width: none; }
+.col-headline { width: 210px; min-width: 210px; max-width: 210px; }
+.col-headline .why-line { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* two lines; the whole reason is under "Why?" */
 
 /* Best choice: a marker and a banner, in the accent colours so they read in Light and Dark and are not mistaken for a green rating */
 .b-best { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
 .best-banner { border: 1px solid var(--accent); border-left-width: 4px; background: var(--accent-soft); color: var(--text); border-radius: 8px; padding: 10px 14px; margin: 8px 0; display: grid; gap: 4px; }
+
+.filters[hidden] { display: none; }
+/* Columns button above a table. It stays put while the table scrolls sideways. */
+.columns-bar { position: sticky; left: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.columns-panel { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; margin: 0; }
+/* The tick box and the name stay at the left while the table scrolls sideways. */
+table.stick2 th:nth-child(-n+2), table.stick2 td:nth-child(-n+2):not(.empty) { position: sticky; z-index: 1; background-color: var(--surface); }
+table.stick2 th:nth-child(1), table.stick2 td:nth-child(1):not(.empty) { left: 0; width: 44px; min-width: 44px; max-width: 44px; }
+table.stick2 th:nth-child(2), table.stick2 td:nth-child(2) { left: 44px; min-width: 180px; }
+table.stick2 thead th:nth-child(-n+2) { background-color: var(--surface-2); }
+table.stick2 tbody tr.sel td:nth-child(-n+2) { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); }
+
+/* The "i" beside a column or measure. The letter is drawn by CSS, so a header's text stays as it was. */
+.infotip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; padding: 0; vertical-align: middle; border: 1px solid var(--border-strong); border-radius: 50%; background: transparent; color: var(--muted); font: italic 600 11px/1 serif; text-transform: none; cursor: help; }
+.infotip::before { content: 'i'; }
+.infotip:hover, .infotip[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.infotip-bubble { position: fixed; z-index: 60; width: 280px; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-md); font-size: 12.5px; line-height: 1.45; text-align: left; white-space: normal; }
+.infotip-from { font-size: 11px; }
+
+/* The representative suppliers' table fits 1440 with its default columns: headers wrap, cells are a little tighter, and a header's "i" stays on its first line. */
+table.fit th, table.fit td { padding-left: 8px; padding-right: 8px; }
+table.fit thead th { white-space: normal; letter-spacing: .02em; }
+table.fit td .btn { white-space: nowrap; }
+table.fit thead th .thbtn, table.fit thead th .infotip { vertical-align: top; }
+table.fit.stick2 th:nth-child(2), table.fit.stick2 td:nth-child(2) { min-width: 140px; }
+table.fit thead th[data-col="capacity"] { position: relative; padding-right: 28px; }
+table.fit thead th[data-col="capacity"] .infotip { position: absolute; top: 8px; right: 5px; margin: 0; }
+
+/* The ranking fits 1440 with every column in view: narrow heat cells, a wider Overall with its reason on two lines (the whole of it is under "Why?"). */
+table.fit.rank td.heat, table.fit.rank td.na { min-width: 68px; }
+table.fit.rank td.col-overall { min-width: 160px; }
+table.fit.rank thead th { padding-left: 6px; padding-right: 6px; }
+table.fit.rank th:last-child, table.fit.rank td:last-child { min-width: 72px; max-width: 110px; white-space: normal; }
+table.fit.rank td.col-overall .why-line { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.filters .field > label.row { min-height: 36px; flex-wrap: nowrap; white-space: nowrap; } /* a tick box sits level with the pick lists beside it */
+.filters .field > label.row input[type="checkbox"] { width: auto; padding: 0; }
+
+@media print { .infotip { display: none; } } /* a printed pack reads as before */
+
+/* printing shows every section (Fold opens them); the chevrons are not printed */
+@media print { .fold-toggle { display: none; } .fold-state { display: none; } }
+
+.table-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
+.table-filters input[type=search] { min-width: 220px; }
+.table-filters select { max-width: 260px; }
+@media print { .table-filters { display: none; } }

@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import { clearFolds } from './folds'
+import { clearTableFilters } from './tablefilters'
 import { ApiError, api } from '../api/client'
 import { clearScreenFilters } from './filterStore'
 
@@ -84,7 +86,7 @@ export function setScope(next: string): boolean {
   return true
 }
 /** The session ends (sign-out, expiry, another person signing in): nothing of it stays shown or counted as ready. */
-export function endSession() { clearSessionCopies(); clearScreenFilters(); setScope('none') }
+export function endSession() { clearSessionCopies(); clearScreenFilters(); clearFolds(); clearTableFilters(); setScope('none') }
 /** At sign-out: remove every copy of server data this tab holds, for every scope. Unacknowledged writes stay under their own scope and are replayed only for that person. */
 export function clearSessionCopies() {
   try {
@@ -315,10 +317,14 @@ export function syncStore<T>(
 ): Promise<void> {
   if (OFFLINE_PROTOTYPE) return Promise.resolve()
   registerStore(store, { getPath, reflects, resend })
+  // The scope this refresh was asked for. A answer that comes back after another person has signed in on the tab belongs to the old scope: it is not adopted and
+  // does not count as the new person's first answer (a request still in flight from before the switch used to mark the store ready while the new person's own request was pending).
+  const asked = scope
   return chain(store, async () => {
   try {
     let remote = await api.get<T>(getPath)
     markUp()
+    if (scope !== asked) return
     const box = readOutbox(store)
     // A save is already on its way. Adopting this response would wipe what the user just changed.
     if (box.some((item) => inflight.has(flightKey(store, item.id)))) return
@@ -334,5 +340,5 @@ export function syncStore<T>(
   } catch (error) {
     noteFailure(error)
   }
-  }).finally(() => markAnswered(store))
+  }).finally(() => { if (scope === asked) markAnswered(store) })
 }

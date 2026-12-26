@@ -1,3 +1,4 @@
+import '../data/credibl/producers' // registers Credibl's producers once the registry is loaded
 import { refreshDecision } from './pack'
 import { refreshMaster } from './master'
 import { refreshQuotes } from './quotes'

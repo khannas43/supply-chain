@@ -1,12 +1,16 @@
+import { Fold } from '../components/Fold'
+import { InfoTip } from '../components/InfoTip'
 import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, Tabs, formatTime } from '../components/ui'
 import { SUPPLIERS } from '../prototype/data'
 import { FIELDS, MAPPING_VERSION } from '../prototype/quotes'
 import { CODE_LABEL, confirmMatch, correctAndReplay, dismiss, reopen, resolveWithLink, useReview, type ReviewItem } from '../prototype/review'
-import { RepresentativeBadge } from '../prototype/parts'
+import { C09Review } from '../components/C09Review'
+import { c09Present, pendingMatches, useC09, waitingHits } from '../data/credibl/c09'
 
 const SEV: Record<ReviewItem['severity'], string> = { high: 'b-bad', medium: 'b-warn', low: 'b-neutral' }
 const STATE: Record<ReviewItem['state'], [string, string]> = { open: ['b-warn', 'Open'], resolved: ['b-ok', 'Resolved'], dismissed: ['b-neutral', 'Dismissed'] }
@@ -22,7 +26,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
   const changedKeys = Object.keys(edit).filter((k) => edit[k] !== item.raw[k])
 
   return (
-    <section className="card" aria-label={`Review item ${item.id}`}>
+    <Fold id={`review-item:${item.id}`} need={open && editable} state={open ? 'Waiting' : 'Resolved'} aria-label={`Review item ${item.id}`}>
       <header>
         <h2 style={{ fontSize: 15 }}>{CODE_LABEL[item.code]}: {item.raw.supplier}</h2>
         <span className="row"><span className={`badge ${SEV[item.severity]}`}>{item.severity} severity</span><span className={`badge ${STATE[item.state][0]}`}>{STATE[item.state][1]}</span></span>
@@ -35,7 +39,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
           <h3 style={{ margin: '12px 0 6px' }}>Original and corrected values</h3>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Field</th><th>Original</th><th>{open ? 'Corrected' : 'Final'}</th></tr></thead>
+              <thead><tr><th data-info="field">Field</th><th data-info="original">Original</th><th data-info="corrected">{open ? 'Corrected' : 'Final'}</th></tr></thead>
               <tbody>
                 {FIELDS.map((f) => (
                   <tr key={f.column}>
@@ -56,7 +60,7 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
           <h3 style={{ margin: '12px 0 6px' }}>{item.kind === 'supplier_match' ? 'Registry candidates' : 'Possible suppliers'}</h3>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>Candidate</th>{item.kind === 'supplier_match' && <><th>Confidence</th><th>Registry record</th></>}<th /></tr></thead>
+              <thead><tr><th data-info="candidate">Candidate</th>{item.kind === 'supplier_match' && <><th data-info="matchConfidence" data-filter>Confidence</th><th data-info="registryRecord">Registry record</th></>}<th /></tr></thead>
               <tbody>
                 {item.candidates.map((c, i) => (
                   <tr key={i}>
@@ -105,13 +109,14 @@ function Item({ item, editable }: { item: ReviewItem; editable: boolean }) {
       <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
         {item.events.map((e, i) => <li key={i}>{formatTime(e.at)} · {e.by} · <strong>{e.action}</strong>: {e.detail}</li>)}
       </ul>
-    </section>
+    </Fold>
   )
 }
 
 export function DataReview() {
   const { can } = useAuth()
   const { items } = useReview()
+  useC09()
   const [filter, setFilter] = useState<Filter>('open')
   const editable = can('review.resolve')
   const open = items.filter((i) => i.state === 'open')
@@ -122,16 +127,18 @@ export function DataReview() {
       <PageHead title="Data review">
         Rows and supplier matches that cannot yet enter the scores. Correct or confirm each one; it is replayed through the same validation.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Quote rows rejected on <Link to="/data">Data & quotes</Link> arrive here. Registry matches come from the Credibl stand-in.</span></div>
+      <DataStrip credibl={['C-05', 'C-09']} representative={['quotes']}>Quote rows rejected on <Link to="/data">Data &amp; quotes</Link> arrive here, with the registry matches Credibl’s C-05 and C-09 give.</DataStrip>
 
       <div className="grid tiles">
-        <div className="tile"><h3>Open items</h3><div className="big">{open.length}</div><div className="sub">{open.filter((i) => i.severity === 'high').length} high severity</div></div>
-        <div className="tile"><h3>Quote rows</h3><div className="big">{open.filter((i) => i.kind === 'quote_row').length}</div><div className="sub">waiting; their quotes are not in any score</div></div>
-        <div className="tile"><h3>Registry matches</h3><div className="big">{open.filter((i) => i.kind === 'supplier_match').length}</div><div className="sub">below the auto-accept confidence</div></div>
-        <div className="tile"><h3>Resolved or dismissed</h3><div className="big">{items.length - open.length}</div><div className="sub">kept with their history</div></div>
+        <div className="tile"><h3>Open items <InfoTip id="tOpenItems" /></h3><div className="big">{open.length}</div><div className="sub">{open.filter((i) => i.severity === 'high').length} high severity</div></div>
+        <div className="tile"><h3>Quote rows <InfoTip id="tQuoteRows" /></h3><div className="big">{open.filter((i) => i.kind === 'quote_row').length}</div><div className="sub">waiting; their quotes are not in any score</div></div>
+        <div className="tile"><h3>Registry matches <InfoTip id="tRegMatches" /></h3><div className="big">{open.filter((i) => i.kind === 'supplier_match').length}</div><div className="sub">below the auto-accept confidence</div></div>
+        {c09Present() && <div className="tile"><h3>Possible sanctions matches <InfoTip id="tSancMatches" /></h3><div className="big" data-testid="c09-open-count">{pendingMatches().length + waitingHits().length}</div><div className="sub">waiting for a person</div></div>}
+        <div className="tile"><h3>Resolved or dismissed <InfoTip id="tResolved" /></h3><div className="big">{items.length - open.length}</div><div className="sub">kept with their history</div></div>
       </div>
 
       <div className="row"><Tabs tabs={[{ id: 'open', label: 'Open' }, { id: 'done', label: 'Closed' }, { id: 'all', label: 'All' }]} value={filter} onChange={setFilter} /></div>
+      <C09Review filter={filter} />
       {!editable && <div className="notice info">Your role can view but not resolve review items.</div>}
       {shown.length === 0 ? <div className="card empty">{filter === 'open' ? 'Nothing waiting. Rejected rows and unconfirmed matches will appear here.' : 'No items.'}</div>
         : shown.map((i) => <Item key={`${i.id}-${i.state}`} item={i} editable={editable} />)}

@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, clock
+from .. import audit, clock, docstore
 from ..access_rule import require_access
 from ..auth import Actor, current_actor, read_role, require_role
 from ..deps import get_session
@@ -67,11 +67,13 @@ def put_doc(key: DocKey, body: DocIn, session: Session = Depends(get_session), a
             raise HTTPException(422, f"An audit event for {key} must start with {AUDIT_PREFIX[key]}")
     current = session.get(AppDoc, key, with_for_update=True)
     have = current.version if current else 0
+    changed = "Someone else changed {key} (version {have}). Reload and try again"
     if body.version != have:
-        raise HTTPException(409, f"Someone else changed {key} (version {have}). Reload and try again")
+        raise HTTPException(409, changed.format(key=key, have=have))
     now = clock.now()
     if current is None:
-        session.add(AppDoc(key=key, value=value, version=1, updated_at=now, updated_by=actor.name))
+        if not docstore.insert_first(session, AppDoc, key=key, value=value, version=1, updated_at=now, updated_by=actor.name):
+            raise HTTPException(409, changed.format(key=key, have=session.get(AppDoc, key).version))
         new_version = 1
     else:
         current.value, current.version, current.updated_at, current.updated_by = value, have + 1, now, actor.name
@@ -97,9 +99,9 @@ def put_workspace(body: WorkspaceIn, session: Session = Depends(get_session), ac
         raise HTTPException(413, "The workspace is too large")
     now = clock.now()
     doc = session.get(UserDoc, (actor.id, "workspace"))
-    if doc is None:
-        session.add(UserDoc(user_id=actor.id, key="workspace", value=body.value, updated_at=now))
-    else:
+    if doc is None and not docstore.insert_first(session, UserDoc, user_id=actor.id, key="workspace", value=body.value, updated_at=now):
+        doc = session.get(UserDoc, (actor.id, "workspace"), with_for_update=True)
+    if doc is not None:
         doc.value, doc.updated_at = body.value, now
     session.commit()
     return DocOut(value=body.value, version=1, updatedAt=now.isoformat())

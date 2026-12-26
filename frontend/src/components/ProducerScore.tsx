@@ -1,5 +1,6 @@
 import { registryMatch } from '../data/credibl/registry'
-import { producerScore } from '../data/credibl/risk'
+import { useC09 } from '../data/credibl/c09'
+import { confidenceLine, producerScore } from '../data/credibl/risk'
 import { ratingOf } from '../prototype/data'
 import { RagBadge } from '../prototype/parts'
 import { useC07Numbers } from '../prototype/c07'
@@ -7,6 +8,7 @@ import type { Supplier } from '../prototype/data'
 
 /** C-07 producer score, only after a genuine C-05 match. Unmatched suppliers keep today's rating and show nothing extra. */
 export function ProducerScoreNote({ s, detail = false }: { s: Supplier; detail?: boolean }) {
+  useC09() // C-09 loads after first paint; this screen follows it
   const match = registryMatch(s)
   if (!match) return null
   const score = producerScore(match.site_id)
@@ -16,7 +18,8 @@ export function ProducerScoreNote({ s, detail = false }: { s: Supplier; detail?:
   return (
     <div className="small" data-testid={`producer-score-${s.id}`}>
       <span className="muted">C-07 producer </span>
-      <RagBadge rating={rating} score={numbers ? score.raw : undefined} />
+      <RagBadge rating={rating} score={numbers ? score.raw : undefined} band={numbers ? undefined : score.band} />
+      {confidenceLine(score) && <div className="muted small" data-testid={`producer-conf-${s.id}`}>{confidenceLine(score)}</div>}
       {detail && (
         <>
           {score.reasons.length > 0 && <div className="muted">{score.reasons.join(' · ')}</div>}

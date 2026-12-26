@@ -1,4 +1,7 @@
+import { InfoTip } from './InfoTip'
+import { Fold } from './Fold'
 import { DataTable } from './DataTable'
+import { useC09 } from '../data/credibl/c09'
 import { NotDelivered } from './NotDelivered'
 import { CHECK_LABEL, HEALTH_SOURCE_NAME, SOURCE_STATE_LABEL, datasetRows, evidenceText, shortChecksum } from '../data/credibl/versions'
 import { fmtDate } from '../prototype/data'
@@ -10,36 +13,37 @@ import { freshnessRuleFor, freshnessOf } from '../data/freshness'
 const dateText = (d: string | null) => (d ? fmtDate(d.slice(0, 10)) : '–')
 
 // Source health: the dataset version each data product answered with, its checksum and its check results. Real for C-01 (versions and checks) and
-// C-02 (health check); the other products quote their version in every answer but have no checks endpoint in the draft, and say so.
+// C-02 (health check); the other products quote their version in every answer but give no checks, and the row says so.
 export function DatasetVersions() {
+  useC09() // C-09 loads after first paint; this screen follows it
   const rows = datasetRows()
   return (
-    <section className="card" data-testid="dataset-versions">
-      <header><h2>Dataset versions and checks</h2><span className="badge b-ok" title="C-01 versions and checks and the health check">{crediblBadge('C-01, C-02')}</span></header>
+    <Fold id="dataset-versions" data-testid="dataset-versions">
+      <header><h2>Dataset versions and checks <InfoTip id="secDatasets" /></h2><span className="badge b-ok" title="C-01 versions and checks and the health check">{crediblBadge('C-01, C-02')}</span></header>
       <div className="table-wrap">
         <DataTable>
-          <thead><tr><th>Product</th><th>Dataset version</th><th>Published</th><th>Checksum</th><th>Checks</th><th>Sources behind it</th></tr></thead>
+          <thead><tr><th data-info="dqProduct" data-filter>Product</th><th data-info="datasetVersion">Dataset version</th><th data-info="published">Published</th><th data-info="checksum">Checksum</th><th data-info="checks">Checks</th><th data-info="behind">Sources behind it</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.product}>
                 <td><strong>{r.product}</strong><div className="muted small">{r.name}</div></td>
-                {!r.delivered && r.note !== 'Published, no reader yet (API documents awaited)' ? <td colSpan={5}><NotDelivered product={r.product} text="Not delivered" /></td> : !r.delivered ? (
+                {!r.delivered && r.sources.length === 0 ? <td colSpan={5}><NotDelivered product={r.product} /></td> : !r.delivered ? (
                   <>
-                    <td colSpan={4}>{r.note}</td>
+                    <td colSpan={4}><NotDelivered product={r.product} /></td>
                     <td>{r.sources.length
-                      ? r.sources.map((s) => <div key={s.id} className="small">{HEALTH_SOURCE_NAME[s.id] ?? s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
+                      ? r.sources.map((s) => <div key={s.id} className="small">{HEALTH_SOURCE_NAME[s.id] ?? s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && s.state !== 'stale' && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
                       : <span className="muted small">{r.note}</span>}</td>
                   </>
                 ) : (
                   <>
-                    <td>{r.dataset}{r.waitingCandidate && <div><span className="badge b-warn">A newer version is waiting: {r.waitingCandidate}</span></div>}</td>
+                    <td>{r.dataset}{r.waitingCandidate && <div><span className="badge b-warn">A newer version is waiting: {r.waitingCandidate}</span></div>}{r.note && r.sources.length > 0 && <div className="muted small">{r.note}</div>}</td>
                     <td>{dateText(r.publishedOn)}</td>
                     <td>{r.checksum ? <><code title={r.checksum}>{shortChecksum(r.checksum)}</code><details className="figure-details"><summary>Details</summary><span className="muted small figure-details-body">SHA-256 of the version file: {r.checksum}</span></details></> : <span className="muted">{r.product === 'C-02' ? 'One per USGS edition' : 'Not given'}</span>}</td>
                     <td>{r.checks
                       ? <><span className={`badge ${r.checks.status === 'ok' ? 'b-ok' : r.checks.status === 'needs_review' ? 'b-warn' : 'b-neutral'}`}>{CHECK_LABEL[r.checks.status]}</span><div className="muted small">{r.checks.lastChecked ? `Last checked ${dateText(r.checks.lastChecked)}` : 'Never run'} · {r.checks.findings} finding{r.checks.findings === 1 ? '' : 's'}</div></>
-                      : <span className="muted small">No checks endpoint in the draft</span>}</td>
+                      : <span className="muted small">Credibl gives no checks for this product</span>}</td>
                     <td>{r.sources.length
-                      ? r.sources.map((s) => <div key={s.id} className="small">{s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
+                      ? r.sources.map((s) => <div key={s.id} className="small">{s.id}: <span className={`badge ${s.state === 'ok' ? 'b-ok' : 'b-warn'}`}>{SOURCE_STATE_LABEL[s.state] ?? s.state}</span>{s.stale && s.state !== 'stale' && <> <span className="badge b-warn">Stale</span></>} <span className="muted">{s.release} · {dateText(s.releaseDate)}</span></div>)
                       : <span className="muted small">{r.note ?? 'No source detail'}</span>}</td>
                   </>
                 )}
@@ -69,6 +73,6 @@ export function DatasetVersions() {
           </>
         )
       })()}
-    </section>
+    </Fold>
   )
 }

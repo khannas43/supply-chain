@@ -1,8 +1,13 @@
+import { Fold } from '../components/Fold'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useC09 } from '../data/credibl/c09'
 import { Background, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useResolvedTheme } from '../theme'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
+import { creditLines } from '../data/credibl/store'
+import { productIdsIn } from '../data/products'
 import { PageHead } from '../components/ui'
 import { useScopeKey } from '../components/ScopeSync'
 import { edgeTypes, nodeTypes, type NodeData } from '../components/netflow'
@@ -18,11 +23,11 @@ import { countryWhy } from '../prototype/why'
 import { RISK_INDICATORS, riskFor } from '../data/credibl/risk'
 import { useMaster } from '../prototype/master'
 import { NETWORK_LABEL } from '../prototype/network'
-import { RepresentativeBadge } from '../prototype/parts'
 import {
   BASIS_LABEL, COL_W, KIND_LABEL, LAYERS, LAYER_OF, LINK_LABEL, NODE_W, ROW_H, TIER_NAME, buildGraph, chinaView, defaultView, layout, linksCsv, nodeRating, pathOf, riskView, shownView, singleSourceView,
   type GLink, type GNode, type Graph, type Layer, type NodeKind, type PresetResult, type ViewState,
 } from '../prototype/netgraph'
+import { partnerIndex, usePartners } from '../data/credibl/trade'
 
 // Supply network (screen 20), the explorer. Every role may view it (Annex E). Everything invented is labelled Representative; real producer sites, owners, countries and
 // trade corridors come from the Credibl samples and carry their own source, date and licence. A link the licence does not allow is not drawn, named or counted.
@@ -40,6 +45,7 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
 const asOfText = (s: string | null) => (s == null ? 'Not supplied' : /^\d{4}-\d{2}-\d{2}$/.test(s) ? fmtDate(s) : s)
 
 export function Network() {
+  useC09() // C-09 loads after first paint; this screen follows it
   return <ReactFlowProvider><NetworkInner /></ReactFlowProvider>
 }
 
@@ -49,7 +55,9 @@ function NetworkInner() {
   // the minimap draws on a canvas, so it reads its colours from the tokens whenever the theme changes
   const [miniReal, miniOther, miniMask] = useMemo(() => { const c = getComputedStyle(document.documentElement); return ['--basis-real', '--basis-other', '--scrim'].map((n) => c.getPropertyValue(n).trim()) }, [theme])
   const master = useMaster()
-  const graph = useMemo<Graph>(() => buildGraph(), [master]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [wantTrade, setWantTrade] = useState(false) // corridors need the partner lists, which are fetched only when the layer is on
+  const tradeLoaded = usePartners(wantTrade ? [...new Set(partnerIndex().map((r) => r.country))] : [])
+  const graph = useMemo<Graph>(() => buildGraph(), [master, tradeLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setViewRaw] = useState<ViewState>(() => loadView(scope))
   const [loadedFor, setLoadedFor] = useState(scope)
   // another person on the same tab has their own saved view
@@ -65,6 +73,7 @@ function NetworkInner() {
     return { ...view, supplier: supplierOk ? view.supplier : SUPPLIERS[0]?.id ?? 'B', cap }
   }, [view, supplierOk])
   const shown = useMemo(() => shownView(graph, v), [graph, v])
+  useEffect(() => { if (v.layers.corridors && v.layers.countries) setWantTrade(true) }, [v.layers.corridors, v.layers.countries])
   const [picked, setPicked] = useState<Pick | null>(null)
   const numbers = useC07Numbers()
   const panelRef = useRef<HTMLElement>(null)
@@ -216,7 +225,7 @@ function NetworkInner() {
   const countries = useMemo(() => graph.nodes.filter((n) => n.kind === 'country').sort((a, b) => a.name.localeCompare(b.name)), [graph])
   // the export goes through the same licence rule as every other export (prototype/licence.ts). A link of ours that is invented carries no third-party licence;
   // a real one is checked against its licence text.
-  const csvOut = useMemo(() => linksCsv(graph, shown.links, (l) => l.representative || l.kind === 'located' || ruleFor(l.licence).exportable, (l) => !!exposure[l.from] && !!exposure[l.to]), [graph, shown.links, exposure])
+  const csvOut = useMemo(() => linksCsv(graph, shown.links, (l) => l.representative || l.kind === 'located' || ruleFor(l.licence).exportable, (l) => !!exposure[l.from] && !!exposure[l.to], (l) => (l.representative ? '' : creditLines(productIdsIn(l.source)).join(' | '))), [graph, shown.links, exposure])
   const downloadCsv = () => {
     const url = URL.createObjectURL(new Blob([csvOut.csv], { type: 'text/csv' }))
     const a = document.createElement('a'); a.href = url; a.download = `supply-network-links${sim ? '-simulated-preview' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -231,7 +240,7 @@ function NetworkInner() {
       <PageHead title="Supply network">
         The selected supplier and what surrounds it: the plants it supplies, the products they make, the country it is in and the real producer sites in that country. Click a box or a line to see its source, date and licence.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-sim" data-testid="network-label">{NETWORK_LABEL}</span><span className="muted small">Suppliers, plants, products and every supply link are invented for the pilot. Producer sites, owners, countries and trade corridors come from the Credibl samples and say so.</span></div>
+      <DataStrip credibl={['C-05', 'C-03', 'C-07', 'C-09']} representative={['suppliers', 'plants', 'products', 'supply links']}>Suppliers, plants, products and every supply link are invented for the pilot. Producer sites, owners, countries and trade corridors come from Credibl and say so.</DataStrip><div className="row"><span className="badge b-sim" data-testid="network-label">{NETWORK_LABEL}</span></div>
 
       <section className="card">
         <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -363,12 +372,12 @@ function NetworkInner() {
         </p>
       </section>
 
-      <section className="card" data-testid="network-links" id="network-links">
+      <Fold id="network-links" data-testid="network-links" domId="network-links">
         <header><h2 id="network-links-heading">Links shown</h2><span className="muted small" data-testid="link-count">{shown.links.length} link{shown.links.length === 1 ? '' : 's'}</span>
           <button type="button" className="btn" data-testid="csv" onClick={downloadCsv} disabled={shown.links.length === 0}>Download CSV</button></header>
         <p className="muted small" style={{ marginTop: 0 }}>The table is the accessible alternative to the picture. The CSV has these rows, with basis, source, as-of date, licence, confidence and a Representative and a Simulated flag on every row.{csvOut.withheld > 0 && <span data-testid="csv-withheld"> {csvOut.withheld} link{csvOut.withheld === 1 ? ' is' : 's are'} shown here but left out of the export: the licence does not allow export.</span>}</p>
-        <div className="table-wrap"><DataTable>
-          <thead><tr><th>From</th><th>To</th><th>Type</th><th>Basis</th><th>Source</th><th>As of</th><th>Licence</th><th>Confidence</th></tr></thead>
+        <div className="table-wrap"><DataTable noFilterBar>
+          <thead><tr><th>From</th><th>To</th><th data-info="linkType" data-filter>Type</th><th data-info="basis">Basis</th><th data-info="sourceOf" data-filter>Source</th><th data-info="asOfDate">As of</th><th data-info="licence" data-filter>Licence</th><th data-info="linkConfidence" data-filter>Confidence</th></tr></thead>
           <tbody>{shown.links.map((l) => (
             <tr key={l.id} data-testid={`link-${l.id}`}>
               <td>{nameOf(l.from)}</td><td>{nameOf(l.to)}</td><td>{LINK_LABEL[l.kind]}</td>
@@ -378,7 +387,7 @@ function NetworkInner() {
           ))}</tbody>
         </DataTable></div>
         {shown.links.length === 0 && <div className="empty">No links in this view.</div>}
-      </section>
+      </Fold>
       <p className="sr-only" aria-live="polite">{shown.nodes.length} boxes and {shown.links.length} links shown</p>
     </div>
   )

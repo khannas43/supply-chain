@@ -37,4 +37,16 @@ for (const [id, who] of ROLES) {
   }
 }
 
+// C-09 (24 Dec): the sanctions block on a profile and the possible matches in Data review, read from what is stored. Nothing here calls Credibl.
+for (const [id, who] of ROLES) {
+  errors.length = 0
+  await go('/suppliers/A', id)
+  ok(`${who} /suppliers/A: the sanctions block shows the result, the lists and the fixed note`, (await p.getByTestId('sanctions-block').count()) === 1 && (await p.getByTestId('sanc-fixed-note').innerText()).includes('Ownership chains, people and addresses are not screened.'))
+  ok(`${who} /suppliers/A: the sanctions block has no page or console error`, errors.length === 0, errors.join(' | '))
+  errors.length = 0
+  await go('/review', id)
+  ok(`${who} /review: Data review shows the possible sanctions matches section`, (await p.getByTestId('c09-review').count()) === 1, 'c09-review missing (C-09 not stored?)')
+  ok(`${who} /review: no page or console error`, errors.length === 0, errors.join(' | '))
+}
+
 await finish(browser)

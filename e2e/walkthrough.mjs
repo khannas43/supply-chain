@@ -3,7 +3,7 @@
 // that the named persona can open the screen and that what the step says to show is there and usable. Every /api request is blocked.
 // Run against the demo build:  APP_URL=http://127.0.0.1:5190 node walkthrough.mjs     (screenshots go to e2e/out/walkthrough/)
 import fs from 'node:fs'
-import { APP, OUT, launch, reporter } from './lib.mjs'
+import { APP, OUT, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const SHOTS = OUT + 'walkthrough/'; fs.mkdirSync(SHOTS, { recursive: true })
@@ -24,7 +24,7 @@ async function become(user) {
   else { await p.locator('.user-trigger').click(); await p.getByRole('menuitemradio', { name: new RegExp(NAME[user]) }).click() }
   await p.locator('.user-trigger').waitFor(); who = user
 }
-const open = async (route) => { await p.locator(`nav a[href="${route}"]`).first().click({ timeout: 3000 }).catch(async () => { await p.goto(`${APP}${route}`) }); await p.waitForSelector('.page-head h1, .center-card h1', { timeout: 8000 }); await p.waitForTimeout(250) }
+const open = async (route) => { await p.locator(`nav a[href="${route}"]`).first().click({ timeout: 3000 }).catch(async () => { await p.goto(`${APP}${route}`) }); await p.waitForSelector('.page-head h1, .center-card h1', { timeout: 8000 }); await p.waitForTimeout(250); if (route === '/market') await openSections(p) }
 const shot = (n) => p.screenshot({ path: `${SHOTS}step-${String(n).padStart(2, '0')}.png`, fullPage: true }).catch(() => undefined)
 const text = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 const can = async (loc) => (await loc.count()) > 0 && (await loc.first().isEnabled())
@@ -59,7 +59,7 @@ await p.locator('section:has(#cfg-cap)').getByRole('button', { name: 'Save', exa
 await p.waitForTimeout(300)
 await become('risk.analyst.a')
 await open('/suppliers'); await p.waitForSelector('table'); await shot(2)
-ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test(await p.locator('.filters').innerText()))
+ok('2 Dashboard: Emerging, Qualification and Data completeness filters', (await p.locator('.filters select').count()) >= 3 && /Emerging/.test((await p.locator('.filters').allTextContents()).join(' ')))
 await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.getByRole('tab', { name: 'List' }).click()
 await p.selectOption('.pager select', '20'); await p.waitForTimeout(150)
 let unchecked = p.locator('tbody tr:not([hidden]) input[type=checkbox]:not(:checked)')
@@ -118,7 +118,8 @@ await p.waitForTimeout(300); t = await text()
 ok('8 Decision: the pack shows Rules in force and a withheld item', /Rules in force/i.test(t) && /withheld|not confirmed/i.test(t))
 ok('8 Decision: the issued pack records Credibl versions in force', /Credibl versions in force when issued/.test(t) && /C-01 /.test(t) && /C-07 /.test(t), t.slice(t.indexOf('Credibl versions'), t.indexOf('Credibl versions') + 400))
 await shot(9)
-ok('8 Decision: the issued pack names the data basis and says stand-ins are invented', /Data basis: Demonstration \(stand-ins included\)\. Stand-in values are invented and shown for layout only\./.test(t) && /Stand-in until C-08/.test(t))
+// CHANGED (expected, not loosened): a new pack uses the screen wording and does not call a connected product "not delivered" (page clean-up review, 26 Dec)
+ok('8 Decision: the issued pack names the data basis and says stand-ins are invented', /Data basis: Demonstration \(stand-ins included\)\. Stand-in values are invented and shown for layout only\./.test(t) && /Export-control exposure\s+Not connected/.test(t) && !/Stand-in until/.test(t))
 ok('8 Decision: the issued pack names the price reference and says it is not a market benchmark', /Price reference: Client reference, USD 41,000 per tonne/.test(t) && /Reference price supplied by the client, 15 Nov 2026: USD 41,000 per tonne APT\. Not a market benchmark\./.test(t) && !/placeholder/i.test(t.slice(t.indexOf('Price reference:'), t.indexOf('Price reference:') + 400)))
 {
   const csvBtn = p.getByRole('button', { name: 'CSV', exact: true }).first()
@@ -174,7 +175,9 @@ ok('16 Check access: a viewer cannot export', (await p.locator('#ck-result').cou
 await open('/portfolio'); await shot(17)
 ok('17 Portfolio: opens for the admin', /Portfolio/.test(await p.locator('.page-head h1').innerText()))
 await become('procurement.manager'); await open('/watchlist'); await shot(18)
-ok('18 Watchlist: the manager can watch a supplier', await can(p.getByRole('button', { name: 'Watch' })))
+// CHANGED (expected, not loosened): "Watch a supplier" is now the first section and its button waits for a choice, so one is picked first (25 Dec)
+await p.locator('#wl-add').selectOption({ index: 1 })
+ok('18 Watchlist: the manager can watch a supplier', await can(p.getByRole('button', { name: 'Watch', exact: true })))
 await become('platform.admin'); await open('/audit'); await shot(19)
 await p.getByRole('button', { name: 'Verify the log' }).click()
 ok('19 Audit log: verifies, and the events from earlier steps are there', /Verified: all/.test(await text()) && /Rehearsal comparison|Comparison saved/.test(await p.locator('tbody').innerText()))

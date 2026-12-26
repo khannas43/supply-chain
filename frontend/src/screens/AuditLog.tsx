@@ -1,10 +1,12 @@
+import { Fold } from '../components/Fold'
+import { InfoTip } from '../components/InfoTip'
 import { useMemo, useState } from 'react'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { useAuth } from '../auth/AuthContext'
 import { reportWriteError } from '../prototype/net'
 import { AREAS, auditCsv, isTampered, simulateEdit, undoSimulatedEdit, useAuditReady, useAuditRows, useIntegrity, verifyChain, type Integrity } from '../prototype/audit'
-import { RepresentativeBadge } from '../prototype/parts'
 
 export function AuditLog() {
   const all = useAuditRows()
@@ -32,17 +34,17 @@ export function AuditLog() {
       <PageHead title="Audit log">
         Who changed what and when. Nothing can be edited or deleted, and any other change is detected.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="muted small">Prototype: the records are kept in this browser. In the build they move to a table that rejects edits and deletes, sealed with SHA-256.</span></div>
+      <DataStrip >Records are kept on the server in a table that rejects edits and deletes, each sealed to the one before with SHA-256. The demo build keeps them in the browser.</DataStrip>
 
       <div className="grid tiles">
-        <div className="tile"><h3>Events recorded</h3><div className="big">{all.length}</div><div className="sub">across {new Set(all.map((r) => r.area)).size} {new Set(all.map((r) => r.area)).size === 1 ? 'area' : 'areas'}</div></div>
-        <div className="tile"><h3>People</h3><div className="big">{people}</div><div className="sub">named on at least one event</div></div>
-        <div className="tile"><h3>Integrity</h3><div className="big">{(checked ?? chain).ok ? 'Intact' : 'Broken'}</div><div className="sub">{(checked ?? chain).ok ? `${(checked ?? chain).checked} events chained` : `breaks at one event`}</div></div>
-        <div className="tile"><h3>Showing</h3><div className="big">{rows.length}</div><div className="sub">after the filters below</div></div>
+        <div className="tile"><h3>Events recorded <InfoTip id="tEvents" /></h3><div className="big">{all.length}</div><div className="sub">across {new Set(all.map((r) => r.area)).size} {new Set(all.map((r) => r.area)).size === 1 ? 'area' : 'areas'}</div></div>
+        <div className="tile"><h3>People <InfoTip id="tPeople" /></h3><div className="big">{people}</div><div className="sub">named on at least one event</div></div>
+        <div className="tile"><h3>Integrity <InfoTip id="tIntegrity" /></h3><div className="big">{(checked ?? chain).ok ? 'Intact' : 'Broken'}</div><div className="sub">{(checked ?? chain).ok ? `${(checked ?? chain).checked} events chained` : `breaks at one event`}</div></div>
+        <div className="tile"><h3>Showing <InfoTip id="tShowing" /></h3><div className="big">{rows.length}</div><div className="sub">after the filters below</div></div>
       </div>
 
-      <section className="card">
-        <header><h2>Tamper evidence</h2><span className="muted small">Each event is sealed with the one before it</span></header>
+      <Fold id="tamper">
+        <header><h2>Tamper evidence <InfoTip id="secTamper" /></h2><span className="muted small">Each event is sealed with the one before it</span></header>
         <p className="muted small" style={{ marginTop: 0 }}>The app has no way to edit or delete an event, and every event carries a seal built from its own content and the event before it. If a record were changed or removed some other way, Verify shows the first event that no longer matches.</p>
         <div className="row">
           <button className="btn primary" onClick={() => { verifyChain().then(setChecked).catch(reportWriteError) }}>Verify the log</button>
@@ -56,7 +58,7 @@ export function AuditLog() {
         {checked && (checked.ok
           ? <p className="ok-text small" role="status" style={{ margin: '8px 0 0' }}>Verified: all {checked.checked} events match their seals, in order. Nothing has been changed or removed.</p>
           : <p className="bad-text small" role="alert" style={{ margin: '8px 0 0' }}>The chain is broken after {checked.checked} events: the event recorded {checked.brokenAt?.slice(0, 19).replace('T', ' ')} {checked.reason}.</p>)}
-      </section>
+      </Fold>
 
       <section className="card">
         <div className="filters">
@@ -69,8 +71,8 @@ export function AuditLog() {
           <div className="field"><label>&nbsp;</label><button className="btn" onClick={() => { setArea('any'); setWho(''); setText('') }}>Reset filters</button></div>
         </div>
         <div className="table-wrap">
-          <DataTable>
-            <thead><tr><th>When</th><th>Who</th><th>Area</th><th>What changed</th><th>Detail</th></tr></thead>
+          <DataTable noFilterBar>
+            <thead><tr><th>When</th><th data-filter>Who</th><th data-info="auditArea" data-filter>Area</th><th data-info="whatChanged">What changed</th><th>Detail</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}><td className="small">{formatTime(r.at)}</td><td>{r.by}</td><td><span className="badge b-neutral">{r.area}</span></td><td>{r.action}</td><td className="small">{r.detail || <span className="muted">–</span>}</td></tr>

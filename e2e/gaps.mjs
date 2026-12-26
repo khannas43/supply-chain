@@ -1,7 +1,7 @@
 // Checks for the Requirement and Comparison changes: incomplete requirement is blocked, the ranked table
 // sorts and stays readable at the limit, and the comparison loads inside 3 seconds (IIP-11, NFR-07).
 // Usage:  APP_URL=http://127.0.0.1:4173 node gaps.mjs     (APP_URL defaults to the Docker web app on 8095)
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openMoreFilters, openSections } from './lib.mjs'
 
 await resetStores()
 
@@ -21,9 +21,9 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   await p.waitForTimeout(200)
   ok('Requirement: a blank delivery point blocks "Continue" (disabled, not just styled)', await p.getByRole('button', { name: /Continue to data/ }).isDisabled())
   ok('Requirement: says the comparison is not shown', /incomplete, so no comparison is shown/.test(await p.locator('.notice').first().innerText()))
-  await p.goto(as('/comparison', A)); await p.waitForTimeout(400)
+  await p.goto(as('/comparison', A)); await p.waitForSelector('.notice', { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(400) // waits for the page itself, not a fixed time: a loaded machine made the fixed wait read the page too early
   ok('Comparison: an incomplete requirement shows no ranking', (await p.locator('table.rank').count()) === 0)
-  ok('Comparison: says why', /requirement is incomplete/.test(await p.locator('body').innerText()))
+  { const t = await p.locator('body').innerText(); ok('Comparison: says why', /requirement is incomplete/.test(t), t.replace(/\s+/g, ' ').slice(0, 260)) }
   await p.goto(as('/requirement', A)); await p.waitForSelector('#r-vol')
   await p.fill('#r-del', 'Rotterdam'); await p.waitForTimeout(200)
   ok('Requirement: completing it re-enables "Continue"', await p.getByRole('link', { name: /Continue to data/ }).isVisible())
@@ -53,15 +53,17 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   ok('The ranked table header is sticky', pos === 'sticky')
   // ---- Supplier dashboard: qualification and data-completeness filters, optional map ----
   await p.goto(as('/suppliers', A)); await p.waitForSelector('tbody tr')
+  // CHANGED (expected, not loosened): the Credibl producers table stays under a supplier-only filter (25 Dec), so rows are counted in the suppliers' table.
+  await openMoreFilters(p) // Data completeness is behind "More filters" (25 Dec)
   const filterBy = async (label, value) => p.locator('.field', { hasText: label }).locator('select').selectOption(value)
   await filterBy('Qualification', 'qualified'); await p.waitForTimeout(200)
-  const qualRows = await p.locator('tbody tr').count()
+  const qualRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
   ok('Qualification filter narrows the list', qualRows > 0 && qualRows < 20, `${qualRows} of 20 qualified for APT`)
   await p.locator('.field', { hasText: 'Qualification' }).locator('select').selectOption('any')
   await filterBy('Data completeness', 'short'); await p.waitForTimeout(200)
-  const shortRows = await p.locator('tbody tr').count()
+  const shortRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
   await filterBy('Data completeness', 'enough'); await p.waitForTimeout(200)
-  const enoughRows = await p.locator('tbody tr').count()
+  const enoughRows = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
   ok('Data-completeness filter splits the registry into rankable and short of data', shortRows > 0 && enoughRows > 0 && shortRows + enoughRows === 21, `${enoughRows} rankable, ${shortRows} short`)
   await p.locator('.field', { hasText: 'Data completeness' }).locator('select').selectOption('any')
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas')
@@ -70,20 +72,23 @@ const ALL = 'ABCDEFGHIJKLMNOPQRST'.split('') // CHANGED 14 -> 20 suppliers (O to
   ok('The map says how many suppliers have no recorded site coordinates', /\b2 of these suppliers have no recorded site coordinates/.test(await p.locator('body').innerText()))
 
   // ---- Market overview: World Monitor display follows the licence tier ----
-  await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('table.rank')
+  await p.goto(as('/market', 'u-analyst-a')); await openSections(p); await p.waitForSelector('table.rank')
   const riskCells = await p.locator('table.rank td.heat').allInnerTexts()
   ok('Country risk shows ratings only while the tier is not confirmed', riskCells.length > 0 && riskCells.every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())), riskCells.slice(0, 3).join(', '))
-  ok('Market says why the scores are withheld', /licence tier .* not confirmed/.test(await p.locator('body').innerText()))
-  await p.goto(as('/market', A)); await p.waitForSelector('table.rank')
-  ok('The delivery team (Platform Admin) sees the numbers whatever the tier', (await p.locator('table.rank td.heat').allInnerTexts()).every((t) => /^\d\.\d$/.test(t.trim())))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The notice now names Credibl's request, not the tier.
+  ok('Market says why the scores are withheld', /bands only until a display licence is confirmed/.test(await p.locator('body').innerText()))
+  await p.goto(as('/market', A)); await openSections(p); await p.waitForSelector('table.rank')
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The Platform Admin sees ratings too, no numbers.
+  ok('The delivery team (Platform Admin) sees bands only, no numbers, whatever the tier', (await p.locator('table.rank td.heat').allInnerTexts()).every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())))
   ok('The conflict column is marked as an annual baseline', /Annual baseline/.test(await p.locator('table.rank thead').innerText()))
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
   await p.selectOption('#cfg-tier', 'business')
   await p.locator('section:has(#cfg-tier)').getByRole('button', { name: 'Save', exact: true }).click()
   await p.waitForTimeout(600)
-  await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('table.rank')
+  await p.goto(as('/market', 'u-analyst-a')); await openSections(p); await p.waitForSelector('table.rank')
   const riskCells2 = await p.locator('table.rank td.heat').allInnerTexts()
-  ok('Numeric scores show once the Business tier is selected', riskCells2.every((t) => /^\d\.\d$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. Selecting the Business tier no longer shows numbers.
+  ok('Bands only, whatever the tier', riskCells2.length > 0 && riskCells2.every((t) => /^(Green|Amber|Red|Unknown)$/.test(t.trim())), riskCells2.slice(0, 3).join(', '))
   await p.goto(as('/configuration', A)); await p.waitForSelector('#cfg-tier')
   ok('The tier change is in the change log', /World Monitor display tier/.test(await p.locator('body').innerText()))
   await p.selectOption('#cfg-tier', 'unconfirmed')

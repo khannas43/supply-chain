@@ -32,13 +32,19 @@ def seal(prev: str, id_: int | str, at: str, by: str, area: str, action: str, de
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def lock(session: Session) -> None:
+    """The chain's advisory lock, held until the transaction ends. Take it before touching any chain row: two writers that
+    take the rows and the lock in opposite orders deadlock."""
+    session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
+
+
 def append(session: Session, *, at: str, by: str, area: str, action: str, detail: str, client_id: str | None = None) -> AuditChain:
     """Add one event onto the chain. Holds the lock until the caller's transaction ends.
 
     A client id that was already appended is returned as it stands, so a navigation that
     sends the same event twice does not fork or duplicate the chain.
     """
-    session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": LOCK})
+    lock(session)
     if client_id:
         found = session.scalar(select(AuditChain).where(AuditChain.client_id == client_id))
         if found is not None:

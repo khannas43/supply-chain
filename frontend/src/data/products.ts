@@ -5,7 +5,9 @@
 // not_delivered:   nothing has been delivered; any value shown for it in the prototype is an invented stand-in.
 export type ProductStatus = 'delivered_draft' | 'not_delivered'
 
-export interface DataProduct { id: string; name: string; status: ProductStatus; expected?: string }
+// reader: the product is connected on the sandbox and the prototype has a reader for it. Its answers are stored only when the connection is on, so on a screen where
+// they are not loaded the value is still an invented stand-in and the status stays not_delivered. expected: when a product with no reader is due.
+export interface DataProduct { id: string; name: string; status: ProductStatus; expected?: string; reader?: boolean }
 
 export const PRODUCTS: readonly DataProduct[] = [
   { id: 'C-01', name: 'Commodity reference', status: 'delivered_draft' },
@@ -14,11 +16,11 @@ export const PRODUCTS: readonly DataProduct[] = [
   { id: 'C-04', name: 'Price references', status: 'delivered_draft' },
   { id: 'C-05', name: 'Producer and asset registry', status: 'delivered_draft' },
   { id: 'C-07', name: 'Country risk scores', status: 'delivered_draft' },
-  { id: 'C-08', name: 'Export controls', status: 'not_delivered', expected: 'Sprint 2' },
-  { id: 'C-09', name: 'Sanctions and matching', status: 'not_delivered', expected: 'Sprint 2' },
-  { id: 'C-10', name: 'Tariffs and trade measures', status: 'not_delivered', expected: 'Sprint 2' },
-  { id: 'C-11', name: 'Route and chokepoints', status: 'not_delivered', expected: 'Sprint 2' },
-  { id: 'C-12', name: 'Site hazards', status: 'not_delivered', expected: 'Sprint 2' },
+  { id: 'C-08', name: 'Export controls', status: 'not_delivered', reader: true },
+  { id: 'C-09', name: 'Sanctions and matching', status: 'not_delivered', reader: true },
+  { id: 'C-10', name: 'Tariffs and trade measures', status: 'not_delivered', expected: 'date to be confirmed' },
+  { id: 'C-11', name: 'Route and chokepoints', status: 'not_delivered', reader: true },
+  { id: 'C-12', name: 'Site hazards', status: 'not_delivered', reader: true },
 ]
 
 export const PRODUCT_BY_ID: Readonly<Record<string, DataProduct>> = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]))
@@ -48,17 +50,5 @@ export function hasMvpSource(source: string): boolean {
   return /client quote/i.test(source)
 }
 
-/** "Stand-in until C-08", or "Stand-in until C-11 and C-12" when more than one is missing. Null when nothing is missing. */
-export function standInLabel(label: string): string | null {
-  const ids = undeliveredIn(label)
-  return ids.length ? `Stand-in until ${ids.join(' and ')}` : null
-}
-
 /** "Not available · C-08", the wording used where a value is left out because its product is not delivered. */
 export const notAvailableLabel = (label: string): string => `Not available · ${undeliveredIn(label).join(' / ')}`
-
-/** The delivery state of a product as a short phrase for status columns. */
-export const deliveryLabel = (id: string): string => {
-  const p = PRODUCT_BY_ID[id]
-  return !p || p.status === 'not_delivered' ? `Not delivered${p?.expected ? `, expected ${p.expected}` : ''}` : 'Delivered, draft v0.1'
-}

@@ -1,11 +1,14 @@
+import { Fold } from '../components/Fold'
+import { InfoTip } from '../components/InfoTip'
 import { useMemo, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
+import { DataStrip } from '../components/DataStrip'
 import { PageHead, formatTime } from '../components/ui'
 import { DEFAULT_SCENARIO, DIMS, RATING_LABEL, SUPPLIERS, SUPPLIER_BY_ID, ratingOf, type Dim, type Rating } from '../prototype/data'
 import { networkFor } from '../prototype/network'
 import { impactRowsFor } from '../prototype/exposure'
-import { RagBadge, RepresentativeBadge } from '../prototype/parts'
+import { RagBadge } from '../prototype/parts'
 import { ACTION_STATUSES, actionsOf, addAction, mitigationOwners, updateAction, eventCsv, impactsOf, recordSimEvent, scoreRunsOf, setRule, usePilot } from '../prototype/pilot'
 import { useAccess } from '../prototype/access'
 import { rescoreEvent } from '../prototype/rescore'
@@ -75,9 +78,9 @@ export function RiskEvent() {
       <PageHead title="Risk event and mitigation">
         Test what a disruption at one supplier would mean for the plants and products you make. The event is simulated: it is not a real incident.
       </PageHead>
-      <div className="row"><RepresentativeBadge /><span className="badge b-sim" data-testid="sim-label">{SIMULATED}</span><span className="muted small">Every figure here comes from invented, representative inputs and a simulated event. The label stays on the event in every alert, in the pack and in the CSV.</span></div>
+      <DataStrip representative={['suppliers', 'quotes']} simulated={['risk event']}>The event is simulated and the suppliers it is applied to are representative. The Simulated label stays on the event in every alert, in the pack and in the CSV.</DataStrip><div className="row"><span className="badge b-sim" data-testid="sim-label">{SIMULATED}</span></div>
 
-      <section className="card">
+      <Fold id="event">
         <header><h2>Simulated event</h2>{!run && <span className="muted small">Your role can view this screen but not run an event.</span>}</header>
         <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div className="field"><label htmlFor="ev-sup">Supplier</label>
@@ -93,10 +96,10 @@ export function RiskEvent() {
         </div>
         {msg && <p role="status" className="small" data-testid="ev-msg">{msg}</p>}
         {view.plants.length === 0 && <div className="notice info" role="note">This supplier has no licensed link to a plant, so there is nothing to run the event on.</div>}
-      </section>
+      </Fold>
 
       {event ? (
-        <section className="card" data-testid="event-record">
+        <Fold id="event-record" need={last?.id} data-testid="event-record">
           <header><h2><span className="badge b-sim">{SIMULATED}</span> {event.supplier}</h2><span className="muted small">Version {event.version} · {formatTime(event.occurred_at)}</span></header>
           <dl className="kv" style={{ gridTemplateColumns: '170px 1fr' }}>
             <dt>Event identity</dt><dd><code>{event.event_id}</code> (version {event.version})</dd>
@@ -106,14 +109,14 @@ export function RiskEvent() {
             <dt>Material-change rule</dt><dd data-testid="event-rule">{event.rule.label}: {event.rule.bandChange ? 'a change of rating band' : 'no band rule'} or a move of {event.rule.minDelta} or more in the overall score</dd>
             <dt>Recorded by</dt><dd>{event.by}</dd>
           </dl>
-        </section>
+        </Fold>
       ) : <section className="card"><div className="empty">No event yet. Choose a supplier, plant and product and run a simulated event.</div></section>}
 
       {event && (
-        <section className="card" data-testid="impacts">
+        <Fold id="impacts" need={last?.id} data-testid="impacts">
           <header><h2>Affected plants and products</h2><span className="muted small">Exposure for {event.supplier}, <span className="badge b-sim">{SIMULATED}</span></span></header>
           <div className="table-wrap"><DataTable>
-            <thead><tr><th>Plant</th><th>Product</th><th>Contract volume (t/yr)</th><th>Plant inventory (t)</th><th>Product demand (t/yr)</th><th>Exposure</th><th>Rule and confidence</th></tr></thead>
+            <thead><tr><th data-info="plant">Plant</th><th data-info="plantProduct" data-filter>Product</th><th data-info="contractVol">Contract volume (t/yr)</th><th data-info="inventory">Plant inventory (t)</th><th data-info="demand">Product demand (t/yr)</th><th data-info="exposure">Exposure</th><th data-info="ruleConfidence">Rule and confidence</th></tr></thead>
             <tbody>{impacts.map((i) => {
               const focus = i.plant_id === event.plant_id && i.product_id === event.product_id
               return (
@@ -129,23 +132,23 @@ export function RiskEvent() {
             })}</tbody>
           </DataTable></div>
           <p className="muted small" style={{ marginBottom: 0 }}>Exposure = contract volume x severity x duration (months / 12), split equally across the product lines the plant makes; not covered = affected less the plant’s stock share. If any input is missing the row says so and shows no exposure: a missing input is never read as zero. Inputs are representative until the client supplies its own (BR-27).</p>
-        </section>
+        </Fold>
       )}
 
       {event && (
-        <section className="card" data-testid="rescore">
-          <header><h2>Re-score against the original decision</h2><span className="badge b-sim">{SIMULATED}</span></header>
+        <Fold id="rescore" data-testid="rescore">
+          <header><h2>Re-score against the original decision <InfoTip id="secRescore" /></h2><span className="badge b-sim">{SIMULATED}</span></header>
           {runs.length === 0 ? <div className="empty" data-testid="rescore-none">No saved decision ranked this supplier, so there is no original snapshot to compare with. Save a comparison that includes it, then run the event again.</div> : runs.map((r) => (
             <div key={r.score_run_id} className="rescore-run" data-testid={`rescore-${r.decision_id}`} style={{ marginBottom: 14 }}>
               <div className="row"><strong>{r.decision_name}</strong><span className="muted small">decision owner {r.decision_owner}</span>
                 {r.material ? <span className="badge b-bad" data-testid="material">Material change</span> : <span className="badge b-neutral" data-testid="material">Not material</span>}</div>
               <div className="grid two" style={{ marginTop: 6 }}>
-                <div className="tile" data-testid="rescore-original"><h3>Original decision snapshot <span className="badge b-neutral">Frozen</span></h3>
+                <div className="tile" data-testid="rescore-original"><h3>Original decision snapshot <span className="badge b-neutral">Frozen</span> <InfoTip id="tSnapshot" /></h3>
                   <div><RagBadge rating={r.original.rating as Rating} score={numbers ? r.original.overall : undefined} /></div>
                   <WhyLine text={overallWhy(asDims(r.original.dims), r.original.overall)} />
                   <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.original.dims[d.id], d.id)]}`).join(' · ')}</div>
                   {DIMS.map((d) => <WhyLine key={d.id} text={dimReason(r.supplier_id, d.id)} />)}</div>
-                <div className="tile" data-testid="rescore-new"><h3>New score under the simulated event</h3>
+                <div className="tile" data-testid="rescore-new"><h3>New score under the simulated event <InfoTip id="tNewScore" /></h3>
                   <div><RagBadge rating={r.rescored.rating as Rating} score={numbers ? r.rescored.overall : undefined} /> {numbers && <span className="muted small">{r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}</span>}</div>
                   <WhyLine text={overallWhy(asDims(r.rescored.dims), r.rescored.overall)} />
                   <div className="sub small">{DIMS.map((d) => `${d.short} ${RATING_LABEL[ratingOfDim(r.rescored.dims[d.id], d.id)]}`).join(' · ')}</div>
@@ -157,12 +160,12 @@ export function RiskEvent() {
             </div>
           ))}
           {!numbers && <p className="muted small" style={{ marginBottom: 0 }}>{C07_RATINGS_ONLY_NOTE}</p>}
-        </section>
+        </Fold>
       )}
 
       {event && (
-        <section className="card" data-testid="mitigation">
-          <header><h2>Mitigation</h2><span className="badge b-sim">{SIMULATED}</span><span className="muted small">Event, impact and action stay linked. Statuses and closure evidence are a prototype policy to be confirmed with the client (BR-28).</span></header>
+        <Fold id="mitigation" data-testid="mitigation">
+          <header><h2>Mitigation <InfoTip id="secMitigation" /></h2><span className="badge b-sim">{SIMULATED}</span><span className="muted small">Event, impact and action stay linked. Statuses and closure evidence are a prototype policy to be confirmed with the client (BR-28).</span></header>
           {mitigate ? (
             <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
               <div className="field"><label htmlFor="ma-impact">Impact</label>
@@ -181,7 +184,7 @@ export function RiskEvent() {
           {aMsg && <p role="status" className="small" data-testid="ma-msg">{aMsg}</p>}
           {actions.length === 0 ? <div className="empty">No mitigation actions yet for this event.</div> : (
             <div className="table-wrap"><DataTable>
-              <thead><tr><th>Action</th><th>Linked to</th><th>Owner</th><th>Due</th><th>Status</th><th>Evidence note</th><th>Closure</th></tr></thead>
+              <thead><tr><th>Action</th><th data-info="actionLink">Linked to</th><th data-info="owner" data-filter>Owner</th><th data-info="due">Due</th><th data-info="status" data-filter>Status</th><th data-info="evidence">Evidence note</th><th data-info="closure" data-filter>Closure</th></tr></thead>
               <tbody>{actions.map((a) => (
                 <tr key={a.action_id} data-testid="action-row">
                   <td><span className="badge b-sim">{SIMULATED}</span> {a.title}</td>
@@ -197,11 +200,11 @@ export function RiskEvent() {
             </DataTable></div>
           )}
           <p className="muted small" style={{ marginBottom: 0 }}>Closing needs an evidence note and records who closed it and when. A closed action is kept as a record. Actions go into the next decision pack that is issued.</p>
-        </section>
+        </Fold>
       )}
 
-      <section className="card" data-testid="rule-card">
-        <header><h2>Material-change rule</h2><span className="badge b-neutral">Prototype rule, to be approved by the client</span></header>
+      <Fold id="rule" data-testid="rule-card">
+        <header><h2>Material-change rule <InfoTip id="secMaterial" /></h2><span className="badge b-neutral">Prototype rule, to be approved by the client</span></header>
         <p className="small" style={{ marginTop: 0 }} data-testid="rule-text">A re-score is material when the rating band changes{pilot.rule.bandChange ? '' : ' (currently switched off)'} or the overall score moves by {pilot.rule.minDelta} or more. The rule in force when an event is recorded is saved with that event.</p>
         {configure ? (
           <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -210,7 +213,7 @@ export function RiskEvent() {
             <button className="btn" onClick={() => { const d = Number(delta ?? pilot.rule.minDelta); if (Number.isFinite(d) && d > 0) setRule({ bandChange: band ?? pilot.rule.bandChange, minDelta: d }, user.name) }}>Save rule</button>
           </div>
         ) : <p className="muted small" style={{ marginBottom: 0 }}>Only a Platform Admin can change the rule. <span data-testid="configure-assumption">(Assumption: Annex E gives the administrator “A” on this screen; the prototype reads it as configuring this rule and the mitigation policy.)</span></p>}
-      </section>
+      </Fold>
     </div>
   )
 }

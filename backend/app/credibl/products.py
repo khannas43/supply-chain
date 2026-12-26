@@ -1,9 +1,12 @@
 """The Credibl products this build knows: their source rows, switches, cadence and what a poll asks for.
 
 Replay keeps the fixed sample parameters. Live (http) uses latest year, rolling months, and every page.
-C-09 (sanctions and entities) and C-12 (site hazard) have a source row only: nothing reads them yet.
+C-09 (sanctions and entities) reads the entity list; matching your own suppliers is a POST made on request (see c09.py and routers/c09.py).
+C-08 (export controls), C-11 (sea routes) and C-12 (site hazards) are read-only lists with a methodology note (24 Dec). Each answer carries
+its own dataset version and sources, so the pack and the source-health screen can name them. None of them feeds a score or a rank.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
@@ -48,10 +51,53 @@ class Product:
     plan: tuple[Req, ...] = ()
     follow: Callable[[str, dict], list[Req]] | None = None
     supported: bool = True
+    follow_all: Callable[[list[dict]], list[Req]] | None = None  # live and replay: asked once, after every planned question is answered
 
 
 def _follow(path: str, doc: dict) -> list[Req]:
     return _checks_of_current(doc) if path == f"{C}/versions" else []
+
+
+C03_PRODUCTS = ("concentrate", "apt", "ferro_tungsten", "metal")  # the C-01 forms C-03 covers for tungsten
+PARTNER_CAP = 250  # requests in one C-03 read; above it only the largest importers are followed
+PARTNER_COVER = 0.95
+_PARTNER_KEY = re.compile(rf"direction=imports&product=({'|'.join(C03_PRODUCTS)})&year=\d{{4}}")
+
+
+def is_partner_path(path: str) -> bool:
+    return path.startswith(f"{C}/trade/countries/") and path.endswith("/partners")
+
+
+def _tonnes(row: dict) -> float:
+    try:
+        return float((row.get("imports_t") or {}).get("value"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _largest(rows: list[dict]) -> list[dict]:
+    """The largest importers that together cover PARTNER_COVER of the reported imports."""
+    total, got, out = sum(map(_tonnes, rows)), 0.0, []
+    for r in sorted(rows, key=_tonnes, reverse=True):
+        if got >= total * PARTNER_COVER:
+            break
+        out.append(r)
+        got += _tonnes(r)
+    return out
+
+
+def c03_partner_requests(docs: list[dict]) -> list[Req]:
+    """Each importer's partner list, for the product and year its dependency answer gave. Never a year of our own."""
+    groups = []
+    for doc in docs:
+        meta = doc.get("meta") or {}
+        rows = [r for r in (doc.get("data") or []) if isinstance(r, dict) and r.get("country")]
+        if meta.get("product") and meta.get("year") and rows:
+            groups.append((str(meta["product"]), str(meta["year"]), rows))
+    fixed = len(C03_PRODUCTS) + 3  # dependency per product, world, one country, coverage
+    if fixed + sum(len(rows) for _, _, rows in groups) > PARTNER_CAP:
+        groups = [(p, y, _largest(rows)) for p, y, rows in groups]
+    return [Req(f"{C}/trade/countries/{r['country']}/partners", (("direction", "imports"), ("product", p), ("year", y))) for p, y, rows in groups for r in rows]
 
 
 PRODUCTS: tuple[Product, ...] = (
@@ -71,7 +117,7 @@ PRODUCTS: tuple[Product, ...] = (
              Req(f"{C}/trade/countries/CN"),
              Req(f"{C}/trade/dependency", (("product", "apt"), ("year", "2025"), ("source", "CN")), 8, 1),
              Req(f"{C}/trade/world", (("product", "concentrate"), ("direction", "exports"), ("year", "2025")), 10),
-             Req(f"{C}/trade/coverage", (("country", "CN"),)))),
+             Req(f"{C}/trade/coverage", (("country", "CN"),))), follow_all=c03_partner_requests),
     Product("c04", "src-credibl-c04_price_references", "Credibl C-04 Price references", 72, 1440,
             (Req(f"{C}/prices"), Req(f"{C}/prices/eu_import_uv_ferro_tungsten", (("from", "2026-07"), ("to", "2026-09"))),
              Req(f"{C}/prices/eu_import_uv_tungstates", (("from", "2025-10"), ("to", "2025-12"))),
@@ -84,8 +130,13 @@ PRODUCTS: tuple[Product, ...] = (
             (Req(f"{C}/scores/countries"), Req(f"{C}/scores/methodology"), Req(f"{C}/scores/producers"),
              Req(f"{C}/scores/history", (("subject", "country:CN"),)), Req(f"{C}/scores/history", (("subject", "country:RU"),)),
              Req(f"{C}/scores/countries/CN"), Req(f"{C}/scores/countries/RU"), Req(f"{C}/scores/countries/KR"))),  # live answered 404 for the two producer-score detail paths
-    Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, supported=False),
-    Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440, supported=False),
+    Product("c09", "src-credibl-c09_entities", "Credibl C-09 Sanctions and entities", 72, 1440, (Req(f"{C}/entities", pages=1),)),  # live follows next_cursor to the end; replay serves the pages that were saved
+    Product("c08", "src-credibl-c08_export_controls", "Credibl C-08 Export controls", 72, 1440,
+            (Req(f"{C}/export-controls/notices"), Req(f"{C}/export-controls/measures"), Req(f"{C}/export-controls/methodology"))),
+    Product("c11", "src-credibl-c11_sea_routes", "Credibl C-11 Sea routes", 72, 1440,
+            (Req(f"{C}/sea-routes/lanes"), Req(f"{C}/sea-routes/chokepoints"), Req(f"{C}/sea-routes/methodology"))),
+    Product("c12", "src-credibl-c12_site_hazard", "Credibl C-12 Site hazard", 72, 1440,
+            (Req(f"{C}/site-hazards"), Req(f"{C}/site-hazards/methodology"))),
 )
 BY_KEY = {p.key: p for p in PRODUCTS}
 SOURCE_IDS = tuple(p.source_id for p in PRODUCTS)
@@ -132,7 +183,7 @@ def live_plan(product: Product, *, now: datetime, editions: dict | None = None) 
     if product.key == "c01":
         return product.plan
     if product.key == "c02":
-        years = sorted({year, 2021})
+        years = sorted({year, *range(2021, year)})
         countries = tuple(Req(f"{C}/countries", (("year", str(yy)),)) for yy in years)
         return countries + (
             Req(f"{C}/countries/CN"),  # built to draft v0.1, check on first live call
@@ -141,13 +192,10 @@ def live_plan(product: Product, *, now: datetime, editions: dict | None = None) 
             Req(f"{C}/reserves"),
             Req(f"{C}/editions"),
         )
-    if product.key == "c03":
-        return (
-            Req(f"{C}/trade/countries/US/partners", (("direction", "imports"), ("product", "apt"), ("year", y))),
-            Req(f"{C}/trade/countries/CN/partners", (("direction", "imports"), ("product", "concentrate"), ("year", y))),
+    if product.key == "c03":  # no year: Credibl answers with the newest it serves
+        return tuple(Req(f"{C}/trade/dependency", (("product", p), ("source", "CN"))) for p in C03_PRODUCTS) + (
+            Req(f"{C}/trade/world", (("product", "concentrate"), ("direction", "exports"))),
             Req(f"{C}/trade/countries/CN"),
-            Req(f"{C}/trade/dependency", (("product", "apt"), ("year", y), ("source", "CN")), 8),
-            Req(f"{C}/trade/world", (("product", "concentrate"), ("direction", "exports"), ("year", y)), 10),
             Req(f"{C}/trade/coverage", (("country", "CN"),)),
         )
     if product.key == "c04":
@@ -188,9 +236,22 @@ def path_allowed(product: Product, path: str, *, now: datetime) -> bool:
     if product.key == "c01" and path.startswith(f"{C}/versions/") and path.endswith("/checks"):
         return True
     # Prefixes for draft v0.1 item paths: a stored answer is served; a missing one is 404, never a sample.
+    if product.key == "c03" and is_partner_path(path):
+        return True
     if product.key == "c02" and path.startswith(f"{C}/countries/") and path != f"{C}/countries":
         return True
     if product.key == "c05" and path.startswith(f"{C}/sites/") and path != f"{C}/sites/summary":
+        return True
+    if product.key == "c09" and path.startswith(f"{C}/entities/") and (rest := path[len(f"{C}/entities/"):]) and "/" not in rest:
+        return True  # one company: a stored answer is served, a missing one is 404
+    if product.key == "c05" and path == f"{C}/publications":
+        return True  # the registry's published versions, read with the health poll
+    # One notice, one measure, one lane, one site: a stored answer is served, a missing one is 404.
+    if product.key == "c08" and (path.startswith(f"{C}/export-controls/notices/") or path.startswith(f"{C}/export-controls/measures/")):
+        return True
+    if product.key == "c11" and (path.startswith(f"{C}/sea-routes/lanes/") or path.startswith(f"{C}/sea-routes/chokepoints/")):
+        return True
+    if product.key == "c12" and path.startswith(f"{C}/site-hazards/") and path != f"{C}/site-hazards/methodology":
         return True
     if product.key == "c07" and (path.startswith(f"{C}/scores/countries/") or path.startswith(f"{C}/scores/producers/")):
         return True

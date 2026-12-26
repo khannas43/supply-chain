@@ -64,6 +64,20 @@ await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: 
 await p.getByRole('group', { name: 'Choose a persona' }).waitFor()
 ok('the menu returns to the persona choice', true)
 
+// labels follow the data (24 Dec): the demo build's bundled Credibl answers read Sample in each screen's strip, and no Credibl producer or product it does not hold is named
+for (const path of ['/comparison', '/suppliers', '/network']) {
+  await p.goto(`${APP}${path}`)
+  const picker = p.getByRole('group', { name: 'Choose a persona' })
+  if (await picker.isVisible().catch(() => false)) await p.getByRole('button', { name: 'Continue as Risk Analyst A' }).click()
+  await p.waitForSelector('[data-testid="data-strip"]')
+  const strip = p.getByTestId('data-strip').first()
+  const named = ((await strip.getAttribute('data-credibl')) ?? '').split(',').filter(Boolean)
+  ok(`demo ${path}: the strip says the bundled Credibl answers are Sample, never Sandbox or Production`, /Credibl Sample/.test(await strip.innerText()) && !/Credibl (Sandbox|Production)/.test(await strip.innerText()))
+  ok(`demo ${path}: the strip names no product the demo build does not hold (C-08, C-09, C-11, C-12)`, !named.some((c) => ['C-08', 'C-09', 'C-11', 'C-12'].includes(c)), named.join(','))
+}
+await p.goto(`${APP}/suppliers`); await p.waitForSelector('[data-testid="representative-suppliers"]')
+ok('demo: the Supplier dashboard has no Credibl producers table (the demo build holds no registry-backed producer list)', (await p.getByTestId('credibl-producers').count()) === 0)
+
 ok('not a single request went to /api', apiCalls.length === 0, apiCalls.slice(0, 3).join(' '))
 ok('demo builds make no network request', remote.length === 0, remote.slice(0, 3).join(' '))
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))

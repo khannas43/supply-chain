@@ -1,11 +1,16 @@
+import { Fold } from '../components/Fold'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
 import { FigureLine } from '../components/FigureLine'
 import { CorrectionNote } from '../components/SourceEditions'
 import { PageHead } from '../components/ui'
 import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
-import { COMTRADE_NOTE, countryName, dependencyFor, importDependency, partnersFor, productLabel } from '../data/credibl/trade'
-import { crediblBadge } from '../data/credibl/store'
+import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, importDependency, partnerIndex, partnersFor, productLabel, useDependencies, usePartners } from '../data/credibl/trade'
+import { crediblBadge, crediblWord } from '../data/credibl/store'
+import { missingText } from '../data/credibl/envelope'
+import { toFigure } from '../data/credibl/adapt'
+import { showFigure } from '../data/figure'
 
 // Country view: one country's figures from the data supplier's products, each with its source. Real data: C-02 supply (USGS) and C-03 trade
 // (derived from UN Comtrade). A country a product does not cover says so; nothing is filled in.
@@ -14,10 +19,15 @@ export function Country() {
   const code = raw.toUpperCase()
   const ry = reserveYears()
   const supply = reserveYearsFor(code)
-  const dep = dependencyFor(code)
+  useDependencies()
+  const products = dependencyProductsFor(code)
+  const [picked, setPicked] = useState('')
+  const product = products.includes(picked) ? picked : products[0] ?? 'apt'
+  const dep = dependencyFor(code, product)
+  usePartners([code])
   const lists = partnersFor(code)
-  const dependency = importDependency()
-  if (!supply && !dep && !lists.length) {
+  const dependency = importDependency(product)
+  if (!supply && !dep && !partnerIndex().some((r) => r.country === code)) {
     return (
       <div className="page">
         <PageHead title="Country view">No record for this country in the data supplier’s supply or trade products.</PageHead>
@@ -30,12 +40,12 @@ export function Country() {
       <PageHead title={supply?.name ?? countryName(code)}>Supply and trade figures for this country from the data supplier. {crediblBadge('C-02')} (USGS) and C-03 (derived from UN Comtrade).</PageHead>
       <div className="row small"><Link to="/market">Back to Market overview</Link></div>
 
-      <section className="card" data-testid="country-reserve-years">
+      <Fold id="country-reserve-years" data-testid="country-reserve-years">
         <header><h2>Years of reserves</h2><span className="muted small">{ry.year}</span></header>
         {supply ? (
           <>
             <DataTable>
-              <thead><tr><th>Figure</th><th>Value</th></tr></thead>
+              <thead><tr><th data-info="figure">Figure</th><th data-info="figureValue">Value</th></tr></thead>
               <tbody>
                 <tr><td>Reserves</td><td><FigureLine f={supply.reserves} label="reserves" /></td></tr>
                 <tr><td>Mine production, {supply.year}</td><td><FigureLine f={supply.production} label="production" /></td></tr>
@@ -47,13 +57,19 @@ export function Country() {
           </>
         ) : <div className="empty">No C-02 supply record for this country.</div>}
         <CorrectionNote code={code} />
-      </section>
+      </Fold>
 
-      <section className="card" data-testid="country-dependency">
+      <Fold id="country-dependency" data-testid="country-dependency">
         <header><h2>Import dependency, {productLabel(dependency.product)}</h2><span className="muted small">{dependency.year}</span></header>
+        {products.length > 1 && (
+          <div className="row" style={{ marginBottom: 6 }}>
+            <label htmlFor="f-dep-product" className="small">Product</label>
+            <select id="f-dep-product" value={product} onChange={(e) => setPicked(e.target.value)}>{products.map((p) => <option key={p} value={p}>{productLabel(p)}</option>)}</select>
+          </div>
+        )}
         {dep ? (
           <DataTable>
-            <thead><tr><th>Figure</th><th>Value</th></tr></thead>
+            <thead><tr><th data-info="figure">Figure</th><th data-info="figureValue">Value</th></tr></thead>
             <tbody>
               <tr><td>Imports</td><td><FigureLine f={dep.imports_t} label="imports" /></td></tr>
               <tr><td>Largest source</td><td>{dep.top_source ? <strong>{countryName(dep.top_source)}</strong> : <span className="muted">Not named: the country withheld its sources</span>}</td></tr>
@@ -62,16 +78,17 @@ export function Country() {
               <tr><td>Share with no named source</td><td><FigureLine f={dep.withheld_share} label="withheld" /></td></tr>
             </tbody>
           </DataTable>
-        ) : <div className="empty">No C-03 import-dependency figure for this country in the sample.</div>}
+        ) : <div className="empty">{dependency.reason ? missingText(dependency.reason) : `No C-03 import-dependency figure for this country in ${crediblWord('C-03') === 'Sample' ? 'the sample' : "Credibl's answer"}.`}</div>}
         <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE}</p>
-      </section>
+      </Fold>
 
       {lists.map((l) => (
-        <section className="card" key={`${l.direction}-${l.product}`} data-testid="country-partners">
-          <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total <FigureLine f={l.total} compact /></span></header>
+        <Fold id={`partners:${l.direction}-${l.product}`} key={`${l.direction}-${l.product}`} data-testid="country-partners">
+          <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total {showFigure(toFigure(l.total)).text}</span></header>
+          <div className="small" style={{ marginBottom: 8 }}>Total: <FigureLine f={l.total} compact /></div>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>#</th><th>Partner</th><th>Tonnes W</th><th>Share</th></tr></thead>
+              <thead><tr><th data-info="rank">#</th><th data-info="exporter">Partner</th><th data-info="tonnes">Tonnes W</th><th data-info="share">Share</th></tr></thead>
               <tbody>
                 {l.rows.map((r) => (
                   <tr key={`${r.partner ?? r.name}`}>
@@ -85,7 +102,7 @@ export function Country() {
             </DataTable>
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>{COMTRADE_NOTE} Tonnes of tungsten use the C-01 content figures; concentrate tonnes are approximate.</p>
-        </section>
+        </Fold>
       ))}
     </div>
   )

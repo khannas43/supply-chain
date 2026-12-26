@@ -1,7 +1,7 @@
 // Every rating says why, in words, and has a way to open the full explanation. Words only: a number shows only where the role already sees it
 // (World Monitor, C-07, figures follow the licence-tier rule; our own scores show as they do today). A rating with a data gap reads "No rating: x of y ... have data".
 // Dev suite (it reads the data module through the dev server).   APP_URL=http://127.0.0.1:5180 node why.mjs
-import { APP, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 const { ok, finish } = reporter()
@@ -37,8 +37,9 @@ await p.goto(as('/suppliers', 'u-admin')); await p.waitForSelector('tbody tr')
 
 // ===== B. the Supplier dashboard =====
 {
-  const rowsN = await p.locator('tbody tr').count()
-  const lines = await p.locator('tbody tr .why-line').allInnerTexts()
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. Scoped to the representative suppliers' table; Credibl producers have no headline reason.
+  const rowsN = await p.locator('[data-testid="representative-suppliers"] tbody tr').count()
+  const lines = await p.locator('[data-testid="representative-suppliers"] tbody tr .why-line').allInnerTexts()
   // CHANGED (expected, not loosened): the client reviewed the layout: the three dimension chips carry no reason line, only the headline does, so 1 line per row (was 4)
   ok(`B every one of the ${rowsN} rows has one reason, under its headline chip (${lines.length} lines), none with a decimal score`, (rowsN === 10 || rowsN === 21) && lines.length === rowsN && lines.every((l) => !DECIMAL.test(l) && l.trim().length > 10), `${rowsN} rows, ${lines.length} lines`)
   const cells = await p.evaluate(() => { const tr = document.querySelector('tbody tr'); return [...tr.querySelectorAll('td')].map((td) => td.querySelectorAll('.why-line').length) })
@@ -62,7 +63,8 @@ await p.goto(as('/suppliers', 'u-admin')); await p.waitForSelector('tbody tr')
   ok('B the panel lists all four dimension drivers (price and total cost, supply security, logistics, geopolitical and regulatory risk)', /Price and total cost[^]{0,40}Driven by landed cost|Price and total cost[^]{0,40}No quote/.test(t) && /Supply security[^]{0,80}Driven by/.test(t) && /Logistics[^]{0,80}Driven by/.test(t) && /Geopolitical and regulatory risk[^]{0,80}Driven by/.test(t), t.slice(0, 500))
   ok('B the panel has no "Rows per page" control or paging (its tables have 10 rows or fewer)', (await p.getByTestId('why-panel-A').locator('.pager').count()) === 0 && !/Rows per page/.test(t))
   ok('B the panel gives the line, the rules (green below 2.5, red above 3.5, 70%), the three dimensions and the metrics behind them', /^(Green|Amber|Red) because|^No rating:/.test(t) && /green below 2\.5, red above 3\.5/.test(t) && /at least 70% of metrics/.test(t) && /Supply security/.test(t) && /Logistics/.test(t) && /Geopolitical and regulatory risk/.test(t) && /Metrics behind it/i.test(t) && /Producer capacity and mine life/.test(t), t.slice(0, 200))
-  ok('B for an admin (delivery team) the World Monitor metric rows show their scores', /Origin concentration[^]{0,80}\d\.\d/.test(t), t.slice(0, 600))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. An admin sees the rating word for World Monitor metrics, not the score.
+  ok('B for an admin (delivery team) the World Monitor metric rows show ratings, no scores', /Origin concentration[^]{0,40}(Green|Amber|Red)/.test(t) && !/Origin concentration[^]{0,60}\d\.\d/.test(t), t.slice(0, 600))
   await p.keyboard.press('Escape'); await p.waitForTimeout(150)
   ok('B Escape closes the panel', (await p.getByTestId('why-panel-A').count()) === 0)
 }
@@ -103,7 +105,7 @@ await p.goto(as('/comparison', 'u-analyst-a')); await p.waitForSelector('table.r
 }
 
 // ===== F. the Market overview: a country says what drives its rating, or "No rating: x of y indicators have data" =====
-await p.goto(as('/market', 'u-analyst-a')); await p.waitForSelector('[data-testid^="risk-"]')
+await p.goto(as('/market', 'u-analyst-a')); await openSections(p); await p.waitForSelector('[data-testid^="risk-"]')
 {
   const kr = (await flat(p.getByTestId('risk-KR')))
   ok('F South Korea reads "No rating: 1 of 4 indicators have data."', /No rating: 1 of 4 indicators have data\./.test(kr), kr)

@@ -14,7 +14,9 @@
 //   - A corridor exists only for a C-03 row the sample holds (US imports of APT, China imports of concentrate), and only between countries already in the graph.
 import { type CFigure, type SourceBlock } from '../data/credibl/envelope'
 import { countryShares } from '../data/credibl/supply'
-import { allPartners, countryName } from '../data/credibl/trade'
+import { allPartners, countryName, productLabel } from '../data/credibl/trade'
+import { crediblWord } from '../data/credibl/store'
+import { STANDALONE } from '../api/standalone'
 import { registryAssets, registryMatch, countryCode, type RegistryAsset } from '../data/credibl/registry'
 import { riskFor } from '../data/credibl/risk'
 import { SUPPLIERS, CHINA_DEP, ratingOf, type Rating } from './data'
@@ -221,11 +223,15 @@ export function buildGraph(): Graph {
         source: `${src?.name ?? 'UN Comtrade'}, derived by the data supplier (C-03)`, asOf: String(p.year), licence: src ? `${src.licence} · display class ${src.display}` : 'derived_only',
         confidence: row.tungsten_t.confidence ?? 'Not scaled', representative: false, inferred: false, validity: NOT_SUPPLIED,
         figures: { tungstenT: row.tungsten_t, share: row.share, product: p.product, importer: p.country, year: p.year },
-        note: `${p.product === 'apt' ? 'APT' : 'Concentrate'} imports by ${countryName(p.country)}, ${p.year}.`,
+        note: `${productLabel(p.product)} imports by ${countryName(p.country)}, ${p.year}.`,
       })
     }
   }
-  const coverage = 'Trade corridors cover only two C-03 flows in the sample: US imports of APT and China imports of concentrate, both 2025. Nothing is extrapolated to other countries or products.'
+  const lists = allPartners()
+  const years = [...new Set(lists.map((p) => p.year))].sort().join(' and ')
+  const coverage = STANDALONE
+    ? 'Trade corridors cover only two C-03 flows in the sample: US imports of APT and China imports of concentrate, both 2025. Nothing is extrapolated to other countries or products.'
+    : `Trade corridors come from the C-03 partner lists (${crediblWord('C-03')}): ${lists.length} import list${lists.length === 1 ? '' : 's'}${years ? `, ${years}` : ''}. A line is drawn only between two countries already in the graph. Nothing is extrapolated to other countries or products.`
   return { nodes, links, byId, someHidden: hiddenAt.size > 0, hiddenAt, coverage, corridorsLeftOut: leftOut }
 }
 
@@ -445,17 +451,18 @@ export function riskView(g: Graph, numbers: boolean): PresetResult {
 const RATING_TEXT: Record<Rating, string> = { green: 'Green', amber: 'Amber', red: 'Red', unknown: 'No rating', insufficient: 'Insufficient data' }
 
 // ---- export ----
-export const CSV_COLUMNS = ['from', 'from_type', 'to', 'to_type', 'link', 'basis', 'source', 'as_of', 'licence', 'confidence', 'valid', 'representative', 'simulated'] as const
+export const CSV_COLUMNS = ['from', 'from_type', 'to', 'to_type', 'link', 'basis', 'source', 'as_of', 'licence', 'confidence', 'valid', 'representative', 'simulated', 'credit'] as const
 const cell = (v: string) => `"${v.replace(/"/g, '""')}"`
 export interface CsvResult { csv: string; rows: number; withheld: number }
 /** The links on screen as CSV: basis, source, as-of date, licence, confidence, validity, and a Representative and a Simulated flag on every row. A link whose licence
  *  does not allow export is left out and counted in `withheld` (the page says so); a link the licence does not allow us to show is not in the graph, so it is not here. */
-export function linksCsv(g: Graph, links: GLink[], exportable: (l: GLink) => boolean, onSimulatedPath: (l: GLink) => boolean): CsvResult {
+/** creditOf: the credit lines the Credibl data behind a link asks for (D-01), joined; empty for a link that rests on none. */
+export function linksCsv(g: Graph, links: GLink[], exportable: (l: GLink) => boolean, onSimulatedPath: (l: GLink) => boolean, creditOf: (l: GLink) => string = () => ''): CsvResult {
   const ok = links.filter(exportable)
   const lines = [CSV_COLUMNS.join(','), ...ok.map((l) => {
     const a = g.byId[l.from]; const b = g.byId[l.to]
     return [a.name, KIND_LABEL[a.kind], b.name, KIND_LABEL[b.kind], LINK_LABEL[l.kind], l.inferred ? 'Inferred' : BASIS_LABEL[l.basis], l.source, l.asOf ?? NOT_SUPPLIED, l.licence, l.confidence, l.validity,
-      l.representative ? 'Representative' : 'No', onSimulatedPath(l) ? 'Simulated' : 'No'].map(cell).join(',')
+      l.representative ? 'Representative' : 'No', onSimulatedPath(l) ? 'Simulated' : 'No', creditOf(l)].map(cell).join(',')
   })]
   return { csv: lines.join('\n') + '\n', rows: ok.length, withheld: links.length - ok.length }
 }

@@ -14,7 +14,7 @@ export interface FeedSpec {
   note?: string
 }
 
-const NONE: FeedSpec = { endpoint: null, schedule: null, fields: [], sample: null, records: 0, quarantined: 0, note: 'Not in draft v0.1 (not delivered)' }
+const NONE: FeedSpec = { endpoint: null, schedule: null, fields: [], sample: null, records: 0, quarantined: 0, note: 'No pull demonstration for this product: there is no illustrative payload.' }
 
 export const SPECS: Record<string, FeedSpec> = {
   'C-02': {

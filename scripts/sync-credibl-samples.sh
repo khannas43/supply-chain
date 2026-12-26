@@ -49,6 +49,8 @@ FILES=(
   c07/c07-06-methodology.json
   c07/c07-03-producer-scores.json
   c07/c07-04-producer-gb-hemerdon.json
+  # The demo bundle keeps the 10 Dec file under the old id: its C-05 list still uses that id. Credibl renamed it cn-xingluokeng on 23 Dec;
+  # the replay copy under the new id is made by sync-credibl-backend-samples.sh. Do not touch the bundled samples.
   c07/c07-04-producer-cn-xinglukeng.json
   c07/c07-02-country-CN.json
   c07/c07-02-country-RU.json
@@ -63,7 +65,8 @@ fi
 mkdir -p "$DEST"
 missing=0
 for f in "${FILES[@]}"; do
-  if [ -f "$SRC/$f" ]; then cp "$SRC/$f" "$DEST/$(basename "$f")"; else echo "sync-credibl-samples: not in the pack: $f" >&2; missing=1; fi
+  if [ -f "$SRC/$f" ]; then cmp -s "$SRC/$f" "$DEST/$(basename "$f")" 2>/dev/null || cp "$SRC/$f" "$DEST/$(basename "$f")"; else  # copy only a file that differs: a dev server watching this folder (the other lane) is not disturbed by a run that changed nothing
+    echo "sync-credibl-samples: not in the pack: $f" >&2; missing=1; fi
 done
 [ "$missing" = 0 ] || exit 1
 # drop copies no longer on the list, so the folder is exactly what the loaders use

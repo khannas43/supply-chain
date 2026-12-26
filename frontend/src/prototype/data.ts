@@ -47,6 +47,8 @@ export interface Requirement {
   timeframe: string
   delivery: string
   decision: 'new' | 'renewal' // a new sourcing decision, or a like-for-like contract renewal
+  /** The WO3 content (a share between 0 and 1) of the product, from the contract or certificate. Optional: without one, and without a quote assay, the C-01 minimum specification is used. */
+  assay?: number | null
   referencePrice?: ClientReference // the client's own price for APT, if it gave one: the first thing the price score is measured against
 }
 /** A price the client supplied, with the day it applies to and where it came from. usdPerT null means none is entered. */
@@ -62,6 +64,7 @@ export function requirementIssues(r: Requirement): string[] {
   if (!Number.isFinite(r.volumeT) || r.volumeT <= 0) out.push('Volume must be above zero.')
   if (!r.timeframe?.trim()) out.push('Timeframe is missing.')
   if (!r.delivery?.trim()) out.push('Delivery point is missing.')
+  if (r.assay != null && !(Number.isFinite(r.assay) && r.assay > 0 && r.assay <= 1)) out.push('Assay must be a WO3 content above 0% and up to 100%. Leave it empty to use the minimum specification.')
   const ref = r.referencePrice
   if (ref && ref.usdPerT != null) {
     if (!Number.isFinite(ref.usdPerT) || ref.usdPerT <= 0) out.push('Reference price must be above zero. Leave it empty if the client gave none.')
@@ -128,8 +131,8 @@ export const STAND_IN_NOTE = 'Stand-in values are invented and shown for layout 
 export const DATA_BASIS_UNRECORDED = 'Data basis not recorded; stand-ins were included.'
 /** Said wherever the screening status is shown as not available: no flag can be shown, and that is not "clear". */
 export const SANCTIONS_KNOCKOUT_NOTE = 'No sanctions flag can be shown on this basis, and this is not "clear". A match, when screened, is a flag only: the supplier stays in the ranking.'
-/** The whole statement for the delivered-data basis. */
-export const SANCTIONS_STAND_IN_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not delivered, so its status shows as Screening not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
+/** What the screens say on the delivered-data basis. */
+export const SANCTIONS_UNAVAILABLE_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not used on this basis, so its status shows as Screening not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
 let dataBasis: DataBasis = 'demonstration'
 export const setDataBasis = (b: DataBasis) => { dataBasis = b }
 export const activeDataBasis = (): DataBasis => dataBasis
@@ -150,14 +153,18 @@ export const sanctionsShownAsUnavailable = () => dataBasis === 'delivered_only'
 /** What the sanctions flag says for a supplier. 'unavailable' on the delivered-data basis (a stand-in product), 'not_screened' for a supplier added in the Supplier Master. A flag never removes a supplier from the ranking. */
 export type SanctionsFlag = 'match' | 'possible' | 'not_screened' | 'clear' | 'unavailable'
 export const SANCTIONS_FLAG_LABEL: Record<SanctionsFlag, string> = { match: 'Sanctions match', possible: 'Possible sanctions match', not_screened: 'Not yet screened', clear: 'No sanctions flag', unavailable: 'Screening not available' }
-export function sanctionsFlagOf(s: { sanctions: Sanctions; note?: string }): SanctionsFlag {
+/** What Credibl's C-09 screening said for a supplier that was checked with Credibl. It replaces the stand-in value for that supplier, on every basis. */
+export type C09Flag = 'clear' | 'needs_check' | 'listed' | 'not_screened' | 'cleared'
+const C09_TO_FLAG: Record<C09Flag, SanctionsFlag> = { clear: 'clear', needs_check: 'possible', listed: 'match', not_screened: 'not_screened', cleared: 'clear' }
+export function sanctionsFlagOf(s: { sanctions: Sanctions; note?: string; c09Flag?: C09Flag }): SanctionsFlag {
+  if (s.c09Flag) return C09_TO_FLAG[s.c09Flag]
   if (sanctionsShownAsUnavailable()) return 'unavailable'
   if (s.sanctions === 'match') return 'match'
   if (s.sanctions === 'review') return s.note?.startsWith('Added in the Supplier Master') ? 'not_screened' : 'possible'
   return 'clear'
 }
 /** A flag that needs the reader's attention (a match or a possible match). */
-export const isSanctionsFlagged = (s: { sanctions: Sanctions; note?: string }) => { const f = sanctionsFlagOf(s); return f === 'match' || f === 'possible' }
+export const isSanctionsFlagged = (s: { sanctions: Sanctions; note?: string; c09Flag?: C09Flag }) => { const f = sanctionsFlagOf(s); return f === 'match' || f === 'possible' }
 export { undeliveredIn, notAvailableLabel, isStandIn }
 
 export type { Stage }
@@ -174,6 +181,8 @@ export interface Quote {
   insuranceUsd?: number; handlingUsd?: number; split?: { freightUsd: number; insuranceUsd: number; handlingUsd: number }
   paymentTerms?: string
   fx?: { currency: string; rate: number; date: string } // price converted at a client-supplied rate
+  /** The supplier's own assay for this quote: WO3 content as a share between 0 and 1. Optional. */
+  assay?: number
   missing?: CostInput[]
 }
 
@@ -201,10 +210,14 @@ export interface Supplier {
   offers?: Record<string, Offer> // per form: grades, capacity, qualification. A supplier added in the Supplier Master has none ("Grade not recorded").
   qualification: Qualification // for APT (the headline); the same value as offers.APT.qualification
   sanctions: Sanctions
+  /** Set by the C-09 screening once the supplier has been checked with Credibl. */
+  c09Flag?: C09Flag
   rmi: Rmi
   quote: Quote | null
   scores: Partial<Record<Exclude<MetricId, 'log_lead'>, number>>
   note?: string
+  /** A real tungsten producer from Credibl's registry (C-05), listed with Credibl data only. It has no quote, no qualification and no scores of its own: nothing is invented for it. */
+  fromCredibl?: boolean
 }
 
 // Supplier Master overrides: qualification per product form, extra aliases and site details.
@@ -217,6 +230,7 @@ export const qualFor = (s: Supplier, form: string): Qualification => qualOverrid
 /** yes: offers this form and grade. no: does not (see notOfferedReason). not_recorded: offers the form but no grade is recorded (a supplier added in the Supplier Master): the grade check is skipped. */
 export type OfferCheck = 'yes' | 'no' | 'not_recorded'
 export function offerCheck(s: Supplier, form: string, grade: string): OfferCheck {
+  if (s.fromCredibl) return 'not_recorded' // the registry does not say which forms a producer sells: neither yes nor no is guessed
   if (!s.forms.includes(form)) return 'no'
   const o = s.offers?.[form]
   if (!o) return 'not_recorded'
@@ -347,7 +361,9 @@ export interface LandedCost {
   freight: number
   tariff: number
   total: number
-  perTonneWo3: number | null // null when the C-01 reference layer holds no APT content
+  perTonneWo3: number | null
+  /** The WO3 content the per-tonne figure was worked out with. Null when none is known. */
+  assay?: AssayUsed | null // null when the C-01 reference layer holds no APT content
   note: string
 }
 
@@ -451,9 +467,23 @@ export function priceReference(ids: string[], volumeT: number, basis: PriceBasis
   return none(`${lead}No client reference is entered, and ${few.charAt(0).toLowerCase()}${few.slice(1)}.`)
 }
 
-export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference): LandedCost {
-  const share = formShare('apt')?.fraction
-  const wo3 = share ? volumeT * share : null
+/** Which WO3 content a supplier's conversions use, and where it came from. */
+export interface AssayUsed { fraction: number; source: 'quote' | 'requirement' | 'minimum'; label: string }
+const ASSAY_LABEL = { quote: 'supplier assay (from the quote)', requirement: 'assay entered with the requirement', minimum: 'minimum specification' } as const
+/** The assay used for one supplier: its own quote's assay first, then the requirement's, otherwise the C-01 minimum specification (0.885 for APT). Null when none of the three is known. */
+export function assayFor(s: Supplier, reqAssay?: number | null): AssayUsed | null {
+  const q = quoteOf(s)?.assay
+  const pick = (f: number, source: AssayUsed['source']): AssayUsed => ({ fraction: f, source, label: ASSAY_LABEL[source] })
+  if (q != null && Number.isFinite(q) && q > 0 && q <= 1) return pick(q, 'quote')
+  if (reqAssay != null && Number.isFinite(reqAssay) && reqAssay > 0 && reqAssay <= 1) return pick(reqAssay, 'requirement')
+  const min = formShare('apt')?.fraction
+  return min ? pick(min, 'minimum') : null
+}
+export const assayPct = (f: number) => `${Math.round(f * 10000) / 100}%`
+
+export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: PriceReference, reqAssay?: number | null): LandedCost {
+  const assay = assayFor(s, reqAssay)
+  const wo3 = assay ? volumeT * assay.fraction : null
   const quote = quoteOf(s)
   const uplift = sc ? 1 + (CHINA_DEP[s.id] ?? 0) * scenarioEffects(sc).priceMid : 1
   if (quote) {
@@ -463,13 +493,13 @@ export function landedCost(s: Supplier, volumeT: number, sc?: Scenario, ref?: Pr
     const freight = quote.freightUsd // sum of the freight, insurance and handling values the quote supplied; unknown items are not included
     const total = goods + freight + tariff
     const gaps = unknown.length ? ` Not supplied in the quote: ${unknown.join(' and ')}. Treated as unknown, not zero: the total excludes it, confidence is lower and the price score cannot be better than ${CONFIG.unknownCostFloor}.` : ''
-    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: wo3 ? total / wo3 : null, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
+    return { indicative: false, unknown, goods, freight, tariff, total, perTonneWo3: wo3 ? total / wo3 : null, assay, note: `Quote of ${quote.quotedOn}: ${quote.priceUsdPerT.toLocaleString('en-GB')} USD/t.${gaps}` }
   }
   const refUsd = ref?.available ? ref.usdPerT : 0 // with no reference an unquoted supplier cannot be priced: the comparison says so and ranks no one
   const goods = volumeT * refUsd * uplift
   const freight = Math.round(goods * CONFIG.indicativeFreightPct)
   const total = goods + freight
-  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, note: joinParts(['No quote, so the price is indicative', ref?.available ? `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${ref.label.toLowerCase()}` : 'There is no price reference, so no price is estimated', `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
+  return { indicative: true, unknown: [], goods, freight, tariff: 0, total, perTonneWo3: wo3 ? total / wo3 : null, assay, note: joinParts(['No quote, so the price is indicative', ref?.available ? `Priced at ${Math.round(refUsd).toLocaleString('en-GB')} USD per tonne, the ${ref.label.toLowerCase()}` : 'There is no price reference, so no price is estimated', `Freight, insurance and handling are assumed at ${CONFIG.indicativeFreightPct * 100}% of goods value`, 'Duties are not estimated']) }
 }
 
 // Prototype price score: landed cost per tonne against the price reference, 1 at 95% or less, 5 at 115% or more.
@@ -560,7 +590,7 @@ export function knockOutReasons(s: Supplier, req: Pick<Requirement, 'form' | 'gr
 }
 
 export function assess(s: Supplier, weights: Record<Dim, number>, req: Requirement, sc?: Scenario, ref?: PriceReference): Assessment {
-  const landed = landedCost(s, req.volumeT, sc, ref)
+  const landed = landedCost(s, req.volumeT, sc, ref, req.assay)
   const dims = Object.fromEntries(DIMS.map((d) => [d.id, dimensionScore(s, d.id, req.volumeT, sc, ref)])) as Record<Dim, number | null>
   const missing = usableMetrics().filter((m) => metricScore(s, m.id) == null).map((m) => m.label)
   const applicable = applicableCount()
@@ -575,6 +605,7 @@ export function assess(s: Supplier, weights: Record<Dim, number>, req: Requireme
       reasons.push(`${Math.round(coverage * 100)}% of applicable metrics have data; at least ${Math.round(CONFIG.minCoverage * 100)}% and one per dimension are needed`)
       if (dimMissing.length) reasons.push(`No data for: ${dimMissing.join(', ')}`)
       if (ref && !ref.available) reasons.push(ref.notice)
+      if (s.fromCredibl && !s.quote) reasons.unshift('No quote')
     }
   }
   const overall = status === 'ranked' ? DIMS.reduce((acc, d) => acc + (weights[d.id] / 100) * (dims[d.id] as number), 0) : null

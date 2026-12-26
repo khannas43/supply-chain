@@ -107,6 +107,46 @@ await p.getByRole('button', { name: 'Run the check' }).click()
 ok('the performance check measures each size against the 3-second target', (await p.getByRole('table', { name: 'Performance results' }).locator('tbody tr').count()) >= 6)
 ok('and states the verdict', /within the 3-second target/.test(await p.locator('#perf-verdict').innerText()))
 
+// ---- saving a decision (25 Dec): nothing reads as done until the server confirms; a failed save keeps the text; the reviewer needs no reload ----
+{
+  await resetStores()
+  const author = await devPage(browser); const reviewer = await devPage(browser)
+  const a = author.page, r = reviewer.page
+  const why = 'Lowest landed cost with green ratings on every dimension.'
+  await a.goto(as('/decision', 'u-admin')); await a.waitForSelector('#rec'); await a.selectOption('#rec', { index: 1 }); await a.fill('#why', why); await a.waitForTimeout(1200)
+  await r.goto(as('/decision', 'u-analyst-a')); await r.waitForSelector('#rec')
+  const card = () => a.locator('body').innerText()
+  // a refused save
+  await a.route('**/api/decision/submit', (x) => x.fulfill({ status: 500, json: { detail: 'broken for the test' } }))
+  await a.getByRole('button', { name: 'Submit for review' }).click(); await a.getByTestId('save-failed').waitFor()
+  ok('a failed submit says so, keeps the text and can be tried again', (await a.inputValue('#why')) === why && !/Awaiting second-person review/.test(await card()) && !(await a.getByRole('button', { name: 'Submit for review' }).isDisabled()))
+  await a.unroute('**/api/decision/submit')
+  // a held save
+  let release
+  const held = new Promise((done) => { release = done })
+  await a.route('**/api/decision/submit', async (x) => { await held; await x.continue() })
+  await a.getByRole('button', { name: 'Submit for review' }).click(); await a.waitForTimeout(700)
+  ok('while the save is held the button reads "Saving…", is disabled, and nothing says awaiting review', (await a.getByRole('button', { name: 'Saving…' }).isDisabled()) && !/Awaiting second-person review/.test(await card()))
+  release(); await a.getByText('Awaiting second-person review').waitFor()
+  ok('once the server confirms, the page says it awaits the second review', true)
+  // the reviewer's page was open before the submit: coming back to the window is enough
+  await r.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await r.getByRole('button', { name: 'Confirm the comparison and pack' }).waitFor({ timeout: 8000 }).catch(() => {})
+  ok('the second reviewer sees Confirm without reloading', (await r.getByRole('button', { name: 'Confirm the comparison and pack' }).count()) === 1)
+  await r.route('**/api/decision/review', (x) => x.fulfill({ status: 500, json: { detail: 'broken for the test' } }))
+  await r.fill('#rc', 'Checked the quotes.'); await r.getByRole('button', { name: 'Confirm the comparison and pack' }).click(); await r.getByTestId('save-failed').waitFor()
+  ok('a failed confirm says so and keeps the comment', (await r.inputValue('#rc')) === 'Checked the quotes.' && !/Reviewed and confirmed/.test(await r.locator('body').innerText()))
+  await r.unroute('**/api/decision/review')
+  await r.getByRole('button', { name: 'Confirm the comparison and pack' }).click(); await r.getByText('Reviewed and confirmed').waitFor()
+  await r.route('**/api/decision/issue', (x) => x.fulfill({ status: 500, json: { detail: 'broken for the test' } }))
+  await r.getByRole('button', { name: 'Issue pack version 1' }).click(); await r.getByTestId('save-failed').waitFor()
+  ok('a failed issue says so and no pack is listed', /0 issued so far/.test(await r.locator('body').innerText()))
+  await r.unroute('**/api/decision/issue')
+  await r.getByRole('button', { name: 'Issue pack version 1' }).click(); await r.getByText('1 issued so far').waitFor()
+  ok('issuing again works', true)
+  await author.ctx.close(); await reviewer.ctx.close()
+  await resetStores()
+}
 const real = errors.filter((e) => !/401/.test(e))
 ok('no page errors', real.length === 0, real.join(' | '))
 await finish(browser)

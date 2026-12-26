@@ -1,7 +1,7 @@
 // The price reference on Comparison: which basis is in use, the plain statement that it is not a market benchmark, the units line,
 // and that the basis is kept with a saved comparison and shown on the decision pack. Runs on the standalone demo (no server).
 //   APP_URL=http://127.0.0.1:5190 node reference.mjs
-import { APP, launch, reporter } from './lib.mjs'
+import { APP, launch, reporter, openSections } from './lib.mjs'
 
 const { ok, finish } = reporter()
 const browser = await launch()
@@ -10,7 +10,7 @@ const errors = []; p.on('pageerror', (e) => errors.push(String(e)))
 const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ')
 const CLIENT_NOTICE = 'Reference price supplied by the client, 15 Nov 2026: USD 41,000 per tonne APT. Not a market benchmark.'
 const MEDIAN_NOTICE = 'Reference price is the median of quoted landed costs. Not a market benchmark.'
-const goto = async (path) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=u-analyst-a`); await p.waitForSelector('.page-head h1') }
+const goto = async (path) => { await p.goto(`${APP}${path}${path.includes('?') ? '&' : '?'}as=u-analyst-a`); await p.waitForSelector('.page-head h1'); if (/^\/market($|[?#])/.test(path)) await openSections(p) }
 
 // ---- the default is the client's reference, and nothing says placeholder or calls 41,000 a market price ----
 await goto('/comparison'); await p.waitForSelector('table.rank')
@@ -81,7 +81,8 @@ await goto('/market'); await p.waitForSelector('canvas'); t = await body()
 ok('the not-licensed line shows its label once, then the message', /APT benchmark price: Not licensed\. No licensed APT benchmark: the data supplier lists benchmark series as not covered\. The proxy is therefore not compared with one\./.test(t) && !/Not licensed Benchmark not licensed/i.test(t))
 const sourceLines = (await p.locator('p', { hasText: /^Source:/ }).allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim())
 ok('every Market source line is Source, as-of, refreshed and licence, each ended with a full stop', sourceLines.length >= 4 && sourceLines.every((l) => /^Source: .+?\. As of .+?\. Refreshed \d+ \w+ \d{4}\. .+\.$/.test(l)), sourceLines.find((l) => !/^Source: .+?\. As of .+?\. Refreshed \d+ \w+ \d{4}\. .+\.$/.test(l)) ?? '')
-ok('no source line runs on without a stop or doubles one', !/(delay|behind|\d{4}) (Refreshed|Attribution|Shown|Derived|Credibl)/.test(t) && !/\.\./.test(sourceLines.join(' ')))
+// CHANGED (expected, not loosened): one label style (page clean-up, 26 Dec): a section heading that ends in a year is followed by its badge "Credibl Sample: C-02", which is a label, not a source line
+ok('no source line runs on without a stop or doubles one', !/(delay|behind|\d{4}) (Refreshed|Attribution|Shown|Derived|Credibl(?! (Sample|Sandbox|Production): C-))/.test(t) && !/\.\./.test(sourceLines.join(' ')))
 // CHANGED (expected, not loosened): the approved volatility note adds one “benchmark” (“no APT benchmark licensed”); the proxy is still not called a benchmark price
 ok('the price panel does not say the proxy is not a benchmark three times', (t.match(/benchmark/gi) ?? []).length <= 6)
 await goto('/data'); t = await body()

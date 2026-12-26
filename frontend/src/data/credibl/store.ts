@@ -19,34 +19,58 @@ export interface StoredAnswer extends Envelope<unknown> {
   dataset_version?: string | null
   stale?: boolean
   degraded?: boolean
+  /** Named on first load without its rows (C-03 partner lists): fetched when a screen asks. `rows` is how many it holds. */
+  lazy?: boolean
+  rows?: number
 }
 
-type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'health'
+type ProductKey = 'c01' | 'c02' | 'c03' | 'c04' | 'c05' | 'c07' | 'c08' | 'c09' | 'c11' | 'c12' | 'health'
 
 const cache = new Map<string, StoredAnswer>()
 let ready = false
 let missing: string | null = null
-const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', health: 'sample' }
+const modes: Record<string, string> = { c01: 'sample', c02: 'sample', c03: 'sample', c04: 'sample', c05: 'sample', c07: 'sample', c08: 'sample', c09: 'sample', c11: 'sample', c12: 'sample', health: 'sample' }
+// Products whose stored answers reached this browser. C-09 is optional: it is absent in the demo builds and until its switch is on.
+const present = new Set<ProductKey>()
+export const crediblPresent = (product: ProductKey) => present.has(product)
 
 const k = (path: string, paramsKey = '') => `${path}?${paramsKey}`
 
 export const crediblReady = () => ready
 export const crediblMissing = () => missing
 export const crediblMode = (product: ProductKey) => modes[product] ?? 'sample'
+
+// Which Credibl account the live answers came from (the server says so in the answer meta), and whether the server sends C-07 numbers.
+const envs: Record<string, string> = {}
+let c07On = false
+/** True only when the server was started with C07_SHOW_NUMBERS=true. Credibl asked for bands only (23 Dec). Never true in the demo builds. */
+export const crediblC07Numbers = () => c07On
+/** The word for live answers: Sandbox until production credentials are in use. */
+const liveWord = (product: ProductKey) => (envs[product] === 'production' ? 'Production' : 'Sandbox')
 export const isLive = (product: ProductKey) => crediblMode(product) === 'live'
+/** What a product's answers on this screen are: Sandbox or Production (live answers, by the account they came from) or Sample (replayed or bundled). Accepts "C-05" or "c05". */
+export function crediblWord(product: string): 'Sandbox' | 'Production' | 'Sample' {
+  const key = product.toLowerCase().replace('-', '') as ProductKey
+  return isLive(key) ? liveWord(key) : 'Sample'
+}
+/** Whether a product's answers are in this browser. C-01 to C-07 always are; C-08, C-09, C-11 and C-12 only when stored (absent in the demo builds and while their switch is off). */
+export const crediblHas = (product: string): boolean => {
+  const key = product.toLowerCase().replace('-', '') as ProductKey
+  return ['c08', 'c09', 'c11', 'c12'].includes(key) ? present.has(key) : true
+}
 
-const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07' }
+const PRODUCT_OF: Record<string, ProductKey> = { 'C-01': 'c01', 'C-02': 'c02', 'C-03': 'c03', 'C-04': 'c04', 'C-05': 'c05', 'C-07': 'c07', 'C-09': 'c09' }
 
-/** Short honest label: Sample while answers are replayed or bundled; Real only for http (mode live). */
-export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-01, C-02' | 'answers'): string {
+/** Short honest label: Sample while answers are replayed or bundled; Sandbox or Production for http (mode live). Never "Real". */
+/** One label style everywhere: "Credibl Sample: C-02" (or Sandbox, or Production). */
+export const crediblLabel = (word: string, ids: string) => `Credibl ${word}: ${ids}`
+export function crediblBadge(product: 'C-01' | 'C-02' | 'C-03' | 'C-04' | 'C-05' | 'C-07' | 'C-09' | 'C-01, C-02' | 'answers'): string {
   if (product === 'answers') {
     const live = (['c01', 'c02', 'c03', 'c04', 'c05', 'c07'] as ProductKey[]).every(isLive)
-    return live ? 'Real answers' : 'Sample answers'
+    return `Credibl ${live ? liveWord('c01') : 'Sample'}`
   }
-  if (product === 'C-01, C-02') return isLive('c01') && isLive('c02') ? 'Real: C-01, C-02' : 'Sample: C-01, C-02'
-  const live = isLive(PRODUCT_OF[product])
-  if (product === 'C-01') return live ? 'Real: C-01' : 'Sample: C-01'
-  return live ? `Real data: ${product}` : `Sample data: ${product}`
+  if (product === 'C-01, C-02') return crediblLabel(isLive('c01') && isLive('c02') ? liveWord('c01') : 'Sample', product)
+  return crediblLabel(crediblWord(PRODUCT_OF[product]), product)
 }
 
 function put(path: string, paramsKey: string, env: Envelope<unknown>, mode: string, extra: Partial<StoredAnswer> = {}) {
@@ -97,15 +121,18 @@ function hydrateSamples() {
   fromSample('c07-02-country-KR', `${C}/scores/countries/KR`, '', 'c07')
 }
 
-const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', health: 'health' }
+const LABEL: Record<ProductKey, string> = { c01: 'C-01', c02: 'C-02', c03: 'C-03', c04: 'C-04', c05: 'C-05', c07: 'C-07', c08: 'C-08', c09: 'C-09', c11: 'C-11', c12: 'C-12', health: 'health' }
 
 function take(rows: StoredAnswer[], product: ProductKey) {
   if (!rows.length) throw new CrediblMissing(LABEL[product])
   // A leftover sample key from an earlier plan must not label a live product Sample.
   modes[product] = rows.some((r) => r.mode === 'live') ? 'live' : rows[0].mode
+  present.add(product)
   for (const r of rows) {
-    const meta = (r.meta ?? {}) as Meta
-    put(r.path, r.params_key ?? '', { data: r.data, meta }, r.mode, { fetched_at: r.fetched_at, dataset_version: r.dataset_version, stale: r.stale, degraded: r.degraded })
+    const meta = (r.meta ?? {}) as Meta & { environment?: string; c07_numbers?: boolean }
+    if (meta.environment) envs[product] = meta.environment
+    if (meta.c07_numbers !== undefined) c07On = meta.c07_numbers === true
+    put(r.path, r.params_key ?? '', { data: r.data, meta }, r.mode, { fetched_at: r.fetched_at, dataset_version: r.dataset_version, stale: r.stale, degraded: r.degraded, lazy: r.lazy, rows: r.rows })
   }
 }
 
@@ -114,7 +141,11 @@ function productOf(path: string): string {
   if (path === '/v1/health') return 'health'
   if (path.includes('/trade')) return 'C-03'
   if (path.includes('/prices')) return 'C-04'
-  if (path.includes('/sites')) return 'C-05'
+  if (path.includes('/entities')) return 'C-09'
+  if (path.includes('/export-controls')) return 'C-08'
+  if (path.includes('/sea-routes')) return 'C-11'
+  if (path.includes('/site-hazards')) return 'C-12'
+  if (path.includes('/sites') || path.includes('/publications')) return 'C-05'
   if (path.includes('/scores')) return 'C-07'
   return 'C-02'
 }
@@ -144,12 +175,83 @@ export function answer(path: string, paramsKey = ''): StoredAnswer {
   throw new CrediblMissing(productOf(path))
 }
 
+/** The credit lines an export must carry for the Credibl data it rests on (D-01): that the data is Credibl's, and the attribution each source asks for.
+ * `products` limits it to those products (such as "C-03"); empty means every stored product. Sorted, one line each, nothing invented: a source with no attribution adds none. */
+export function creditLines(products: string[] = []): string[] {
+  const wanted = new Set(products)
+  const lines = new Set<string>()
+  const seen = new Set<string>()
+  for (const a of cache.values()) {
+    const product = productOf(a.path)
+    if (product === 'health' || (wanted.size && !wanted.has(product))) continue
+    seen.add(product)
+    for (const src of (a.meta?.sources ?? []) as { attribution?: string | null }[]) {
+      const t = (src.attribution ?? '').trim()
+      if (t) lines.add(t)
+    }
+  }
+  if (!seen.size) return []
+  const words = new Set([...seen].map((p) => crediblWord(p)))
+  return [`Data supplied by Credibl (${[...words].join(', ')})`, ...[...lines].sort((x, y) => x.localeCompare(y))]
+}
+
+/** Every stored answer at this exact path, whatever its parameters (the entity list is stored once per question). */
+export const answersAt = (path: string): StoredAnswer[] => [...cache.values()].filter((x) => x.path === path)
+/** Every stored answer whose path passes the test. */
+export const answersWhere = (test: (path: string) => boolean): StoredAnswer[] => [...cache.values()].filter((x) => test(x.path))
+
 export function answerOrNull(path: string, paramsKey = ''): StoredAnswer | null {
   try { return answer(path, paramsKey) } catch { return null }
 }
 
+/** C-09 is optional and large (every company with its screening), so it loads after first paint, not in the batch the first screen waits for.
+ * When it is not stored (its switch is off, or a demo build) nothing is shown for it and nothing breaks. Returns true when it is now present. */
+export async function loadC09(): Promise<boolean> {
+  if (STANDALONE) return crediblPresent('c09')
+  try {
+    const rows = await api.get<StoredAnswer[]>('/credibl/answers/c09')
+    if (!rows.length) return false
+    take(rows, 'c09')
+    return true
+  } catch { return false }
+}
+
+/** C-08 (export controls), C-11 (sea routes) and C-12 (site hazards) are optional like C-09: they load after first paint, and are absent in the demo builds
+ * and until each product's switch is on. Each is read on its own, so one that fails does not hide the others. Returns the products now present. */
+export async function loadExtras(): Promise<ProductKey[]> {
+  if (STANDALONE) return []
+  const got: ProductKey[] = []
+  await Promise.all((['c08', 'c11', 'c12'] as const).map(async (product) => {
+    try {
+      const rows = await api.get<StoredAnswer[]>(`/credibl/answers/${product}`)
+      if (rows.length) { take(rows, product); got.push(product) }
+    } catch { /* not stored: nothing is shown for it */ }
+  }))
+  return got
+}
+
+const loading = new Map<string, Promise<boolean>>()
+/** The full answers at one path, for a list the first load only named. True when they arrived. The demo builds hold everything already. */
+export function loadAnswers(product: ProductKey, path: string): Promise<boolean> {
+  if (STANDALONE) return Promise.resolve(false)
+  let p = loading.get(path)
+  if (!p) {
+    p = api.get<StoredAnswer[]>(`/credibl/answers/${product}?path=${encodeURIComponent(path)}`)
+      .then((rows) => { if (rows.length) take(rows, product); return rows.length > 0 }, () => false)
+      .finally(() => loading.delete(path))
+    loading.set(path, p)
+  }
+  return p
+}
+
+const hydrated: (() => void)[] = []
+/** Run something each time the stored answers have been loaded (for example registering the Credibl producers as comparable records). */
+export const onCrediblHydrated = (f: () => void) => { hydrated.push(f) }
+const ranHooks = () => { for (const f of hydrated) { try { f() } catch { /* a hook never stops loading */ } } }
+
 export async function hydrateCredibl(): Promise<void> {
   cache.clear()
+  present.clear()
   missing = null
   ready = false
   try {
@@ -173,6 +275,7 @@ export async function hydrateCredibl(): Promise<void> {
       take([health], 'health')
     }
     ready = true
+    ranHooks()
   } catch (e) {
     missing = e instanceof CrediblMissing ? e.product : 'C-01'
     ready = true
@@ -182,6 +285,7 @@ export async function hydrateCredibl(): Promise<void> {
 
 export function resetCredibl() {
   cache.clear()
+  present.clear()
   ready = false
   missing = null
 }

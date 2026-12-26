@@ -1,6 +1,7 @@
 import { Handle, Position, type EdgeProps, type NodeProps } from '@xyflow/react'
 import { KIND_LABEL, BASIS_LABEL, type GNode } from '../prototype/netgraph'
 import type { Rating } from '../prototype/data'
+import { SiteHazardBadge } from './ExtrasViews'
 
 // The boxes and lines of the supply network. Colour is never the only carrier: every box has a shape glyph, a kind and basis label, and the country chip says the
 // rating in words.
@@ -46,6 +47,7 @@ export function GNodeView({ data }: NodeProps) {
       <Handle type="target" position={Position.Right} id="rt" isConnectable={false} style={{ top: '50%' }} />
       <div className="gn-top"><span className="gn-glyph" aria-hidden="true">{GLYPH[g.kind]}</span><span className="gn-name">{g.name}</span></div>
       <div className="gn-sub"><span>{KIND_LABEL[g.kind]} · {BASIS_LABEL[g.basis]}{d.simulated ? ' · Simulated' : ''}</span></div>
+      {g.kind === 'site' && g.ref && <div className="gn-sub"><SiteHazardBadge siteId={g.ref} /></div>}
       <div className="gn-cap">
         {chip && <span className={`gn-chip chip-${d.rating}`} data-testid="country-chip" title={d.why ?? undefined}>{chip}</span>}
         {d.caption && <span className="gn-text">{d.caption}</span>}

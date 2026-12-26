@@ -10,8 +10,8 @@ alwaysApply: true
 - If a brief says PLAN FIRST: read, write the plan as a report file, and change no code until the reviewer approves.
 
 # Rules that never change
-1. Never push, open a PR, or merge into main unless the brief says so. Work on the branch the brief names, cut from the commit it names.
-2. Never run `scripts/web-rebuild.sh` unless the brief says so. For reviews, rebuild only the 5190 demo.
+1. Never push, open a PR, or merge into main unless the brief says so (a brief with "Mode: merge on green" says so, under the conditions in Modes below). Work on the branch the brief names, cut from the commit it names.
+2. Never run `scripts/web-rebuild.sh` unless the brief says so (merge on green rebuilds 8095 after the merge). For reviews, rebuild only the 5190 demo.
 3. `scripts/gate.sh <label>` is the gate. A failing run is real: never loosen, skip or delete a check to make it pass. If an expected number changes, put a `CHANGED (expected, not loosened): <reason>` comment beside it and list it in the report.
 4. Forced failures: for each new rule the brief lists, break it on purpose, show the test goes red, restore the file, and record the file hash before and after.
 5. Secrets: never print, log, paste or commit a value from `.env`, a token, the Credibl secret or a demo password. Never send the 5190 or 8095 builds outside the team (they contain the demo sign-in password).
@@ -19,13 +19,19 @@ alwaysApply: true
 7. Data rules: sanctions are a flag, never a withhold. A missing figure is null with a reason, never 0. Data labels: Real, Representative, Simulated, and Sample for replayed Credibl answers (never Real). Quotes are in USD. APT minimum specification 0.885 (from Credibl C-01).
 8. Credibl: the connector in `backend/app/credibl/` follows draft v0.1 (OAuth client credentials, `data`/`meta`/`pagination` envelope, `next_cursor` paging, figures as text parsed to Decimal). Make no network call to Credibl unless the brief says so. The demo builds (5190 and the single-file build) never call the network.
 
-# Testing while you work (added 19 Dec: a full gate takes 15 to 18 minutes)
+# Testing while you work (a full gate runs in two lanes: lane A with the shared database, lane B with the demo suites, at the same time)
+- **Debug with single suites.** `scripts/gate.sh <label> --suites "a b"` runs tsc, the vite build and only the named suites (dev and demo), and writes a QUICK report. **Never run a full gate to investigate a failure or to test the gate script.** QUICK runs are for that.
 - **While fixing, run only what failed.** One dev suite: start the API with `AUTH_MODE=dev TEST_ENDPOINTS=1 docker compose up -d --no-deps api` and the dev server on 5180 if it is not running, then `cd e2e && APP_URL=http://127.0.0.1:5180 node <suite>.mjs`. Demo suites: `GATE_DEMO_SUITES="<suite> <suite>" scripts/gate-demo.sh`. Backend: `pytest` on the test files you changed. tsc and vite build are quick: run them after code changes.
 - **Find the cause before the next run.** When a suite fails, read its failing line and the locator it waited for in the output, run that suite alone, and fix the cause. If it passes alone but fails in the full gate, another suite left state behind: fix that (each suite must reset what it uses), never the check.
-- **The full gate (`scripts/gate.sh <label>`) runs once, when every changed and failing suite passes alone.** At most twice per task. If the second full gate still fails, stop and report: list each failing row with its cause or "cause not found".
-- **Never run two gates, or a gate and a suite, at the same time.** They share the API, the dev server, ports 5180 and 5190 and the test data, and break each other. Before starting, check no gate or e2e process is running (`pgrep -f "gate.sh|e2e/"`); if one is, wait or stop the one you started.
+- **One full gate (`scripts/gate.sh <label>`) at the end of a slice**, when every changed and failing suite passes alone. **A second only after a real code fix** (never to retry, never after changing a check). At most two. If the second full gate still fails, stop and report: list each failing row with its cause or "cause not found".
+- **Never run two gates, or a gate and a suite, at the same time.** (The two lanes inside one gate are fine: they share nothing.) They share the API, the dev server, ports 5180 and 5190 and the test data, and break each other. Before starting, check no gate or e2e process is running (`pgrep -f "gate.sh|e2e/"`); if one is, wait or stop the one you started.
 - **Do not rename screen wording, ids or settings unless the brief asks.** Many suites check exact text and ids.
 - A failing row is caused by the current change until shown otherwise: "environmental", "flaky", "likely shutdown" and "harness success" are not causes.
+
+# Modes (a brief's "Mode" line)
+- **Mode: plan and build in one go.** No separate plan step. Write a "Plan" section at the top of the build report, then build. Stop only for a real blocker or a decision the brief does not settle.
+- **Mode: merge on green.** Merge into main with `--no-ff` only if all of these hold: the full gate says ALL PASSED, every forced failure went red and was restored, no expectation is CHANGED, and the report has no open question. Then: run `scripts/gate.sh --verify-merge <branch>` (it passes only if main's tree equals the gated branch tip and that tip's last full gate report says ALL PASSED; if it refuses, run a full gate on main, and the same applies if main moved), rebuild 8095 with `scripts/web-rebuild.sh`, run the live sweep once, write the report. If any condition fails, stop for review and do not merge.
+- **The live sweep (`e2e/live-sweep.mjs`) runs once, after the merge,** never before it and never to debug.
 
 # Reports
 Write `docs/agent-reports/<YYYYMMDD-HHMM>-<label>.md` using `docs/agent-reports/TEMPLATE.md`. Keep it factual and short: no narration of steps. Paste gate rows and counts as they are; do not round or summarise failures away.

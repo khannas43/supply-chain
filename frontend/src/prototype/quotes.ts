@@ -20,6 +20,7 @@ export const FIELDS = [
   { column: 'quote_date', field: 'Quote date (YYYY-MM-DD)', required: true },
   { column: 'fx_rate', field: 'USD per unit of the quote currency (non-USD quotes only)', required: false },
   { column: 'fx_rate_date', field: 'Date of the exchange rate (YYYY-MM-DD)', required: false },
+  { column: 'assay_wo3_pct', field: 'Assay: WO3 content of the product, in per cent (optional; without it the requirement\'s assay or the minimum specification is used)', required: false },
 ] as const
 
 export const TEMPLATE_CSV = FIELDS.map((f) => f.column).join(',') + '\n'
@@ -146,12 +147,18 @@ export function validateRow(raw: Record<string, string>, line: number): RowResul
     if (raw.tariff_pct === '' || raw.tariff_pct === undefined) { missingFields.push('tariff'); warn('Tariff not supplied; treated as unknown (not zero), which lowers confidence.') }
     else { tariff = Number(raw.tariff_pct); if (!Number.isFinite(tariff) || tariff < 0 || tariff > 100) reject('Tariff must be between 0 and 100 per cent.') }
     const terms = (raw.payment_terms ?? '').trim()
+    let assay: number | undefined
+    if ((raw.assay_wo3_pct ?? '').trim() !== '') {
+      const pct = Number(raw.assay_wo3_pct)
+      if (!Number.isFinite(pct) || pct <= 0 || pct > 100) reject('Assay must be a WO3 content above 0 and up to 100 per cent. Leave it empty to use the minimum specification.')
+      else assay = pct / 100
+    }
 
     if (res.status !== 'rejected' && res.supplier) {
       res.quote = {
         priceUsdPerT: price, freightUsd: freight + insurance + handling, tariffPct: tariff, leadWeeks: lead, quotedOn: raw.quote_date,
         ...(combined ? {} : { split: { freightUsd: freight, insuranceUsd: insurance, handlingUsd: handling } }),
-        ...(terms ? { paymentTerms: terms } : {}), ...(fx ? { fx } : {}), ...(missingFields.length ? { missing: missingFields } : {}),
+        ...(terms ? { paymentTerms: terms } : {}), ...(fx ? { fx } : {}), ...(assay != null ? { assay } : {}), ...(missingFields.length ? { missing: missingFields } : {}),
       }
     }
     return res

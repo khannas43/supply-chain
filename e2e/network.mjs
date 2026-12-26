@@ -55,7 +55,8 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const { ctx, p } = await newPage()
   await goNet(p, 'u-analyst-a')
   const head = await body(p)
-  ok('A the page keeps "Representative network (pilot data pending)" and labels the invented data', (await text(p, '[data-testid="network-label"]')) === 'Representative network (pilot data pending)' && /invented for the pilot/.test(head))
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. The label no longer says "(pilot data pending)"; Credibl's sites and trade now sit on the screen.
+  ok('A the page keeps "Representative network" and labels the invented data', (await text(p, '[data-testid="network-label"]')) === 'Representative network' && /invented for the pilot/.test(head))
   ok('A the default view is the chosen supplier at depth 2 (7 boxes for Bao Viet) with the country band on', (await nodeCount(p)) === 7 && (await kindCount(p, 'country')) === 1 && (await p.locator('[data-layer="countries"]').isChecked()))
   ok('A the page says the pilot has no network service and that the build will page', /The pilot has no network service/.test(await text(p, '[data-testid="network-bounds"]')) && /in pages/.test(await text(p, '[data-testid="network-bounds"]')))
   for (const [d, want] of [[1, 3], [2, 7], [3, 8]]) {
@@ -333,9 +334,11 @@ const parseCsv = (t) => t.trim().split('\n').map((l) => (l.match(/"([^"]|"")*"|[
   const s = await newPage({}, 'u-steward')
   await goNet(s.p, 'u-steward'); await whole(s.p)
   await s.p.getByTestId('preset-risk').click(); await s.p.waitForTimeout(400)
-  ok('E Highest-risk country: the Data Steward and Platform Admin see the number, client-facing roles do not', new RegExp(`${regionName(top[0])}: \\w+ \\(${top[1].toFixed(1)}\\)`).test(await text(s.p, '[data-testid="preset-note"]')))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The Data Steward sees the rating word, no number, like every role.
+  ok('E Highest-risk country: the Data Steward sees the rating word and no number, like every role', new RegExp(`${regionName(top[0])}: \\w+, highest of`).test(await text(s.p, '[data-testid="preset-note"]')) && !/\(\d\.\d\)/.test(await text(s.p, '[data-testid="preset-note"]')))
   await open(s.p, `ctry:${top[0]}`)
-  ok('E the country panel shows the score to the steward', /(Green|Amber|Red) \d\.\d/.test(await text(s.p, '[data-testid="panel-rating"]')))
+  // CHANGED (expected, not loosened): Credibl: bands only, 23 Dec. The panel shows the rating and band, no score.
+  ok('E the country panel shows the rating and band to the steward, no score', /(Green|Amber|Red) · band \d/.test(await text(s.p, '[data-testid="panel-rating"]')) && !/\d\.\d/.test(await text(s.p, '[data-testid="panel-rating"]')))
   await s.ctx.close()
 }
 

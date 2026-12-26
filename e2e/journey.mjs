@@ -1,7 +1,7 @@
 // Browser journey through the tungsten prototype screens. It checks the worked example from the
 // Scope of Work, the rules that gate a recommendation, and the screens that maintain the data.
 // Usage:  node journey.mjs            (APP_URL defaults to the Docker web app on 8095)
-import { APP, OUT, as, devPage, launch, reporter, resetStores } from './lib.mjs'
+import { APP, OUT, as, devPage, launch, reporter, resetStores, openSections } from './lib.mjs'
 
 await resetStores()
 
@@ -14,10 +14,11 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
 // ---- 1. dashboard, map, profile, requirement and the comparison limit ----
 {
   const { ctx, page: p, errors } = await devPage(browser)
-  await p.goto(`${APP}/?as=${A}`); await p.waitForSelector('canvas')
+  await p.goto(`${APP}/?as=${A}`); await openSections(p); await p.waitForSelector('canvas')
   ok('the app opens on the market overview', new URL(p.url()).pathname === '/market')
   ok('market overview draws its charts', (await p.locator('canvas').count()) >= 3)
   ok('retired screens are not in the menu', !(await p.locator('nav').innerText()).match(/Risk inbox|Supplier network|Impact assessment|Response comparison|Risk exposure/))
+  // CHANGED (expected, not loosened): timed against the built app (scripts/gate.sh serves this suite with vite preview, because the dev server's on-demand compiling makes the redirect time depend on machine load); the five routes, the 300 ms and the expected path are unchanged
   for (const hidden of ['/risk', '/impact', '/response', '/reports/risk-exposure', '/overview']) {
     await p.goto(as(hidden, A)); await p.waitForTimeout(300)
     ok(`${hidden} is hidden and redirects to the market overview`, new URL(p.url()).pathname === '/market')
@@ -29,14 +30,18 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   await p.goto(as('/suppliers', A)); await p.waitForSelector('table')
   // CHANGED 14 -> 20: the Requirement slice added six invented suppliers (O to T) to the one supplier list the dashboard reads
   // CHANGED (expected, not loosened): 20 became 21 (one invented supplier with a sanctions match was added)
-  ok('the dashboard lists all 21 suppliers', (await p.locator('tbody tr').count()) === 21)
+  // CHANGED (expected, not loosened): labels follow the data, 24 Dec. The dashboard has a second table (Credibl's real producers); this counts the representative suppliers' table, as before.
+  ok('the dashboard lists all 21 suppliers', (await p.locator('[data-testid="representative-suppliers"] tbody tr').count()) === 21)
   await p.getByRole('tab', { name: 'Map' }).click(); await p.waitForSelector('canvas'); await p.waitForTimeout(700)
   ok('the map renders', (await p.locator('canvas').count()) > 0)
-  await p.selectOption('.filters select >> nth=2', 'yes'); await p.waitForTimeout(300)
+  // CHANGED (expected, not loosened): Emerging moved to the supplier table's header, behind "More filters" (25 Dec).
+  await p.getByTestId('more-filters').click()
+  const emergingBox = p.locator('.filters .field:has(label:text-is("Emerging")) select')
+  await emergingBox.selectOption('yes'); await p.waitForTimeout(300)
   // CHANGED 3 of 14 -> 5 of 20: two of the six new suppliers are emerging (Gobi Steppe Minerals at ramp-up, Sakura Ridge Metals at development), on top of E, J and K
   // CHANGED (expected, not loosened): 5 of 20 became 5 of 21 (one invented supplier with a sanctions match was added; it is not emerging)
   ok('the map follows the filters (5 emerging suppliers)', /5 of 21 suppliers/.test(await p.locator('text=/of 21 suppliers/').innerText()))
-  await p.getByRole('tab', { name: 'List' }).click(); await p.selectOption('.filters select >> nth=2', 'any')
+  await p.getByRole('tab', { name: 'List' }).click(); await emergingBox.selectOption('any')
 
   await p.getByRole('link', { name: 'Eyre Basin Tungsten' }).click(); await p.waitForURL(/suppliers\/E/)
   ok('a supplier opens as a full screen', await p.getByRole('heading', { name: 'Eyre Basin Tungsten' }).isVisible())
@@ -124,6 +129,8 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('submitting needs a rationale', await p.getByRole('button', { name: 'Submit for review' }).isDisabled())
   await p.fill('#why', 'Lowest landed cost with green ratings on every dimension.')
   await p.getByRole('button', { name: 'Submit for review' }).click()
+  // CHANGED (expected, not loosened): the page says it awaits review only once the server has confirmed the submit, so wait for that before looking.
+  await p.getByText('you cannot review it').waitFor({ timeout: 10000 }).catch(() => {})
   ok('the person who recorded cannot review', await p.getByText('you cannot review it').isVisible())
   ok('a pack cannot be issued before the review', await p.getByRole('button', { name: /Issue pack version 1/ }).isDisabled())
   await p.goto(as('/decision', 'u-analyst-a')); await p.waitForSelector('#rec')
@@ -133,7 +140,7 @@ const seen = (loc) => loc.first().waitFor({ state: 'visible', timeout: 10000 }).
   ok('the issued pack has its eight sections', (await p.locator('.pack h3').count()) === 8)
   const before = await p.locator('.pack').innerText()
   await p.goto(as('/comparison', 'u-analyst-a')); await p.getByRole('button', { name: 'Cost-led' }).click()
-  await p.goto(as('/decision', 'u-analyst-a')); await p.getByRole('button', { name: 'Open', exact: true }).click()
+  await p.goto(as('/decision', 'u-analyst-a')); await p.getByRole('button', { name: 'Open', exact: true }).click(); await p.waitForSelector('[aria-label="Issued pack version 1"]') // the same wait as before the first read: read the pack once it is drawn, not straight after the click
   ok('an issued pack does not change when weightings change', (await p.locator('.pack').innerText()) === before)
   await p.screenshot({ path: OUT + 'pack.png', fullPage: true }).catch(() => undefined)
   ok('no script errors in the journey', errors.length === 0, errors.join(' | '))
