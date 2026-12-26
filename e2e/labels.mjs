@@ -37,6 +37,7 @@ const strip = () => p.getByTestId('data-strip').first()
 const attr = async (a) => ((await strip().getAttribute(a)) ?? '').split(',').filter(Boolean)
 const body = () => p.locator('body').innerText()
 
+let text0 = ''
 for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
   await p.goto(as(path, ['/access', '/audit', '/commodities', '/taxonomy'].includes(path) ? 'u-admin' : 'u-analyst-a')); await p.getByTestId('data-strip').first().waitFor({ timeout: 8000 }).catch(() => {}); await p.waitForTimeout(500)
   if (path === '/market') await openSections(p)
@@ -47,6 +48,8 @@ for (const [path, [req, opt, rep]] of Object.entries(SCREENS)) {
   ok(`${path}: the strip names exactly what is representative`, JSON.stringify(reps) === JSON.stringify(rep), `named ${reps.join(',')}; expected ${rep.join(',')}`)
   const text = await body()
   if (!rep.length) ok(`${path}: nothing here is representative, so the word does not appear`, !/Representative/.test(text.replace(/Representative \(client candidate\)/g, '')))
+  // one label style everywhere: "Credibl Sample: C-02" (page clean-up, 26 Dec)
+  ok(`${path}: every Credibl label has one style`, !/(Sample|Sandbox|Production) (data|answers):|(?<!Credibl )\b(Sample|Sandbox|Production): C-\d\d|Credibl (Sample|Sandbox|Production) C-\d\d/.test(text0 = await body()), text0.match(/.{0,30}(Sample|Sandbox|Production)( data)?:? C-\d\d.{0,10}/)?.[0] ?? '')
   if (cred.length) ok(`${path}: Credibl's group says its mode (Sandbox, Production or Sample)`, /Credibl (Sandbox|Production|Sample)/.test(await strip().innerText()))
   // the note beside the badge (the strip) and the page heading say what is true today; a row for a product Credibl has not delivered (C-10) may still say when it is expected
   const lead = `${await p.locator('.page-head, h1').first().innerText().catch(() => '')} ${await strip().innerText()}`
@@ -163,6 +166,19 @@ ok('a representative supplier profile labels identity, qualification and quotes 
 ok('and its export-control line is labelled Credibl when C-08 is stored', !(await p.locator('[data-testid="export-line"]').count()) || labels.some((l) => /credibl\|Credibl (Sandbox|Production|Sample): C-08/.test(l)))
 await p.goto(as('/data', 'u-admin')); await p.waitForSelector('table tbody tr'); await p.waitForTimeout(500)
 const dq = await body()
-ok('Data and quotes: C-08, C-09, C-11 and C-12 no longer say "expected Sprint 2"; C-10 still does', !/C-(08|09|11|12),? expected Sprint/.test(dq) && /C-10,? expected Sprint 2/.test(dq) && /Delivered; reader built; connected on the sandbox/.test(dq))
+// CHANGED (expected, not loosened): the wording of the page clean-up (26 Dec): a connected product is not called undelivered; only C-10 is
+ok('Data and quotes: connected products are not called undelivered or expected; C-10 alone is "Not delivered by Credibl", date to be confirmed', !/Sprint 2|reader built|C-(08|09|11|12),? expected/.test(dq) && /Not delivered by Credibl C-10, expected date to be confirmed/.test(dq.replace(/\s+/g, ' ')) && !/Not delivered by Credibl C-(08|09|11|12)/.test(dq))
+ok('Data and quotes: the connection says how many products are connected, and no screen text speaks of a draft', /8 of 9 products connected/.test(dq) && /demonstration/i.test(dq) && !/draft v0|in the draft|simulated pull/i.test(dq), dq.match(/\d of \d products \w+/)?.[0])
+await p.goto(as('/suppliers/A', 'u-analyst-a')); await p.waitForTimeout(1500)
+const sanctions = p.locator('tr', { hasText: 'Sanctions screening' }).first()
+const badge = sanctions.locator('.badge', { hasText: 'Stand-in value' })
+ok('a connected product with an invented value reads "Stand-in value", and its tooltip says C-09 is connected but not used', (await badge.count()) === 1 && (await badge.getAttribute('title')) === "Invented for a representative supplier. Credibl's C-09 is connected but its result is not used in this score.", (await sanctions.innerText()).replace(/\s+/g, ' '))
+ok('no connected product is called not delivered on the profile', !/not delivered|Stand-in until/i.test((await p.locator('tr', { hasText: 'Export-control exposure' }).first().innerText()) + (await sanctions.innerText())))
+// a product with nothing stored (its switch off) reads "Not connected"
+await p.route('**/api/credibl/answers/c08', (r) => r.fulfill({ json: [] }))
+await p.goto(as('/suppliers/A', 'u-analyst-a')); await p.waitForTimeout(1500)
+const off = (await p.locator('tr', { hasText: 'Export-control exposure' }).first().innerText()).replace(/\s+/g, ' ')
+ok('a product with nothing stored reads "Not connected", not "Not delivered"', /Not connected/.test(off) && !/Not delivered|Stand-in value/.test(off), off)
+await p.unroute('**/api/credibl/answers/c08')
 ok('no script errors', errors.length === 0, errors.join(' | '))
 await finish(browser)

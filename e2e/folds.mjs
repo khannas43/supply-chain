@@ -111,6 +111,50 @@ await p.evaluate(async () => { (await import('/src/prototype/net.ts')).endSessio
 await p.reload(); await p.getByTestId('fold-weightings').waitFor()
 ok('sign-out forgets what was opened', !(await isOpen('weightings')))
 
+// ---- page clean-up (26 Dec) ----
+await p.setViewportSize({ width: 1440, height: 1000 })
+await resetStores()
+await p.evaluate(() => { sessionStorage.clear(); localStorage.clear() })
+await open('/comparison')
+const head = (id) => p.locator(`section.card:has([data-testid="fold-${id}"]) > header`)
+await head('weightings').locator('h2').click({ position: { x: 4, y: 4 } })
+ok('a click on the header opens the section', await isOpen('weightings'))
+await head('weightings').click({ position: { x: 600, y: 10 } })
+ok('and a click on its empty part folds it', !(await isOpen('weightings')))
+await head('weightings').locator('.infotip').click()
+ok('a click on an "i" in the header does not', !(await isOpen('weightings')))
+await p.keyboard.press('Escape')
+const chevron = await head('weightings').locator('.fold-toggle svg').boundingBox()
+ok('the chevron is at least 16 px', chevron.width >= 16 && chevron.height >= 16, JSON.stringify(chevron))
+const card = await p.locator('section.card:has([data-testid="fold-weightings"])').boundingBox()
+const title = await head('weightings').boundingBox()
+ok('a folded card is one compact line, its header centred', card.height <= 56 && Math.abs((title.y - card.y) - (card.y + card.height - title.y - title.height)) <= 2, `${card.height} high, ${title.y - card.y} above, ${card.y + card.height - title.y - title.height} below`)
+
+await open('/suppliers/A')
+ok('Landed cost build-up folds, starts folded and says its total in the header', !(await isOpen('landed-cost')) && /USD [\d,]+/.test(await p.getByTestId('state-landed-cost').innerText()))
+await open('/network')
+ok('Links shown folds and starts open', await isOpen('network-links'))
+await p.getByTestId('fold-network-links').click()
+await p.getByRole('link', { name: 'Skip the picture and go to the table of links' }).focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(400)
+ok('the link to the table of links opens it again', await isOpen('network-links'))
+await open('/configuration')
+const order = await p.locator('.page .fold-toggle').evaluateAll((bs) => bs.map((b) => b.dataset.testid.slice(5).split(':')[0]))
+ok('Configuration: Performance check is last, and the first section is the open one', order.at(-1) === 'performance' && order[0] === 'setting' && (await p.locator('.page .fold-toggle').first().getAttribute('aria-expanded')) === 'true' && !(await isOpen('performance')), order.join(','))
+await open('/market/country/CN')
+const heads = await p.locator('[data-testid="country-partners"] > header').evaluateAll((hs) => hs.map((h) => ({ h: h.getBoundingClientRect().height, details: h.querySelectorAll('details').length, text: h.innerText.replace(/\s+/g, ' ') })))
+ok('Country: a partners header is title, year and total on one line; source and details are inside', heads.length > 0 && heads.every((h) => h.details === 0 && h.h <= 40 && /by partner \d{4} · total /i.test(h.text)), JSON.stringify(heads[0]))
+
+// every column in view at 1440, as for the supplier table
+for (const [path, last] of [['/comparison', 'Sanctions'], ['/master', 'Version']]) {
+  await open(path)
+  const fit = await p.locator('.page .table-wrap').filter({ has: p.locator('th', { hasText: last }) }).first().evaluate((w, last) => {
+    const r = w.getBoundingClientRect(); const ths = [...w.querySelectorAll('thead th')]
+    return { over: w.scrollWidth - w.clientWidth, down: w.scrollHeight - w.clientHeight, rows: w.querySelectorAll('tbody tr:not([hidden])').length, named: ths.some((t) => t.textContent.includes(last)), cut: ths.filter((t) => t.getBoundingClientRect().right > r.right + 1).map((t) => t.textContent) }
+  }, last)
+  ok(`${path} at 1440: every column in view with no sideways scroll, ${last} included`, fit.over <= 1 && fit.named && fit.cut.length === 0, JSON.stringify(fit))
+  if (path === '/comparison') ok('Comparison: with 10 rows or fewer, no row is cut off by an inner scroll area', fit.rows <= 10 && fit.down <= 1, JSON.stringify(fit))
+}
+
 const real = errors.filter((e) => !/401|403|React Router Future/.test(e))
 ok('no page errors', real.length === 0, real.slice(0, 3).join(' | '))
 await resetStores()

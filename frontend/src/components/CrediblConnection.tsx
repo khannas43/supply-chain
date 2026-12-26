@@ -6,12 +6,19 @@ import { DataTable } from './DataTable'
 import { NotDelivered } from './NotDelivered'
 import { FEEDS, useFeedLoss } from '../prototype/feedloss'
 import { SPECS, runSync, useSync } from '../prototype/sync'
+import { crediblWord } from '../data/credibl/store'
+import { datasetRow, storedStamp } from '../data/credibl/versions'
+import { useExtras } from '../data/credibl/extras'
+import { useC09 } from '../data/credibl/c09'
+import { connectedCount, productLabelFor, productState, stateWords } from '../data/wording'
 
 // PF-02: how Credibl data reaches the platform, per product, and what the last pull did.
 export function CrediblConnection() {
   const { user, can } = useAuth()
   const sync = useSync()
   useFeedLoss() // re-render when a feed is lost or restored
+  useExtras(); useC09() // some stored answers arrive after first paint
+  const pulled = FEEDS.filter((f) => crediblWord(f.code) !== 'Sample' && productState(f.code) === 'connected')
   const [open, setOpen] = useState('C-04')
   const [result, setResult] = useState<string | null>(null)
   const spec = SPECS[open]
@@ -19,8 +26,23 @@ export function CrediblConnection() {
 
   return (
     <Fold id="credibl-connection">
-      <header><h2>Credibl connection</h2><span className="muted small">{FEEDS.filter((f) => f.delivered).length} of {FEEDS.length} products delivered · simulated pull</span></header>
-      <p className="muted small" style={{ marginTop: 0 }}>Each Credibl product is pulled on its own schedule and its fields are mapped onto the platform's own. Records that cannot be mapped go to the quarantine on Source health. Prototype: a pull is simulated with representative counts and illustrative payloads; the Credibl sandbox and real payloads are still to come (CQ-21, CQ-22).</p>
+      <header><h2>Credibl connection</h2><span className="muted small">{connectedCount(FEEDS.map((f) => f.code))} of {FEEDS.length} products connected</span></header>
+      {pulled.length > 0 && (
+        <>
+          <h3 style={{ fontSize: 14, margin: '0 0 4px' }}>Pulled from Credibl</h3>
+          <div className="table-wrap" data-testid="cc-pulled">
+            <DataTable>
+              <thead><tr><th data-info="dqProduct">Product</th><th data-info="result">Answers</th><th data-info="lastPull">Last pulled</th><th data-info="datasetVersion">Dataset version</th></tr></thead>
+              <tbody>{pulled.map((f) => {
+                const at = storedStamp(f.code)?.fetched
+                return <tr key={f.code}><td><strong>{f.code}</strong> <span className="small">{f.label}</span></td><td><span className="badge b-ok">{productLabelFor(f.code)}</span></td><td className="small">{at ? formatTime(at) : '–'}</td><td className="small">{datasetRow(f.code)?.dataset ?? '–'}</td></tr>
+              })}</tbody>
+            </DataTable>
+          </div>
+        </>
+      )}
+      <h3 style={{ fontSize: 14, margin: '8px 0 4px' }}>Demonstration</h3>
+      <p className="muted small" style={{ marginTop: 0 }}>How a scheduled pull, its field mapping and the quarantine on Source health will work. The pull here is simulated, with representative counts and illustrative payloads (CQ-21, CQ-22); it changes nothing that Credibl sent.</p>
       <div className="row">
         <button className="btn primary" disabled={!can('data.import')} onClick={() => { const r = runSync(user.name); setResult(`${r.ok} feeds pulled, ${r.failed} failed${r.failed ? '; last-known values kept for those' : ''}.`) }}>Run a pull now</button>
         {!can('data.import') && <span className="muted small">Your role can read this but not run a pull.</span>}
@@ -60,7 +82,7 @@ export function CrediblConnection() {
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, marginTop: 8 }}>
         {!spec.endpoint ? (
-          <p className="muted" data-testid="cc-undelivered">{spec.note ?? 'Not in draft v0.1 (not delivered)'}</p>
+          <p className="muted" data-testid="cc-undelivered">{productState(open) === 'not_delivered' || !spec.note ? stateWords(open) : spec.note}</p>
         ) : (
           <>
         <div>

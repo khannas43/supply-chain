@@ -14,14 +14,15 @@ const rowsOf = () => p.locator('table.rank tbody tr:not([hidden])')
 const names = async () => (await rowsOf().locator('td:nth-child(2) a').allInnerTexts()).map((t) => t.trim())
 const first = async () => (await rowsOf().locator('td:first-child').allInnerTexts()).map((t) => t.trim())
 const status = async () => (await p.getByTestId('cmp-status').innerText()).replace(/\s+/g, ' ').trim()
-const pager = async () => (await p.locator('.pager [role=status]').first().innerText()).trim()
+// CHANGED (expected, not loosened): a table of 10 rows or fewer shows no paging bar (page clean-up, 26 Dec), so the count is read from the filter bar; "" if a bar shows.
+const counted = async () => ((await p.locator('.pager').count()) ? '' : (await p.locator('#fold-comparison-ranking').innerText()).match(/Showing (\d+ of \d+) suppliers/)?.[1] ?? 'no count')
 const addBy = async (id) => { await p.selectOption('select[aria-label="Add a supplier"]', id); await p.waitForTimeout(250) }
 
 // ===== A. the default six: all six are in the one table =====
 await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr')
 {
   ok('A the default six selected suppliers show six rows (no separate "Not ranked" table)', (await rowsOf().count()) === 6 && (await p.locator('h2', { hasText: 'Not ranked' }).count()) === 0)
-  ok('A the pager counts every selected supplier: "1 to 6 of 6"', (await pager()) === '1 to 6 of 6')
+  ok('A the filter bar counts every selected supplier, "6 of 6", and six rows need no paging bar', (await counted()) === '6 of 6')
   const n = await names()
   // CHANGED (expected, not loosened): before, only these four rows showed and the other two were in a separate table below
   // CHANGED (expected, not loosened): the client said a sanctions match must not remove a supplier, so Dnepr (a match) is now ranked fifth, with a flag, and only Fergana is not scored
@@ -60,7 +61,7 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
 // ===== C. add: the message, the position, the highlight =====
 {
   await addBy('O')
-  ok('C seven selected suppliers show seven rows, and the pager reads "1 to 7 of 7"', (await rowsOf().count()) === 7 && (await pager()) === '1 to 7 of 7')
+  ok('C seven selected suppliers show seven rows, and the filter bar reads "7 of 7"', (await rowsOf().count()) === 7 && (await counted()) === '7 of 7')
   ok('C the message says where the new supplier ranks: "Meseta Tungsten Works added: ranked 3 of 6."', /^Meseta Tungsten Works added: ranked 3 of 6\./.test(await status()), await status())
   ok('C the message sits in a live region (aria-live polite, role status) so a screen reader announces it', (await p.getByTestId('cmp-status').getAttribute('aria-live')) === 'polite' && (await p.getByTestId('cmp-status').getAttribute('role')) === 'status')
   ok('C Meseta is placed by its own score among the ranked rows (third), ahead of the unranked one', (await names()).slice(0, 6).join() === 'Ardenne Tungsten Refining,Costa Alta Mining,Meseta Tungsten Works,Eyre Basin Tungsten,Bao Viet Tungsten,Dnepr Metallurgical' && (await first()).join() === '1,2,3,4,5,6,–')
@@ -78,7 +79,7 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
 
   await addBy('R')
   ok('C adding a supplier that is short of data says so: "Siam Carbide Powders added, listed but not scored: missing data (5 of 9 metrics)."', /^Siam Carbide Powders added, listed but not scored: missing data \(5 of 9 metrics\)\./.test(await status()), await status())
-  ok('C eight rows, the pager reads "of 8", and the new unranked row is the last one', (await rowsOf().count()) === 8 && (await pager()) === '1 to 8 of 8' && (await names()).at(-1) === 'Siam Carbide Powders')
+  ok('C eight rows, the filter bar reads "8 of 8", and the new unranked row is the last one', (await rowsOf().count()) === 8 && (await counted()) === '8 of 8' && (await names()).at(-1) === 'Siam Carbide Powders')
   const r = (await p.getByTestId('cmp-row-R').innerText()).replace(/\s+/g, ' ')
   ok('C its row shows "Not scored: missing data", the reason and "Missing:" with the metrics it lacks (producer capacity and mine life, conflict, tariff, site hazard)', /Not scored: missing data/.test(r) && /Missing: producer capacity and mine life, quoted lead time|Missing: producer capacity and mine life/.test(r) && /conflict intensity at origin/.test(r) && /site hazard exposure/.test(r), r)
   await addBy('Q')
@@ -88,7 +89,7 @@ await p.goto(as('/comparison', A)); await p.waitForSelector('table.rank tbody tr
   await p.getByRole('button', { name: 'Remove Andean Peak Resources from the selection' }).click(); await p.waitForTimeout(250)
   ok('C removing says "Andean Peak Resources removed." and the row is gone', (await status()) === 'Andean Peak Resources removed.' && (await rowsOf().count()) === 8 - 0 && !(await names()).includes('Andean Peak Resources'))
   await p.getByRole('button', { name: 'Remove Siam Carbide Powders from the selection' }).click(); await p.waitForTimeout(250)
-  ok('C and removing another: seven rows, "of 7"', (await status()) === 'Siam Carbide Powders removed.' && (await rowsOf().count()) === 7 && (await pager()) === '1 to 7 of 7')
+  ok('C and removing another: seven rows, "7 of 7"', (await status()) === 'Siam Carbide Powders removed.' && (await rowsOf().count()) === 7 && (await counted()) === '7 of 7')
   ok('C no row is highlighted after a removal', (await p.locator('table.rank tbody tr.just-added').count()) === 0)
 }
 

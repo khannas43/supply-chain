@@ -94,8 +94,6 @@ export function Configuration() {
       </PageHead>
       <div className="notice info" role="note">Values here are proposals. They stay changeable until the specialists and the client confirm them (see the open queries log).</div>
 
-      <PerformanceCheck />
-
       <Group title="Comparison cap" current={s.comparisonLimit == null ? 'No cap' : `${s.comparisonLimit} suppliers`} editable={editable}
         error={capErr} dirty={capDirty}
         onSave={() => setComparisonCap(capOn ? (draftCap as number) : null, by)} onProposed={() => { setCapOn(false); setCapVal(String(CAP_MIN)) }} atProposed={!capOn && s.comparisonLimit == null}
@@ -220,6 +218,8 @@ export function Configuration() {
         )}
         <p className="muted small" style={{ marginBottom: 0 }}>This prototype keeps the log in the browser. The build stores it server-side as an immutable audit record (NFR-06).</p>
       </Fold>
+
+      <PerformanceCheck />
     </div>
   )
 }

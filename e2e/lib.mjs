@@ -30,9 +30,15 @@ export async function launch({ folds = 'open' } = {}) {
   return browser
 }
 
+// every answer of 500 or more that a devPage received: a failed "no page errors" check names them
+const serverErrors = []
+
 export function reporter() {
   const results = []
-  const ok = (name, cond, extra = '') => { results.push([!!cond, name]); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`) }
+  const ok = (name, cond, extra = '') => {
+    if (!cond && /page error/i.test(name) && serverErrors.length) extra = `${extra}${extra ? ' | ' : ''}server: ${serverErrors.join('; ')}`
+    results.push([!!cond, name]); console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`)
+  }
   const finish = async (browser) => {
     await browser?.close()
     const failed = results.filter((r) => !r[0])
@@ -49,6 +55,7 @@ export async function devPage(browser) {
   const page = await ctx.newPage()
   await page.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'dev' } }))
   const errors = []
+  page.on('response', (r) => r.status() >= 500 && serverErrors.push(`${r.request().method()} ${new URL(r.url()).pathname} -> ${r.status()}`))
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => m.type() === 'error' && !/404|favicon/i.test(m.text()) && errors.push(m.text()))
   return { ctx, page, errors }

@@ -5,7 +5,8 @@ import { useSyncExternalStore } from 'react'
 import { OFFLINE_PROTOTYPE, onRescope, enqueue, latest, loadLive, nextId, prepareWrite, registerStore, saveLive, syncStore, type OutboxItem } from './net'
 import { ruleFor } from './licence'
 import { isEmergingStage } from '../data/stage'
-import { SANCTIONS_PRODUCT, standInLabel } from '../data/products'
+import { SANCTIONS_PRODUCT } from '../data/products'
+import { standInWords } from '../data/wording'
 import { aptContentStatement } from './reference'
 import { joinParts } from '../data/text'
 import { crediblStamp, type CrediblVersionStamp } from '../data/credibl/versions'
@@ -14,7 +15,7 @@ import { lossOf, lostCodes } from './feedloss'
 import { getSettingsSnapshot } from './settings'
 import { packEvents, type PackEvent } from './pilot'
 import {
-  CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_FLAG_LABEL, SANCTIONS_STAND_IN_NOTE, STATUS_LABEL, isSanctionsFlagged, sanctionsFlagOf, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, type PriceUsed, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
+  CONFIG, DATA_BASIS_LABEL, DEFAULT_WEIGHTS, SANCTIONS_FLAG_LABEL, SANCTIONS_UNAVAILABLE_NOTE, STATUS_LABEL, isSanctionsFlagged, sanctionsFlagOf, STAND_IN_NOTE, activeDataBasis, excludedByBasis, isStandIn, notAvailableLabel, undeliveredIn, withDataBasis, type DataBasis, type PriceUsed, confidenceOf, qualFor, DIMS, METRICS, PROFILES, SUPPLIER_BY_ID, compare, metricScore, metricStale, quoteOf, ratingOf, robustness, taxonomyVersionInForce, tradeoffSummary,
   type Dim, type PriceBasis, type Requirement, type Scenario,
 } from './data'
 import { packScreening, type PackScreening } from '../data/credibl/c09'
@@ -46,7 +47,7 @@ export interface PackData {
   simulatedEvents?: PackEvent[]
   confidence: string
   // what the price score was measured against, so a reissued pack says which reference was used. Packs issued before this was recorded used the placeholder and have no entry.
-  // which values could enter a score: stand-ins for products not yet delivered, or delivered data only. Packs issued before this was recorded included the stand-ins and have no entry.
+  // which values could enter a score: invented stand-ins, or delivered data only. Packs issued before this was recorded included the stand-ins and have no entry.
   dataBasis?: { basis: DataBasis; label: string; notice: string; standIns: string[]; leftOut: string[] }
   priceReference?: { basis: PriceBasis; used: PriceUsed; usdPerT: number; label: string; detail: string; quotes: number; notice: string; asOf?: string; source?: string }
   // the rules in force when the pack was built, so a historical decision can be reproduced (NFR-04)
@@ -103,7 +104,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
       metrics: METRICS.map((m) => {
         const v = metricScore(s, m.id)
         const rule = ruleFor(m.licence)
-        return { c07: isC07Derived(m.product) || undefined, label: m.label, standIn: standInLabel(m.product) ?? undefined, notAvailable: excludedByBasis(m) ? notAvailableLabel(m.product) : undefined, score: v, rating: ratingOf(v), representative: isRepresentativeMetric(m) || undefined, source: isRepresentativeMetric(m) ? REPRESENTATIVE_SOURCE : m.source, asOf: isRepresentativeMetric(m) ? '' : m.asOf, licence: isRepresentativeMetric(m) ? '' : m.licence, tier: rule.tier, exportable: rule.exportable, stale: !isRepresentativeMetric(m) && (metricStale(m) || !!lossOf(m.product)) }
+        return { c07: isC07Derived(m.product) || undefined, label: m.label, standIn: standInWords(m.product)?.text, notAvailable: excludedByBasis(m) ? notAvailableLabel(m.product) : undefined, score: v, rating: ratingOf(v), representative: isRepresentativeMetric(m) || undefined, source: isRepresentativeMetric(m) ? REPRESENTATIVE_SOURCE : m.source, asOf: isRepresentativeMetric(m) ? '' : m.asOf, licence: isRepresentativeMetric(m) ? '' : m.licence, tier: rule.tier, exportable: rule.exportable, stale: !isRepresentativeMetric(m) && (metricStale(m) || !!lossOf(m.product)) }
       }),
     }
   })
@@ -119,8 +120,8 @@ function buildPackOnBasis(args: PackArgs): PackData {
     if (qualFor(a.supplier, req.form) !== 'qualified') gaps.push(`${a.supplier.name}: qualification for ${req.form} is ${qualFor(a.supplier, req.form).replace('_', ' ')}.`)
   }
   gaps.push(basis === 'delivered_only'
-    ? joinParts([`Data basis: delivered data only. Left out of every score: ${leftOut.join('; ')}`, SANCTIONS_STAND_IN_NOTE])
-    : joinParts([`Data basis: demonstration. These scores include stand-in values for products not yet delivered: ${standIns.join('; ')}. ${STAND_IN_NOTE}`, `Sanctions screening (${SANCTIONS_PRODUCT}) is also a stand-in`]))
+    ? joinParts([`Data basis: delivered data only. Left out of every score: ${leftOut.join('; ')}`, SANCTIONS_UNAVAILABLE_NOTE])
+    : joinParts([`Data basis: demonstration. These scores include invented stand-in values: ${standIns.join('; ')}. ${STAND_IN_NOTE}`, `Sanctions screening (${SANCTIONS_PRODUCT}) is also a stand-in`]))
   gaps.push('Ownership exposure is not screened (named-entity sanctions screening only).')
   gaps.push('Conflict scores use an annual baseline and may be stale between releases.')
   for (const code of lostCodes()) gaps.push(`Credibl feed ${code} was lost when this pack was built: the values from it are last-known and marked stale.`)
@@ -154,7 +155,7 @@ function buildPackOnBasis(args: PackArgs): PackData {
       'Scores support the decision; they do not predict supply loss. The pack supports, and does not replace, the client’s own procurement and due-diligence processes.',
     ],
     confidence: 'Each metric carries its source and date in section 7; quoted prices carry the quote date. Confidence is Lower where the price is indicative, a cost input is unknown, the quote used a client-supplied exchange rate, or under 85% of metrics have data.',
-    dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: joinParts([STAND_IN_NOTE, basis === 'delivered_only' && SANCTIONS_STAND_IN_NOTE]), standIns, leftOut },
+    dataBasis: { basis, label: DATA_BASIS_LABEL[basis], notice: joinParts([STAND_IN_NOTE, basis === 'delivered_only' && SANCTIONS_UNAVAILABLE_NOTE]), standIns, leftOut },
     priceReference: { basis: ref.basis, used: ref.used, usdPerT: ref.usdPerT, label: ref.label, detail: ref.detail, quotes: ref.quotes, notice: ref.notice, asOf: ref.asOf, source: ref.source },
     rules: { ...getSettingsSnapshot(), taxonomyVersion: taxonomyVersionInForce() },
     crediblVersions: crediblStamp(shownLines(all.map((a) => ({ id: a.supplier.id, name: a.supplier.name, country: a.supplier.country })), req.delivery)),

@@ -175,6 +175,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow-sm); }
 .card > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 8px; }
 .card > header h2 { font-size: 15.5px; }
+.foldcard > header { cursor: pointer; }
+/* a folded card is one compact line, the title and its chevron centred */
+.foldcard.folded { padding-top: 8px; padding-bottom: 8px; }
+.foldcard.folded > header { margin-bottom: 0; align-items: center; }
 .card > header .fold-toggle { margin-left: auto; flex: none; min-width: 32px; min-height: 32px; padding: 0; align-self: center; }
 .grid { display: grid; gap: 14px; }
 .grid.tiles { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -629,10 +633,20 @@ table.stick2 tbody tr.sel td:nth-child(-n+2) { background-image: linear-gradient
 /* The representative suppliers' table fits 1440 with its default columns: headers wrap, cells are a little tighter, and a header's "i" stays on its first line. */
 table.fit th, table.fit td { padding-left: 8px; padding-right: 8px; }
 table.fit thead th { white-space: normal; letter-spacing: .02em; }
+table.fit td .btn { white-space: nowrap; }
 table.fit thead th .thbtn, table.fit thead th .infotip { vertical-align: top; }
 table.fit.stick2 th:nth-child(2), table.fit.stick2 td:nth-child(2) { min-width: 140px; }
 table.fit thead th[data-col="capacity"] { position: relative; padding-right: 28px; }
 table.fit thead th[data-col="capacity"] .infotip { position: absolute; top: 8px; right: 5px; margin: 0; }
+
+/* The ranking fits 1440 with every column in view: narrow heat cells, a wider Overall with its reason on two lines (the whole of it is under "Why?"). */
+table.fit.rank td.heat, table.fit.rank td.na { min-width: 68px; }
+table.fit.rank td.col-overall { min-width: 160px; }
+table.fit.rank thead th { padding-left: 6px; padding-right: 6px; }
+table.fit.rank th:last-child, table.fit.rank td:last-child { min-width: 72px; max-width: 110px; white-space: normal; }
+table.fit.rank td.col-overall .why-line { max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.filters .field > label.row { min-height: 36px; flex-wrap: nowrap; white-space: nowrap; } /* a tick box sits level with the pick lists beside it */
+.filters .field > label.row input[type="checkbox"] { width: auto; padding: 0; }
 
 @media print { .infotip { display: none; } } /* a printed pack reads as before */
 

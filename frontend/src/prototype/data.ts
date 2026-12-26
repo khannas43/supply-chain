@@ -131,8 +131,8 @@ export const STAND_IN_NOTE = 'Stand-in values are invented and shown for layout 
 export const DATA_BASIS_UNRECORDED = 'Data basis not recorded; stand-ins were included.'
 /** Said wherever the screening status is shown as not available: no flag can be shown, and that is not "clear". */
 export const SANCTIONS_KNOCKOUT_NOTE = 'No sanctions flag can be shown on this basis, and this is not "clear". A match, when screened, is a flag only: the supplier stays in the ranking.'
-/** The whole statement for the delivered-data basis. */
-export const SANCTIONS_STAND_IN_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not delivered, so its status shows as Screening not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
+/** What the screens say on the delivered-data basis. */
+export const SANCTIONS_UNAVAILABLE_NOTE = `Sanctions screening (${SANCTIONS_PRODUCT}) is not used on this basis, so its status shows as Screening not available on this basis. ${SANCTIONS_KNOCKOUT_NOTE}`
 let dataBasis: DataBasis = 'demonstration'
 export const setDataBasis = (b: DataBasis) => { dataBasis = b }
 export const activeDataBasis = (): DataBasis => dataBasis

@@ -1,3 +1,4 @@
+import { Fold } from '../components/Fold'
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../components/DataTable'
@@ -7,11 +8,13 @@ import {
   DATA_BASIS_LABEL, DIMS, METRICS, SANCTIONS_FLAG_LABEL, SANCTIONS_KNOCKOUT_NOTE, STAND_IN_NOTE, sanctionsFlagOf, sanctionsShownAsUnavailable, undeliveredIn, RATING_LABEL, dimensionScore, qualFor, isEmerging, landedCost, excludedByBasis, metricDim, metricFreshness, metricScore, metricStale, priceReference, quoteOf, ratingOf, registryCompleteness, usd,
   type C09Flag, type Dim, type Qualification, type Rating, type Rmi, type Sanctions, type SanctionsFlag, type Supplier, assayPct,
 } from './data'
-import { FLAG_WORD } from '../data/credibl/c09'
+import { FLAG_WORD, useC09 } from '../data/credibl/c09'
 import { datesText, joinParts } from '../components/SourceLine'
 import { aptContentStatement } from './reference'
 import { ConversionWorking } from '../components/ConversionWorking'
-import { SANCTIONS_PRODUCT, deliveryLabel, notAvailableLabel, standInLabel } from '../data/products'
+import { SANCTIONS_PRODUCT, notAvailableLabel } from '../data/products'
+import { standInWords, stateWords } from '../data/wording'
+import { useExtras } from '../data/credibl/extras'
 import { isC07Derived, useC07Numbers } from './c07'
 import { registryMatch } from '../data/credibl/registry'
 import { useSelection } from './selection'
@@ -48,7 +51,7 @@ export function RegistryMatch({ s }: { s: Supplier }) {
     : <span className="muted small" title="No registry record has this supplier's name in this supplier's country">No registry match</span>
 }
 
-import { crediblWord } from '../data/credibl/store'
+import { crediblLabel, crediblWord } from '../data/credibl/store'
 export const RepresentativeBadge = () => <span className="badge b-sim" title="Invented data shaped like the Credibl and client inputs">Representative</span>
 
 const QUAL: Record<Qualification, [string, string]> = {
@@ -57,10 +60,11 @@ const QUAL: Record<Qualification, [string, string]> = {
 export const QualBadge = ({ value }: { value: Qualification }) => <span className={`badge ${QUAL[value][0]}`}>{QUAL[value][1]}</span>
 
 const SANC: Record<Sanctions, [string, string]> = { clear: ['b-ok', 'Clear'], review: ['b-warn', 'Review'], match: ['b-bad', 'Match'] }
-/** Marks a value whose product the firm has not delivered. Always shown, on either data basis. Renders nothing for a delivered product. */
+/** Marks an invented value: its product is connected but not used in the score, not connected, or not delivered. Always shown, on either data basis. Renders nothing for a product the score uses. */
 export function StandInBadge({ product }: { product: string }) {
-  const label = standInLabel(product)
-  return label ? <span className="badge b-sim" title="Credibl has not delivered this product. The value shown is invented, for layout only.">{label}</span> : null
+  useExtras(); useC09() // these products arrive after first paint
+  const w = standInWords(product)
+  return w ? <span className="badge b-sim" title={w.title}>{w.text}</span> : null
 }
 /** One line saying which data basis the scores on this screen use. The basis is chosen on Comparison and every screen follows it. */
 export function DataBasisNote() {
@@ -72,7 +76,7 @@ export function DataBasisNote() {
   )
 }
 /** What a screen shows where the data basis leaves a value out. */
-export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only">{notAvailableLabel(product)}</span>
+export const NotAvailable = ({ product }: { product: string }) => <span className="badge b-neutral" title="Left out: this data basis does not use its product">{notAvailableLabel(product)}</span>
 /** The sanctions status is a stand-in until C-09 is delivered. On the delivered-data basis it is shown as not available, never as clear. */
 const C09_CLASS: Record<C09Flag, string> = { listed: 'b-bad', needs_check: 'b-warn', clear: 'b-ok', not_screened: 'b-neutral', cleared: 'b-ok' }
 /** The result of Credibl's C-09 screening for a supplier that was checked: Listed (red flag), Needs a check, No match or Not screened. Never a removal. */
@@ -80,7 +84,7 @@ export const C09Badge = ({ id, flag }: { id: string; flag: C09Flag }) => (
   <span className={`badge ${C09_CLASS[flag]}`} data-testid={`c09-result-${id}`} data-flag={flag} title="Credibl C-09 screening against the US, UK and EU lists. Ownership chains, people and addresses are not screened. The supplier stays in the ranking.">{flag === 'listed' ? '⚑ ' : flag === 'needs_check' ? '⚑ ' : flag === 'cleared' ? '✓ ' : ''}{FLAG_WORD[flag]}</span>
 )
 export const SanctionsBadge = ({ value, s }: { value: Sanctions; s?: { id: string; c09Flag?: C09Flag; note?: string } }) => s?.c09Flag ? <C09Badge id={s.id} flag={s.c09Flag} /> : sanctionsShownAsUnavailable()
-  ? <span className="badge b-neutral" title="Left out because its product is not delivered and the data basis is delivered data only. This is not clear.">Screening not available · {SANCTIONS_PRODUCT}</span>
+  ? <span className="badge b-neutral" title="Left out: this data basis does not use its product. This is not clear.">Screening not available · {SANCTIONS_PRODUCT}</span>
   : <span className={`badge ${SANC[value][0]}`} title="Named-entity screening only; ownership is not screened">{SANC[value][1]}</span>
 /** The sanctions flag beside a supplier's name. A match or possible match is a red or amber flag with an icon (never colour alone); where screening is not delivered it says "Screening not available", never a flag and never clear. A clear supplier shows nothing. */
 const FLAG_CLASS: Record<SanctionsFlag, string> = { match: 'b-bad', possible: 'b-warn', not_screened: 'b-neutral', clear: '', unavailable: 'b-neutral' }
@@ -91,7 +95,7 @@ export function SanctionsFlagChip({ s, always = false }: { s: { id: string; sanc
   const title = f === 'match' ? 'A named-entity sanctions match. The supplier stays in the ranking; the flag is for the people deciding to weigh. Ownership is not screened.'
     : f === 'possible' ? 'A possible named-entity match awaiting review. The supplier stays in the ranking.'
     : f === 'not_screened' ? 'Added in the Supplier Master and not screened yet. Not a flag and not clear.'
-    : f === 'unavailable' ? `Screening (${SANCTIONS_PRODUCT}) is not delivered on this data basis, so no flag can be shown. This is not "clear".` : 'No named-entity match found. Ownership is not screened.'
+    : f === 'unavailable' ? `Screening (${SANCTIONS_PRODUCT}) is not used on this data basis, so no flag can be shown. This is not "clear".` : 'No named-entity match found. Ownership is not screened.'
   return <span className={`badge sanc-flag ${FLAG_CLASS[f]}`} data-testid={`sanc-flag-${s.id}`} data-flag={f} title={title}>{FLAG_ICON[f]}{SANCTIONS_FLAG_LABEL[f]}</span>
 }
 
@@ -138,7 +142,7 @@ export function MetricTable({ s, dim }: { s: Supplier; dim?: Dim }) {
                 <td>{left ? <NotAvailable product={m.product} /> : v == null ? <span className="badge b-neutral">Unknown</span> : <RagBadge rating={ratingOf(v)} score={c07Numbers || !isC07Derived(m.product) ? v : undefined} />}</td>
                 <td>{v == null ? <span className="muted">–</span> : <OriginBadge o={originOfMetric(m)} />}</td>
                 <td className="small">
-                  {left ? <span className="muted">Left out of the score on the delivered-data basis. {deliveryLabel(undeliveredIn(m.product)[0])}.</span> : v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : isRepresentativeMetric(m) ? <span className="muted" data-testid="rep-source">{REPRESENTATIVE_SOURCE}</span> : (
+                  {left ? <span className="muted">Left out of the score on the delivered-data basis. {stateWords(undeliveredIn(m.product)[0])}.</span> : v == null ? <span className="muted">No data. A missing value is never treated as a good score.</span> : isRepresentativeMetric(m) ? <span className="muted" data-testid="rep-source">{REPRESENTATIVE_SOURCE}</span> : (
                     <>
                       {m.source}<br />
                       <span className="muted">{datesText({ product: m.product, asOf: m.asOf, refreshed: m.refreshed, rule: m.freshness })}</span>
@@ -165,7 +169,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
   const unk = (k: 'freight' | 'insurance' | 'handling') => lc.unknown.includes(k)
   const Unknown = () => <span className="badge b-warn">Unknown: excluded from the total</span>
   return (
-    <div className="card">
+    <Fold id="landed-cost" state={usd(lc.total)}>
       <header><h2>Landed cost build-up</h2>{lc.indicative ? <span className="badge b-warn">Indicative</span> : <span className="badge b-ok">Quoted</span>}</header>
       <dl className="kv" style={{ gridTemplateColumns: '200px 1fr' }}>
         <dt>Goods</dt><dd>{usd(lc.goods)}</dd>
@@ -190,7 +194,7 @@ export function CostBuildUp({ s }: { s: Supplier }) {
         </p>
       )}
       <p className="muted small" style={{ marginBottom: 0 }}>{joinParts([lc.note, lc.indicative && ref.notice, 'Costs not supplied, such as financing or storage, are not estimated'])}</p>
-    </div>
+    </Fold>
   )
 }
 
@@ -202,7 +206,7 @@ export function SupplierDrawer({ s, dim, onClose }: { s: Supplier; dim?: Dim; on
   const score = dim ? dimensionScore(s, dim, requirement.volumeT, undefined, ref) : null
   return (
     <Drawer title={d ? `${s.name}: ${d.label}` : s.name} onClose={onClose}>
-      <div className="row">{s.fromCredibl ? <span className="badge b-ok">{`Credibl ${crediblWord('C-05')}: C-05`}</span> : <RepresentativeBadge />}{isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}</div>
+      <div className="row">{s.fromCredibl ? <span className="badge b-ok">{crediblLabel(crediblWord('C-05'), 'C-05')}</span> : <RepresentativeBadge />}{isEmerging(s) && <span className="badge b-live">Emerging supplier</span>}</div>
       {d && (
         <div className="row">
           <RagBadge rating={ratingOf(score)} score={score} />

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { SCREEN_VIEW, ROLE_LABEL, type Role, type ScreenId } from '../auth/roles'
-import { DEFAULT_REQUIREMENT, DEFAULT_SCENARIO, DEFAULT_WEIGHTS, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, SUPPLIERS, type DataBasis, type Dim, type PriceBasis, type Requirement, type Scenario } from './data'
+import { DEFAULT_REQUIREMENT, DEFAULT_SCENARIO, DEFAULT_WEIGHTS, SANCTIONS_UNAVAILABLE_NOTE, STAND_IN_NOTE, SUPPLIERS, type DataBasis, type Dim, type PriceBasis, type Requirement, type Scenario } from './data'
 import { SRC } from './market'
 import { buildGraph } from './netgraph'
 import { NETWORK_LABEL } from './network'
@@ -50,7 +50,7 @@ export const STEPS: StoryStep[] = [
     caption: 'The twenty candidate suppliers, each with a rating that is indicative. Pick any to compare. The supplier records and their metrics are invented.',
     evidence: () => [
       { what: 'Supplier records, metrics and quotes', basis: 'Representative', source: 'Invented candidate list, shaped like the client’s and the data supplier’s inputs', asOf: '2026-11-20 (quote date)', licence: INVENTED },
-      { what: 'Sanctions screening', basis: 'Representative', source: 'Stand-in: the sanctions product is not delivered', asOf: NONE, licence: INVENTED, note: SANCTIONS_STAND_IN_NOTE },
+      { what: 'Sanctions screening', basis: 'Representative', source: 'Stand-in: the sanctions product is not used in this score', asOf: NONE, licence: INVENTED, note: SANCTIONS_UNAVAILABLE_NOTE },
       { what: 'Registry link', basis: 'Real', source: 'A candidate links to the registry only on a genuine name and country match', asOf: published('C-05'), licence: 'As the registry sample states', note: 'None of the candidates matches today, so none is linked.' },
     ] },
   { n: 3, stage: 'Map', title: 'How they connect', screen: 'MS20', path: '/network', products: ['C-05', 'C-03'],

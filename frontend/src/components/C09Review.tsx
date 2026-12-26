@@ -1,5 +1,5 @@
 import { Fold } from './Fold'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from './DataTable'
 import { crediblBadge } from '../data/credibl/store'
@@ -10,7 +10,7 @@ import { formatTime } from './ui'
 
 type Filter = 'open' | 'done' | 'all'
 
-function Row({ m, editable }: { m: Match; editable: boolean }) {
+function Row({ m, editable, ...tr }: { m: Match; editable: boolean } & ComponentProps<'tr'>) {
   const [why, setWhy] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -22,7 +22,7 @@ function Row({ m, editable }: { m: Match; editable: boolean }) {
   const hits = m.screening.hits ?? []
   const decidable = m.state === 'needs_review'
   return (
-    <tr data-testid={`c09-review-${m.id}`} data-state={m.state}>
+    <tr {...tr} data-testid={`c09-review-${m.id}`} data-state={m.state}>
       <td><strong>{supplier?.name ?? m.supplier_id}</strong><div className="muted small">{supplier?.country}</div></td>
       <td>{m.entity_name}<div className="muted small">{m.entity_country ?? ''} · {m.entity_id}</div></td>
       <td>{(m.basis ?? 'name').replace(/_/g, ' ')} · score {m.score ?? 'not given'}<div className="muted small">A name alone never confirms. Needs a person.</div></td>
@@ -47,7 +47,7 @@ function Row({ m, editable }: { m: Match; editable: boolean }) {
   )
 }
 
-function HitRow({ entity, hit, review, editable }: { entity: Entity; hit: Hit; review: HitReview | null; editable: boolean }) {
+function HitRow({ entity, hit, review, editable, ...tr }: { entity: Entity; hit: Hit; review: HitReview | null; editable: boolean } & ComponentProps<'tr'>) {
   const [why, setWhy] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -58,7 +58,7 @@ function HitRow({ entity, hit, review, editable }: { entity: Entity; hit: Hit; r
   }
   const state = review ? review.state : 'needs_review'
   return (
-    <tr data-testid={`c09-hit-${entity.entity_id}`} data-state={state}>
+    <tr {...tr} data-testid={`c09-hit-${entity.entity_id}`} data-state={state}>
       <td><strong>{entity.name}</strong><div className="muted small">{entity.country} · {entity.entity_id}</div></td>
       <td>{hit.listed_name_text?.text ?? 'Not given'}<div className="muted small">{(hit.list_id ?? '').replace(/_/g, ' ')} · {hit.authority ?? ''}{hit.listed_on ? ` · listed ${fmtDate(hit.listed_on)}` : ''}</div>
         <div className="muted small">{(hit.measures ?? []).map((m) => m.measure_text?.text).filter(Boolean).slice(0, 3).join('; ')}</div></td>

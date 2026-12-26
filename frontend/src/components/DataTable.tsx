@@ -106,7 +106,7 @@ type Props = ComponentProps<'table'> & {
   /** Data-row index to show and focus (first input or select) after add-row. */
   focusRowIndex?: number | null
   onFocusRowDone?: () => void
-  /** Leave out the page-size choice and the paging when there are this many rows or fewer (a small table in a panel). */
+  /** Leave out the page-size choice and the paging when there are this many rows or fewer. By default the smallest page size: all rows are in view anyway. */
   hidePagerUpTo?: number
   /** Adds the "Columns" button. A header with data-col (and data-col-label) may be hidden; data-col-off hides it at first. The name under which the choice is kept. */
   columnsKey?: string
@@ -114,7 +114,7 @@ type Props = ComponentProps<'table'> & {
   noFilterBar?: boolean
 }
 
-export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo, columnsKey, noFilterBar, ...rest }: Props) {
+export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo = PAGE_SIZES[0], columnsKey, noFilterBar, ...rest }: Props) {
   const kids = flat(children)
   const thead = kids.find((k) => k.type === 'thead')
   const tbody = kids.find((k) => k.type === 'tbody')
@@ -146,8 +146,8 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   // an edited row must not vanish while it is being typed in: an editable table keeps the rows that matched when the filter was last set
   const [kept, setKept] = useState<Set<string> | null>(null)
 
-  // the rows, each with a stable id
-  const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children).filter((r) => r.type === 'tr') : []), [tbody])
+  // the rows, each with a stable id. A row may be a component: it must pass the props it is given (data-rid, hidden) on to its <tr>
+  const rows = useMemo(() => (tbody ? flat((tbody.props as { children?: ReactNode }).children) : []), [tbody])
   // a row that only carries an "empty" message is not data: it is always shown and not counted
   const isMessage = (r: ReactElement) => flat((r.props as { children?: ReactNode }).children).some((c) => String((c.props as { className?: string }).className ?? '').split(' ').includes('empty'))
   const rowId = (r: ReactElement, i: number) => (r.key != null ? String(r.key) : `#${i}`)
@@ -273,7 +273,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
     const rid = ids[focusRowIndex] ?? String(focusRowIndex)
     const tr = tbodyRef.current?.querySelector(`tr[data-rid="${CSS.escape(rid)}"]`)
     const el = tr?.querySelector<HTMLElement>('input, select, textarea')
-    if (el) {
+    if (el && !el.closest('tr[hidden]')) { // a row on another page is focused once its page is showing
       el.focus()
       onFocusRowDone?.()
     }
@@ -340,11 +340,12 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   const display = [...order, ...all.filter((i) => !inOrder.has(i)), ...[...messageRows].filter((i) => rows[i])]
   const newRows = display.map((i) => {
     const row = cloneElement(rows[i], { 'data-rid': ids[i], hidden: !messageRows.has(i) && !visible.has(i) } as object)
-    return off.size && !messageRows.has(i) ? hideCells(row, flat((rows[i].props as { children?: ReactNode }).children)) : row
+    return off.size && rows[i].type === 'tr' && !messageRows.has(i) ? hideCells(row, flat((rows[i].props as { children?: ReactNode }).children)) : row
   })
   const shown = total === 0 ? '0' : `${from + 1} to ${Math.min(total, from + size)}`
   const others = kids.filter((k) => k !== thead && k !== tbody)
 
+  const pagerHidden = all.length <= hidePagerUpTo
   return (
     <>
       {choices.length > 0 && <ColumnsMenu columns={choices} shown={columns.shown}
@@ -358,15 +359,16 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
             {h.values.map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
         </label>)}
+        {!on && pagerHidden && <span className="muted small" data-testid="row-count">{total} rows</span>}
         {on && <><span className="small" role="status" data-testid="filter-count">Showing {total} of {all.length}</span><button type="button" className="btn" onClick={() => change(NO_FILTER)}>Clear filters</button></>}
       </div>}
-      <table {...rest}>
+      <table {...rest} data-rows={all.length}>
         {cloneElement(thead, undefined, ...newHead)}
         {cloneElement(tbody, { ref: tbodyRef } as object, ...newRows)}
         {others}
       </table>
       {on && total === 0 && <p className="empty" data-testid="filter-none">No row matches these filters.</p>}
-      {!(hidePagerUpTo != null && all.length <= hidePagerUpTo) && <div className="pager" role="group" aria-label="Table paging">
+      {!pagerHidden && <div className="pager" role="group" aria-label="Table paging">
         <label>Rows per page{' '}
           <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Rows per page">
             {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}

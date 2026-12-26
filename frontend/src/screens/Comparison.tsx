@@ -13,7 +13,7 @@ import {
 } from '../prototype/data'
 import { aptContentStatement } from '../prototype/reference'
 import { joinParts } from '../data/text'
-import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_STAND_IN_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
+import { DATA_BASIS_LABEL, METRICS, STATUS_LABEL, SANCTIONS_UNAVAILABLE_NOTE, STAND_IN_NOTE, excludedByBasis, undeliveredIn, type DataBasis } from '../prototype/data'
 import { OverallWhyPanel, WhyButton, WhyLine, overallWhy } from '../prototype/why'
 import { Coverage, RagBadge, SanctionsBadge, SanctionsFlagChip, SupplierDrawer } from '../prototype/parts'
 import { useQuotes } from '../prototype/quotes'
@@ -221,7 +221,7 @@ export function Comparison() {
         </div>
         {dataBasis === 'delivered_only' && (
           <div className="notice info" role="status" style={{ marginBottom: 8 }}>
-            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_STAND_IN_NOTE}
+            <strong>Left out of every score:</strong> {METRICS.filter(excludedByBasis).map((m) => `${m.label} (${undeliveredIn(m.product).join(', ')})`).join('; ')}. They count neither for nor against a supplier, and they are not counted in data completeness. {SANCTIONS_UNAVAILABLE_NOTE}
           </div>
         )}
 
@@ -240,8 +240,8 @@ export function Comparison() {
           </>
         )}
         {allRows.length + allUnranked.length > 0 && (
-          <div className="table-wrap table-scroll">
-            <DataTable noFilterBar className="rank">
+          <div className={rows.length + unranked.length > 10 ? 'table-wrap table-scroll' : 'table-wrap'}>
+            <DataTable noFilterBar className="rank fit">
               <thead>
                 <tr>
                   <th data-info="rank" data-col-fixed>#</th><th data-info="supplierName" data-col-fixed>Supplier</th><th data-info="landedCost">Total landed cost</th><th data-info="overallScore">Overall</th>
@@ -269,7 +269,7 @@ export function Comparison() {
                       {a.landed.unknown.length > 0 && <> <span className="badge b-warn" title={`Excludes ${a.landed.unknown.join(' and ')}, which the quote did not supply`}>Incomplete</span></>}
                       <div className="muted small">{a.landed.perTonneWo3 == null ? '–' : usd(a.landed.perTonneWo3)} per t WO₃</div>
                     </td>
-                    <td><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
+                    <td className="col-overall"><RagBadge rating={ratingOf(a.overall)} score={a.overall} /><WhyLine text={overallWhy(a.dims, a.overall)} id={`${a.supplier.id}-overall`} /><WhyButton title={`Why ${a.supplier.name} is rated this way`} id={a.supplier.id}><OverallWhyPanel dims={a.dims} overall={a.overall} weights={applied} coveragePct={Math.round(a.coverage * 100)} /></WhyButton></td>
                     {DIMS.map((d) => <Heat key={d.id} a={a} dim={d.id} onOpen={(s, dim) => setOpen({ s, dim })} />)}
                     <td data-testid={`cmp-sanc-${a.supplier.id}`}><SanctionsBadge value={a.supplier.sanctions} s={a.supplier} /></td>
                     <RouteCell s={a.supplier} delivery={requirement.delivery} />

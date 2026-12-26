@@ -130,7 +130,7 @@ function RepresentativeProfile() {
             </tbody>
           </DataTable>
         </div>
-        <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values for products not yet delivered, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
+        <p className="muted small">Supplied by: Credibl (its data products), Stand-in (invented values where the score does not use a Credibl result, shown for layout only), Client (their quotes and qualification decisions), Collected by the delivery team (entered by hand in the Supplier Master, overriding the registry), Third party (for example the RMI list).</p>
         <p className="muted small" style={{ marginBottom: 0 }}>{chain ? 'Capacity and mine life come from the registry record and company filings; a field the company does not publish reads Not reported. Supplier-specific commercial fields come from the client or labelled representative data.' : 'This candidate has no registry match, so its capacity, mine life, ownership and risk metrics are representative values for a client candidate. Supplier-specific commercial fields come from the client or labelled representative data.'}</p>
       </Fold>
 

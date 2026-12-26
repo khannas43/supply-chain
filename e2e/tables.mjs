@@ -17,36 +17,38 @@ const tableScan = () => p.evaluate(() => {
     const heads = [...t.querySelectorAll('thead th')].filter((th) => (th.textContent ?? '').replace(/↕|▲|▼/g, '').trim() !== '' && !th.querySelector('.sr-only'))
     if (heads.some((th) => !th.querySelector('button.thbtn'))) plain++
   }
-  return { tables: tables.length, pagers: document.querySelectorAll('.pager').length, plain }
+  // CHANGED (expected, not loosened): the paging bar shows only where there are more rows than the smallest page (page clean-up, 26 Dec)
+  const due = tables.filter((t) => !(Number(t.dataset.rows) <= 10)).length
+  return { tables: tables.length, due, pagers: document.querySelectorAll('.pager').length, plain }
 })
 
-// ---- every table has a pager and a sort button on each named header ----
+// ---- every table of more than 10 rows has a pager, and every table a sort button on each named header ----
 const SCREENS = ['/market', '/suppliers', '/suppliers/A', '/requirement', '/data', '/comparison', '/stress', '/decision', '/configuration', '/master', '/review', '/commodities', '/taxonomy', '/access', '/audit', '/portfolio', '/saved', '/watchlist', '/sources']
 for (const path of SCREENS) {
   await p.goto(as(path, A)); await p.waitForTimeout(500)
   if (path === '/market') await openSections(p)
   const r = await tableScan()
-  ok(`${path}: every table has paging and every named header sorts`, r.tables > 0 ? r.tables === r.pagers && r.plain === 0 : true, `${r.tables} tables, ${r.pagers} pagers, ${r.plain} with unsortable headers`)
+  ok(`${path}: a paging bar only where rows do not fit one page, and every named header sorts`, r.due === r.pagers && r.plain === 0, `${r.tables} tables, ${r.due} over 10 rows, ${r.pagers} pagers, ${r.plain} with unsortable headers`)
 }
 
 // Commodity packs in edit mode (six EditGrid tables plus list)
 await p.goto(as('/commodities', A)); await p.waitForSelector('.page-head h1')
 await p.getByRole('button', { name: 'Start a draft from v1' }).click(); await p.waitForTimeout(400)
 let r = await tableScan()
-ok('Commodity packs (draft edit): every table pages and sorts', r.tables === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
+ok('Commodity packs (draft edit): every table pages and sorts', r.due === r.pagers && r.plain === 0, `${r.tables} tables, ${r.due} due, ${r.pagers} pagers`)
 
 // Taxonomy with a draft (editable grid)
 await p.goto(as('/taxonomy', A)); await p.waitForSelector('.page-head h1')
 await p.getByRole('button', { name: /^Start a draft from/ }).click(); await p.waitForTimeout(400)
 r = await tableScan()
-ok('Taxonomy (draft): every table pages and sorts', r.tables === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
+ok('Taxonomy (draft): every table pages and sorts', r.due === r.pagers && r.plain === 0, `${r.tables} tables, ${r.due} due, ${r.pagers} pagers`)
 
 // Source health: each tab
 for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
   await p.goto(as('/sources', A)); await p.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
   await p.getByRole('tab', { name: tab }).click(); await p.waitForTimeout(500)
   r = await tableScan()
-  ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, r.tables === 0 || (r.tables === r.pagers && r.plain === 0), `${r.tables} tables, ${r.pagers} pagers`)
+  ok(`Source health, ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, r.due === r.pagers && r.plain === 0, `${r.tables} tables, ${r.pagers} pagers`)
 }
 
 // CHANGED (expected, not loosened): labels follow the data, 24 Dec. The dashboard now has a second table (Credibl producers); these checks are scoped to the representative suppliers' table, as they always were.
@@ -110,16 +112,15 @@ ok('Comparison: sorting by landed cost keeps every supplier on its own rank numb
 // ---- tables that need a little setup: the decision pack, readiness and licences ----
 await p.goto(as('/decision', A)); await p.waitForSelector('#rec')
 await p.selectOption('#rec', { index: 1 }); await p.fill('#why', 'Lowest overall score with an acceptable landed cost.'); await p.waitForTimeout(400)
-const packTables = await p.evaluate(() => ({ t: document.querySelectorAll('.pack table').length, pagers: document.querySelectorAll('.pack .pager').length }))
-// CHANGED (expected, not loosened): the client's "Suppliers considered" table has 6 rows, and "Rows per page" on 6 rows was a fault (Slice C): its pager is now hidden
-// when the rows fit on one page. Every other pack table still pages; the one without a pager is that table, and it holds no more than ten rows.
-const noPager = await p.evaluate(() => [...document.querySelectorAll('.pack table')].filter((t) => !t.closest('.table-wrap')?.querySelector('.pager') && !t.parentElement?.querySelector('.pager')).map((t) => ({ rows: t.querySelectorAll('tbody tr').length, head: t.querySelector('thead')?.innerText.replace(/\s+/g, ' ').slice(0, 40) })))
-ok('Decision pack preview: every table pages and sorts, except the six-row "Suppliers considered" table, which fits on one page and shows no pager', packTables.t >= 5 && packTables.pagers === packTables.t - 1 && noPager.length === 1 && noPager[0].rows === 6 && /^Supplier\W*Status\W*Best choice/.test(noPager[0].head), `${packTables.t} tables, ${packTables.pagers} pagers, none on ${JSON.stringify(noPager)}`)
+// CHANGED (expected, not loosened): a table that fits on one page (10 rows or fewer) shows no paging bar, in the pack as everywhere (page clean-up, 26 Dec)
+const packTables = await p.evaluate(() => [...document.querySelectorAll('.pack table')].map((t) => ({ rows: t.querySelectorAll('tbody tr').length, pager: !!(t.closest('.table-wrap')?.querySelector('.pager') || t.parentElement?.querySelector('.pager')) })))
+ok('Decision pack preview: a paging bar on a table of more than 10 rows and on no other', packTables.length >= 5 && packTables.every((t) => t.pager === t.rows > 10) && packTables.some((t) => !t.pager), JSON.stringify(packTables))
 await p.goto(as('/sources', A)); await p.getByRole('tab', { name: 'Credibl readiness' }).click(); await p.waitForTimeout(300)
-ok('Credibl readiness table pages and sorts', (await p.locator('.pager').count()) >= 1 && (await p.locator('thead th button.thbtn').count()) >= 5)
+const ready = await p.locator('table').first().evaluate((t) => ({ rows: Number(t.dataset.rows), pager: !!t.parentElement.querySelector('.pager') }))
+ok('Credibl readiness table sorts, and pages when it has more than 10 rows', ready.pager === ready.rows > 10 && (await p.locator('thead th button.thbtn').count()) >= 5, JSON.stringify(ready))
 await p.getByRole('tab', { name: 'Licences' }).click(); await p.waitForTimeout(300)
 const lic = await p.locator('table').count()
-ok('Licences table pages and sorts', lic >= 1 && (await p.locator('.pager').count()) === lic)
+ok('Licences table pages and sorts', lic >= 1 && (await p.locator('.pager').count()) === (await p.locator('table').evaluateAll((ts) => ts.filter((t) => Number(t.dataset.rows) > 10).length)))
 await p.locator('thead th', { hasText: 'Tier' }).locator('button.thbtn').click(); await p.waitForTimeout(200)
 const tiers = await p.locator('tbody tr:not([hidden]) td:nth-child(4)').allInnerTexts()
 ok('Licences sorts by tier', tiers.length > 3 && tiers.every((t, i) => i === 0 || tiers[i - 1].localeCompare(t, 'en', { sensitivity: 'base' }) <= 0), tiers.slice(0, 4).join(', '))
@@ -148,9 +149,9 @@ ok('Product forms: typing in a sorted grid does not move the row', firstLabel ==
 
 // ---- add row lands on the right page with focus; remove row works ----
 const formsPager = p.locator('table[aria-label="Product forms"] + .pager')
-await formsPager.locator('select').selectOption('10'); await p.waitForTimeout(150)
 const totalBefore = await grid.locator('tbody tr').count()
 for (let n = totalBefore; n < 11; n++) await p.getByRole('button', { name: 'Add a product form' }).click()
+await formsPager.locator('select').selectOption('10'); await p.waitForTimeout(150)
 await p.getByRole('button', { name: 'Add a product form' }).click(); await p.waitForTimeout(300)
 const status = await formsPager.locator('[role=status]').innerText()
 const totalAfter = Number((/\sof (\d+)/.exec(status) ?? [])[1] ?? 0)
@@ -162,6 +163,13 @@ const focused = await p.evaluate(() => {
 ok('Add product form: focus is in the new row', focused)
 await grid.locator('tbody tr:not([hidden])').getByRole('button', { name: /^Remove row/ }).first().click(); await p.waitForTimeout(200)
 ok('Remove product form: stays on a page that still has rows', (await grid.locator('tbody tr:not([hidden])').count()) >= 1 && (await formsPager.locator('[role=status]').innerText()).includes(' of '))
+
+// ---- a small table: no paging bar, and the count stays in its filter bar (page clean-up, 26 Dec) ----
+await p.goto(as('/comparison', A)); await p.waitForSelector('tbody tr'); await p.waitForTimeout(500)
+await p.goto(as('/audit', A)); await p.waitForSelector('tbody tr'); await p.waitForTimeout(500)
+await p.goto(as('/data', A)); await openSections(p); await p.waitForTimeout(800)
+const small = await p.locator('#fold-data-credibl-connection table').first().evaluate((t) => ({ rows: Number(t.dataset.rows), pager: !!t.parentElement.querySelector('.pager'), count: t.parentElement.querySelector('[data-testid="row-count"]')?.textContent }))
+ok('a table of 10 rows or fewer has no paging bar, and its filter bar says how many rows', small.rows > 5 && small.rows <= 10 && !small.pager && small.count === `${small.rows} rows`, JSON.stringify(small))
 
 const real = errors.filter((e) => !/401/.test(e)) // the stubbed sign-in has no token, so the Source health API calls answer 401
 // ---- the search box and pick lists (25 Dec): a filter only hides rows ----
@@ -256,7 +264,7 @@ if (PW) {
   await q.getByRole('heading', { name: /Source and pipeline health/ }).waitFor()
   for (const tab of [/^Sources$/, /^Credibl readiness$/, /^Licences$/, /^External data$/, /^Runs$/, /^Quarantine/, /^Dead letter/]) {
     await q.getByRole('tab', { name: tab }).click(); await q.waitForTimeout(700)
-    const n = await q.evaluate(() => ({ t: document.querySelectorAll('table').length, p: document.querySelectorAll('.pager').length }))
+    const n = await q.evaluate(() => ({ t: [...document.querySelectorAll('table')].filter((t) => !(Number(t.dataset.rows) <= 10)).length, p: document.querySelectorAll('.pager').length }))
     ok(`Source health (signed-in), ${tab.source.replace(/[\^$]/g, '')}: every table pages and sorts`, n.t === n.p, `${n.t} tables, ${n.p} pagers`)
   }
   await c2.close()

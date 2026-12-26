@@ -280,7 +280,7 @@ export function SupplierMaster() {
         <div className="row" style={{ marginBottom: 6 }}><Showing shown={rows.length} total={SUPPLIERS.length} active={filtersOn} onReset={() => { reset(); setQ('') }} /></div>
         <BestBanner best={best} setText={`Among the ${best.rankedCount} ranked of ${SUPPLIERS.length} in the registry`} visibleIds={rows.map((s) => s.id)} onReset={() => { reset(); setQ('') }} />
         <div className="table-wrap">
-          <DataTable noFilterBar>
+          <DataTable noFilterBar className="fit">
             <thead><tr>{canCheck && <th><span className="sr-only">Choose to check</span></th>}<th data-info="supplierName">Supplier</th><th data-info="supplierCountry" data-filter>Country</th><th data-info="identifiers">Identifiers</th><th data-info="aliases">Aliases</th><th data-info="registryLink">Registry link</th>{c09Present() && <th data-info="screening">Sanctions screening</th>}<th data-info="forms">Forms</th><th data-info="qualForm">Qualification ({requirement.form})</th><th data-info="recordVersion">Version</th></tr></thead>
             <tbody>
               {rows.map((s) => {

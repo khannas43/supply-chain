@@ -9,6 +9,8 @@ import { reserveYearsFor, reserveYears } from '../data/credibl/supply'
 import { COMTRADE_NOTE, countryName, dependencyFor, dependencyProductsFor, importDependency, partnerIndex, partnersFor, productLabel, useDependencies, usePartners } from '../data/credibl/trade'
 import { crediblBadge, crediblWord } from '../data/credibl/store'
 import { missingText } from '../data/credibl/envelope'
+import { toFigure } from '../data/credibl/adapt'
+import { showFigure } from '../data/figure'
 
 // Country view: one country's figures from the data supplier's products, each with its source. Real data: C-02 supply (USGS) and C-03 trade
 // (derived from UN Comtrade). A country a product does not cover says so; nothing is filled in.
@@ -82,7 +84,8 @@ export function Country() {
 
       {lists.map((l) => (
         <Fold id={`partners:${l.direction}-${l.product}`} key={`${l.direction}-${l.product}`} data-testid="country-partners">
-          <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total <FigureLine f={l.total} compact /></span></header>
+          <header><h2>{l.direction === 'imports' ? 'Imports' : 'Exports'} of {productLabel(l.product)} by partner</h2><span className="muted small">{l.year} · total {showFigure(toFigure(l.total)).text}</span></header>
+          <div className="small" style={{ marginBottom: 8 }}>Total: <FigureLine f={l.total} compact /></div>
           <div className="table-wrap">
             <DataTable>
               <thead><tr><th data-info="rank">#</th><th data-info="exporter">Partner</th><th data-info="tonnes">Tonnes W</th><th data-info="share">Share</th></tr></thead>
