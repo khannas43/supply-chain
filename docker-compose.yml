@@ -1,7 +1,6 @@
 name: supplychain
 
-# Host ports are chosen to avoid other projects on this machine (5173, 5432, 8080, 3001-3003).
-# Everything is bound to 127.0.0.1.
+# Everything is bound to 127.0.0.1. The optional `https` profile adds a Caddy proxy that publishes web and Keycloak over TLS.
 services:
   db:
     build: ./db
@@ -28,7 +27,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-supplychain}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-supplychain}
       KEYCLOAK_INTERNAL_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-supplychain}
-      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8180/realms/supplychain}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:${KEYCLOAK_PORT:-8180}/realms/supplychain}
       EVIDENCE_DIR: /data/evidence
       AUTH_MODE: ${AUTH_MODE:-keycloak}
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-supplychain-web}
@@ -57,14 +56,15 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
       # the address browsers use; the API reaches Keycloak at http://keycloak:8080 inside the network
-      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:${KEYCLOAK_PORT:-8180}}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
     volumes:
       - ./keycloak/supplychain-realm.json:/opt/keycloak/data/import/supplychain-realm.json:ro
       - ./keycloak/themes/supplychain:/opt/keycloak/themes/supplychain:ro
       - keycloak_data:/opt/keycloak/data
     ports:
-      - "127.0.0.1:8180:8080"
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
     restart: unless-stopped
 
   # Runs once per `docker compose up`: installs the realm if it is missing and sets a password for any
@@ -114,7 +114,25 @@ services:
       - "127.0.0.1:${WEB_PORT:-8095}:80"
     restart: unless-stopped
 
+  # TLS in front of web and Keycloak (browsers need HTTPS for sign-in off localhost). Start with COMPOSE_PROFILES=https.
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    ports:
+      - "${HTTPS_WEB_PORT:-3008}:3000"
+      - "${HTTPS_KEYCLOAK_PORT:-8080}:8443"
+    depends_on:
+      - web
+      - keycloak
+    restart: unless-stopped
+
 volumes:
   pgdata:
   evidence:
   keycloak_data:
+  caddy_data:
