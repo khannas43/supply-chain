@@ -49,17 +49,19 @@
         "http://127.0.0.1:8095/*",
         "http://localhost:8095/*",
         "http://127.0.0.1:5180/*",
-        "http://localhost:5180/*"
+        "http://localhost:5180/*",
+        "https://54.221.251.33:3008/*"
       ],
       "webOrigins": [
         "http://127.0.0.1:8095",
         "http://localhost:8095",
         "http://127.0.0.1:5180",
-        "http://localhost:5180"
+        "http://localhost:5180",
+        "https://54.221.251.33:3008"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://127.0.0.1:8095/*##http://localhost:8095/*##http://127.0.0.1:5180/*##http://localhost:5180/*"
+        "post.logout.redirect.uris": "http://127.0.0.1:8095/*##http://localhost:8095/*##http://127.0.0.1:5180/*##http://localhost:5180/*##https://54.221.251.33:3008/*"
       },
       "protocolMappers": [
         {

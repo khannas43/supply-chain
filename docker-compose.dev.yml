@@ -1,0 +1,172 @@
+name: supplychain
+
+# Dev server stack, served over HTTPS by Caddy (https://<PUBLIC_HOST>:3008).
+#
+#   docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build
+#
+# Only Caddy is published on the network (HTTPS_WEB_PORT for the app, HTTPS_KEYCLOAK_PORT for sign-in).
+# Everything else is bound to 127.0.0.1 on the server. Caddy signs with its own internal CA (`tls internal`),
+# so a browser shows a certificate warning until that CA is trusted.
+services:
+  db:
+    build: ./db
+    image: supplychain-db:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-supplychain}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.dev}
+      POSTGRES_DB: ${POSTGRES_DB:-supplychain}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5442}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      target: runtime
+    image: supplychain-api:dev
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-supplychain}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-supplychain}
+      # The API reaches Keycloak inside the Docker network; the issuer is the public HTTPS address browsers and tokens use.
+      KEYCLOAK_INTERNAL_URL: ${KEYCLOAK_INTERNAL_URL:-http://keycloak:8080}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-supplychain}
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:?set KEYCLOAK_ISSUER in .env.dev}
+      EVIDENCE_DIR: /data/evidence
+      AUTH_MODE: ${AUTH_MODE:-keycloak}
+      TEST_ENDPOINTS: ${TEST_ENDPOINTS:-0}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-supplychain-web}
+      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-supplychain-api}
+      JWKS_CACHE_SECONDS: ${JWKS_CACHE_SECONDS:-300}
+      KEYCLOAK_ADMIN_MODE: ${KEYCLOAK_ADMIN_MODE:-off}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+      CREDIBL_MODE: ${CREDIBL_MODE:-off}
+      CREDIBL_SEED_ON_START: ${CREDIBL_SEED_ON_START:-false}
+      CREDIBL_HEALTH_ENABLED: ${CREDIBL_HEALTH_ENABLED:-false}
+      CREDIBL_ENVIRONMENT: ${CREDIBL_ENVIRONMENT:-sandbox}
+      C07_SHOW_NUMBERS: ${C07_SHOW_NUMBERS:-false}
+      CREDIBL_BASE_URL: ${CREDIBL_BASE_URL:-}
+    volumes:
+      - evidence:/data/evidence
+      - ./backend/seed/credibl-samples:/srv/seed/credibl-samples:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8100}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Sign-in. Imports the `supplychain` realm on first start; keycloak-setup then gives the seed users a password.
+  # Behind Caddy: KC_HOSTNAME is the public HTTPS address, and the X-Forwarded-* headers from Caddy are trusted.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env.dev}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?set KEYCLOAK_PUBLIC_URL in .env.dev}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - ./keycloak/supplychain-realm.json:/opt/keycloak/data/import/supplychain-realm.json:ro
+      - ./keycloak/themes/supplychain:/opt/keycloak/themes/supplychain:ro
+      - keycloak_data:/opt/keycloak/data
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    restart: unless-stopped
+
+  # Runs once per `docker compose up`: installs the realm if it is missing and sets a password for any
+  # seed user who has none. Safe to repeat; it never overwrites a password that was changed.
+  keycloak-setup:
+    image: python:3.12-slim
+    command: ["python", "/keycloak/setup.py", "--url", "http://keycloak:8080", "--wait", "240"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?set DEMO_USER_PASSWORD in .env.dev}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+    volumes:
+      - ./keycloak:/keycloak:ro
+    depends_on:
+      - keycloak
+    restart: "no"
+
+  # Consumes the outbox: parses, validates and processes collected payloads, applies the published
+  # rules and raises alerts. Same image as the API.
+  worker:
+    image: supplychain-api:dev
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-supplychain}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-supplychain}
+      EVIDENCE_DIR: /data/evidence
+      WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-1}
+      WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-3}
+      CREDIBL_MODE: ${CREDIBL_MODE:-off}
+      CREDIBL_BASE_URL: ${CREDIBL_BASE_URL:-}
+      CREDIBL_TOKEN_URL: ${CREDIBL_TOKEN_URL:-}
+      CREDIBL_CLIENT_ID: ${CREDIBL_CLIENT_ID:-}
+      CREDIBL_CLIENT_SECRET: ${CREDIBL_CLIENT_SECRET:-}
+      CREDIBL_CLIENT_SECRET_FILE: ${CREDIBL_CLIENT_SECRET_FILE:-}
+      CREDIBL_TOKEN_AUTH: ${CREDIBL_TOKEN_AUTH:-form}
+      CREDIBL_TIMEOUT_SECONDS: ${CREDIBL_TIMEOUT_SECONDS:-30}
+      CREDIBL_HEALTH_ENABLED: ${CREDIBL_HEALTH_ENABLED:-false}
+      CREDIBL_C01_ENABLED: ${CREDIBL_C01_ENABLED:-false}
+      CREDIBL_C02_ENABLED: ${CREDIBL_C02_ENABLED:-false}
+      CREDIBL_C03_ENABLED: ${CREDIBL_C03_ENABLED:-false}
+      CREDIBL_C04_ENABLED: ${CREDIBL_C04_ENABLED:-false}
+      CREDIBL_C05_ENABLED: ${CREDIBL_C05_ENABLED:-false}
+      CREDIBL_C07_ENABLED: ${CREDIBL_C07_ENABLED:-false}
+      CREDIBL_C09_ENABLED: ${CREDIBL_C09_ENABLED:-false}
+      CREDIBL_C08_ENABLED: ${CREDIBL_C08_ENABLED:-false}
+      CREDIBL_C11_ENABLED: ${CREDIBL_C11_ENABLED:-false}
+      CREDIBL_C12_ENABLED: ${CREDIBL_C12_ENABLED:-false}
+    volumes:
+      - evidence:/data/evidence
+      - ./backend/seed/credibl-samples:/srv/seed/credibl-samples:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Static frontend, with /api proxied to the API. Reached only through Caddy.
+  web:
+    build: ./frontend
+    image: supplychain-web:dev
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8095}:80"
+    restart: unless-stopped
+
+  # TLS in front of web and Keycloak (browsers need HTTPS for sign-in off localhost). See caddy/Caddyfile.
+  caddy:
+    image: caddy:2
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?set PUBLIC_HOST in .env.dev}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    ports:
+      - "${HTTPS_WEB_PORT:-3008}:3000"
+      - "${HTTPS_KEYCLOAK_PORT:-8080}:8443"
+    depends_on:
+      - web
+      - keycloak
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  evidence:
+  keycloak_data:
+  caddy_data:

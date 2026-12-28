@@ -1,0 +1,13 @@
+{
+	default_sni {$PUBLIC_HOST}
+}
+
+https://{$PUBLIC_HOST}:3000 {
+	tls internal
+	reverse_proxy web:80
+}
+
+https://{$PUBLIC_HOST}:8443 {
+	tls internal
+	reverse_proxy keycloak:8080
+}
