@@ -201,7 +201,7 @@ for (const [role, locked] of Object.entries(LOCKED)) {
 
 // ===== C2. the person changes while the story is on a locked step =====
 {
-  const pick = async (p, label) => { await p.locator('.user-trigger').click(); await p.locator('[role=menuitemradio]:not([data-theme-option])', { hasText: label }).first().click(); await p.waitForTimeout(700) }
+  const pick = async (p, label) => { await p.locator('.user-trigger').click(); await p.locator('[role=menuitemradio]', { hasText: label }).first().click(); await p.waitForTimeout(700) }
   const { ctx, p } = await newPage('dark', 'u-viewer')
   await startStory(p, 'explore')
   await p.getByTestId('story-step-5').click(); await p.waitForTimeout(500)
@@ -259,14 +259,10 @@ for (const [role, locked] of Object.entries(LOCKED)) {
   for (let i = 0; i < 5; i++) { await p.getByTestId('story-next').click(); await p.waitForTimeout(350) }
   ok('F at step 6', (await stepNo(p)) === 6)
   // theme switch in the middle
-  await p.locator('.user-trigger').click()
-  await p.locator('[data-theme-option="light"]').click(); await p.waitForTimeout(400)
-  await p.keyboard.press('Escape')
+  await p.getByTestId('theme-toggle').click(); await p.waitForTimeout(400)
   const theme1 = await p.evaluate(() => document.documentElement.dataset.theme)
   ok('F switching to Light in the middle of the story keeps the step, the screen and the bar', theme1 === 'light' && (await stepNo(p)) === 6 && new URL(p.url()).pathname === '/requirement' && (await p.getByTestId('story-bar').isVisible()))
-  await p.locator('.user-trigger').click().catch(() => {})
-  if ((await p.locator('[data-theme-option]').count()) === 0) await p.locator('.user-trigger').click()
-  await p.locator('[data-theme-option="dark"]').click(); await p.waitForTimeout(400)
+  await p.getByTestId('theme-toggle').click(); await p.waitForTimeout(400)
   ok('F and back to Dark keeps it too', (await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await stepNo(p)) === 6)
   await p.keyboard.press('Escape')
   // a reload in the demo build loses the persona (it is in the address), so the page is opened again as the same person

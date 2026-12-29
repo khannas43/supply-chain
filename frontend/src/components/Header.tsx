@@ -3,12 +3,12 @@ import { useEntitled } from '../screens/Portfolio'
 import { HAS_DATA, setActiveCommodity, useActiveCommodity } from '../prototype/commodity'
 import { publishedPacks, usePacks } from '../prototype/packs'
 
-// The commodity the screens are about, as a menu at the right of the top bar. It lists the commodities this user is entitled to, so a
+// The commodity the screens are about, as a menu at the left of the top bar. It lists the commodities this user is entitled to, so a
 // second commodity appears here when the customer is entitled to it. Only tungsten has data in the prototype; the others are listed
 // but cannot be selected yet, rather than showing tungsten figures under another name.
 const cap = (c: string) => c[0].toUpperCase() + c.slice(1)
 
-export function CommodityMenu() {
+export function Header() {
   const entitled = useEntitled()
   const commodity = useActiveCommodity()
   const packs = usePacks()

@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { clearWriteError, useConnection } from '../prototype/net'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { ROLE_LABEL } from '../auth/roles'
 import { MENU, PERSONA, PERSONA_PRIORITY, SCREENS } from '../screens/registry'
 import { EvidenceDrawer } from './EvidenceDrawer'
 import { UserMenu } from './UserMenu'
 import { StoryBar } from './StoryMode'
-import { CommodityMenu } from './CommodityMenu'
+import { Header } from './Header'
 import { NavLink as Link } from 'react-router-dom'
 import { useWatch } from '../prototype/watch'
 import { FEEDS, useFeedLoss } from '../prototype/feedloss'
 import { HAS_DATA, useActiveCommodity } from '../prototype/commodity'
 import { CrediblGate } from './CrediblGate'
+import { setChoice, useResolvedTheme } from '../theme'
 
 export function Shell() {
   const { user, canView } = useAuth()
@@ -43,34 +43,36 @@ export function Shell() {
           </svg>
           <span>Supply Chain Risk</span>
         </div>
-        <div className="persona" title="The menu shows the screens your role may open, in the order that suits it">
-          <strong>{ROLE_LABEL[role]}</strong><span>{persona.focus}</span>
-        </div>
-        {groups.map((g) => (
-          <div key={g.id} className="nav-group">
-            <button className="nav-parent" aria-expanded={isOpen(g.id)} aria-controls={`menu-${g.id}`} onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen(g.id) }))}>
-              <span>{g.label}</span><span aria-hidden="true">{isOpen(g.id) ? '▾' : '▸'}</span>
-            </button>
-            <div id={`menu-${g.id}`} className="submenu" hidden={!isOpen(g.id)}>
-              {g.items.map((x) => (
-                <NavLink key={x.id} to={x.path} className={({ isActive }) => (isActive ? 'active sub' : 'sub')}>{x.label}</NavLink>
-              ))}
+        <div className="nav-content">
+          {groups.map((g) => (
+            <div key={g.id} className="nav-group">
+              <button className="nav-parent" aria-expanded={isOpen(g.id)} aria-controls={`menu-${g.id}`} onClick={() => setOpen((o) => ({ ...o, [g.id]: !isOpen(g.id) }))}>
+                <span>{g.label}</span><span aria-hidden="true">{isOpen(g.id) ? '▾' : '▸'}</span>
+              </button>
+              <div id={`menu-${g.id}`} className="submenu" hidden={!isOpen(g.id)}>
+                {g.items.map((x) => (
+                  <NavLink key={x.id} to={x.path} className={({ isActive }) => (isActive ? 'active sub' : 'sub')}>{x.label}</NavLink>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </nav>
       <div className="main">
         <header className="topbar">
+          <Header />
           <span className="spacer" />
-          <CommodityMenu />
           {canView('MS19') && <Bell />}
+          <ThemeToggle />
           <UserMenu />
         </header>
-        <StoryBar />
-        <ConnectionBanner />
-        <FeedBanner />
-        <CommodityBanner path={pathname} />
-        <Outlet />
+        <div className="main-content">
+          <StoryBar />
+          <ConnectionBanner />
+          <FeedBanner />
+          <CommodityBanner path={pathname} />
+          <Outlet />
+        </div>
       </div>
       <EvidenceDrawer />
     </div>
@@ -86,6 +88,24 @@ function Bell() {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>
       {notices.length > 0 && <span className="bell-count">{notices.length}</span>}
     </Link>
+  )
+}
+
+function ThemeToggle() {
+  const theme = useResolvedTheme()
+  const next = theme === 'dark' ? 'light' : 'dark'
+  return (
+    <button type="button" className="theme-toggle" aria-label={`Switch to ${next} theme`} aria-pressed={theme === 'dark'} title={`Switch to ${next} theme`} data-testid="theme-toggle" onClick={() => setChoice(next)}>
+      {theme === 'dark' ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+        </svg>
+      ) : (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471Z" />
+        </svg>
+      )}
+    </button>
   )
 }
 

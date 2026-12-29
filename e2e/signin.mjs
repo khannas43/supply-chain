@@ -7,8 +7,7 @@ await resetStores()
 
 const { ok, finish } = reporter()
 const browser = await launch({ folds: 'default' })
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-// CHANGED (expected, not loosened): the sign-in page is always Dark (25 Dec). Light is saved here to show that it does not follow it.
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
 await ctx.addInitScript(() => { try { if (!localStorage.getItem('proto.theme.v1')) localStorage.setItem('proto.theme.v1', 'light') } catch { /* ignore */ } })
 const p = await ctx.newPage()
 await p.route('**/api/auth/config', (r) => r.fulfill({ json: { mode: 'keycloak', authority: 'http://localhost:8180/realms/supplychain', clientId: 'supplychain-web' } }))
@@ -18,8 +17,8 @@ await p.goto(`${APP}/`); await p.locator('#login-user').waitFor()
 ok('the root URL shows the sign-in box', new URL(p.url()).pathname === '/')
 ok('it has user name and password fields', (await p.locator('#login-pass').getAttribute('type')) === 'password')
 const themeNow = (q) => q.evaluate(() => ({ theme: document.documentElement.dataset.theme, scheme: document.documentElement.style.colorScheme, bg: getComputedStyle(document.body).backgroundColor, saved: localStorage.getItem('proto.theme.v1') }))
-const isDark = (t) => t.theme === 'dark' && t.bg === 'rgb(15, 19, 25)'
-ok('the landing page is Dark with Light saved, and the saved choice is kept', (await p.locator('.login-page').count()) === 1 && isDark(await themeNow(p)) && (await themeNow(p)).saved === 'light', JSON.stringify(await themeNow(p)))
+const isLight = (t) => t.theme === 'light' && t.bg === 'rgb(233, 238, 245)'
+ok('the landing page follows the saved Light choice', (await p.locator('.login-page').count()) === 1 && isLight(await themeNow(p)) && (await themeNow(p)).saved === 'light', JSON.stringify(await themeNow(p)))
 ok('the sign-in page shows the globe', (await p.locator('.landing-globe canvas').count()) === 1)
 ok('the card is usable on first paint', await p.locator('#login-user').isVisible() && await p.locator('#login-submit').isVisible())
 await p.locator('.landing-globe canvas').waitFor()
@@ -73,7 +72,7 @@ const contrast = async (page, sel) => {
   return (L1 + 0.05) / (L2 + 0.05)
   })
 }
-// the other saved choices, on a computer set to light: still Dark, from the first paint
+// the other saved choices, on a computer set to light
 for (const [saved, label] of [['system', 'System on a light computer'], [null, 'nothing saved'], ['light', 'Light']]) {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' })
   await c.addInitScript((v) => { if (v) localStorage.setItem('proto.theme.v1', v) }, saved)
@@ -83,11 +82,11 @@ for (const [saved, label] of [['system', 'System on a light computer'], [null, '
   await q.goto(`${APP}/`, { waitUntil: 'commit' }); await q.waitForTimeout(600)
   const first = await themeNow(q)
   await q.locator('#login-user').waitFor()
-  ok(`${label}: the sign-in page is Dark, before the app loads and after`, first.theme === 'dark' && first.scheme === 'dark' && isDark(await themeNow(q)) && (await themeNow(q)).saved === saved, JSON.stringify({ first, after: await themeNow(q) }))
+  ok(`${label}: the sign-in page follows the system/light preference before the app loads and after`, first.theme === 'light' && first.scheme === 'light' && isLight(await themeNow(q)) && (await themeNow(q)).saved === saved, JSON.stringify({ first, after: await themeNow(q) }))
   await c.close()
 }
 
-// sign in with Light saved: the app is Light; signing out returns to Dark. Keycloak is stubbed; the API answers as the dev identity.
+// sign in with Light saved: the app remains Light after signing in and out. Keycloak is stubbed; the API answers as the dev identity.
 {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await c.addInitScript(() => localStorage.setItem('proto.theme.v1', 'light'))
@@ -109,7 +108,7 @@ for (const [saved, label] of [['system', 'System on a light computer'], [null, '
   await q.goto(`${APP}/market`); await q.getByTestId('fold-trade-flows').click()
   ok('a folded section of Market overview can be opened', (await q.getByTestId('fold-trade-flows').getAttribute('aria-expanded')) === 'true')
   await q.locator('.user-trigger').click(); await q.getByRole('menuitem', { name: /Sign out/ }).click(); await q.locator('#login-user').waitFor()
-  ok('and signing out returns to Dark, with the saved choice kept', isDark(await themeNow(q)) && (await themeNow(q)).saved === 'light', JSON.stringify(await themeNow(q)))
+  ok('and signing out preserves Light, with the saved choice kept', isLight(await themeNow(q)) && (await themeNow(q)).saved === 'light', JSON.stringify(await themeNow(q)))
   await q.fill('#login-user', 'risk.analyst.a'); await q.fill('#login-pass', 'x'); await q.locator('#login-submit').click(); await q.locator('.user-trigger').waitFor()
   await q.goto(`${APP}/market`); await q.getByTestId('fold-trade-flows').waitFor()
   ok('the next sign-in starts from the default again: folded', (await q.getByTestId('fold-trade-flows').getAttribute('aria-expanded')) === 'false' && (await q.getByTestId('fold-reserve-years').getAttribute('aria-expanded')) === 'true')

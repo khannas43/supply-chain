@@ -7,7 +7,7 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 )
 
-// The signed-out page: a white page with a centred sign-in card and the demo accounts below it.
+// The signed-out page: a theme-aware background with a centred sign-in card and the demo accounts below it.
 export function SignIn({ onSubmit, error }: {
   onSubmit: (username: string, password: string) => Promise<void>
   error: string | null
