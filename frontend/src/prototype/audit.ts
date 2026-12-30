@@ -34,9 +34,9 @@ function seal(rows: AuditRow[]): AuditRow[] {
 
 const KEY = 'proto.audit.v1'
 const SEED: AuditRow[] = [
-  { id: 'seed-3', at: '2026-11-09T09:20:00.000Z', by: 'Platform Admin', area: 'Access', action: 'Pilot client: entitlement set', detail: 'none → tungsten' },
-  { id: 'seed-2', at: '2026-11-09T09:10:00.000Z', by: 'Risk Analyst A', area: 'Taxonomy', action: 'Taxonomy version 1 published', detail: 'Illustrative taxonomy for the pilot (drafted by Platform Admin)' },
-  { id: 'seed-1', at: '2026-11-09T09:00:00.000Z', by: 'Platform Admin', area: 'Commodity packs', action: 'Tungsten: version 1 published', detail: 'Initial pack for the pilot' },
+  { id: 'seed-3', at: '2026-11-09T09:20:00.000Z', by: 'Platform Admin', area: 'Access', action: 'Pilot Client: Entitlement Set', detail: 'none → tungsten' },
+  { id: 'seed-2', at: '2026-11-09T09:10:00.000Z', by: 'Risk Analyst A', area: 'Taxonomy', action: 'Taxonomy Version 1 Published', detail: 'Illustrative taxonomy for the pilot (drafted by Platform Admin)' },
+  { id: 'seed-1', at: '2026-11-09T09:00:00.000Z', by: 'Platform Admin', area: 'Commodity packs', action: 'Tungsten: Version 1 Published', detail: 'Initial pack for the pilot' },
 ]
 const load = (): AuditRow[] => {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (Array.isArray(v)) return v } catch { /* none yet */ }

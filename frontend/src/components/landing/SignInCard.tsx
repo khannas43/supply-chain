@@ -44,7 +44,7 @@ export default function SignInCard({
     <div className="scr-login-card">
       <div className="scr-card-brand">
         <span className="login-brand" aria-hidden="true">
-          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
             <path d="M16 3l11 6.3v12.4L16 28 5 21.7V9.3L16 3z" fill="var(--brand-1)" />
             <path d="M16 3l11 6.3L16 15.6 5 9.3 16 3z" fill="var(--brand-2)" />
             <path d="M16 15.6V28L5 21.7V9.3l11 6.3z" fill="var(--brand-3)" />
@@ -52,7 +52,6 @@ export default function SignInCard({
         </span>
         <span>Supply Chain Risk</span>
       </div>
-
       <div className="scr-card-heading">
         <h2>Welcome back</h2>
         <p>Sign in to compare commodity suppliers on landed cost and risk.</p>
@@ -79,7 +78,7 @@ export default function SignInCard({
           </div>
           {caps && <span className="login-caps" role="status">Caps Lock is on</span>}
         </div>
-        <button type="submit" id="login-submit" className="login-submit" disabled={busy || !username.trim() || !password}>
+        <button type="submit" id="login-submit" className="login-submit" data-ready={username.trim() && password ? 'true' : 'false'} disabled={busy || !username.trim() || !password}>
           {busy && <span className="spinner" aria-hidden="true" />}{busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
@@ -89,7 +88,7 @@ export default function SignInCard({
           <summary><span>Demo accounts</span><span className="muted small">{DEMO_USERS.length} users, one per role</span></summary>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>User id</th><th data-filter>Role</th><th><span className="sr-only">Fill in</span></th></tr></thead>
+              <thead><tr><th>User id</th><th data-filter>Role</th><th>Action</th></tr></thead>
               <tbody>
                 {DEMO_USERS.map((u) => (
                   <tr key={u.username}>

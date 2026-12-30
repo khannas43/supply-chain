@@ -108,19 +108,26 @@ type Props = ComponentProps<'table'> & {
   onFocusRowDone?: () => void
   /** Leave out the page-size choice and the paging when there are this many rows or fewer. By default the smallest page size: all rows are in view anyway. */
   hidePagerUpTo?: number
+  /** Fix this table to one of the shared page sizes rather than using the saved preference. */
+  fixedPageSize?: (typeof PAGE_SIZES)[number]
+  /** Show paging controls above or below the table. */
+  pagerPosition?: 'top' | 'bottom'
+  /** Render a screen-specific action at the end of the filter bar. */
+  filterAction?: ReactNode
   /** Adds the "Columns" button. A header with data-col (and data-col-label) may be hidden; data-col-off hides it at first. The name under which the choice is kept. */
   columnsKey?: string
   /** For a screen that already filters this table itself: no second search bar. */
   noFilterBar?: boolean
 }
 
-export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo = PAGE_SIZES[0], columnsKey, noFilterBar, ...rest }: Props) {
+export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, hidePagerUpTo = PAGE_SIZES[0], fixedPageSize, pagerPosition = 'bottom', columnsKey, noFilterBar, filterAction, ...rest }: Props) {
   const kids = flat(children)
   const thead = kids.find((k) => k.type === 'thead')
   const tbody = kids.find((k) => k.type === 'tbody')
   const tbodyRef = useRef<HTMLTableSectionElement>(null)
   const [sort, setSort] = useState<Sort>(null)
-  const [size, setSizeState] = useState(loadSize)
+  const [savedSize, setSavedSizeState] = useState(loadSize)
+  const size = fixedPageSize ?? savedSize
   const [page, setPage] = useState(0)
   const [keys, setKeys] = useState<Map<string, string[]>>(new Map())
   const [frozenOrder, setFrozenOrder] = useState<number[] | null>(null)
@@ -286,7 +293,7 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   if (!thead || !tbody) return <table {...rest}>{children}</table>
 
   const setSize = (n: number) => {
-    setSizeState(n); setPage(0)
+    setSavedSizeState(n); setPage(0)
     try { localStorage.setItem(SIZE_KEY, String(n)) } catch { /* ignore */ }
   }
   const cycle = (col: number) => {
@@ -346,39 +353,49 @@ export function DataTable({ children, editable, focusRowIndex, onFocusRowDone, h
   const others = kids.filter((k) => k !== thead && k !== tbody)
 
   const pagerHidden = all.length <= hidePagerUpTo
+  const pager = !pagerHidden && <div className="pager" role="group" aria-label="Table paging">
+    {fixedPageSize == null
+      ? <label>Rows per page{' '}
+          <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Rows per page">
+            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      : <span className="small">{fixedPageSize} rows per page</span>}
+    <span className="muted small" role="status">{shown} of {total}</span>
+    <button type="button" className="btn" onClick={() => setPage(cur - 1)} disabled={cur === 0} aria-label="Previous page">‹ Previous</button>
+    <span className="small pager-page">Page {cur + 1} of {pages}</span>
+    <button type="button" className="btn" onClick={() => setPage(cur + 1)} disabled={cur >= pages - 1} aria-label="Next page">Next ›</button>
+  </div>
   return (
     <>
       {choices.length > 0 && <ColumnsMenu columns={choices} shown={columns.shown}
         onToggle={(c, on) => { columns.set(c.id, on); if (!on) dropSort([(c as ColumnChoice & { at: number }).at]) }}
         onShowAll={() => columns.showAll(choices)} onReset={() => { columns.reset(); dropSort(choices.filter((c) => c.hiddenByDefault).map((c) => c.at)) }} />}
       {filterable && <div className="table-filters" role="search" data-testid="table-filter">
-        <input type="search" aria-label="Search this table" placeholder="Search this table" value={filter.q} onChange={(e) => change({ ...filter, q: e.target.value })} />
-        {picks.map((h) => <label key={h.name} className="small">{h.name}{' '}
+        <div className="table-search">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+          </svg>
+          <input type="search" aria-label="Search this table" placeholder="Search this table" value={filter.q} onChange={(e) => change({ ...filter, q: e.target.value })} />
+        </div>
+        {picks.map((h) => <label key={h.name} className="table-filter-field"><span>{h.name}</span>
           <select aria-label={`Filter by ${h.name}`} value={filter.picks[h.name] ?? ''} onChange={(e) => change({ ...filter, picks: { ...filter.picks, [h.name]: e.target.value } })}>
             <option value="">All</option>
             {h.values.map((v) => <option key={v} value={v}>{v}</option>)}
           </select>
         </label>)}
-        {!on && pagerHidden && <span className="muted small" data-testid="row-count">{total} rows</span>}
-        {on && <><span className="small" role="status" data-testid="filter-count">Showing {total} of {all.length}</span><button type="button" className="btn" onClick={() => change(NO_FILTER)}>Clear filters</button></>}
+        {!on && pagerHidden && <span className="muted small table-row-count" data-testid="row-count">{total} rows</span>}
+        {on && <><span className="small table-filter-count" role="status" data-testid="filter-count">Showing {total} of {all.length}</span><button type="button" className="btn table-filter-clear" onClick={() => change(NO_FILTER)}>Clear filters</button></>}
+        {filterAction && <div className="table-filter-actions">{filterAction}</div>}
       </div>}
+      {pagerPosition === 'top' && pager}
       <table {...rest} data-rows={all.length}>
         {cloneElement(thead, undefined, ...newHead)}
         {cloneElement(tbody, { ref: tbodyRef } as object, ...newRows)}
         {others}
       </table>
       {on && total === 0 && <p className="empty" data-testid="filter-none">No row matches these filters.</p>}
-      {!pagerHidden && <div className="pager" role="group" aria-label="Table paging">
-        <label>Rows per page{' '}
-          <select value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Rows per page">
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-        <span className="muted small" role="status">{shown} of {total}</span>
-        <button type="button" className="btn" onClick={() => setPage(cur - 1)} disabled={cur === 0} aria-label="Previous page">‹ Previous</button>
-        <span className="small">Page {cur + 1} of {pages}</span>
-        <button type="button" className="btn" onClick={() => setPage(cur + 1)} disabled={cur >= pages - 1} aria-label="Next page">Next ›</button>
-      </div>}
+      {pagerPosition === 'bottom' && pager}
     </>
   )
 }

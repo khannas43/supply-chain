@@ -15,7 +15,7 @@ export const ALL_COMMODITIES = ['tungsten', 'wheat']
 export const isLive = (c: string) => c === 'tungsten' || publishedPacks().some((p) => p.id === c)
 
 const seed = (): State => ({
-  customers: [{ id: 'pilot', name: 'Pilot client', commodities: ['tungsten'] }],
+  customers: [{ id: 'pilot', name: 'Pilot Client', commodities: ['tungsten'] }],
   people: [
     ...DEMO_USERS.map((u): Person => ({ username: u.username, name: u.name, role: u.role, scope: u.scope ? ['tungsten'] : null, customerId: 'pilot', changed: null })),
     { username: 'risk.analyst.b', name: 'Risk Analyst B', role: 'analyst', scope: null, customerId: 'pilot', changed: null },

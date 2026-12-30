@@ -25,39 +25,58 @@ const open = async (ctx, path, as = 'u-admin') => {
 }
 const html = (p) => p.evaluate(() => ({ theme: document.documentElement.dataset.theme, choice: document.documentElement.dataset.themeChoice, scheme: document.documentElement.style.colorScheme }))
 const stored = (p) => p.evaluate((k) => localStorage.getItem(k), KEY)
+const readPalette = (p) => p.evaluate(() => {
+  const c = getComputedStyle(document.documentElement)
+  return Object.fromEntries(['--bg', '--surface', '--paper-bg', '--sidebar', '--sidebar-glass', '--input-bg', '--border', '--accent', '--accent-soft', '--topbar-bg', '--brand-1', '--brand-2', '--brand-3'].map((k) => [k, c.getPropertyValue(k).trim()]))
+})
+const PALETTES = {
+  dark: { '--bg': '#0d121b', '--surface': '#19212e', '--paper-bg': '#ffffff', '--sidebar': '#161e2b', '--sidebar-glass': 'rgba(22, 30, 43, .88)', '--input-bg': '#111927', '--border': '#2b3647', '--accent': '#6ca9ff', '--accent-soft': '#203858', '--topbar-bg': 'rgba(16, 24, 39, .88)', '--brand-1': '#6ea4f0', '--brand-2': '#a9ccf7', '--brand-3': '#4a82d6' },
+  light: { '--bg': '#e9eef5', '--surface': '#f2f5f9', '--paper-bg': '#ffffff', '--sidebar': '#dce3ed', '--sidebar-glass': 'rgba(220, 227, 237, .88)', '--input-bg': '#e5ebf3', '--border': '#cbd5e1', '--accent': '#3268b2', '--accent-soft': '#cadbf3', '--topbar-bg': 'rgba(226, 232, 240, .88)', '--brand-1': '#1f5fbf', '--brand-2': '#5b9bf0', '--brand-3': '#174a96' },
+}
 const pick = async (p, key) => {
-  if ((await p.locator('[data-theme-option]').count()) === 0) await p.locator('.user-trigger').click() // the menu stays open after a choice
-  await p.locator(`[data-theme-option="${key}"]`).click()
-  await p.waitForTimeout(250)
+  if (key === 'system') {
+    if ((await html(p)).choice !== 'system') {
+      await p.evaluate((k) => localStorage.setItem(k, 'system'), KEY)
+      await p.reload(); await p.waitForTimeout(500)
+    }
+    return
+  }
+  for (let i = 0; i < 2 && (await html(p)).choice !== key; i++) {
+    await p.locator('[data-testid="theme-toggle"]').click()
+    await p.waitForTimeout(250)
+  }
+  if ((await html(p)).choice !== key) throw new Error(`theme toggle did not select ${key}`)
 }
 // ---- colour maths, in the page: the real computed colours, with transparency composited over what is behind ----
 const MEASURE = `(() => {
   const parse = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r, g, b, a } }
   const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 })
   const lum = (c) => { const k = [c.r, c.g, c.b].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * k[0] + .7152 * k[1] + .0722 * k[2] }
-  const bgOf = (el) => { let stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a === 1) break } } let b = { r: 255, g: 255, b: 255, a: 1 }; if (!stack.length || stack[stack.length - 1].a < 1) b = parse(getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'rgb(15,19,25)' : 'rgb(255,255,255)'); for (const c of stack.reverse()) b = over(c, b); return b }
+  const bgOf = (el) => { let stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a === 1) break } } let b = { r: 255, g: 255, b: 255, a: 1 }; if (!stack.length || stack[stack.length - 1].a < 1) b = parse(getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'rgb(13,18,27)' : 'rgb(233,238,245)'); for (const c of stack.reverse()) b = over(c, b); return b }
   window.__measure = (el) => { const bg = bgOf(el); let fg = parse(getComputedStyle(el).color); fg = over(fg, bg); const L1 = lum(fg), L2 = lum(bg); const ratio = (Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05); return { ratio: Math.round(ratio * 100) / 100, fg: [fg.r, fg.g, fg.b].map(Math.round).join(','), bg: [bg.r, bg.g, bg.b].map(Math.round).join(','), bgLum: lum(bg), fgLum: lum(fg) } }
 })()`
 const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.evaluate((el) => window.__measure(el)) }
 
-// ===== 1. the three options apply, and are in the user menu =====
+// ===== 1. system is the default, with a header toggle for Light and Dark =====
 {
-  const { ctx, reqs } = await newCtx()
+  const { ctx, reqs } = await newCtx({ colorScheme: 'light' })
   const p = await open(ctx, '/market')
-  // CHANGED (expected, not loosened): first visit with no saved choice is Dark, not System, so the first paint is dark with no flash.
-  ok('1 the first visit (no saved choice) is Dark', JSON.stringify(await html(p)) === JSON.stringify({ theme: 'dark', choice: 'dark', scheme: 'dark' }), JSON.stringify(await html(p)))
+  ok('1 the first visit uses System and follows a light device', JSON.stringify(await html(p)) === JSON.stringify({ theme: 'light', choice: 'system', scheme: 'light' }), JSON.stringify(await html(p)))
   await p.locator('.user-trigger').click()
-  const labels = await p.locator('[data-theme-option]').allInnerTexts()
-  ok('1 the user menu offers Light, Dark and System, with Dark ticked by default', JSON.stringify(labels.map((l) => l.split('\n')[0])) === JSON.stringify(['Light', 'Dark', 'System']) && (await p.locator('[data-theme-option="dark"]').getAttribute('aria-checked')) === 'true')
+  ok('1 the user menu no longer contains theme choices', (await p.locator('[data-theme-option]').count()) === 0 && (await p.locator('.user-pop .user-pop-head', { hasText: 'Theme' }).count()) === 0)
   await p.keyboard.press('Escape')
   const before = reqs.length
   await pick(p, 'dark')
-  ok('1 Dark applies: the page is dark and the choice is ticked in the menu', (await html(p)).theme === 'dark' && (await html(p)).choice === 'dark' && (await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(15, 19, 25)' && (await p.locator('[data-theme-option="dark"]').getAttribute('aria-checked')) === 'true' && (await p.locator('[data-theme-option="system"]').getAttribute('aria-checked')) === 'false')
+  const darkPalette = await readPalette(p)
+  ok('1 Dark uses the Midnight Intelligence palette and original logo blues', JSON.stringify(darkPalette) === JSON.stringify(PALETTES.dark), JSON.stringify(darkPalette))
+  ok('1 the header toggle switches to Dark and reports its state', (await html(p)).theme === 'dark' && (await html(p)).choice === 'dark' && (await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(13, 18, 27)' && (await p.getByTestId('theme-toggle').getAttribute('aria-pressed')) === 'true')
   await pick(p, 'light')
-  ok('1 Light applies, whatever the device says', (await html(p)).theme === 'light' && (await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(243, 245, 249)')
+  const lightPalette = await readPalette(p)
+  ok('1 Light uses the revised Arctic Intelligence palette and original logo blues', JSON.stringify(lightPalette) === JSON.stringify(PALETTES.light), JSON.stringify(lightPalette))
+  ok('1 the header toggle switches back to Light', (await html(p)).theme === 'light' && (await html(p)).choice === 'light' && (await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(233, 238, 245)' && (await p.getByTestId('theme-toggle').getAttribute('aria-pressed')) === 'false')
+  ok('1 toggling the theme sends no request and changes no URL', reqs.length === before && !/theme|dark|light/i.test(p.url()) && !reqs.some((r) => /theme/i.test(r.url + r.body)), `${reqs.length - before} requests`)
   await pick(p, 'system')
   ok('1 System applies and is kept as System', (await html(p)).choice === 'system' && (await stored(p)) === 'system')
-  ok('1 choosing a theme sends nothing to the server and puts nothing in the address', reqs.length === before && !/theme|dark|light/i.test(p.url()) && !reqs.some((r) => /theme/i.test(r.url + r.body)), `${reqs.length - before} requests`)
   await ctx.close()
   const { ctx: lightCtx } = await newCtx({ colorScheme: 'dark' })
   await lightCtx.addInitScript((k) => { localStorage.setItem(k, 'light') }, KEY)
@@ -97,20 +116,20 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
   await p.evaluate(() => sessionStorage.clear())
   await p.goto(`${APP}/`); await p.waitForSelector('.login-page')
   const dark = await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)
-  ok('3 the sign-in page follows the saved Dark choice (it is no longer always white)', dark === 'rgb(15, 19, 25)' && (await html(p)).theme === 'dark', dark)
+  ok('3 the sign-in page follows the saved Dark choice (it is no longer always white)', dark === 'rgb(13, 18, 27)' && (await html(p)).theme === 'dark', dark)
   const card = await measure(p.locator('.persona-card').first())
   ok('3 sign-in in Dark: the persona cards are dark with readable text', card.bgLum < 0.1 && card.ratio >= 7, JSON.stringify(card))
-  // CHANGED (expected, not loosened): the sign-in page is Dark with Light or System saved too (25 Dec); it was white in Light.
-  const signedOutDark = async () => (await html(p)).theme === 'dark' && (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === 'rgb(15, 19, 25)'
+  const signedOutInTheme = async (theme) => (await html(p)).theme === theme && (await p.locator('.login-page').evaluate((e) => getComputedStyle(e).backgroundColor)) === (theme === 'dark' ? 'rgb(13, 18, 27)' : 'rgb(233, 238, 245)')
   for (const saved of ['light', 'system', null]) {
     await p.evaluate(([k, v]) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k)), [KEY, saved]); await p.reload(); await p.waitForSelector('.login-page')
-    ok(`3 sign-in is Dark with ${saved ?? 'nothing'} saved on a light computer, and the choice is left alone`, (await signedOutDark()) && (await stored(p)) === saved, JSON.stringify(await html(p)))
+    const expected = saved === 'dark' ? 'dark' : 'light'
+    ok(`3 sign-in follows ${saved ?? 'the default System choice'} on a light computer`, (await signedOutInTheme(expected)) && (await stored(p)) === saved, JSON.stringify(await html(p)))
   }
   await p.evaluate((k) => localStorage.setItem(k, 'light'), KEY); await p.reload(); await p.waitForSelector('.login-page')
   await p.locator('.persona-card').first().click(); await p.waitForSelector('.user-trigger'); await p.waitForTimeout(300)
   ok('3 after sign-in the app is Light, as saved', (await html(p)).theme === 'light')
   await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: 'Choose another persona' }).click(); await p.waitForSelector('.login-page')
-  ok('3 and signing out returns to Dark', (await signedOutDark()) && (await stored(p)) === 'light')
+  ok('3 signing out preserves the selected Light theme', (await signedOutInTheme('light')) && (await stored(p)) === 'light')
   await p.evaluate((k) => localStorage.setItem(k, 'dark'), KEY)
   await p.goto(`${APP}/market?as=u-admin`); await p.waitForTimeout(500)
   await p.locator('.user-trigger').click(); await p.getByRole('menuitem', { name: /Reset demo data/ }).click(); await p.getByRole('menuitem', { name: /Click again/ }).click(); await p.waitForTimeout(900)
@@ -121,8 +140,7 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
 
 // ===== 4. no flash =====
 {
-  // CHANGED (expected, not loosened): nothing saved now paints Dark even on a light device (was System → Light).
-  for (const [saved, os, want] of [['dark', 'light', 'dark'], ['light', 'dark', 'light'], ['system', 'dark', 'dark'], [null, 'dark', 'dark'], [null, 'light', 'dark']]) {
+  for (const [saved, os, want] of [['dark', 'light', 'dark'], ['light', 'dark', 'light'], ['system', 'dark', 'dark'], [null, 'dark', 'dark'], [null, 'light', 'light']]) {
     const { ctx } = await newCtx({ colorScheme: os })
     await ctx.addInitScript(([k, v]) => { if (v) localStorage.setItem(k, v) }, [KEY, saved])
     // hold back the application's own script: whatever is on screen now is what a visitor sees first
@@ -131,7 +149,7 @@ const measure = async (loc) => { await loc.page().evaluate(MEASURE); return loc.
     await p.goto(`${APP}/market?as=u-admin`, { waitUntil: 'commit' })
     await p.waitForTimeout(800)
     const first = await p.evaluate(() => ({ theme: document.documentElement.dataset.theme, root: !!document.querySelector('#root > *'), bg: getComputedStyle(document.body).backgroundColor }))
-    ok(`4 no flash: saved ${saved ?? 'nothing'} on a ${os} device is ${want} before the app has even loaded`, first.theme === want && !first.root && first.bg === (want === 'dark' ? 'rgb(15, 19, 25)' : 'rgb(243, 245, 249)'), JSON.stringify(first))
+    ok(`4 no flash: saved ${saved ?? 'System by default'} on a ${os} device is ${want} before the app has even loaded`, first.theme === want && !first.root && first.bg === (want === 'dark' ? 'rgb(13, 18, 27)' : 'rgb(233, 238, 245)'), JSON.stringify(first))
     await ctx.close()
   }
 }
@@ -216,7 +234,7 @@ const SCREENS = ['/market', '/portfolio', '/suppliers', '/requirement', '/data',
   ok(`6 every text, chip and badge inside the pack keeps AA contrast on the paper in Dark (${innerRatios.length} checked, lowest ${Math.min(...innerRatios)})`, innerRatios.length > 5 && Math.min(...innerRatios) >= 4.5)
   await p.emulateMedia({ media: 'print', colorScheme: 'dark' }); await p.waitForTimeout(300)
   const pr = await p.evaluate(() => ({ body: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(document.body).color, pack: getComputedStyle(document.querySelector('.pack')).backgroundColor, packText: getComputedStyle(document.querySelector('.pack')).color, th: getComputedStyle(document.querySelector('.pack th, .pack td')).color, surface: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(), nav: getComputedStyle(document.querySelector('.nav')).display }))
-  ok('6 printed or saved as PDF while the page is dark: white page, dark text, light tokens', pr.pack === 'rgb(255, 255, 255)' && pr.body === 'rgb(243, 245, 249)' && pr.surface === '#ffffff' && pr.nav === 'none' && /^rgb\((2[0-9]|[0-9]|1[0-9]|3[0-9]),/.test(pr.packText), JSON.stringify(pr))
+  ok('6 printed or saved as PDF while the page is dark: white page, dark text, light tokens', pr.pack === 'rgb(255, 255, 255)' && pr.body === 'rgb(233, 238, 245)' && pr.surface === '#f2f5f9' && pr.nav === 'none' && /^rgb\((2[0-9]|[0-9]|1[0-9]|3[0-9]),/.test(pr.packText), JSON.stringify(pr))
   const marks = await p.evaluate(() => { const make = (c) => { const s = document.createElement('span'); s.className = 'rag rag-' + c; s.textContent = c; document.querySelector('.pack').appendChild(s); const v = getComputedStyle(s, '::before').content; s.remove(); return v }; return [make('green'), make('amber'), make('red')] })
   ok('6 the printed pack carries the same shape marks beside the rating word: ● green, ▲ amber, ■ red', JSON.stringify(marks.map((m) => m.split('/')[0].replace(/[" ]/g, ''))) === JSON.stringify(['●', '▲', '■']), JSON.stringify(marks))
   await p.emulateMedia({ media: 'screen' })
