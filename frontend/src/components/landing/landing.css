@@ -10,6 +10,19 @@
   overflow: hidden;
   background: #101a2c;
   color: #edf3ff;
+  --surface: #19212e;
+  --surface-2: #161e2b;
+  --input-bg: #111927;
+  --border: #2b3647;
+  --border-strong: #2b3647;
+  --text: #e6ebf2;
+  --text-2: #c3ccd8;
+  --muted: #93a1b3;
+  --faint: #8d9aab;
+  --accent: #6ca9ff;
+  --btn-disabled: #2a3b57;
+  --on-accent: #101827;
+  --glass: rgba(25, 33, 46, 0.85);
 }
 .landing-page::before,
 .landing-page::after {
