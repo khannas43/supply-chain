@@ -64,7 +64,7 @@ export function SignIn({ onSubmit, error }: {
             </div>
             {caps && <span className="login-caps" role="status">Caps Lock is on</span>}
           </div>
-          <button type="submit" id="login-submit" className="login-submit" disabled={busy || !username.trim() || !password}>
+          <button type="submit" id="login-submit" className="login-submit" data-ready={username.trim() && password ? 'true' : 'false'} disabled={busy || !username.trim() || !password}>
             {busy && <span className="spinner" aria-hidden="true" />}{busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>

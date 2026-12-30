@@ -118,6 +118,8 @@ export const DEFINITIONS: Record<string, Definition> = {
   tSupplyHit: def('World supply affected', 'China’s share of world mine supply multiplied by the share withdrawn in the scenario.', SCREEN),
   tPriceEffect: def('Indicative price effect', 'A rough price rise for suppliers fully dependent on China. It is an assumption of the scenario, not a forecast.', SCREEN),
   tLeadEffect: def('Lead-time effect', 'The added weeks of delivery the scenario assumes.', SCREEN),
+  accessHeading: def('Users and entitlements', 'No supplier or market data on this screen.\nPhase 2 candidate: Sign-in roles come from the company’s identity provider. Customer and commodity assignments are recorded and checked here, and the commodities each person sees follow them.', SCREEN),
+  auditHeading: def('Audit Log', 'No supplier or market data on this screen.\nRecords are kept on the server in a table that rejects edits and deletes, each sealed to the one before with SHA-256. The demo build keeps them in the browser.', SCREEN),
   tMovingDown: def('Suppliers moving down', 'Suppliers ranked lower under the scenario than in the baseline.', SCREEN),
   tInRegistry: def('Suppliers in registry', 'The suppliers held in this app, before filters.', SCREEN),
   tProducers: def('Credibl producers', 'Operating companies of tungsten sites in Credibl’s registry.', doc('C-05')),

@@ -146,10 +146,10 @@ function GlobeAtmosphere({
         // Nearly zero at the center, gradually brighter near the silhouette.
         float rim = pow(1.0 - facing, 9.0);
         float colorMix = smoothstep(-3.5, 3.5, vLocal.x);
-        vec3 cyan = vec3(0.05, 0.48, 1.0);
-        vec3 violet = vec3(0.43, 0.22, 0.85);
-        vec3 color = mix(cyan, violet, colorMix);
-        float alpha = rim * 0.28 * uOpacity;
+        vec3 teal = vec3(0.306, 0.667, 0.659);
+        vec3 blue = vec3(0.439, 0.749, 1.0);
+        vec3 color = mix(teal, blue, colorMix);
+        float alpha = rim * 0.2 * uOpacity;
         if (alpha < 0.002) discard;
         gl_FragColor = vec4(color, alpha);
       }
@@ -174,10 +174,10 @@ const CONNECTIONS: Array<{
   to: [number, number];
   color: string;
 }> = [
-  { from: [-74, 40.7], to: [2.35, 48.86], color: "#55c9ff" },
-  { from: [-74, 40.7], to: [-46.6, -23.5], color: "#8c9dff" },
-  { from: [-46.6, -23.5], to: [2.35, 48.86], color: "#6ecbff" },
-  { from: [2.35, 48.86], to: [72.9, 19.1], color: "#ae8dff" },
+  { from: [-74, 40.7], to: [2.35, 48.86], color: "#5C9DC4" },
+  { from: [-74, 40.7], to: [-46.6, -23.5], color: "#5C9DC4" },
+  { from: [-46.6, -23.5], to: [2.35, 48.86], color: "#5C9DC4" },
+  { from: [2.35, 48.86], to: [72.9, 19.1], color: "#5C9DC4" },
 ];
 
 function globePoint([lon, lat]: [number, number]) {
@@ -263,7 +263,7 @@ function SupplyRoutes({
             <mesh>
               <sphereGeometry args={[0.085, 12, 12]} />
               <meshBasicMaterial
-                color="#f1faff"
+                color="#DCEEFF"
                 transparent
                 opacity={0}
                 depthWrite={false}
@@ -376,14 +376,14 @@ function ParticleCloud({
         float d = length(gl_PointCoord - vec2(0.5));
         float core = 1.0 - smoothstep(0.05, 0.36, d);
         float halo = 1.0 - smoothstep(0.2, 0.5, d);
-        vec3 cyan = vec3(0.23, 0.72, 1.0);
-        vec3 violet = vec3(0.53, 0.46, 0.96);
+        vec3 primaryBlue = vec3(0.353, 0.663, 0.973);
+        vec3 secondaryBlue = vec3(0.235, 0.514, 0.776);
         vec3 ice = vec3(0.78, 0.91, 1.0);
-        float violetMix = smoothstep(-0.7, 0.8, vLatitude) * 0.28;
-        vec3 color = mix(cyan, violet, violetMix);
+        float secondaryMix = smoothstep(-0.7, 0.8, vLatitude) * 0.28;
+        vec3 color = mix(primaryBlue, secondaryBlue, secondaryMix);
         color = mix(color, ice, smoothstep(1.1, 1.4, vBrightness) * 0.32);
         float gold = smoothstep(0.22, 0.75, vWarmth);
-        color = mix(color, vec3(1.0, 0.78, 0.50), gold * 0.88);
+        color = mix(color, vec3(0.780, 0.651, 0.369), gold * 0.88);
         float alpha = (core * 0.92 + halo * 0.10) * uOpacity * vPulse;
         gl_FragColor = vec4(color, alpha);
       }

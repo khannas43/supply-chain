@@ -78,7 +78,7 @@ export default function SignInCard({
           </div>
           {caps && <span className="login-caps" role="status">Caps Lock is on</span>}
         </div>
-        <button type="submit" id="login-submit" className="login-submit" disabled={busy || !username.trim() || !password}>
+        <button type="submit" id="login-submit" className="login-submit" data-ready={username.trim() && password ? 'true' : 'false'} disabled={busy || !username.trim() || !password}>
           {busy && <span className="spinner" aria-hidden="true" />}{busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
@@ -88,7 +88,7 @@ export default function SignInCard({
           <summary><span>Demo accounts</span><span className="muted small">{DEMO_USERS.length} users, one per role</span></summary>
           <div className="table-wrap">
             <DataTable>
-              <thead><tr><th>User id</th><th data-filter>Role</th><th><span className="sr-only">Fill in</span></th></tr></thead>
+              <thead><tr><th>User id</th><th data-filter>Role</th><th>Action</th></tr></thead>
               <tbody>
                 {DEMO_USERS.map((u) => (
                   <tr key={u.username}>
